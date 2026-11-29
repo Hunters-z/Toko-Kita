@@ -49,6 +49,8 @@ npm run dev          # http://localhost:5173
 npx vite build       # produksi ke dist/ (jangan npm run build: script itu menghapus node_modules lalu install ulang)
 ```
 
+**Model face-api (absensi wajah):** model pengenal wajah (~7 MB, 7 file di `public/models/`) sengaja tidak ada di repo — file shard binernya diabaikan git. Clone baru otomatis mendapatkannya lewat `npm install` (postinstall menjalankan `scripts/copy-face-models.mjs`, menyalin model dari paket npm `@vladmandic/face-api`). Kalau model belum ada, jalankan manual: `node scripts/copy-face-models.mjs`. Tanpa model ini, pendaftaran dan verifikasi wajah tidak jalan.
+
 ---
 
 ## 📊 Instalasi B — Google Apps Script (alternatif, 1 project Google)

@@ -53,6 +53,8 @@ npm run dev          # http://localhost:5173
 npx vite build       # production build to dist/ (do not use npm run build: that script deletes node_modules and reinstalls)
 ```
 
+**Face-api models (face attendance):** the face-recognition models (~7 MB, 7 files in `public/models/`) are deliberately not in the repo — the binary shard files are git-ignored. A fresh clone gets them automatically via `npm install` (postinstall runs `scripts/copy-face-models.mjs`, copying the models from the `@vladmandic/face-api` npm package). If the models are missing, run it manually: `node scripts/copy-face-models.mjs`. Without these models, face enrollment and verification do not work.
+
 ---
 
 ## 📊 Installation B — Google Apps Script (alternative, 1 Google project)

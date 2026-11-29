@@ -1,3 +1,6 @@
 node_modules
 dist
 .env
+# Model face-api (biner ~7 MB) — disalin otomatis dari paket npm lewat
+# postinstall (scripts/copy-face-models.mjs); manifest JSON tetap terlacak.
+public/models/*-shard*

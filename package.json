@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "rm -rf node_modules && npx npm install --no-audit --no-fund --registry https://registry.npmjs.org/ && vite build",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "postinstall": "node scripts/copy-face-models.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.5",
