@@ -105,16 +105,21 @@ export default function StockOpname() {
       return
     }
 
-    const updatedProducts = db.products?.map(p => {
+    // Re-base ke DB segar (pola POS/Invoices): `db` state dimuat saat mount
+    // dan bisa basi — modul lain (jurnal, sesi kasir, dsb) menulis lewat
+    // loadDB/saveDB segar. Produk + opname dihitung dari DB segar supaya
+    // perubahan modul lain tidak tertimpa saveDB di bawah.
+    const freshDb = loadDB()
+    const updatedProducts = freshDb.products?.map(p => {
       const entry = entries[p.id]
       if (!entry) return p
       return { ...p, stock: parseInt(entry.physicalStock) || 0 }
     })
 
     const nextDb = {
-      ...db,
+      ...freshDb,
       products: updatedProducts,
-      opname: [...(db.opname || []), ...opnameRecords]
+      opname: [...(freshDb.opname || []), ...opnameRecords]
     }
     // Koreksi opname menulis jejak pergerakan stok (tipe 'opname').
     const whName = warehouses.find(w => w.id === opnameWarehouse)?.name || ''

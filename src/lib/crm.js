@@ -31,7 +31,6 @@ export const KEYS = {
 export const LEAD_STAGES = ['Baru', 'Dihubungi', 'Negosiasi', 'Menang', 'Kalah']
 export const SO_STATUSES = ['Quotation', 'Confirmed', 'Delivered', 'Invoiced', 'Done', 'Cancelled']
 export const DELIVERY_STATUSES = ['Siap', 'Dikirim', 'Selesai']
-export const PPN_RATE = 0.11 // fallback bila setting ppnRate belum ada
 
 // Tarif PPN penjualan saat ini (%), dari db.settings.ppnRate.
 

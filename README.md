@@ -11,26 +11,52 @@ ERP + kasir lengkap untuk UMKM Indonesia — **ringan, tanpa server, gratis**. A
 ## ✨ Fitur
 
 **Penjualan**
-- 🛒 **Kasir (POS)** — katalog + pencarian cepat, keranjang, **diskon per produk otomatis**, **PPN 11% (bisa on/off)**, **4 metode bayar** (Tunai / QRIS / Transfer / Debit), hitung **kembalian**, struk ringkas setelah bayar, **toast peringatan stok menipis/habis real-time**
-- 🧾 **Invoice** — terbitkan invoice, status Dibayar / DP / Belum, piutang terlacak
-- 📦 **Inventori** — stok real-time, **panel stok menipis di Dashboard**, atur diskon produk
+- 🛒 **Kasir (POS)** — katalog + pencarian cepat, keranjang, **diskon per produk otomatis**, **PPN bisa diatur persennya** (default 11%, boleh desimal, di Pengaturan) + toggle on/off, **split payment fleksibel** multi-metode (maks 4 baris, sisa live, kembalian dari uang diserahkan), **4 metode bayar** (Tunai / QRIS / Transfer / Debit), hitung **kembalian**, struk ringkas setelah bayar, **toast peringatan stok menipis/habis real-time**, **sesi kasir** (buka/tutup, selisih kas), **scan barcode kamera** di pencarian, kupon / poin loyalitas / gift card, **bayar nanti**, **tahan order**, retur
+- 🧾 **Penjualan lengkap** — Quotation → Sales Order → Delivery → Invoice → Bayar, piutang terlacak, **CRM** pipeline pelanggan
+- 📦 **Inventori** — stok real-time, **panel stok menipis di Dashboard**, atur diskon produk, **Log Barang** (masuk/keluar/jual/retur/opname/transfer, pelaku + stok lama → baru, filter + unduh CSV), **stok opname**
 - 🎁 **Produksi & Paket** — gabungkan produk jadi 1 paket (mis. Hampers Kopi+Teh); komponen **otomatis keluar dari stok**; paket langsung muncul di Kasir
 
 **Pembelian & Relasi**
-- 📥 **Pembelian** — PO ke pemasok, **stok masuk otomatis**, riwayat pembelian
+- 📥 **Pembelian** — RFQ → **PO bernomor** → terima barang → vendor bill → bayar, **stok masuk otomatis**, riwayat pembelian
 - 🏢 **Pemasok** — daftar pemasok + kontak + barang utama
 - 👥 **Pelanggan** — CRM ringkas
 
 **Keuangan & SDM**
 - 💸 **Pengeluaran** — kategori + total
 - 📊 **Laporan** — pendapatan vs pengeluaran, laba kas, piutang, produk terlaris (grafik), kehadiran harian; **ringkasan harian/mingguan (omzet, laba kotor, jumlah transaksi) di Dashboard**
+- 🧮 **Akuntansi double-entry** — jurnal otomatis untuk penjualan, pembelian, dan pengembalian; **Jejak Audit** rinci (siapa mengubah apa, sebelum → sesudah)
 - 🧑‍💼 **Pegawai** — akun pegawai dengan **username + PIN** untuk login
-- 📅 **Absensi pegawai v2** — login per pegawai, absen masuk/pulang dengan **foto selfie kamera wajib** (fallback upload) + **lokasi GPS**: dicatat dalam/luar radius kantor (koordinat + radius diatur admin), riwayat dengan thumbnail + link Google Maps; fingerprint WebAuthn + fallback PIN tetap tersedia
+- 📅 **Absensi wajah + GPS** — login per pegawai, absen masuk/pulang dengan **verifikasi wajah** (face-api.js, ambang 0,25; hanya deskriptor 128 angka yang disimpan, bukan foto mentah) + **lokasi GPS**: dicatat dalam/luar radius kantor (koordinat + radius diatur admin), riwayat dengan thumbnail + link Google Maps; antrean **"Perlu verifikasi"** dengan Setujui/Tolak oleh admin; check-out gagal tidak merusak rekaman masuk yang sah. Batas: verifikasi 100% sisi klien, kamera asli belum dites, semua pegawai harus daftar ulang wajah, lokasi toko wajib diatur
+- 📅 **Izin/Cuti** — pengajuan izin/cuti dengan kuota; **Slip gaji** dan **klaim** karyawan
 
 **Lainnya**
 - ⚙️ **Pengaturan** — nama toko, PPN, jam mulai shift, **lokasi & radius absensi**, **backup & pulihkan data (JSON)**, reset
 - 📱 **Responsif penuh** — desktop, tablet, HP (bottom-nav mengambang ala aplikasi native)
+- 🌙 **Mode gelap** — tema gelap di seluruh aplikasi, sidebar tetap putih, drawer asli + bottom nav mobile
+- ⌨️ **Command palette** — tekan Ctrl+K untuk mencari menu, produk, dan karyawan; kolom pencarian dengan lebar tetap
+- 🛍️ **Toko online** — katalog untuk pembeli, keranjang, checkout (lihat bagian Toko Online di bawah)
 - 💾 **Tanpa server** — data tersimpan lokal di perangkat (localStorage)
+
+---
+
+## 🏪 Mode Usaha
+
+Satu aplikasi, empat cara jualan. Pilih di **Pengaturan → Mode Usaha** — ganti mode langsung berlaku, menu berubah tanpa reload.
+
+| Mode | Yang berubah |
+|---|---|
+| **Retail** (bawaan) | Toko biasa. Grosir otomatis: beli ≥ 10 harga grosir per baris. |
+| **Cafe/Restoran** | Menu **Meja** + **Dapur** muncul di sidebar. Kelola daftar meja (default Meja 1–10) + link self-order per meja (bisa ditempel jadi QR). Antrean pesanan di Dapur ("Siap disajikan" → "Selesai"). Di Kasir: pilih meja, tab "Pesanan Masuk", struk mencantumkan nama meja. Di toko online: pelanggan buka link `?meja=...` → banner "Pesanan untuk Meja X", kurir terkunci "ambil di toko". |
+| **Percetakan** | Produk bisa diisi Panjang × Lebar (meter) di Inventaris; harga produk dibaca per m²; di Kasir luas dihitung otomatis (mis. 3 × 1,5 m = 4,5 m²) dan struk berisi rincian dimensinya. |
+| **Sewa/Rental** | Produk bisa diisi tarif sewa per hari + deposit di Inventaris (hanya mode Sewa). Di Kasir: sewa, bukan jual — pilih durasi (hari), tanggal kembali terhitung otomatis, total = biaya sewa + PPN + deposit; struk berisi rincian sewa. Halaman **Penyewaan**: daftar sewa aktif, tombol Kembalikan (deposit kembali; kalau telat kena denda = tarif harian × hari telat, dipotong dari deposit). Deposit dicatat ke akun Uang Muka Diterima 1400 (bukan pendapatan). Stok berkurang saat disewa, kembali saat dikembalikan. |
+
+Catatan: sewa via toko online belum ada — toko online tetap jual biasa.
+
+---
+
+## 🛍️ Toko Online
+
+Toko untuk pembeli di `/belanja` — katalog, keranjang, checkout, "Sering dibeli bersama", kupon, dan self-order meja (mode Cafe/Restoran). Dibangun ulang dengan komponen **shadcn/ui**: kartu produk (Card), badge diskon/stok (Badge), semua tombol (Button), keranjang sebagai **Sheet** slide-over dari kanan, dan form checkout shadcn (Input, Label, Textarea, Select). Logika tidak berubah: harga efektif + harga dasar dicoret, cross-sell, kupon, dan parameter meja tetap sama. Perbaikan mode gelap: sebelumnya nama produk tidak terlihat karena kartu memakai warna putih hardcoded — kini memakai token tema sehingga terbaca di kedua mode.
 
 ---
 
@@ -46,8 +72,10 @@ git clone https://github.com/Hunters-z/Toko-Kita
 cd Toko-Kita
 npm install
 npm run dev          # http://localhost:5173
-npx vite build       # produksi ke dist/ (jangan npm run build: script itu menghapus node_modules lalu install ulang)
+npm run build        # produksi ke dist/
 ```
+
+**Deployment live:** contoh deployment yang hidup: https://toko-kita-5bq2nxz6p-me-f9d7.vercel.app
 
 **Model face-api (absensi wajah):** model pengenal wajah (~7 MB, 7 file di `public/models/`) sengaja tidak ada di repo — file shard binernya diabaikan git. Clone baru otomatis mendapatkannya lewat `npm install` (postinstall menjalankan `scripts/copy-face-models.mjs`, menyalin model dari paket npm `@vladmandic/face-api`). Kalau model belum ada, jalankan manual: `node scripts/copy-face-models.mjs`. Tanpa model ini, pendaftaran dan verifikasi wajah tidak jalan.
 
@@ -96,9 +124,11 @@ Buka URL itu di browser dengan tambahan parameter:
 
 **5. Sheet otomatis terbentuk**
 
-Saat pertama diakses, Apps Script membuat 13 sheet dengan header siap pakai:
+Saat pertama diakses, Apps Script membuat 79 sheet dengan header siap pakai. Sheet utama:
 
-`Produk` · `Transaksi` · `Pelanggan` · `Invoice` · `Pegawai` · `Absen` · `Pemasok` · `Pengeluaran` · `Pembelian` · `Izin` · `Gaji` · `Website` · `Opname`
+`Produk` · `Transaksi` · `Pelanggan` · `Invoice` · `Pegawai` · `Absen` · `Pemasok` · `Pengeluaran` · `Pembelian` · `Izin` · `Gaji` · `Website` · `Opname` · `Wajah` (deskriptor wajah) · `Penjualan` · `Jurnal` · `Audit` · …
+
+Daftar lengkap 79 sheet ada di [`gas-build/SKEMA-SHEETS.md`](gas-build/SKEMA-SHEETS.md).
 
 Kamu bisa **menambah/mengedit baris langsung di Google Sheets** — API akan membaca data terbaru.
 
@@ -117,6 +147,15 @@ Untuk saat ini kamu juga bisa memakai Sheet sebagai sumber data untuk:
   dashboard permanen, pakai konektor Sheets langsung, bukan URL ini)
 - **Google Form** untuk input cepat dari HP (Form → Responses → Spreadsheet yang sama)
 - **Add-on / script lain** yang memanggil API yang sama (wajib kirim token admin, lihat `gas-build/API-SERVER.md` §1)
+
+### Gap parity (jujur)
+
+Versi Google Apps Script belum setara dengan aplikasi React. Yang **belum** dibangun di GAS:
+- **PPN bisa diatur %** — GAS masih PPN 11% hardcoded.
+- **Split payment fleksibel** — GAS masih split 2-metode (metode ke-2 selalu sisa).
+- **Mode Sewa/Rental** — belum ada di GAS sama sekali.
+
+Bila mau parity, perlu dibangun terpisah lalu deploy ulang Web App.
 
 ### Tips & catatan
 - **Update kode**: setelah mengubah `Code.gs`, deploy ulang lewat **Deploy → Kelola deployment → ✏️ → Versi baru**. URL tetap sama.
@@ -154,14 +193,7 @@ salah satu backend di atas.
 
 1. Import repo ini di [vercel.com/new](https://vercel.com/new).
 2. **Framework Preset**: **Vite** (biasanya terdeteksi otomatis).
-3. **Build Command** — ⚠️ ubah dari default menjadi:
-   ```
-   npx vite build
-   ```
-   Jangan pakai `npm run build`: script itu di `package.json` menghapus
-   `node_modules` lalu install ulang sebelum build — lambat dan berisiko
-   gagal di lingkungan build Vercel. `npx vite build` memakai dependensi
-   yang sudah di-install Vercel.
+3. **Build Command**: biarkan default (`npm run build`) — skrip build hanya menjalankan Vite.
 4. **Output Directory**: `dist` (default Vite).
 5. **Environment Variables** — di dashboard Vercel (Settings →
    Environment Variables), isi hanya yang kamu pakai:
@@ -185,13 +217,9 @@ salah satu backend di atas.
 ### Hosting statis (aplikasi saja)
 
 ```bash
-npx vite build       # hasil build ke dist/ (jangan npm run build: script itu menghapus node_modules lalu install ulang)
+npm run build        # hasil build ke dist/
 npx serve dist       # sajikan di http://localhost:3000
 ```
-
-> Catatan: `npm run build` menghapus `node_modules` lalu install ulang
-> (lihat `package.json`) — beri waktu lebih di build pertama, atau jalankan
-> `npx vite build` langsung kalau dependensi sudah ter-install.
 
 Dengan nginx, arahkan root ke `dist/` dan jatuhkan semua path yang bukan
 file ke `index.html` (React Router):
@@ -237,13 +265,13 @@ lengkap (env server, endpoint, skema) ada di `server/README.md` dan
 ---
 
 ## 🗺️ Roadmap
-- [x] POS + PPN 11% + multi-metode bayar + kembalian
-- [x] Pembelian (stok masuk) & produksi paket
+- [x] POS + PPN bisa diatur % + split payment fleksibel + kembalian
+- [x] Pembelian (RFQ → PO bernomor → terima → vendor bill) & produksi paket
 - [x] Diskon per produk
-- [x] Absen WebAuthn (fingerprint) + PIN
+- [x] Absensi wajah + GPS (face-api.js, ambang 0,25) + antrean verifikasi Setujui/Tolak
 - [x] Backup/pulihkan JSON
 - [x] **UI shadcn/ui dark premium + ikon minimalis Lucide**
-- [x] **Absensi v2: login per pegawai (username+PIN), selfie kamera wajib, cek radius lokasi GPS, riwayat foto + Google Maps**
+- [x] **Absensi v2: login per pegawai (username+PIN), verifikasi wajah, cek radius lokasi GPS, riwayat foto + Google Maps**
 - [x] **Halaman login terpisah Admin vs Karyawan**
 - [x] **Role Access: role Kasir dapat POS/Kasir, Karyawan non-kasir dapat Absen, Izin/Cuti, Slip Gaji, Profil**
 - [ ] Approval Izin/Cuti & slip gaji PDF otomatis — roadmap Q4
@@ -254,15 +282,19 @@ lengkap (env server, endpoint, skema) ada di `server/README.md` dan
 - [x] **Halaman web Apps Script (dashboard `?page=ui`)**
 - [x] Notifikasi stok menipis (Dashboard + toast POS)
 - [x] Ringkasan harian/mingguan di Dashboard
-- [ ] Sinkron dua arah Google Sheets dari UI
+- [x] Akuntansi double-entry + Jejak Audit rinci
+- [x] Log Barang (masuk/keluar/jual/retur/opname/transfer)
+- [x] Mode Usaha: Retail, Cafe/Restoran, Percetakan, Sewa/Rental
+- [x] Toko online dibangun ulang dengan shadcn
+- [x] Sinkron dua arah Google Sheets dari UI (ada di UI, belum dites di deployment sungguhan)
 - [ ] Cetak struk thermal (ESC/POS)
 - [ ] Multi-outlet & multi-kasir
-- [ ] Supabase/MySQL adapter — sinkron latar belakang antar perangkat (lihat `docs/data-layer.md`; sudah dites melawan mock lokal, belum dengan layanan asli)
+- [x] Supabase/MySQL adapter — sinkron latar belakang antar perangkat (lihat `docs/data-layer.md`; sudah dites melawan mock lokal, belum dengan layanan asli)
 
 ---
 
 ## 🧱 Teknologi
-React 18 · Vite · Tailwind CSS · **shadcn/ui (Radix)** · Recharts · Lucide Icons · WebAuthn API · localStorage (+ Supabase / MySQL opsional, sinkron latar belakang) / Google Sheets · Google Apps Script
+React 18 · Vite · Tailwind CSS · **shadcn/ui (Radix)** · Recharts · Lucide Icons · face-api.js · html5-qrcode · localStorage (+ Supabase / MySQL opsional, sinkron latar belakang) / Google Sheets · Google Apps Script
 
 ## 🙏 Kredit Skill
 Skill-skill berikut dipakai oleh agen saat mengembangkan dan memperbaiki project ini — bukan oleh aplikasi saat berjalan (aplikasi Toko-Kita sendiri tidak memakai skill). Pembuatnya dicantumkan sebagai bentuk penghargaan — terima kasih kepada mereka.

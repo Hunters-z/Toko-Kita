@@ -213,7 +213,7 @@ export default function Purchases() {
                 {status === 'Diterima Penuh' && <Button size="sm" variant="secondary" onClick={() => doComplete(po.id)} className="gap-1.5"><Icon as={CheckCircle2} size="sm" /> Tandai Selesai</Button>}
                 {(status === 'Draft' || status === 'Terkirim') && <Button size="sm" variant="outline" onClick={() => doCancel(po.id)} className="gap-1.5"><Icon as={Ban} size="sm" /> Batalkan</Button>}
                 {(status === 'Diterima Sebagian' || status === 'Diterima Penuh' || status === 'Selesai') && (
-                  <Button size="sm" variant="outline" asChild><Link to="/tagihan-pemasok">Buat Tagihan</Link></Button>
+                  <Button size="sm" variant="outline" asChild><Link to="/admin/tagihan-pemasok">Buat Tagihan</Link></Button>
                 )}
               </div>
               {receiving && (

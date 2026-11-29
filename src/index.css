@@ -75,12 +75,20 @@ td { padding:10px 12px; font-size:13.5px; border-bottom:1px solid var(--border);
 .sw i { position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left 0.2s;box-shadow:0 1px 3px rgba(0,0,0,.18) }
 .sw.on i { left:21px }
 
+@layer components {
+  /* Label kecil berbentuk pil (status, badge diskon, peringatan sesi).
+     Sebelumnya kelas ini tidak terdefinisi di mana pun — pill hanya
+     berupa teks di atas warna latar, tanpa padding/radius. */
+  .pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 11.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+}
+
 /* ---- Mode gelap: permukaan umum hardcoded di halaman admin ----
    Hanya di dalam shell admin (.admin-shell) — halaman login/karyawan
    tidak ikut. Menjangkau permukaan yang ditulis dengan utilitas Tailwind
-   polos (bg-white, bg-slate-*, text-slate-*, border-slate-*). Permukaan
-   dengan warna lain (mis. bg-amber-100, bg-[#...] arbitrer, grafik
-   canvas) tetap terang — batas yang diketahui. */
+   polos (bg-white, bg-slate-*, text-slate-*, border-slate-*), warna
+   -50/-100, serta token "soft" kustom (bg-coral-soft dsb.). Permukaan
+   dengan warna lain (mis. bg-[#...] arbitrer, grafik canvas) tetap
+   terang — batas yang diketahui. */
 .dark .admin-shell .bg-white { background-color: hsl(222 47% 13%); }
 .dark .admin-shell .bg-slate-50 { background-color: hsl(217 33% 16%); }
 .dark .admin-shell .bg-slate-100 { background-color: hsl(217 33% 20%); }
@@ -112,6 +120,32 @@ td { padding:10px 12px; font-size:13.5px; border-bottom:1px solid var(--border);
 .dark .admin-shell .text-amber-600 { color: hsl(43 96% 62%); }
 .dark .admin-shell .text-amber-700 { color: hsl(43 96% 62%); }
 .dark .admin-shell .text-orange-600 { color: hsl(24 94% 68%); }
+/* Token "soft" kustom (tailwind.config.js): latarnya hampir putih
+   (#FEF2F2 dsb.) sehingga di mode gelap pill/badge tampil seperti
+   strip putih — ini penyebab peringatan "Belum ada sesi kasir" dan
+   badge diskon -10% terlihat tidak rapih di mode gelap. Nilai di sini
+   mencerminkan pasangan -50/-600 yang sudah ada di atas. */
+.dark .admin-shell .bg-coral-soft { background-color: hsl(0 72% 20%); }
+.dark .admin-shell .text-coral { color: hsl(0 84% 70%); }
+.dark .admin-shell .bg-lime-soft { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .text-lime { color: hsl(152 60% 60%); }
+.dark .admin-shell .bg-hero-soft { background-color: hsl(217 91% 22%); }
+.dark .admin-shell .bg-bluea-soft { background-color: hsl(217 91% 22%); }
+.dark .admin-shell .text-hero { color: hsl(213 94% 72%); }
+.dark .admin-shell .text-bluea { color: hsl(213 94% 72%); }
+.dark .admin-shell .bg-gold-soft { background-color: hsl(43 96% 20%); }
+.dark .admin-shell .bg-amber-soft { background-color: hsl(43 96% 20%); }
+.dark .admin-shell .text-gold { color: hsl(43 96% 62%); }
+.dark .admin-shell .bg-mint-soft { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-amber-100 { background-color: hsl(43 96% 20%); }
+.dark .admin-shell .bg-blue-100 { background-color: hsl(217 91% 22%); }
+.dark .admin-shell .bg-red-100 { background-color: hsl(0 72% 20%); }
+.dark .admin-shell .bg-green-100 { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-emerald-100 { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-card2 { background-color: hsl(217 33% 17%); }
+.dark .admin-shell .text-emerald-700 { color: hsl(152 60% 60%); }
+.dark .admin-shell .text-green-700 { color: hsl(152 60% 60%); }
+.dark .admin-shell .text-red-700 { color: hsl(0 84% 70%); }
 .dark .admin-shell .card { background: hsl(222 47% 13%); }
 .dark .admin-shell .inp { background: hsl(222 47% 13%); color: hsl(210 40% 96%); }
 

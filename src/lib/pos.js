@@ -29,6 +29,8 @@ export const ACCOUNTS = {
   piutang: { code: '1200', name: 'Piutang Usaha' },
   persediaan: { code: '1300', name: 'Persediaan' },
   pendapatan: { code: '4100', name: 'Pendapatan Penjualan' },
+  pendapatanJasa: { code: '4200', name: 'Pendapatan Jasa' },
+  uangMuka: { code: '1400', name: 'Uang Muka Diterima' },
   ppn: { code: '2200', name: 'PPN Keluaran' },
   hpp: { code: '5100', name: 'HPP' },
   giftCard: { code: '2100', name: 'Utang Gift Card' },
@@ -306,6 +308,12 @@ export function buildSaleJournal({ tx, pays = [], hpp = 0 }) {
     else lines.push({ account: ACCOUNTS.bank.code, accountName: ACCOUNTS.bank.name, debit: amt, credit: 0 })
   })
   if (revenue > 0) lines.push({ account: ACCOUNTS.pendapatan.code, accountName: ACCOUNTS.pendapatan.name, debit: 0, credit: revenue })
+  // Deposit sewa BUKAN pendapatan — kewajiban yang dikembalikan saat
+  // barang kembali (akun 1400 Uang Muka Diterima). Tanpa baris ini jurnal
+  // sewa tidak seimbang sebesar deposit (debit = fee + pajak + deposit,
+  // kredit hanya fee + pajak). HPP sengaja 0 untuk sewa (pemanggil
+  // mengoper hpp: 0): barangnya kembali ke stok, bukan terjual.
+  if ((tx.rentalDeposit || 0) > 0) lines.push({ account: ACCOUNTS.uangMuka.code, accountName: ACCOUNTS.uangMuka.name, debit: 0, credit: Math.round(tx.rentalDeposit) })
   if ((tx.tax || 0) > 0) lines.push({ account: ACCOUNTS.ppn.code, accountName: ACCOUNTS.ppn.name, debit: 0, credit: tx.tax })
   const hppTotal = Math.round(Number(hpp) || 0)
   if (hppTotal > 0) {
@@ -328,4 +336,26 @@ export function buildReturnJournal({ ret, hpp = 0 }) {
     lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: 0, credit: hppTotal })
   }
   return { memo: `Retur POS ${ret.id} (transaksi ${ret.txId})`, ref: ret.id, source: 'pos', lines }
+}
+
+// Jurnal pengembalian sewa — selalu seimbang:
+//   debit  Uang Muka Diterima (deposit penuh — kewajiban lunas)
+//   kredit Kas (deposit yang dikembalikan tunai, bila ada)
+//   kredit Bank (deposit yang dikembalikan non-tunai, bila ada)
+//   kredit Pendapatan Jasa (denda telat yang ditahan dari deposit)
+//   debit  Piutang Usaha (sisa denda bila denda > deposit — belum dibayar)
+// refund = max(0, deposit − denda); shortfall = max(0, denda − deposit).
+export function buildRentalReturnJournal({ rental, fine = 0, refundCash = 0, refundNonCash = 0, shortfall = 0 } = {}) {
+  const lines = []
+  const deposit = Math.round(Number(rental?.deposit) || 0)
+  const f = Math.round(Number(fine) || 0)
+  const rc = Math.round(Number(refundCash) || 0)
+  const rnc = Math.round(Number(refundNonCash) || 0)
+  const sh = Math.round(Number(shortfall) || 0)
+  if (deposit > 0) lines.push({ account: ACCOUNTS.uangMuka.code, accountName: ACCOUNTS.uangMuka.name, debit: deposit, credit: 0 })
+  if (rc > 0) lines.push({ account: ACCOUNTS.kas.code, accountName: ACCOUNTS.kas.name, debit: 0, credit: rc })
+  if (rnc > 0) lines.push({ account: ACCOUNTS.bank.code, accountName: ACCOUNTS.bank.name, debit: 0, credit: rnc })
+  if (f > 0) lines.push({ account: ACCOUNTS.pendapatanJasa.code, accountName: ACCOUNTS.pendapatanJasa.name, debit: 0, credit: f })
+  if (sh > 0) lines.push({ account: ACCOUNTS.piutang.code, accountName: ACCOUNTS.piutang.name, debit: sh, credit: 0 })
+  return { memo: `Pengembalian sewa ${rental?.id || ''} — deposit ${deposit}${f > 0 ? `, denda ${f}` : ''}`, ref: rental?.id || '', source: 'pos', lines }
 }

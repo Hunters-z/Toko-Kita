@@ -68,7 +68,7 @@ export const PERMISSIONS = {
     hapus: ['admin'],
   },
   inventori: {
-    lihat: ['admin', 'manajer', 'kasir', 'gudang'],
+    lihat: ['admin', 'manajer', 'gudang'],
     tambah: ['admin', 'manajer', 'gudang'],
     ubah: ['admin', 'manajer', 'gudang'],
     hapus: ['admin', 'manajer'],
@@ -229,62 +229,63 @@ export function getCurrentRole(db) {
 // di sini dianggap modul 'dashboard' (boleh dilihat semua peran) supaya
 // rute baru tidak terkunci diam-diam; guard tetap fail-open untuk admin.
 export const ROUTE_MODULE = {
-  '/': 'dashboard',
-  '/pos': 'pos',
-  '/inventori': 'inventori',
-  '/gudang': 'inventori',
-  '/lot': 'inventori',
-  '/jejak-stok': 'inventori',
-  '/stock-opname': 'inventori',
-  '/supply-chain': 'inventori',
-  '/produksi': 'inventori',
-  '/manufaktur': 'inventori',
-  '/pembelian': 'pembelian',
-  '/rfq': 'pembelian',
-  '/harga-pemasok': 'pembelian',
-  '/tagihan-pemasok': 'pembelian',
-  '/pemasok': 'pembelian',
-  '/leads': 'penjualan',
-  '/quotation': 'penjualan',
-  '/sales-order': 'penjualan',
-  '/delivery': 'penjualan',
-  '/sales': 'penjualan',
-  '/portal-pelanggan': 'penjualan',
-  '/pesanan-online': 'penjualan',
-  '/keranjang-terbengkalai': 'penjualan',
-  '/kampanye': 'penjualan',
-  '/pelanggan': 'penjualan',
-  '/marketing': 'penjualan',
-  '/invoice': 'keuangan',
-  '/pengeluaran': 'keuangan',
-  '/keuangan': 'keuangan',
-  '/akuntansi': 'akuntansi',
-  '/laporan-keuangan': 'akuntansi',
-  '/aging-piutang': 'akuntansi',
-  '/rekonsiliasi-bank': 'akuntansi',
-  '/pegawai': 'hr',
-  '/absen': 'hr',
-  '/hr': 'hr',
-  '/kontrak': 'hr',
-  '/rekrutmen': 'hr',
-  '/jadwal-shift': 'hr',
-  '/izin-cuti': 'hr',
-  '/slip-gaji': 'hr',
-  '/klaim-pengeluaran': 'hr',
-  '/laporan': 'laporan',
-  '/meja': 'pos',
-  '/dapur': 'pos',
-  '/pengaturan': 'pengaturan',
-  '/proyek': 'proyek',
-  '/timesheet': 'timesheet',
-  '/perawatan': 'maintenance',
-  '/perbaikan': 'perbaikan',
-  '/armada': 'armada',
-  '/helpdesk': 'helpdesk',
-  '/outlet': 'outlet',
-  '/website': 'outlet',
-  '/jejak-audit': 'audit',
-  '/api-lokal': 'api',
+  '/admin': 'dashboard',
+  '/admin/pos': 'pos',
+  '/admin/inventori': 'inventori',
+  '/admin/gudang': 'inventori',
+  '/admin/lot': 'inventori',
+  '/admin/jejak-stok': 'inventori',
+  '/admin/stock-opname': 'inventori',
+  '/admin/supply-chain': 'inventori',
+  '/admin/produksi': 'inventori',
+  '/admin/manufaktur': 'inventori',
+  '/admin/pembelian': 'pembelian',
+  '/admin/rfq': 'pembelian',
+  '/admin/harga-pemasok': 'pembelian',
+  '/admin/tagihan-pemasok': 'pembelian',
+  '/admin/pemasok': 'pembelian',
+  '/admin/leads': 'penjualan',
+  '/admin/quotation': 'penjualan',
+  '/admin/sales-order': 'penjualan',
+  '/admin/delivery': 'penjualan',
+  '/admin/sales': 'penjualan',
+  '/admin/portal-pelanggan': 'penjualan',
+  '/admin/pesanan-online': 'penjualan',
+  '/admin/keranjang-terbengkalai': 'penjualan',
+  '/admin/kampanye': 'penjualan',
+  '/admin/pelanggan': 'penjualan',
+  '/admin/marketing': 'penjualan',
+  '/admin/invoice': 'keuangan',
+  '/admin/pengeluaran': 'keuangan',
+  '/admin/keuangan': 'keuangan',
+  '/admin/akuntansi': 'akuntansi',
+  '/admin/laporan-keuangan': 'akuntansi',
+  '/admin/aging-piutang': 'akuntansi',
+  '/admin/rekonsiliasi-bank': 'akuntansi',
+  '/admin/pegawai': 'hr',
+  '/admin/absen': 'hr',
+  '/admin/hr': 'hr',
+  '/admin/kontrak': 'hr',
+  '/admin/rekrutmen': 'hr',
+  '/admin/jadwal-shift': 'hr',
+  '/admin/izin-cuti': 'hr',
+  '/admin/slip-gaji': 'hr',
+  '/admin/klaim-pengeluaran': 'hr',
+  '/admin/laporan': 'laporan',
+  '/admin/meja': 'pos',
+  '/admin/dapur': 'pos',
+  '/admin/penyewaan': 'pos',
+  '/admin/pengaturan': 'pengaturan',
+  '/admin/proyek': 'proyek',
+  '/admin/timesheet': 'timesheet',
+  '/admin/perawatan': 'maintenance',
+  '/admin/perbaikan': 'perbaikan',
+  '/admin/armada': 'armada',
+  '/admin/helpdesk': 'helpdesk',
+  '/admin/outlet': 'outlet',
+  '/admin/website': 'outlet',
+  '/admin/jejak-audit': 'audit',
+  '/admin/api-lokal': 'api',
   // Rute karyawan (area /karyawan): absen & data diri boleh semua peran;
   // POS hanya yang boleh lihat modul pos (lihat RequireKasir di App.jsx).
   '/karyawan/absen': 'dashboard',
@@ -310,25 +311,25 @@ export function roleCanAccessPath(role, path) {
 // Urutan rute admin untuk mencari halaman pertama yang diizinkan peran
 // (dipakai sebagai tujuan pengalihan saat rute ditolak — bukan error mentah).
 // PERBAIKAN 2026-11-29 (N10): dulu daftar ini berisi 19 entri, tapi semua
-// entri setelah '/' TIDAK PERNAH tercapai — modul 'dashboard' mengizinkan
+// entri setelah '/admin' TIDAK PERNAH tercapai — modul 'dashboard' mengizinkan
 // semua peran (PERMISSIONS.dashboard.lihat), sehingga loop di
 // firstAllowedPath selalu berhenti di entri pertama '/'. Entri-entri mati
 // itu dihapus (bukan logika yang diubah) supaya tidak menyesatkan: perilaku
 // pengalihan TIDAK BERUBAH — peran non-admin yang ditolak tetap diarahkan
-// ke Dasbor '/'. Bila suatu hari dashboard tidak lagi boleh dilihat semua
+// ke Dasbor '/admin'. Bila suatu hari dashboard tidak lagi boleh dilihat semua
 // peran, daftar ini perlu diisi lagi dengan rute yang relevan.
 const FALLBACK_ORDER = [
-  '/',
+  '/admin',
  ]
 
 /**
- * Path pertama (area admin) yang boleh dibuka peran ini. Admin -> '/'.
+ * Path pertama (area admin) yang boleh dibuka peran ini. Admin -> '/admin'.
  * Bila tidak ada satu pun (seharusnya tidak terjadi — dashboard boleh
  * semua peran), kembalikan '/karyawan/absen' untuk pegawai.
  */
 export function firstAllowedPath(role) {
   const r = String(role || '').toLowerCase()
-  if (r === 'admin') return '/'
+  if (r === 'admin') return '/admin'
   for (const p of FALLBACK_ORDER) {
     if (roleCanAccessPath(r, p)) return p
   }

@@ -282,7 +282,7 @@ export default function Campaigns() {
         <CardHeader><CardTitle className="text-base flex items-center gap-2"><BarChart3 className="w-4 h-4" /> Tracking klik tautan kampanye</CardTitle></CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground mb-3">
-            Sertakan kode kampanye di tautan toko (<span className="font-mono text-xs">/belanja?ref=</span>kode). Setiap kunjungan lewat tautan itu tercatat di sini.
+            Sertakan kode kampanye di tautan toko (<span className="font-mono text-xs">/?ref=</span>kode). Setiap kunjungan lewat tautan itu tercatat di sini.
             Gunakan ID kampanye sebagai kode.
           </p>
           {campaigns.length === 0 ? (

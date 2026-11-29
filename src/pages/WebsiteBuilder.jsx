@@ -24,7 +24,7 @@ export default function WebsiteBuilder() {
 
   const handleSave = () => {
     saveWebsiteSettings(data);
-    setSavedMsg('Perubahan website tersimpan dan langsung dipakai di toko online (/belanja).');
+    setSavedMsg('Perubahan website tersimpan dan langsung dipakai di toko online (/).');
     setTimeout(() => setSavedMsg(''), 4000);
   };
 
@@ -50,7 +50,7 @@ export default function WebsiteBuilder() {
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Website & Online Store</h1>
-        <p className="text-sm text-muted-foreground">Atur konten toko online. Semua perubahan tersimpan di pengaturan website dan langsung dipakai di halaman /belanja. Semuanya lewat formulir di bawah ini.</p>
+        <p className="text-sm text-muted-foreground">Atur konten toko online. Semua perubahan tersimpan di pengaturan website dan langsung dipakai di halaman /. Semuanya lewat formulir di bawah ini.</p>
       </div>
 
       {savedMsg && <div className="card p-3 text-sm text-green-700 bg-green-50 border-green-200">{savedMsg}</div>}
@@ -139,7 +139,7 @@ export default function WebsiteBuilder() {
               <label className="text-sm font-medium">Toko Online Aktif</label>
               <input type="checkbox" checked={!!data.isOnlineStoreActive} onChange={e => set({ isOnlineStoreActive: e.target.checked })} className="w-5 h-5" />
             </div>
-            {!data.isOnlineStoreActive && <p className="text-xs text-amber-700">Toko nonaktif: pengunjung /belanja melihat pemberitahuan toko tutup dan tidak bisa checkout.</p>}
+            {!data.isOnlineStoreActive && <p className="text-xs text-amber-700">Toko nonaktif: pengunjung / melihat pemberitahuan toko tutup dan tidak bisa checkout.</p>}
           </CardContent>
         </Card>
 

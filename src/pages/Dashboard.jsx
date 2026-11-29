@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { loadDB, rp } from '../lib/store.js'
+import { getCurrentRole, canAccess } from '../lib/permissions.js'
 import { getLowStock, getOutOfStock } from '../lib/stock.js'
 import { summarize, rpShort } from '../lib/report.js'
 import { AreaChart, Area, XAxis, Tooltip, ResponsiveContainer } from 'recharts'
@@ -27,6 +28,12 @@ export default function Dashboard() {
   const low = getLowStock(db.products)
   const out = getOutOfStock(db.products)
   const lowAll = [...out, ...low]
+  // Tautan ke modul yang perannya tidak boleh lihat disembunyikan (temuan
+  // audit 2 no. 3): kasir tidak lagi melihat Restock/Lihat semua ke
+  // Inventori, dan Laporan lengkap hanya bila boleh lihat laporan.
+  const role = getCurrentRole(db)
+  const canViewInventori = canAccess(role, 'inventori', 'lihat')
+  const canViewLaporan = canAccess(role, 'laporan', 'lihat')
 
   // Grafik & pertumbuhan dari TRANSAKSI NYATA (bukan angka hardcode).
   // Seri harian = omzet per hari selama N hari terakhir; bila belum ada
@@ -60,7 +67,7 @@ export default function Dashboard() {
             </div>
           </div>
           <Button asChild className="ml-auto">
-            <Link to="/pos" className="flex items-center gap-2"><Icon as={ShoppingCart} size="sm" /> Buka Kasir</Link>
+            <Link to="/admin/pos" className="flex items-center gap-2"><Icon as={ShoppingCart} size="sm" /> Buka Kasir</Link>
           </Button>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -89,7 +96,7 @@ export default function Dashboard() {
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5"><Icon as={Wallet} size="sm" /> Pengeluaran hari ini: {rp(today.pengeluaran)}</span>
           <span className="font-semibold text-foreground">Laba bersih: {rp(today.labaBersih)}</span>
-          <Link to="/laporan" className="ml-auto inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground">Laporan lengkap <Icon as={ArrowRight} size="sm" /></Link>
+          {canViewLaporan && <Link to="/admin/laporan" className="ml-auto inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground">Laporan lengkap <Icon as={ArrowRight} size="sm" /></Link>}
         </div>
       </div>
 
@@ -98,9 +105,9 @@ export default function Dashboard() {
         <div className="flex items-center gap-3 mb-4">
           <h3 className="font-display font-semibold text-[15px]">Stok Menipis</h3>
           {lowAll.length > 0 && <span className="bg-gold-soft text-gold text-[11px] font-semibold px-2.5 py-0.5 rounded-full">{lowAll.length}</span>}
-          <Button asChild size="sm" variant="outline" className="ml-auto">
-            <Link to="/inventori" className="flex items-center gap-1.5"><Icon as={Plus} size="sm" /> Restock</Link>
-          </Button>
+          {canViewInventori && (<Button asChild size="sm" variant="outline" className="ml-auto">
+            <Link to="/admin/inventori" className="flex items-center gap-1.5"><Icon as={Plus} size="sm" /> Restock</Link>
+          </Button>)}
         </div>
         {lowAll.length === 0 && <p className="text-muted-foreground text-[13px] flex items-center gap-2"><Icon as={TriangleAlert} size="sm" /> Semua stok aman.</p>}
         {lowAll.slice(0,5).map(p => {
@@ -122,7 +129,7 @@ export default function Dashboard() {
             </div>
           )
         })}
-        {lowAll.length > 5 && <Link to="/inventori" className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground">Lihat semua ({lowAll.length}) <Icon as={ArrowRight} size="sm" /></Link>}
+        {lowAll.length > 5 && canViewInventori && <Link to="/admin/inventori" className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground">Lihat semua ({lowAll.length}) <Icon as={ArrowRight} size="sm" /></Link>}
       </div>
 
       <div className="grid lg:grid-cols-[1.6fr_1fr] gap-4">

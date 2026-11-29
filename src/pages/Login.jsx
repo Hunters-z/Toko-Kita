@@ -41,7 +41,7 @@ export default function Login() {
   const arahkan = peran => {
     const ada = getSession(db)
     const dari = loc.state?.dari
-    if (peran === 'admin') nav(dari && !dari.startsWith('/karyawan') ? dari : '/', { replace: true })
+    if (peran === 'admin') nav(dari && dari.startsWith('/admin') ? dari : '/admin', { replace: true })
     else nav(dari && dari.startsWith('/karyawan') ? dari : '/karyawan/absen', { replace: true })
   }
 

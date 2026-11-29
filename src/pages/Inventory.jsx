@@ -22,8 +22,9 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 
 export default function Inventory() {
   const [db, setDb] = useState(loadDB())
-  const [form, setForm] = useState({name:'', price:'', stock:'', minStock:'', lengthM:'', widthM:''})
+  const [form, setForm] = useState({name:'', price:'', stock:'', minStock:'', lengthM:'', widthM:'', rentalRate:'', rentalDeposit:''})
   const isPrint = (db.settings?.businessMode || 'retail') === 'percetakan'
+  const isRental = (db.settings?.businessMode || 'retail') === 'rental'
   const [scanning, setScanning] = useState(false)
   const [warehouseFilter, setWarehouseFilter] = useState('')
   // Pencarian produk — diisi dari ?q= (command palette → tombol Stok)
@@ -45,10 +46,18 @@ export default function Inventory() {
     // dimensi tidak berubah apa-apa. Harga produk berdimensi dibaca per m².
     const lengthM = Number(String(form.lengthM || '').replace(',', '.')) || 0
     const widthM = Number(String(form.widthM || '').replace(',', '.')) || 0
+    // Tarif sewa opsional (mode Sewa): kosong = tidak disewakan.
+    const rentalRate = Math.max(0, Number(form.rentalRate) || 0)
+    const rentalDeposit = Math.max(0, Number(form.rentalDeposit) || 0)
     const produk = { name: form.name, price: +form.price, stock: +form.stock, minStock: +form.minStock || 0, id: 'p' + Date.now(),
-      ...(lengthM > 0 ? { lengthM } : {}), ...(widthM > 0 ? { widthM } : {}) }
-    const next = { ...db, products: [...db.products, produk] }
-    saveDB(next); setDb(next); setForm({ name: '', price: '', stock: '', minStock: '', lengthM: '', widthM: '' })
+      ...(lengthM > 0 ? { lengthM } : {}), ...(widthM > 0 ? { widthM } : {}),
+      ...(rentalRate > 0 ? { rentalRate } : {}), ...(rentalDeposit > 0 ? { rentalDeposit } : {}) }
+    // Re-base ke DB segar (pola POS/Invoices): db state halaman ini dimuat
+    // saat mount dan bisa basi — modul lain menulis lewat loadDB/saveDB
+    // segar, dan menulis snapshot basi akan menghapus perubahan itu.
+    const fresh = loadDB()
+    const next = { ...fresh, products: [...fresh.products, produk] }
+    saveDB(next); setDb(next); setForm({ name: '', price: '', stock: '', minStock: '', lengthM: '', widthM: '', rentalRate: '', rentalDeposit: '' })
     logAction({
       action: 'buat', entity: 'produk', entityId: produk.id,
       detail: `Produk "${produk.name}" ditambah · harga ${rp(produk.price)} · stok ${produk.stock}`,
@@ -133,7 +142,7 @@ export default function Inventory() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Produk</TableHead><TableHead>Harga</TableHead>{isPrint && <TableHead>Dimensi</TableHead>}<TableHead>Stok</TableHead><TableHead>Gudang</TableHead><TableHead>Lot / Kedaluwarsa</TableHead><TableHead>Nilai Stok (AVCO)</TableHead><TableHead>Status</TableHead>
+              <TableHead>Produk</TableHead><TableHead>Harga</TableHead>{isPrint && <TableHead>Dimensi</TableHead>}{isRental && <TableHead>Sewa</TableHead>}<TableHead>Stok</TableHead><TableHead>Gudang</TableHead><TableHead>Lot / Kedaluwarsa</TableHead><TableHead>Nilai Stok (AVCO)</TableHead><TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -148,6 +157,7 @@ export default function Inventory() {
                   <TableCell><b>{p.name}</b></TableCell>
                   <TableCell>{rp(effPrice(p))}{p.discount > 0 && <s className="text-muted-foreground text-[11px] ml-1.5">{rp(p.price)}</s>}{p.lengthM && p.widthM ? <span className="text-muted-foreground text-[11px]"> /m²</span> : ''}</TableCell>
                   {isPrint && <TableCell>{p.lengthM && p.widthM ? <span>{String(p.lengthM).replace('.', ',')} × {String(p.widthM).replace('.', ',')} m</span> : <span className="text-muted-foreground text-[12px]">—</span>}</TableCell>}
+                  {isRental && <TableCell>{p.rentalRate > 0 ? <span>{rp(p.rentalRate)}/hari{p.rentalDeposit > 0 ? <> · dep {rp(p.rentalDeposit)}</> : ''}</span> : <span className="text-muted-foreground text-[12px]">Tidak disewakan</span>}</TableCell>}
                   <TableCell>{p.stock}</TableCell>
                   <TableCell>
                     {pLots.length === 0
@@ -178,7 +188,7 @@ export default function Inventory() {
               )
             })}
             {filteredProducts.length === 0 && (
-              <TableRow><TableCell colSpan={isPrint ? 8 : 7} className="text-center text-muted-foreground text-[13px] py-6">{q ? `Tidak ada produk cocok "${q}".` : 'Tidak ada produk di gudang ini.'}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={isPrint || isRental ? 8 : 7} className="text-center text-muted-foreground text-[13px] py-6">{q ? `Tidak ada produk cocok "${q}".` : 'Tidak ada produk di gudang ini.'}</TableCell></TableRow>
             )}
           </TableBody>
         </Table>
@@ -192,6 +202,10 @@ export default function Inventory() {
           <Input label="Panjang (m)" type="text" inputMode="decimal" value={form.lengthM} onChange={e => setForm({...form, lengthM: e.target.value})} />
           <Input label="Lebar (m)" type="text" inputMode="decimal" value={form.widthM} onChange={e => setForm({...form, widthM: e.target.value})} />
         </>}
+        {isRental && <>
+          <Input label="Tarif sewa /hari (Rp)" type="number" min="0" value={form.rentalRate} onChange={e => setForm({...form, rentalRate: e.target.value})} />
+          <Input label="Deposit (Rp)" type="number" min="0" value={form.rentalDeposit} onChange={e => setForm({...form, rentalDeposit: e.target.value})} />
+        </>}
         <Button size="sm" type="submit" className="gap-1.5"><Icon as={PackagePlus} size="sm" strokeWidth={1.5}/> Tambah produk</Button>
       </form>
       <p className="text-[11.5px] text-muted-foreground mt-3 flex items-center gap-1.5"><Icon as={Warehouse} size="sm"/> Kelola gudang, lokasi & pindah stok di halaman Gudang. <Icon as={Clock} size="sm"/> Lot & kedaluwarsa di halaman Lot.</p>
@@ -200,7 +214,7 @@ export default function Inventory() {
         <TabsContent value="log" className="mt-0">
           <p className="text-[13px] text-muted-foreground mb-4">Setiap barang masuk & keluar tercatat di sini — siapa yang menambah, mengirim, mengubah, atau memindahkan barang, lengkap dengan stok lama → baru dan dokumennya.</p>
           <StockMovesList compact />
-          <p className="text-[12px] text-muted-foreground mt-3">Lihat tampilan lengkap dengan statistik di halaman <Link to="/jejak-stok" className="text-blue-600 underline font-semibold">Jejak Stok</Link>.</p>
+          <p className="text-[12px] text-muted-foreground mt-3">Lihat tampilan lengkap dengan statistik di halaman <Link to="/admin/jejak-stok" className="text-blue-600 underline font-semibold">Jejak Stok</Link>.</p>
         </TabsContent>
       </Tabs>
     </div>

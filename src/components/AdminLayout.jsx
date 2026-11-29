@@ -12,10 +12,10 @@ import { getBusinessMode } from '../lib/businessMode.js'
 
 // Bottom nav mobile — 5 item. 'Menu' membuka drawer (bukan rute).
 const BOTTOM_NAV = [
-  { label: 'Grafik', path: '/', icon: BarChart2 },
-  { label: 'Kasir', path: '/pos', icon: Monitor },
-  { label: 'Inventori', path: '/inventori', icon: Boxes },
-  { label: 'Pesanan', path: '/pesanan-online', icon: ShoppingBag },
+  { label: 'Grafik', path: '/admin', icon: BarChart2 },
+  { label: 'Kasir', path: '/admin/pos', icon: Monitor },
+  { label: 'Inventori', path: '/admin/inventori', icon: Boxes },
+  { label: 'Pesanan', path: '/admin/pesanan-online', icon: ShoppingBag },
   { label: 'Menu', path: null, icon: Menu },
 ]
 
@@ -45,14 +45,19 @@ export default function AdminLayout() {
     businessMode,
   ).filter(g => g.items.length > 0)
   const flat = MENU_FLAT.filter(m => canAccess(role, moduleForPath(m.path), 'lihat') && menuVisibleForMode(m, businessMode))
+  // Dock bawah mobile difilter per role seperti sidebar: item hanya tampil
+  // bila peran boleh 'lihat' modulnya — kasir tidak lagi melihat Inventori
+  // sejak akses lihat inventori dicabut (temuan audit 2 no. 3). 'Menu'
+  // (tanpa path) selalu tampil.
+  const bottomNav = BOTTOM_NAV.filter(b => !b.path || canAccess(role, moduleForPath(b.path), 'lihat'))
 
   return (
     <AppShell
       groups={groups}
-      bottomNav={BOTTOM_NAV}
+      bottomNav={bottomNav}
       userName={userName}
       userRoleLabel={roleLabel}
-      kasirPath={canAccess(role, 'pos', 'lihat') ? '/pos' : null}
+      kasirPath={canAccess(role, 'pos', 'lihat') ? '/admin/pos' : null}
       paletteMenus={flat}
       paletteRoleLabel={roleLabel}
       showEmployeesInPalette={canAccess(role, 'hr', 'lihat')}

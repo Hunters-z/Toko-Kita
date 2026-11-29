@@ -185,7 +185,7 @@ export default function OnlineOrders() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Pesanan Online</h1>
         <p className="text-sm text-muted-foreground">
-          Pesanan dari toko online (/belanja), bukan transaksi kasir. Stok baru berkurang saat pesanan ditandai Dibayar,
+          Pesanan dari toko online (/), bukan transaksi kasir. Stok baru berkurang saat pesanan ditandai Dibayar,
           dan pesanan yang Selesai tercatat sebagai sales order (sumber: online).
         </p>
       </div>
@@ -215,7 +215,7 @@ export default function OnlineOrders() {
             <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />
           )}
           {filtered.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada pesanan online{filter !== 'Semua' ? ` dengan status ${filter}` : ''}. Pesanan baru muncul di sini setelah pelanggan checkout di /belanja.</p>
+            <p className="text-sm text-muted-foreground">Belum ada pesanan online{filter !== 'Semua' ? ` dengan status ${filter}` : ''}. Pesanan baru muncul di sini setelah pelanggan checkout di /.</p>
           ) : (
             <Table>
               <TableHeader>

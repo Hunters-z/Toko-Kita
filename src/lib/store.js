@@ -6,11 +6,16 @@
 // db.js menambahkan lapisan sinkronisasi ke backend jarak jauh (Supabase /
 // MySQL via API tipis) di atas penyimpanan ini: konfigurasi backend di
 // localStorage 'tk_db_backend', status sinkron di 'tk_db_sync_status'.
-// saveDB() di bawah memicu schedulePush() (debounce 3 detik, lewat dynamic
-// import agar tidak ada siklus impor dengan db.js) — perubahan lokal akhirnya
-// terdorong ke remote tanpa pernah memblokir UI. Sinkron penuh (pull+merge+
-// push) dijalankan initSync() dari main.jsx. Adapter GAS lama
-// (gas-adapter.js, data per sheet) TIDAK diganti oleh lapisan ini.
+// saveDB() di bawah memicu schedulePush() (debounce 3 detik, impor statis —
+// db.js sudah ada di chunk utama lewat main.jsx & Settings.jsx, jadi dynamic
+// import tidak memecah chunk. Siklus store.js <-> db.js aman: keduanya hanya
+// memakai satu sama lain di dalam badan fungsi, bukan saat evaluasi modul.)
+// perubahan lokal akhirnya terdorong ke remote tanpa pernah memblokir UI.
+// Sinkron penuh (pull+merge+push) dijalankan initSync() dari main.jsx.
+// Adapter GAS lama (gas-adapter.js, data per sheet) TIDAK diganti oleh
+// lapisan ini.
+import { schedulePush } from './db.js'
+
 const KEY = 'toko_kita_db_v1'
 const seed = {
   products: [
@@ -32,7 +37,7 @@ const seed = {
   ],
   attendance: [], suppliers: [], expenses: [],
   purchases: [], bundles: [], payments: [],
-  opname: [],
+  opname: [], rentals: [],
   settings: { ppn: 0, ppnOn: false, ppnRate: 11, shopName: 'Toko Kita', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00',
     businessMode: 'retail', wholesaleMinQty: 10, printMinArea: 1, printMinSide: 0.5, printRoundStep: 0.5 },
   tables: Array.from({ length: 10 }, (_, i) => ({ id: `meja-${i + 1}`, name: `Meja ${i + 1}`, seats: 4, active: true })),
@@ -49,7 +54,7 @@ export function loadDB() {
 
 function migrate(db) {
   // Pastikan semua field wajib hadir
-  for (const k of ['purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname']) {
+  for (const k of ['purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname','rentals']) {
     if (!Array.isArray(db[k])) db[k] = []
   }
   if (!db.settings) db.settings = structuredClone(seed.settings)
@@ -74,12 +79,9 @@ export function saveDB(db) {
   // log dibanjiri entri tak berguna. Aksi utama kini mencatat sendiri
   // lewat logAction() (audit.js) dengan aktor + sebelum/sesudah.
   // Hook sinkron remote (db.js): dorong perubahan ke backend aktif setelah
-  // jeda (debounce 3 detik, no-op bila adapter lokal). Dynamic import agar
-  // tidak ada siklus impor store.js <-> db.js, dan dibungkus aman —
-  // saveDB tidak boleh gagal gara-gara sinkron.
-  try {
-    import('./db.js').then(m => m.schedulePush && m.schedulePush()).catch(() => {})
-  } catch { /* abaikan: sinkron gagal diam-diam, data lokal sudah tersimpan */ }
+  // jeda (debounce 3 detik, no-op bila adapter lokal). schedulePush diimpor
+  // statis — dibungkus aman, saveDB tidak boleh gagal gara-gara sinkron.
+  try { schedulePush() } catch { /* abaikan: sinkron gagal diam-diam, data lokal sudah tersimpan */ }
 }
 export function resetDB() { localStorage.removeItem(KEY) }
 export const rp = n => 'Rp ' + Math.round(n ?? 0).toLocaleString('id-ID')

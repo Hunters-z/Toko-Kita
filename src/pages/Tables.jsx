@@ -1,5 +1,5 @@
 // Manajemen meja (mode Cafe/Restoran) — daftar sederhana di db.tables.
-// Tiap meja punya QR self-order ke toko online: /belanja?meja=<id>.
+// Tiap meja punya QR self-order ke toko online: /?meja=<id>.
 // Tidak ada pustaka QR tambahan: URL + kode meja ditampilkan apa adanya
 // (bisa disalin / dibuka), sesuai batasan tugas.
 import { useState } from 'react'

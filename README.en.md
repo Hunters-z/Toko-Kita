@@ -15,26 +15,52 @@ free**. A simple Odoo alternative, built with React + Vite + Tailwind +
 ## ✨ Features
 
 **Sales**
-- 🛒 **Cashier (POS)** — catalog + fast search, cart, **automatic per-product discounts**, **11% VAT (can be toggled on/off)**, **4 payment methods** (Cash / QRIS / Transfer / Debit), **change calculation**, compact receipt after payment, **real-time low/out-of-stock toast warnings**
-- 🧾 **Invoices** — issue invoices, Paid / Deposit / Unpaid status, receivables tracked
-- 📦 **Inventory** — real-time stock, **low-stock panel on the Dashboard**, set product discounts
+- 🛒 **Cashier (POS)** — catalog + fast search, cart, **automatic per-product discounts**, **VAT rate configurable** (default 11%, decimals allowed, in Settings) + on/off toggle, **flexible split payment** across multiple methods (up to 4 rows, live remainder, change from cash tendered), **4 payment methods** (Cash / QRIS / Transfer / Debit), **change calculation**, compact receipt after payment, **real-time low/out-of-stock toast warnings**, **cashier sessions** (open/close, cash difference), **camera barcode scanning** in search, coupons / loyalty points / gift cards, **pay later**, **held orders**, returns
+- 🧾 **Full sales flow** — Quotation → Sales Order → Delivery → Invoice → Payment, receivables tracked, **CRM** customer pipeline
+- 📦 **Inventory** — real-time stock, **low-stock panel on the Dashboard**, set product discounts, **Stock Log** (in/out/sale/return/opname/transfer, actor + old → new stock, filters + CSV download), **stock opname**
 - 🎁 **Production & Bundles** — combine products into one bundle (e.g. Coffee+Tea Hampers); components **leave stock automatically**; bundles appear in the Cashier right away
 
 **Purchasing & Relations**
-- 📥 **Purchasing** — POs to suppliers, **stock enters automatically**, purchase history
+- 📥 **Purchasing** — RFQ → **numbered PO** → receive goods → vendor bill → pay, **stock enters automatically**, purchase history
 - 🏢 **Suppliers** — supplier list + contacts + main goods
 - 👥 **Customers** — compact CRM
 
 **Finance & HR**
 - 💸 **Expenses** — categories + totals
 - 📊 **Reports** — income vs expenses, cash profit, receivables, best-selling products (charts), daily attendance; **daily/weekly summaries (turnover, gross profit, transaction count) on the Dashboard**
+- 🧮 **Double-entry accounting** — automatic journals for sales, purchases, and returns; detailed **Audit Trail** (who changed what, before → after)
 - 🧑‍💼 **Employees** — employee accounts with **username + PIN** login
-- 📅 **Employee attendance v2** — per-employee login, clock in/out with **mandatory camera selfie** (upload fallback) + **GPS location**: recorded inside/outside the office radius (coordinates + radius set by admin), history with thumbnails + Google Maps links; WebAuthn fingerprint + PIN fallback still available
+- 📅 **Face + GPS attendance** — per-employee login, clock in/out with **face verification** (face-api.js, threshold 0.25; only the 128-number descriptor is stored, never the raw photo) + **GPS location**: recorded inside/outside the office radius (coordinates + radius set by admin), history with thumbnails + Google Maps links; **"Needs verification"** queue with admin Approve/Reject; a failed check-out does not damage the valid check-in record. Limits: verification is 100% client-side, the real camera has not been tested, all employees must re-register their faces, the store location must be set
+- 📅 **Leave** — leave requests with quotas; **payslips** and employee **claims**
 
 **Other**
 - ⚙️ **Settings** — store name, VAT, shift start time, **attendance location & radius**, **backup & restore data (JSON)**, reset
 - 📱 **Fully responsive** — desktop, tablet, phone (floating bottom nav like a native app)
+- 🌙 **Dark mode** — dark theme across the app, white sidebar, original drawer + mobile bottom nav
+- ⌨️ **Command palette** — press Ctrl+K to search menus, products, and employees; search pill with a fixed width
+- 🛍️ **Online store** — customer catalog, cart, checkout (see the Online Store section below)
 - 💾 **No server** — data stays local on the device (localStorage)
+
+---
+
+## 🏪 Business Modes
+
+One app, four ways to sell. Pick one in **Settings → Business Mode** — switching applies immediately, menus change without a reload.
+
+| Mode | What changes |
+|---|---|
+| **Retail** (default) | A regular store. Automatic wholesale: buying ≥ 10 gets the wholesale price per line. |
+| **Cafe/Restaurant** | The **Tables** + **Kitchen** menus appear in the sidebar. Manage the table list (default Tables 1–10) + a self-order link per table (can be printed as a QR code). The Kitchen queue ("Ready to serve" → "Done"). In the Cashier: pick a table, an "Incoming Orders" tab, and the receipt shows the table name. In the online store: customers open a `?meja=...` link → an "Order for Table X" banner, courier locked to "pick up in store". |
+| **Printing** | Products can have Length × Width (meters) in Inventory; product prices are read per m²; in the Cashier the area is calculated automatically (e.g. 3 × 1.5 m = 4.5 m²) and the receipt shows the dimension details. |
+| **Rental** | Products can have a daily rental rate + deposit in Inventory (Rental mode only). In the Cashier: rent, don't sell — pick a duration (days), the return date is calculated automatically, total = rental fee + VAT + deposit; the receipt shows the rental details. The **Rentals** page: a list of active rentals, a Return button (deposit back; if late, a fine = daily rate × late days, deducted from the deposit). Deposits are recorded to the Advances Received account 1400 (not income). Stock decreases when rented and returns when given back. |
+
+Note: renting via the online store is not available yet — the online store still sells as usual.
+
+---
+
+## 🛍️ Online Store
+
+The customer-facing store at `/belanja` — catalog, cart, checkout, "Frequently bought together", coupons, and table self-order (Cafe/Restaurant mode). Rebuilt with **shadcn/ui** components: product cards (Card), discount/stock badges (Badge), all buttons (Button), the cart as a **Sheet** sliding in from the right, and a shadcn checkout form (Input, Label, Textarea, Select). The logic is unchanged: effective price + struck-through base price, cross-sell, coupons, and the table parameter all work the same. Dark-mode fix: product names used to be invisible because cards used hardcoded white — they now use theme tokens and read in both modes.
 
 ---
 
@@ -50,8 +76,10 @@ git clone https://github.com/Hunters-z/Toko-Kita
 cd Toko-Kita
 npm install
 npm run dev          # http://localhost:5173
-npx vite build       # production build to dist/ (do not use npm run build: that script deletes node_modules and reinstalls)
+npm run build        # production build to dist/
 ```
+
+**Live deployment:** an example live deployment: https://toko-kita-5bq2nxz6p-me-f9d7.vercel.app
 
 **Face-api models (face attendance):** the face-recognition models (~7 MB, 7 files in `public/models/`) are deliberately not in the repo — the binary shard files are git-ignored. A fresh clone gets them automatically via `npm install` (postinstall runs `scripts/copy-face-models.mjs`, copying the models from the `@vladmandic/face-api` npm package). If the models are missing, run it manually: `node scripts/copy-face-models.mjs`. Without these models, face enrollment and verification do not work.
 
@@ -100,23 +128,36 @@ Open that URL in a browser with an extra parameter:
 
 **5. Sheets are created automatically**
 
-On first access, Apps Script creates 13 sheets with ready headers:
+On first access, Apps Script creates 79 sheets with ready headers. Main sheets:
 
-`Produk` · `Transaksi` · `Pelanggan` · `Invoice` · `Pegawai` · `Absen` · `Pemasok` · `Pengeluaran` · `Pembelian` · `Izin` · `Gaji` · `Website` · `Opname`
+`Produk` · `Transaksi` · `Pelanggan` · `Invoice` · `Pegawai` · `Absen` · `Pemasok` · `Pengeluaran` · `Pembelian` · `Izin` · `Gaji` · `Website` · `Opname` · `Wajah` (face descriptors) · `Penjualan` · `Jurnal` · `Audit` · …
+
+The full list of 79 sheets is in [`gas-build/SKEMA-SHEETS.md`](gas-build/SKEMA-SHEETS.md).
 
 You can **add/edit rows directly in Google Sheets** — the API reads the latest data.
 
 ### Using it together with the React app
 
 In the Toko Kita app (Vercel mode), open **Settings → Google Sheets Sync** and paste the `/exec` URL above.
+Then **connect with the GAS admin PIN** (the PIN field on the same card, "Connect" button) — since the 29 Nov 2026 security fix, sync **requires login**: without an admin session token, the server refuses to pull/push data. Sessions last 12 hours; if one expires, reconnect (local data is unchanged when sync is refused).
+**IMPORTANT — deploy together:** after updating `Code.gs`, redeploy the Web App (Deploy → Manage deployments → ✏️ → New version) **at the same time** as the new React app. The old GAS deployment rejects sync from the new app, and the old app (no token) is rejected by the new GAS deployment.
 For now you can also use the Sheet as a data source for:
-- **Looker Studio** (Google's free dashboard) → Data source: the `?action=all` URL
+- **Looker Studio** (Google's free dashboard) → Data source: the `?action=all` URL — **no longer possible without a token since 29 Nov 2026** (needs `?action=all&token=<admin session token>`, token expires after 12 hours; for a permanent dashboard, use the Sheets connector directly, not this URL)
 - **Google Form** for quick input from your phone (Form → Responses → the same Spreadsheet)
-- **Other add-ons / scripts** that call the same API
+- **Other add-ons / scripts** that call the same API (must send the admin token, see `gas-build/API-SERVER.md` §1)
+
+### Honest parity gaps
+
+The Google Apps Script version is not yet equal to the React app. **Not** built in GAS yet:
+- **Configurable VAT %** — GAS still has VAT 11% hardcoded.
+- **Flexible split payment** — GAS still has the 2-method split (method 2 always takes the remainder).
+- **Rental mode** — not in GAS at all.
+
+To reach parity, these need a separate build followed by a Web App redeploy.
 
 ### Tips & notes
 - **Update the code**: after changing `Code.gs`, redeploy via **Deploy → Manage deployments → ✏️ → New version**. The URL stays the same.
-- **Don't share the public URL** if the data is sensitive — "Anyone" access means anyone with the URL can read it. For internal use, change access to **Me** and use it with Google login.
+- **Don't share the public URL** if the data is sensitive — "Anyone" access means anyone with the URL can open the Web App page. Since 29 Nov 2026, the URL alone is **not enough** to read/write data: `?action=all`, `?action=<sheet>`, and `doPost` need an admin session token (obtained via PIN login in the app / Login page). Only `?action=ping` (connection test) stays open without a token. For internal use, change access to **Me** and use it with Google login.
 - Apps Script free quota: ~20,000 requests/day — more than enough for a small store.
 - Want a mode that is **fully spreadsheet, without React**? Just use the `Produk` + `Transaksi` sheets and make an input form via **Data → Create a form**.
 
@@ -146,14 +187,7 @@ one of the backends above.
 
 1. Import this repo at [vercel.com/new](https://vercel.com/new).
 2. **Framework Preset**: **Vite** (usually auto-detected).
-3. **Build Command** — ⚠️ change the default to:
-   ```
-   npx vite build
-   ```
-   Don't use `npm run build`: the script in `package.json` deletes
-   `node_modules` and reinstalls before building — slow and risky to
-   fail in the Vercel build environment. `npx vite build` uses the
-   dependencies Vercel already installed.
+3. **Build Command**: leave the default (`npm run build`) — the build script just runs Vite.
 4. **Output Directory**: `dist` (Vite default).
 5. **Environment Variables** — in the Vercel dashboard (Settings →
    Environment Variables), fill in only what you use:
@@ -178,13 +212,9 @@ one of the backends above.
 ### Static hosting (the app alone)
 
 ```bash
-npx vite build       # build output to dist/ (do not use npm run build: that script deletes node_modules and reinstalls)
+npm run build        # build output to dist/
 npx serve dist       # serve at http://localhost:3000
 ```
-
-> Note: `npm run build` deletes `node_modules` and reinstalls (see
-> `package.json`) — allow extra time on the first build, or run
-> `npx vite build` directly if dependencies are already installed.
 
 With nginx, point the root at `dist/` and fall back all non-file paths
 to `index.html` (React Router):
@@ -230,13 +260,13 @@ and [`docs/data-layer.md`](docs/data-layer.md).
 ---
 
 ## 🗺️ Roadmap
-- [x] POS + 11% VAT + multi payment methods + change
-- [x] Purchasing (stock in) & product bundles
+- [x] POS + configurable VAT % + flexible split payment + change
+- [x] Purchasing (RFQ → numbered PO → receive → vendor bill) & product bundles
 - [x] Per-product discounts
-- [x] WebAuthn attendance (fingerprint) + PIN
+- [x] Face + GPS attendance (face-api.js, threshold 0.25) + verification queue Approve/Reject
 - [x] JSON backup/restore
 - [x] **shadcn/ui dark premium UI + minimalist Lucide icons**
-- [x] **Attendance v2: per-employee login (username+PIN), mandatory camera selfie, GPS radius check, photo history + Google Maps**
+- [x] **Attendance v2: per-employee login (username+PIN), face verification, GPS radius check, photo history + Google Maps**
 - [x] **Separate Admin vs Employee login pages**
 - [x] **Role Access: Cashier role gets POS/Cashier, non-cashier Employees get Attendance, Leave, Payslip, Profile**
 - [ ] Leave approval & automatic PDF payslips — Q4 roadmap
@@ -247,15 +277,19 @@ and [`docs/data-layer.md`](docs/data-layer.md).
 - [x] **Apps Script web pages (dashboard `?page=ui`)**
 - [x] Low-stock notifications (Dashboard + POS toast)
 - [x] Daily/weekly summaries on the Dashboard
-- [ ] Two-way Google Sheets sync from the UI
+- [x] Double-entry accounting + detailed Audit Trail
+- [x] Stock Log (in/out/sale/return/opname/transfer)
+- [x] Business Modes: Retail, Cafe/Restaurant, Printing, Rental
+- [x] Online store rebuilt with shadcn
+- [x] Two-way Google Sheets sync from the UI (in the UI, not yet tested on a real deployment)
 - [ ] Thermal receipt printing (ESC/POS)
 - [ ] Multi-outlet & multi-cashier
-- [ ] Supabase/MySQL adapters — background sync between devices (see `docs/data-layer.md`; tested against a local mock, not yet against the real services)
+- [x] Supabase/MySQL adapters — background sync between devices (see `docs/data-layer.md`; tested against a local mock, not yet against the real services)
 
 ---
 
 ## 🧱 Tech stack
-React 18 · Vite · Tailwind CSS · **shadcn/ui (Radix)** · Recharts · Lucide Icons · WebAuthn API · localStorage (+ optional Supabase / MySQL, background sync) / Google Sheets · Google Apps Script
+React 18 · Vite · Tailwind CSS · **shadcn/ui (Radix)** · Recharts · Lucide Icons · face-api.js · html5-qrcode · localStorage (+ optional Supabase / MySQL, background sync) / Google Sheets · Google Apps Script
 
 ## 🙏 Skill Credits
 The following skills were used by the agent while developing and fixing this project — not by the app at runtime (the Toko-Kita app itself uses no skills). Their creators are credited as a mark of respect — thank you to them.

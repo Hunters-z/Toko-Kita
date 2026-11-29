@@ -11,6 +11,11 @@
 //   Stok tetap dihitung per lembar/pcs seperti biasa — dimensi hanya
 //   memengaruhi harga, bukan stok.
 // - Cafe: meja disimpan sebagai koleksi db.tables (default Meja 1–10).
+// - Sewa/Rental: produk boleh punya tarif sewa per hari + deposit.
+//   Di Kasir, harga satu baris = tarif/hari × durasi (hari); deposit
+//   ditagih di muka dan dikembalikan saat barang kembali (dipotong denda
+//   bila telat). Stok berkurang saat disewa, kembali saat dikembalikan.
+//   Penyewaan dicatat di db.rentals (halaman Penyewaan).
 import { effPrice } from './store.js'
 import { getPricelists, priceForProduct } from './crm.js'
 
@@ -18,6 +23,7 @@ export const BUSINESS_MODES = [
   { id: 'retail', label: 'Retail', ket: 'Toko biasa — seperti sekarang.' },
   { id: 'cafe', label: 'Cafe / Restoran', ket: 'Pemilih meja, antrean pesanan, Dapur, QR meja.' },
   { id: 'percetakan', label: 'Percetakan', ket: 'Produk berdimensi — harga dihitung per m².' },
+  { id: 'rental', label: 'Sewa / Rental', ket: 'Sewa harian + deposit, tanggal kembali, denda telat.' },
 ]
 
 export const BUSINESS_MODE_LABELS = Object.fromEntries(BUSINESS_MODES.map(m => [m.id, m.label]))
@@ -42,7 +48,7 @@ export function tableById(db, id) {
 }
 
 export function tableOrderUrl(tableId) {
-  return `${window.location.origin}/belanja?meja=${encodeURIComponent(tableId)}`
+  return `${window.location.origin}/?meja=${encodeURIComponent(tableId)}`
 }
 
 // ---------- Dimensi (percetakan) ----------
@@ -106,4 +112,52 @@ export function lineUnitPrice(p, qty, businessMode, settings, dims = {}) {
 export function lineDimDetail(p, businessMode, settings, dims = {}) {
   if (businessMode !== 'percetakan' || !isDimensional(p)) return ''
   return calcPrintPricing(p, settings, dims).detail
+}
+
+// ---------- Sewa / Rental ----------
+// Tarif sewa per hari (Rp) dan deposit (Rp) tersimpan di produk
+// (p.rentalRate, p.rentalDeposit). Produk tanpa tarif sewa tidak bisa
+// disewakan — Kasir menolaknya dengan petunjuk ke Inventaris.
+export const rentalRateOf = p => Math.max(0, Number(p?.rentalRate) || 0)
+export const rentalDepositOf = p => Math.max(0, Number(p?.rentalDeposit) || 0)
+export const isRentable = p => rentalRateOf(p) > 0
+
+// Durasi sewa (hari), minimal 1. Tanggal kembali = hari ini + durasi.
+export const rentalDaysOf = v => Math.max(1, Math.floor(Number(v) || 1))
+export function rentalDueDate(days, from = new Date()) {
+  const d = new Date(from)
+  d.setDate(d.getDate() + rentalDaysOf(days))
+  return d.toISOString().slice(0, 10) // 'YYYY-MM-DD'
+}
+
+// Biaya sewa satu baris (tarif/hari × hari × qty) + deposit baris itu.
+export function calcRentalLine(p, days, qty = 1) {
+  const rate = rentalRateOf(p)
+  const d = rentalDaysOf(days)
+  const q = Math.max(0, Number(qty) || 0)
+  return {
+    rate, days: d, qty: q,
+    fee: Math.round(rate * d * q),
+    deposit: Math.round(rentalDepositOf(p) * q),
+    detail: `${rate ? `Rp ${rate.toLocaleString('id-ID')}/hari` : '—'} × ${d} hari`,
+  }
+}
+
+// Hari telat = hari ini melewati tanggal kembali (0 bila belum telat).
+// dueDate 'YYYY-MM-DD' dibaca sebagai tanggal lokal (bukan UTC).
+export function rentalLateDays(dueDate, today = new Date()) {
+  if (!dueDate) return 0
+  const [y, m, d] = String(dueDate).split('-').map(Number)
+  if (!y || !m || !d) return 0
+  const due = new Date(y, m - 1, d)
+  const now = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  return Math.max(0, Math.floor((now - due) / 86400000))
+}
+
+// Denda = tarif sewa harian (per unit × qty) × hari telat.
+export function calcRentalFine(items, lateDays) {
+  const late = Math.max(0, Number(lateDays) || 0)
+  if (!late) return 0
+  return Math.round((items || []).reduce((s, it) =>
+    s + (Number(it.rate) || 0) * (Number(it.qty) || 0), 0) * late)
 }

@@ -12,8 +12,10 @@ import { Input } from '@/components/ui/input.jsx'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog.jsx'
 import { toast } from '@/components/ui/use-toast.jsx'
 import { logAction } from '../lib/audit.js'
-import { getBusinessMode, getTables, lineUnitPrice, lineDimDetail, isDimensional, calcPrintPricing, BUSINESS_MODE_LABELS } from '../lib/businessMode.js'
+import { getBusinessMode, getTables, lineUnitPrice, lineDimDetail, isDimensional, calcPrintPricing, BUSINESS_MODE_LABELS, rentalRateOf, rentalDepositOf, isRentable, rentalDaysOf, rentalDueDate } from '../lib/businessMode.js'
+import { nextNumber, createSalesOrder, updateSalesOrder } from '../lib/crm.js'
 import { waLink } from '../lib/marketing.js'
+import { getAverageCost } from '../lib/inventory.js'
 import {
   getOpenSession, listSessions, openSession, closeSession, addSessionSale, addSessionCashReturn,
   listReturns, recordReturn, returnedQtyByTx,
@@ -45,11 +47,8 @@ const METHOD_LABEL = Object.fromEntries(METHODS.map(([k, l]) => [k, l]))
 // HPP = 0 dan baris HPP dilewati (jurnal tetap seimbang). Checkout tidak
 // pernah gagal karena bagian ini.
 async function calcHpp(cart, db) {
-  let getAverageCost = null
-  try {
-    const mod = await import('../lib/inventory.js')
-    getAverageCost = mod.getAverageCost
-  } catch { /* modul Inventori belum ada — fallback di bawah */ }
+  // getAverageCost diimpor statis dari lib/inventory.js (modul sudah ada dan
+  // dipakai modul lain, jadi dynamic import tidak memecah chunk).
   let total = 0
   const perItem = {}
   for (const l of cart) {
@@ -105,12 +104,11 @@ async function recordSalesOrder({ tx, cashier }) {
     return so
   }
   try {
-    const mod = await import('../lib/crm.js')
-    if (typeof mod.createSalesOrder === 'function') {
+    if (typeof createSalesOrder === 'function') {
       // createSalesOrder selalu membuat SO berstatus 'Quotation' dan
       // menghitung total dari lines + tax — jadi setelah dibuat, samakan
       // status jadi Done dan total ke total akhir POS (setelah kupon/poin).
-      const so = await mod.createSalesOrder({
+      const so = await createSalesOrder({
         customer: tx.customerName || 'Umum', customerId: tx.customerId || null,
         customerName: tx.customerName || 'Umum',
         date: new Date().toISOString().split('T')[0],
@@ -118,8 +116,8 @@ async function recordSalesOrder({ tx, cashier }) {
         tax: tx.tax || 0, source: 'pos', salesPerson: cashier || 'Kasir',
         ref: tx.id,
       })
-      if (so && typeof mod.updateSalesOrder === 'function') {
-        return mod.updateSalesOrder(so.id, { status: 'Done', total: tx.total, ref: tx.id })
+      if (so && typeof updateSalesOrder === 'function') {
+        return updateSalesOrder(so.id, { status: 'Done', total: tx.total, ref: tx.id })
       }
       return so
     }
@@ -155,12 +153,18 @@ export default function POS({ mode } = {}) {
   const businessMode = getBusinessMode(db.settings)
   const isCafe = businessMode === 'cafe'
   const isPrint = businessMode === 'percetakan'
+  const isRental = businessMode === 'rental'
+  // Durasi sewa (hari) — satu durasi untuk seluruh keranjang sewa.
+  const [rentalDays, setRentalDays] = useState(1)
   const tables = isCafe ? getTables(db) : []
   const [tableId, setTableId] = useState('')
   const selectedTable = tables.find(t => t.id === tableId) || null
-  // Harga satuan satu baris menurut mode usaha (grosir otomatis / per m²).
-  // dims per baris (l.lengthM/l.widthM) meng-override dimensi produk.
-  const unitOf = l => lineUnitPrice(l.p, l.qty, businessMode, db.settings, { lengthM: l.lengthM ?? l.p.lengthM, widthM: l.widthM ?? l.p.widthM })
+  // Harga satuan satu baris menurut mode usaha (grosir otomatis / per m² /
+  // sewa: tarif/hari × durasi). dims per baris (l.lengthM/l.widthM)
+  // meng-override dimensi produk.
+  const unitOf = l => isRental
+    ? rentalRateOf(l.p) * rentalDaysOf(rentalDays)
+    : lineUnitPrice(l.p, l.qty, businessMode, db.settings, { lengthM: l.lengthM ?? l.p.lengthM, widthM: l.widthM ?? l.p.widthM })
   const dimOf = l => lineDimDetail(l.p, businessMode, db.settings, { lengthM: l.lengthM ?? l.p.lengthM, widthM: l.widthM ?? l.p.widthM })
 
   // --- pelanggan & promo di keranjang ---
@@ -220,17 +224,20 @@ export default function POS({ mode } = {}) {
   // Diskon produk: selisih harga jual vs harga satuan akhir per baris.
   // Baris berdimensi (percetakan) tidak dihitung sebagai diskon — harga
   // per m²-nya memang bisa di atas harga satuan produk.
-  const disc = cart.reduce((s, l) => s + (isPrint && isDimensional(l.p) ? 0 : (l.p.price - unitOf(l)) * l.qty), 0)
+  // Mode sewa: tidak ada diskon produk (harga = tarif sewa per hari).
+  const disc = isRental ? 0 : cart.reduce((s, l) => s + (isPrint && isDimensional(l.p) ? 0 : (l.p.price - unitOf(l)) * l.qty), 0)
   const tax = ppnOn ? Math.round(sub * ppnRate / 100) : 0
-  const couponDisc = appliedCoupon ? Math.min(appliedCoupon.discount, sub + tax) : 0
+  const couponDisc = isRental ? 0 : (appliedCoupon ? Math.min(appliedCoupon.discount, sub + tax) : 0)
   const redeemPts = Math.min(
     Math.max(0, Math.floor(Number(redeemInput) || 0)),
     loyaltyRow?.points || 0,
   )
-  const loyaltyDisc = Math.min(redeemPts * LOYALTY_POINT_VALUE, Math.max(0, sub + tax - couponDisc))
+  const loyaltyDisc = isRental ? 0 : Math.min(redeemPts * LOYALTY_POINT_VALUE, Math.max(0, sub + tax - couponDisc))
   const totalAfterDisc = Math.max(0, sub + tax - couponDisc - loyaltyDisc)
-  const giftPreview = giftCard ? Math.min(giftCard.balance, totalAfterDisc) : 0
-  const total = totalAfterDisc - giftPreview // jumlah yang harus dibayar (setelah gift card)
+  const giftPreview = isRental ? 0 : (giftCard ? Math.min(giftCard.balance, totalAfterDisc) : 0)
+  // Sewa: deposit ditagih di muka di atas biaya sewa + PPN (bukan diskon).
+  const rentalDepositTotal = isRental ? cart.reduce((s, l) => s + rentalDepositOf(l.p) * l.qty, 0) : 0
+  const total = totalAfterDisc - giftPreview + rentalDepositTotal // jumlah yang harus dibayar (setelah gift card)
   // --- split fleksibel: jumlah & sisa live ---
   const splitSum = splitRows.reduce((s, r) => s + (Number(r.amount) || 0), 0)
   const splitNonCash = splitRows.filter(r => r.method !== 'cash').reduce((s, r) => s + (Number(r.amount) || 0), 0)
@@ -276,6 +283,8 @@ export default function POS({ mode } = {}) {
 
   const addP = p => {
     if (!session) { toast({ title: 'Buka sesi kasir dulu', description: 'Kasir tidak bisa jualan sebelum sesi dibuka.', variant: 'destructive' }); return }
+    // Mode sewa: hanya produk bertarif sewa yang bisa masuk keranjang.
+    if (isRental && !isRentable(p)) { toast({ title: `${p.name} tidak bisa disewakan`, description: 'Isi tarif sewa per hari di Inventaris dulu (kolom Sewa).', variant: 'destructive' }); return }
     notifyStock(p)
     // Jual tidak boleh melebihi stok (2026-11-29): qty di keranjang + 1
     // harus muat di stok yang tersedia.
@@ -393,6 +402,13 @@ export default function POS({ mode } = {}) {
     if (splitOn && splitHasCash && (Number(paid) || 0) < splitAppliedCash) { toast({ title: 'Uang tunai belum cukup', description: `Tunai yang harus diterima ${rp(splitAppliedCash)}.`, variant: 'destructive' }); return }
     if (splitOn && splitSum < total) { toast({ title: 'Pembayaran belum cukup', description: `Masih kurang ${rp(total - splitSum)}.`, variant: 'destructive' }); return }
     if (!payLater && !paidValid) { toast({ title: 'Pembayaran belum cukup', variant: 'destructive' }); return }
+    // Mode sewa: bayar nanti tidak berlaku (deposit wajib dibayar di muka).
+    if (isRental && payLater) { toast({ title: 'Sewa tidak bisa bayar nanti', description: 'Biaya sewa + deposit dibayar di muka.', variant: 'destructive' }); return }
+    // Nomor penyewaan (RNT-0001, …) — dipesan di awal supaya ref stok
+    // memakai nomor yang sama; nextNumber memuat + menyimpan DB sendiri,
+    // jadi pemuatan DB segar di bawah sudah menyertakan counter baru.
+    const rentalId = isRental ? nextNumber('RNT', loadDB().rentals || []) : null
+    const rentalDue = isRental ? rentalDueDate(rentalDays) : null
 
     // Validasi akhir lawan DB SEGAR (2026-11-29, N2): stok bisa berubah
     // setelah halaman dimuat — checkout dibatalkan bila ada baris yang
@@ -415,12 +431,14 @@ export default function POS({ mode } = {}) {
     const txId = uid('t')
     // Kurangi stok lewat applyStockChanges (pekerja Inventori) agar setiap
     // pergerakan tercatat di tk_stock_moves; stok tidak bisa minus.
+    // Sewa: barang KELUAR ke penyewa (move 'delivery' → label "Keluar" di
+    // Log Barang, ref nomor sewa) — BUKAN penjualan.
     const stockChanges = []
     cart.forEach(l => {
       if (l.p.isBundle) {
-        ;(l.p.items || []).forEach(comp => stockChanges.push({ productId: comp.productId, qty: -(comp.qty || 0) * l.qty, type: 'sale', ref: txId, auditEntity: 'penjualan', auditEntityId: txId }))
+        ;(l.p.items || []).forEach(comp => stockChanges.push({ productId: comp.productId, qty: -(comp.qty || 0) * l.qty, type: isRental ? 'delivery' : 'sale', ref: isRental ? rentalId : txId, auditEntity: isRental ? 'penyewaan' : 'penjualan', auditEntityId: isRental ? rentalId : txId, ...(isRental ? { auditAction: 'sewa' } : {}) }))
       } else {
-        stockChanges.push({ productId: l.p.id, qty: -l.qty, type: 'sale', ref: txId, auditEntity: 'penjualan', auditEntityId: txId })
+        stockChanges.push({ productId: l.p.id, qty: -l.qty, type: isRental ? 'delivery' : 'sale', ref: isRental ? rentalId : txId, auditEntity: isRental ? 'penyewaan' : 'penjualan', auditEntityId: isRental ? rentalId : txId, ...(isRental ? { auditAction: 'sewa' } : {}) })
       }
     })
     // Re-base ke DB segar: state `db` halaman ini dimuat saat mount dan bisa
@@ -477,17 +495,24 @@ export default function POS({ mode } = {}) {
     const cashier = session.cashier
     const tx = {
       id: txId, date: new Date().toISOString(),
-      items: cart?.map(l => ({ productId: l.p.id, name: l.p.name, qty: l.qty, price: unitOf(l), disc: l.p.discount || 0, isBundle: !!l.p.isBundle, cost: hpp.perItem[l.p.id] || 0, dimDetail: dimOf(l) || undefined })),
-      sub, disc, tax, ppnRate, total: totalAfterDisc,
+      items: cart?.map(l => ({ productId: l.p.id, name: l.p.name, qty: l.qty, price: unitOf(l), disc: l.p.discount || 0, isBundle: !!l.p.isBundle, cost: hpp.perItem[l.p.id] || 0, dimDetail: dimOf(l) || undefined, rentalRate: isRental ? rentalRateOf(l.p) : undefined, deposit: isRental ? rentalDepositOf(l.p) : undefined })),
+      sub, disc, tax, ppnRate, total: isRental ? total : totalAfterDisc,
       couponCode: appliedCoupon?.coupon.code || null, couponDiscount: couponDisc,
       loyaltyDiscount: loyaltyDisc, loyaltyPointsUsed: redeemPts,
       giftCardCode: giftCard?.code || null, giftCardUsed: giftPreview,
       customerId: customerId || null, customerName: customer?.name || 'Umum',
-      cashier, sessionId: session.id, hpp: hpp.total,
+      cashier, sessionId: session.id, hpp: isRental ? 0 : hpp.total,
       tableId: isCafe && selectedTable ? selectedTable.id : null,
       tableName: isCafe && selectedTable ? selectedTable.name : null,
       method: payLater ? 'later' : (splitOn ? 'split' : method),
       payLater,
+      // Sewa: penanda + rincian (struk & halaman Penyewaan membacanya).
+      rental: isRental || undefined,
+      rentalId: rentalId || undefined,
+      rentalDays: isRental ? rentalDaysOf(rentalDays) : undefined,
+      rentalDueDate: rentalDue || undefined,
+      rentalDeposit: isRental ? rentalDepositTotal : undefined,
+      rentalFee: isRental ? sub : undefined,
     }
     // Pembayaran per metode (untuk jurnal & struk). Gift card & bayar nanti
     // dicatat sebagai baris pembayaran juga, bukan sebagai diskon.
@@ -522,8 +547,35 @@ export default function POS({ mode } = {}) {
     // yang diterapkan, jadi tidak perlu dikurangi kembalian lagi.
     const cashIn = pays.filter(p => p.method === 'cash').reduce((s, p) => s + (Number(p.paid) || 0), 0)
 
-    const db2 = { ...freshDb, products: dbAfterStock.products, txs: [...(freshDb.txs || []), tx], payments: [...(freshDb.payments || []), ...pays], tk_stock_moves: getStockMoves() }
+    // Rekaman penyewaan (db.rentals) — satu per transaksi sewa.
+    // depositCash = porsi deposit yang dibayar tunai (yang bisa kembali
+    // tunai dari laci); sisanya kembali lewat non-tunai.
+    const rentalRec = isRental ? {
+      id: rentalId, txId: tx.id,
+      customerId: customerId || null, customerName: customer?.name || 'Umum',
+      items: cart.map(l => ({ productId: l.p.id, name: l.p.name, qty: l.qty, rate: rentalRateOf(l.p), deposit: rentalDepositOf(l.p) })),
+      days: rentalDaysOf(rentalDays), dueDate: rentalDue,
+      rentedAt: new Date().toISOString(), status: 'active',
+      fee: sub, tax, deposit: rentalDepositTotal,
+      depositCash: Math.min(cashIn, rentalDepositTotal),
+      total, fine: 0, cashier,
+    } : null
+
+    const db2 = { ...freshDb, products: dbAfterStock.products, txs: [...(freshDb.txs || []), tx], payments: [...(freshDb.payments || []), ...pays], tk_stock_moves: getStockMoves(), ...(rentalRec ? { rentals: [...(freshDb.rentals || []), rentalRec] } : {}) }
     saveDB(db2); setDb(db2)
+    if (isRental) {
+      logAction({
+        action: 'sewa', entity: 'penyewaan', entityId: rentalId,
+        detail: `Sewa ${tx.items.length} item · ${rentalDaysOf(rentalDays)} hari · kembali ${rentalDue} · biaya ${rp(sub)} + deposit ${rp(rentalDepositTotal)} · total ${rp(total)} · pelanggan ${tx.customerName}`,
+        before: null,
+        after: {
+          items: tx.items.map(i => `${i.qty}× ${i.name}`),
+          hari: rentalDaysOf(rentalDays), kembali: rentalDue,
+          biayaSewa: sub, deposit: rentalDepositTotal, pajak: tax, total,
+          metode: tx.method, pelanggan: tx.customerName, kasir: cashier,
+        },
+      })
+    } else {
     logAction({
       action: 'jual', entity: 'penjualan', entityId: tx.id,
       detail: `Penjualan ${tx.items.length} item · total ${rp(totalAfterDisc)} · ${tx.payLater ? 'bayar nanti (hutang)' : METHOD_LABEL[method] || method} · pelanggan ${tx.customerName}`,
@@ -534,21 +586,30 @@ export default function POS({ mode } = {}) {
         metode: tx.method, pelanggan: tx.customerName, kasir: cashier,
       },
     })
+    }
 
     // --- integrasi (semua dibungkus agar checkout tidak pernah gagal) ---
+    // Sewa: tanpa kupon/gift card/poin/hutang (tidak berlaku untuk sewa)
+    // dan tanpa Sales Order CRM (sewa punya catatannya sendiri di
+    // db.rentals). Jurnal tetap dicatat — deposit masuk akun Uang Muka
+    // Diterima (bukan pendapatan), HPP 0 karena barangnya kembali.
     try {
-      if (appliedCoupon) markCouponUsed(appliedCoupon.coupon.id)
-      if (giftPreview > 0 && giftCard) useGiftCard(giftCard.code, giftPreview)
-      if (redeemPts > 0 && customerId) redeemPoints(customerId, redeemPts)
-      if (customerId) {
-        const earned = earnPoints(customerId, customer?.name, totalAfterDisc)
-        tx.loyaltyEarned = earned?.points || 0
+      if (isRental) {
+        appendJournal(buildSaleJournal({ tx, pays, hpp: 0 }))
+      } else {
+        if (appliedCoupon) markCouponUsed(appliedCoupon.coupon.id)
+        if (giftPreview > 0 && giftCard) useGiftCard(giftCard.code, giftPreview)
+        if (redeemPts > 0 && customerId) redeemPoints(customerId, redeemPts)
+        if (customerId) {
+          const earned = earnPoints(customerId, customer?.name, totalAfterDisc)
+          tx.loyaltyEarned = earned?.points || 0
+        }
+        if (payLater) recordReceivable({ txId: tx.id, customerId, customerName: customer?.name, total: totalAfterDisc, cashier })
+        appendJournal(buildSaleJournal({ tx, pays, hpp: hpp.total }))
       }
-      if (payLater) recordReceivable({ txId: tx.id, customerId, customerName: customer?.name, total: totalAfterDisc, cashier })
-      appendJournal(buildSaleJournal({ tx, pays, hpp: hpp.total }))
     } catch (e) { console.warn('Integrasi POS gagal (transaksi tetap tersimpan):', e) }
-    try { await recordSalesOrder({ tx, cashier }) } catch (e) { console.warn('Sales CRM gagal dicatat:', e) }
-    try { addSessionSale(session.id, { cash: cashIn, nonCash: totalAfterDisc - cashIn, total: totalAfterDisc }) } catch { /* abaikan */ }
+    if (!isRental) { try { await recordSalesOrder({ tx, cashier }) } catch (e) { console.warn('Sales CRM gagal dicatat:', e) } }
+    try { addSessionSale(session.id, { cash: cashIn, nonCash: (isRental ? total : totalAfterDisc) - cashIn, total: isRental ? total : totalAfterDisc }) } catch { /* abaikan */ }
     refreshPos()
 
     setDone({
@@ -560,7 +621,7 @@ export default function POS({ mode } = {}) {
     })
     setCart([]); setPaid(''); setSplitRows([]); setSplitOn(false)
     setAppliedCoupon(null); setCouponCode(''); setGiftCode(''); setRedeemInput(''); setPayLater(false)
-    toast({ title: 'Transaksi berhasil', description: splitOn ? `${rp(totalAfterDisc)} · split ${splitRows.map(r => METHOD_LABEL[r.method] || r.method).join(' + ')}` : `${tx.items.length} item · ${rp(totalAfterDisc)}` })
+    toast({ title: isRental ? 'Penyewaan berhasil' : 'Transaksi berhasil', description: isRental ? `${tx.items.length} item · ${rentalDaysOf(rentalDays)} hari · kembali ${rentalDue} · ${rp(total)}` : splitOn ? `${rp(totalAfterDisc)} · split ${splitRows.map(r => METHOD_LABEL[r.method] || r.method).join(' + ')}` : `${tx.items.length} item · ${rp(totalAfterDisc)}` })
   }
   const newSale = () => setDone(null)
 
@@ -690,7 +751,7 @@ export default function POS({ mode } = {}) {
       <div className="card p-8">
         <Icon as={CheckCircle2} size="lg" className="text-lime mx-auto mb-3" strokeWidth={1.5} style={{ width: 40, height: 40 }} />
         <h1 className="font-disp text-xl font-extrabold mb-1">{db.settings?.shopName || 'Toko Kita'}</h1>
-        <p className="text-muted-foreground text-[13px]">Struk Penjualan · {new Date(done.tx.date).toLocaleString('id-ID')}</p>
+        <p className="text-muted-foreground text-[13px]">{done.tx.rental ? 'Struk Sewa' : 'Struk Penjualan'} · {new Date(done.tx.date).toLocaleString('id-ID')}</p>
         <p className="text-muted-foreground text-[12px] mb-5">
           Kasir: {done.cashier} · Sesi: {done.tx.sessionId} · Pelanggan: {done.tx.customerName}
           {done.tx.couponCode && <> · Kupon: {done.tx.couponCode}</>}
@@ -701,14 +762,19 @@ export default function POS({ mode } = {}) {
             <div key={idx}>
               <div className="flex justify-between"><span>{i.qty}× {i.name}{i.disc ? ` (-${i.disc}%)` : ''}</span><b>{rp(i.price * i.qty)}</b></div>
               {i.dimDetail && <div className="text-[11.5px] text-muted-foreground pl-1">{i.dimDetail} · {rp(i.price)}/lembar</div>}
+              {i.rentalRate != null && <div className="text-[11.5px] text-muted-foreground pl-1">{rp(i.rentalRate)}/hari{` · deposit ${rp(i.deposit || 0)}`}</div>}
             </div>
           ))}
-          <div className="flex justify-between border-t border-line pt-2"><span>Subtotal</span><span>{rp(done.tx.sub)}</span></div>
+          <div className="flex justify-between border-t border-line pt-2"><span>{done.tx.rental ? 'Biaya sewa' : 'Subtotal'}</span><span>{rp(done.tx.sub)}</span></div>
           {done.tx.disc > 0 && <div className="flex justify-between text-coral"><span>Diskon produk</span><span>−{rp(done.tx.disc)}</span></div>}
           {done.tx.couponDiscount > 0 && <div className="flex justify-between text-coral"><span>Diskon kupon ({done.tx.couponCode})</span><span>−{rp(done.tx.couponDiscount)}</span></div>}
           {done.tx.loyaltyDiscount > 0 && <div className="flex justify-between text-coral"><span>Tukar poin ({done.tx.loyaltyPointsUsed} poin)</span><span>−{rp(done.tx.loyaltyDiscount)}</span></div>}
           {done.tx.tax > 0 && <div className="flex justify-between"><span>PPN {formatPpnRate(done.tx.ppnRate ?? ppnRate)}%</span><span>{rp(done.tx.tax)}</span></div>}
           <div className="flex justify-between font-bold text-[15px]"><span>Total</span><span className="text-hero">{rp(done.tx.total)}</span></div>
+          {done.tx.rental && <>
+            <div className="flex justify-between"><span>Deposit (dikembalikan saat barang kembali)</span><span>{rp(done.tx.rentalDeposit || 0)}</span></div>
+            <div className="flex justify-between font-semibold"><span>Sewa · {done.tx.rentalDays} hari</span><span>Kembali: {new Date((done.tx.rentalDueDate || '') + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+          </>}
           {done.giftUsed > 0 && <div className="flex justify-between text-muted-foreground"><span>Gift card ({done.tx.giftCardCode})</span><span>−{rp(done.giftUsed)}</span></div>}
           <div className="border-t border-line mt-2 pt-2 space-y-1">
             {done.pays?.map((p, idx) => (
@@ -732,7 +798,8 @@ export default function POS({ mode } = {}) {
           {customer?.phone && (
             <Button variant="outline" className="px-5 h-12 text-[14px] gap-2" onClick={() => window.open(waLink(customer.phone,
               `Struk ${db.settings?.shopName || 'Toko Kita'}${done.tx.tableName ? ` — ${done.tx.tableName}` : ''}\n` +
-              (done.tx.items || []).map(i => `${i.qty}x ${i.name}${i.dimDetail ? ` (${i.dimDetail})` : ''} — ${rp(i.price * i.qty)}`).join('\n') +
+              (done.tx.rental ? `Sewa ${done.tx.rentalDays} hari — kembali ${done.tx.rentalDueDate} · Deposit ${rp(done.tx.rentalDeposit || 0)} (dikembalikan saat barang kembali)\n` : '') +
+              (done.tx.items || []).map(i => `${i.qty}x ${i.name}${i.dimDetail ? ` (${i.dimDetail})` : ''}${i.rentalRate != null ? ` (${rp(i.rentalRate)}/hari)` : ''} — ${rp(i.price * i.qty)}`).join('\n') +
               `\nTotal: ${rp(done.tx.total)}` +
               (done.change > 0 ? `\nDibayar: ${rp(done.paid)} · Kembalian: ${rp(done.change)}` : '') +
               `\nTerima kasih sudah berbelanja!`
@@ -798,10 +865,12 @@ export default function POS({ mode } = {}) {
                   {(p.discount > 0) && <span className="absolute top-2 left-2 pill bg-coral-soft text-coral">-{p.discount}%</span>}
                   <div className="mb-1 text-muted-foreground"><Icon as={Package} size="md" /></div>
                   <b className="text-[12.5px] block leading-tight truncate">{p.name}</b>
-                  <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-hero font-bold text-[13px]">{rp(isPrint && isDimensional(p) ? calcPrintPricing(p, db.settings).unitPrice : effPrice(p))}</span>
-                    {p.discount > 0 && <s className="text-muted-foreground text-[10.5px]">{rp(p.price)}</s>}
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 mt-0.5">
+                    <span className="text-hero font-bold text-[13px] whitespace-nowrap">{isRental && rentalRateOf(p) <= 0 ? '—' : rp(isRental ? rentalRateOf(p) : isPrint && isDimensional(p) ? calcPrintPricing(p, db.settings).unitPrice : effPrice(p))}</span>
+                    {p.discount > 0 && !isRental && <s className="text-muted-foreground text-[10.5px] whitespace-nowrap">{rp(p.price)}</s>}
                     {isPrint && isDimensional(p) && <span className="text-muted-foreground text-[10.5px]">/lembar · {calcPrintPricing(p, db.settings).detail}</span>}
+                    {isRental && rentalRateOf(p) > 0 && <span className="text-muted-foreground text-[10.5px]">/hari · dep {rp(rentalDepositOf(p))}</span>}
+                    {isRental && rentalRateOf(p) <= 0 && <span className="text-coral text-[10.5px]">Tidak disewakan — isi tarif di Inventaris</span>}
                   </div>
                   {!p.isBundle && <div className={'text-[10.5px] flex items-center gap-1 ' + (p.stock <= p.minStock ? 'text-coral font-semibold' : 'text-muted-foreground')}>
                     {habis && <Icon as={Ban} size="sm" strokeWidth={1.5} />} {habis ? 'Habis' : `stok ${p.stock}`}
@@ -826,6 +895,16 @@ export default function POS({ mode } = {}) {
               </Select>
             </div>
           )}
+          {isRental && (
+            <div className="mb-3 p-3 card2 rounded-xl space-y-1.5">
+              <div className="flex items-center gap-2">
+                <label className="text-[12px] font-semibold text-muted-foreground flex-1 flex items-center gap-2">Durasi sewa (hari)
+                  <Input type="number" min="1" value={rentalDays} onChange={e => setRentalDays(rentalDaysOf(e.target.value))} className="w-20 h-8 text-[13px] text-right" />
+                </label>
+              </div>
+              <p className="text-[12px] text-muted-foreground">Tanggal kembali: <b className="text-foreground">{new Date(rentalDueDate(rentalDays) + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</b> · tarif dihitung per hari per barang.</p>
+            </div>
+          )}
           {/* pelanggan & loyalitas */}
           <div className="mb-3 space-y-2">
             <Select value={(customerId) || '__all__'} onValueChange={v => { setCustomerId((v === '__all__' ? '' : v)); setRedeemInput(''); setPayLater(false) }}>
@@ -841,7 +920,7 @@ export default function POS({ mode } = {}) {
                 <span className="text-muted-foreground">1 poin / {rp(LOYALTY_EARN_PER)} · 1 poin = {rp(LOYALTY_POINT_VALUE)}</span>
               </div>
             )}
-            {customer && (loyaltyRow?.points || 0) > 0 && (
+            {customer && !isRental && (loyaltyRow?.points || 0) > 0 && (
               <div className="flex gap-2">
                 <Input type="number" placeholder="Tukar poin (jumlah)" value={redeemInput} onChange={e => setRedeemInput(e.target.value)} className="text-[12.5px]" />
                 <Button variant="outline" size="sm" onClick={() => setRedeemInput(String(loyaltyRow.points))}>Pakai semua</Button>
@@ -854,7 +933,7 @@ export default function POS({ mode } = {}) {
             <div key={l.p.id} className="py-2 border-b border-line last:border-0">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-lg bg-card2 grid place-items-center text-muted-foreground"><Icon as={Package} size="md" /></span>
-                <div className="min-w-0 flex-1"><b className="text-[12.5px] block truncate">{l.p.name}</b><span className="text-[11px] text-muted-foreground">{rp(unitOf(l))}{isPrint && isDimensional(l.p) ? ' /lembar' : ''}</span></div>
+                <div className="min-w-0 flex-1"><b className="text-[12.5px] block truncate">{l.p.name}</b><span className="text-[11px] text-muted-foreground">{rp(unitOf(l))}{isPrint && isDimensional(l.p) ? ' /lembar' : ''}{isRental ? ` · ${rp(rentalRateOf(l.p))}/hari × ${rentalDaysOf(rentalDays)} hari` : ''}</span></div>
                 <div className="flex items-center gap-1.5">
                   <Button variant="secondary" size="icon" onClick={() => setQty(l.p.id, l.qty - 1)} aria-label="Kurangi" className="h-7 w-7 rounded-lg"><Icon as={Minus} size="sm" strokeWidth={1.5} /></Button>
                   <span className="w-6 text-center text-[13px] font-bold">{l.qty}</span>
@@ -876,14 +955,16 @@ export default function POS({ mode } = {}) {
           ))}
           {cart.length > 0 && <>
             <div className="mt-3 space-y-1 text-[13px]">
-              <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{rp(sub)}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>{isRental ? 'Biaya sewa' : 'Subtotal'}</span><span>{rp(sub)}</span></div>
               {disc > 0 && <div className="flex justify-between text-coral"><span>Diskon produk</span><span>−{rp(disc)}</span></div>}
               {ppnOn && <div className="flex justify-between text-muted-foreground"><span>PPN {formatPpnRate(ppnRate)}%</span><span>{rp(tax)}</span></div>}
+              {isRental && rentalDepositTotal > 0 && <div className="flex justify-between text-muted-foreground"><span>Deposit (dikembalikan saat barang kembali)</span><span>{rp(rentalDepositTotal)}</span></div>}
               {couponDisc > 0 && <div className="flex justify-between text-coral"><span>Diskon kupon ({appliedCoupon.coupon.code})</span><span>−{rp(couponDisc)}</span></div>}
               {loyaltyDisc > 0 && <div className="flex justify-between text-coral"><span>Tukar poin</span><span>−{rp(loyaltyDisc)}</span></div>}
               {giftPreview > 0 && <div className="flex justify-between text-muted-foreground"><span>Gift card ({giftCard.code})</span><span>−{rp(giftPreview)}</span></div>}
               <div className="flex justify-between font-disp font-extrabold text-[16px] pt-1 border-t border-line"><span>Total bayar</span><span className="text-hero">{rp(total)}</span></div>
             </div>
+            {!isRental && <>
             {/* kupon & gift card */}
             <div className="mt-2.5 p-3 card2 rounded-xl space-y-2">
               <div className="flex gap-2">
@@ -898,6 +979,7 @@ export default function POS({ mode } = {}) {
               </div>
               {giftCode && !giftCard && <p className="text-[11.5px] text-coral">Gift card tidak ditemukan.</p>}
             </div>
+            </>}
             <div className="grid grid-cols-4 gap-1.5 mt-3">
               {METHODS?.map(([k, label, Ic]) => (
                 <Button key={k} variant={method === k ? 'default' : 'secondary'} size="sm" onClick={() => setMethod(k)}
@@ -945,18 +1027,20 @@ export default function POS({ mode } = {}) {
                 </>}
               </>}
             </div>
+            {!isRental && <>
             {/* Bayar nanti — pencatatan saja, bukan pemrosesan pembayaran */}
             <label className="mt-2.5 flex items-center gap-2 text-[12.5px] font-semibold text-muted-foreground">
               <input type="checkbox" checked={payLater} disabled={!customerId} onChange={e => { setPayLater(e.target.checked); setSplitOn(false) }} className="accent-[#2563EB] w-4 h-4" />
               Bayar nanti (dicatat sebagai hutang pelanggan)
             </label>
             {!customerId && <p className="text-[11.5px] text-muted-foreground">Pilih pelanggan di atas untuk mengaktifkan bayar nanti.</p>}
+            </>}
             <div className="flex gap-2 mt-3">
               <Button onClick={checkout} disabled={!paidValid || !session}
                 className="flex-1 h-12 text-[14px] gap-2">
-                <Icon as={CreditCard} size="md" /> {payLater ? `Catat Hutang ${rp(total)}` : `Bayar ${rp(total)}`}
+                <Icon as={CreditCard} size="md" /> {isRental ? `Sewa & Bayar ${rp(total)}` : payLater ? `Catat Hutang ${rp(total)}` : `Bayar ${rp(total)}`}
               </Button>
-              <Button onClick={doHoldOrder} variant="outline" className="h-12 gap-1" title="Tahan order ini sementara">
+              <Button onClick={doHoldOrder} variant="outline" className="h-12 gap-1" title={isRental ? 'Sewa tidak bisa ditahan' : 'Tahan order ini sementara'} disabled={isRental}>
                 <Icon as={Pause} size="md" /> Tahan
               </Button>
             </div>

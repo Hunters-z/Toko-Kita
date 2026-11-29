@@ -13,7 +13,7 @@ export function productSku(p) {
   return p.sku || p.code || p.barcode || p.id
 }
 
-export default function CommandPalette({ open, onClose, menuItems = null, roleLabel = 'Admin', posPath = '/pos', showEmployees = true }) {
+export default function CommandPalette({ open, onClose, menuItems = null, roleLabel = 'Admin', posPath = '/admin/pos', showEmployees = true }) {
   const MENU_SOURCE = menuItems || MENU_FLAT
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
@@ -77,8 +77,8 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
     // lagi). Bila sesi kasir belum dibuka, POS menolak dengan toast.
     onClose(); navigate(posPath + '?add=' + encodeURIComponent(p.id))
   }
-  const goStock = p => { onClose(); navigate(`/inventori?q=${encodeURIComponent(productSku(p))}`) }
-  const goEmployee = () => { onClose(); navigate('/pegawai') }
+  const goStock = p => { onClose(); navigate(`/admin/inventori?q=${encodeURIComponent(productSku(p))}`) }
+  const goEmployee = () => { onClose(); navigate('/admin/pegawai') }
 
   const activate = item => {
     if (!item) return

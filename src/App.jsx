@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { loadDB } from './lib/store.js'
 import { getAdminSession, getPegawaiSession } from './lib/session.js'
@@ -5,68 +6,69 @@ import { getCurrentRole, canAccess, roleCanAccessPath, firstAllowedPath } from '
 import AdminLayout from './components/AdminLayout.jsx'
 import KaryawanLayout from './components/KaryawanLayout.jsx'
 import Login from './pages/Login.jsx'
-import Dashboard from './pages/Dashboard.jsx'
-import POS from './pages/POS.jsx'
-import Inventory from './pages/Inventory.jsx'
-import Invoices from './pages/Invoices.jsx'
-import Customers from './pages/Customers.jsx'
-import Suppliers from './pages/Suppliers.jsx'
-import Expenses from './pages/Expenses.jsx'
-import Reports from './pages/Reports.jsx'
-import Employees from './pages/Employees.jsx'
-import Attendance from './pages/Attendance.jsx'
-import Purchases from './pages/Purchases.jsx'
-import Bundles from './pages/Bundles.jsx'
-import Finance from './pages/Finance.jsx'
-import SalesCRM from './pages/SalesCRM.jsx'
-import WebsiteBuilder from './pages/WebsiteBuilder.jsx'
-import SupplyChain from './pages/SupplyChain.jsx'
-import HumanResources from './pages/HumanResources.jsx'
-import Marketing from './pages/Marketing.jsx'
-import SettingsPage from './pages/Settings.jsx'
-import StockOpname from './pages/StockOpname.jsx'
-import KaryawanAbsen from './pages/KaryawanAbsen.jsx'
-import KaryawanRiwayat from './pages/KaryawanRiwayat.jsx'
-import KaryawanProfil from './pages/KaryawanProfil.jsx'
-import KaryawanPOS from './pages/KaryawanPOS.jsx'
-import KaryawanIzin from './pages/KaryawanIzin.jsx'
-import KaryawanGaji from './pages/KaryawanGaji.jsx'
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
+const POS = lazy(() => import('./pages/POS.jsx'))
+const Inventory = lazy(() => import('./pages/Inventory.jsx'))
+const Invoices = lazy(() => import('./pages/Invoices.jsx'))
+const Customers = lazy(() => import('./pages/Customers.jsx'))
+const Suppliers = lazy(() => import('./pages/Suppliers.jsx'))
+const Expenses = lazy(() => import('./pages/Expenses.jsx'))
+const Reports = lazy(() => import('./pages/Reports.jsx'))
+const Employees = lazy(() => import('./pages/Employees.jsx'))
+const Attendance = lazy(() => import('./pages/Attendance.jsx'))
+const Purchases = lazy(() => import('./pages/Purchases.jsx'))
+const Bundles = lazy(() => import('./pages/Bundles.jsx'))
+const Finance = lazy(() => import('./pages/Finance.jsx'))
+const SalesCRM = lazy(() => import('./pages/SalesCRM.jsx'))
+const WebsiteBuilder = lazy(() => import('./pages/WebsiteBuilder.jsx'))
+const SupplyChain = lazy(() => import('./pages/SupplyChain.jsx'))
+const HumanResources = lazy(() => import('./pages/HumanResources.jsx'))
+const Marketing = lazy(() => import('./pages/Marketing.jsx'))
+const SettingsPage = lazy(() => import('./pages/Settings.jsx'))
+const StockOpname = lazy(() => import('./pages/StockOpname.jsx'))
+const KaryawanAbsen = lazy(() => import('./pages/KaryawanAbsen.jsx'))
+const KaryawanRiwayat = lazy(() => import('./pages/KaryawanRiwayat.jsx'))
+const KaryawanProfil = lazy(() => import('./pages/KaryawanProfil.jsx'))
+const KaryawanPOS = lazy(() => import('./pages/KaryawanPOS.jsx'))
+const KaryawanIzin = lazy(() => import('./pages/KaryawanIzin.jsx'))
+const KaryawanGaji = lazy(() => import('./pages/KaryawanGaji.jsx'))
 import PublicStore from './pages/PublicStore.jsx'
 // Halaman baru (fitur Odoo, 2026-11-28)
-import Leads from './pages/Leads.jsx'
-import Quotations from './pages/Quotations.jsx'
-import SalesOrders from './pages/SalesOrders.jsx'
-import Deliveries from './pages/Deliveries.jsx'
-import CustomerPortal from './pages/CustomerPortal.jsx'
-import OnlineOrders from './pages/OnlineOrders.jsx'
-import AbandonedCarts from './pages/AbandonedCarts.jsx'
-import Campaigns from './pages/Campaigns.jsx'
-import Warehouses from './pages/Warehouses.jsx'
-import Lots from './pages/Lots.jsx'
-import StockMoves from './pages/StockMoves.jsx'
-import RFQ from './pages/RFQ.jsx'
-import SupplierPrices from './pages/SupplierPrices.jsx'
-import VendorBills from './pages/VendorBills.jsx'
-import Manufacturing from './pages/Manufacturing.jsx'
-import Accounting from './pages/Accounting.jsx'
-import FinancialReports from './pages/FinancialReports.jsx'
-import Aging from './pages/Aging.jsx'
-import BankReconciliation from './pages/BankReconciliation.jsx'
-import Contracts from './pages/Contracts.jsx'
-import Recruitment from './pages/Recruitment.jsx'
-import WorkSchedules from './pages/WorkSchedules.jsx'
-import ExpenseClaims from './pages/ExpenseClaims.jsx'
-import Projects from './pages/Projects.jsx'
-import Timesheets from './pages/Timesheets.jsx'
-import Maintenance from './pages/Maintenance.jsx'
-import Repairs from './pages/Repairs.jsx'
-import Fleet from './pages/Fleet.jsx'
-import Helpdesk from './pages/Helpdesk.jsx'
-import Outlets from './pages/Outlets.jsx'
-import Tables from './pages/Tables.jsx'
-import Kitchen from './pages/Kitchen.jsx'
-import AuditTrail from './pages/AuditTrail.jsx'
-import ApiDocs from './pages/ApiDocs.jsx'
+const Leads = lazy(() => import('./pages/Leads.jsx'))
+const Quotations = lazy(() => import('./pages/Quotations.jsx'))
+const SalesOrders = lazy(() => import('./pages/SalesOrders.jsx'))
+const Deliveries = lazy(() => import('./pages/Deliveries.jsx'))
+const CustomerPortal = lazy(() => import('./pages/CustomerPortal.jsx'))
+const OnlineOrders = lazy(() => import('./pages/OnlineOrders.jsx'))
+const AbandonedCarts = lazy(() => import('./pages/AbandonedCarts.jsx'))
+const Campaigns = lazy(() => import('./pages/Campaigns.jsx'))
+const Warehouses = lazy(() => import('./pages/Warehouses.jsx'))
+const Lots = lazy(() => import('./pages/Lots.jsx'))
+const StockMoves = lazy(() => import('./pages/StockMoves.jsx'))
+const RFQ = lazy(() => import('./pages/RFQ.jsx'))
+const SupplierPrices = lazy(() => import('./pages/SupplierPrices.jsx'))
+const VendorBills = lazy(() => import('./pages/VendorBills.jsx'))
+const Manufacturing = lazy(() => import('./pages/Manufacturing.jsx'))
+const Accounting = lazy(() => import('./pages/Accounting.jsx'))
+const FinancialReports = lazy(() => import('./pages/FinancialReports.jsx'))
+const Aging = lazy(() => import('./pages/Aging.jsx'))
+const BankReconciliation = lazy(() => import('./pages/BankReconciliation.jsx'))
+const Contracts = lazy(() => import('./pages/Contracts.jsx'))
+const Recruitment = lazy(() => import('./pages/Recruitment.jsx'))
+const WorkSchedules = lazy(() => import('./pages/WorkSchedules.jsx'))
+const ExpenseClaims = lazy(() => import('./pages/ExpenseClaims.jsx'))
+const Projects = lazy(() => import('./pages/Projects.jsx'))
+const Timesheets = lazy(() => import('./pages/Timesheets.jsx'))
+const Maintenance = lazy(() => import('./pages/Maintenance.jsx'))
+const Repairs = lazy(() => import('./pages/Repairs.jsx'))
+const Fleet = lazy(() => import('./pages/Fleet.jsx'))
+const Helpdesk = lazy(() => import('./pages/Helpdesk.jsx'))
+const Outlets = lazy(() => import('./pages/Outlets.jsx'))
+const Tables = lazy(() => import('./pages/Tables.jsx'))
+const Kitchen = lazy(() => import('./pages/Kitchen.jsx'))
+const Rentals = lazy(() => import('./pages/Rentals.jsx'))
+const AuditTrail = lazy(() => import('./pages/AuditTrail.jsx'))
+const ApiDocs = lazy(() => import('./pages/ApiDocs.jsx'))
 import { Toaster } from './components/ui/use-toast.jsx'
 
 const Protected = ({ role, children }) => {
@@ -74,7 +76,7 @@ const Protected = ({ role, children }) => {
   const admin = getAdminSession()
   const pegawai = getPegawaiSession(db)
   const loc = useLocation()
-  // Area admin ("/") kini boleh dimasuki sesi admin ATAU pegawai — manajer,
+  // Area admin ("/admin") kini boleh dimasuki sesi admin ATAU pegawai — manajer,
   // kasir, dan gudang masuk lewat sini untuk modul yang diizinkan matriks.
   // Modul per rute dijaga ModuleGuard di bawah; tanpa sesi apa pun -> login.
   if (role === 'admin' && !admin && !pegawai) return <Navigate to="/login" state={{ dari: loc.pathname }} replace />
@@ -107,14 +109,14 @@ const RequireKasir = ({ children }) => {
 // Rute /login & catch-all sebagai KOMPONEN (bukan ternary inline di App):
 // App hanya me-render sekali per muat halaman penuh, jadi ternary inline
 // membekukan nilai sesi saat itu — setelah reload dalam keadaan login,
-// /login membeku jadi <Navigate to="/"> dan logout SPA menampilkan halaman
+// /login membeku jadi <Navigate to="/admin"> dan logout SPA menampilkan halaman
 // kosong (hanya Toaster). Komponen ini membaca sesi SEGAR tiap kali Routes
 // me-render-nya, jadi tidak pernah basi.
 const LoginRoute = () => {
   const db = loadDB()
   const admin = getAdminSession()
   const pegawai = getPegawaiSession(db)
-  if (admin) return <Navigate to="/" replace />
+  if (admin) return <Navigate to="/admin" replace />
   if (pegawai) return <Navigate to="/karyawan/absen" replace />
   return <Login />
 }
@@ -123,16 +125,29 @@ const CatchAllRoute = () => {
   const db = loadDB()
   const admin = getAdminSession()
   const pegawai = getPegawaiSession(db)
-  return <Navigate to={admin ? '/' : pegawai ? '/karyawan/absen' : '/login'} replace />
+  return <Navigate to={admin ? '/admin' : pegawai ? '/karyawan/absen' : '/login'} replace />
+}
+
+// /belanja lama (QR meja tercetak) dialihkan ke / dengan query
+// dipertahankan — /belanja?meja=X tetap sampai ke toko sebagai /?meja=X.
+const BelanjaRedirect = () => {
+  const loc = useLocation()
+  return <Navigate to={{ pathname: '/', search: loc.search }} replace />
 }
 
 export default function App() {
   return (
     <>
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center p-8 text-sm text-muted-foreground">Memuat halaman…</div>}>
       <Routes>
         <Route path="/login" element={<LoginRoute />} />
 
-        <Route path="/" element={<Protected role="admin"><AdminLayout/></Protected>}>
+        {/* Toko online adalah halaman utama (index, publik, tanpa login). */}
+        <Route path="/" element={<PublicStore/>}/>
+        {/* Alamat lama /belanja dialihkan ke / (query dipertahankan). */}
+        <Route path="/belanja" element={<BelanjaRedirect/>}/>
+
+        <Route path="/admin" element={<Protected role="admin"><AdminLayout/></Protected>}>
            <Route index element={<ModuleGuard><Dashboard/></ModuleGuard>}/>
            <Route path="pos" element={<ModuleGuard><POS/></ModuleGuard>}/>
            <Route path="inventori" element={<ModuleGuard><Inventory/></ModuleGuard>}/>
@@ -164,6 +179,7 @@ export default function App() {
            <Route path="pesanan-online" element={<ModuleGuard><OnlineOrders/></ModuleGuard>}/>
            <Route path="meja" element={<ModuleGuard><Tables/></ModuleGuard>}/>
            <Route path="dapur" element={<ModuleGuard><Kitchen/></ModuleGuard>}/>
+           <Route path="penyewaan" element={<ModuleGuard><Rentals/></ModuleGuard>}/>
            <Route path="keranjang-terbengkalai" element={<ModuleGuard><AbandonedCarts/></ModuleGuard>}/>
            <Route path="kampanye" element={<ModuleGuard><Campaigns/></ModuleGuard>}/>
            {/* Inventori & gudang */}
@@ -209,8 +225,8 @@ export default function App() {
         </Route>
 
         <Route path="*" element={<CatchAllRoute />} />
-        <Route path="/belanja" element={<PublicStore/>}/>
       </Routes>
+      </Suspense>
       <Toaster />
     </>
   )

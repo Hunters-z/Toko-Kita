@@ -21,7 +21,7 @@ export default function AppShell({
   bottomNav,
   userName = 'Admin',
   userRoleLabel = 'Admin',
-  kasirPath = '/pos',
+  kasirPath = '/admin/pos',
   paletteMenus = null,
   paletteRoleLabel = 'Admin',
   showEmployeesInPalette = true,
@@ -192,7 +192,7 @@ export default function AppShell({
           )}
           <div className="space-y-0.5">
             {g.items.map(m => (
-              <NavLink key={m.path + m.label} to={m.path} end={m.path === '/'}
+              <NavLink key={m.path + m.label} to={m.path} end={m.path === '/admin'}
                 title={isCollapsed ? m.label : undefined}
                 className={({ isActive }) => `group relative flex items-center gap-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 ${isCollapsed ? 'justify-center px-0 py-2.5' : 'px-2.5 py-2'} ${isActive
                   ? 'bg-blue-600 text-white shadow-[0_4px_14px_rgba(37,99,235,0.35)]'
@@ -227,7 +227,7 @@ export default function AppShell({
           <p className="px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">{g.label}</p>
           <div className="space-y-0.5">
             {g.items.map(m => (
-              <NavLink key={m.path + m.label} to={m.path} end={m.path === '/'}
+              <NavLink key={m.path + m.label} to={m.path} end={m.path === '/admin'}
                 className={({ isActive }) => `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition ${isActive ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}>
                 {({ isActive }) => (
                   <>
@@ -348,7 +348,7 @@ export default function AppShell({
                   const m = g.items.find(i => i.path === location.pathname)
                   if (m) return m.label
                 }
-                return location.pathname === '/' ? 'Grafik' : location.pathname.slice(1).replace(/-/g, ' ')
+                const p = location.pathname.replace(/^\/admin/, '') || '/'; return p === '/' ? 'Grafik' : p.slice(1).replace(/-/g, ' ')
               })()}
             </span>
           </div>
@@ -409,7 +409,7 @@ export default function AppShell({
             )
             const cls = `relative z-10 h-11 min-w-11 rounded-full text-xs font-semibold flex items-center justify-center shrink-0 transition-all duration-300 ${active ? 'px-3.5 text-white' : 'px-0 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400'}`
             return item.path ? (
-              <NavLink key={item.label} to={item.path} end={item.path === '/'} data-nav-active={active} aria-label={item.label} title={item.label} className={cls}>{inner}</NavLink>
+              <NavLink key={item.label} to={item.path} end={item.path === '/admin'} data-nav-active={active} aria-label={item.label} title={item.label} className={cls}>{inner}</NavLink>
             ) : (
               <button key={item.label} onClick={() => setDrawerOpen(true)} aria-label="Buka menu" title="Menu" data-nav-active={active} className={cls}>{inner}</button>
             )
@@ -417,7 +417,7 @@ export default function AppShell({
         </nav>
       </div>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} menuItems={paletteMenus} roleLabel={paletteRoleLabel} posPath={kasirPath || '/pos'} showEmployees={showEmployeesInPalette} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} menuItems={paletteMenus} roleLabel={paletteRoleLabel} posPath={kasirPath || '/admin/pos'} showEmployees={showEmployeesInPalette} />
     </div>
   )
 }

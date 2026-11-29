@@ -212,8 +212,8 @@ export default function Settings() {
             <Input type="time" value={db.settings?.shiftStart||'08:00'} onChange={e=>set('shiftStart',e.target.value)} className="w-32"/>
           </div>
           <div>
-            <Button variant="outline" className="gap-2" onClick={() => window.open('/belanja', '_blank', 'noopener')}><Icon as={Globe} size="md" strokeWidth={1.5} /> Buka Toko Online</Button>
-            <p className="text-[11.5px] text-muted-foreground mt-1.5">Lihat toko online yang dilihat pelanggan (halaman /belanja, tab baru).</p>
+            <Button variant="outline" className="gap-2" onClick={() => window.open('/', '_blank', 'noopener')}><Icon as={Globe} size="md" strokeWidth={1.5} /> Buka Toko Online</Button>
+            <p className="text-[11.5px] text-muted-foreground mt-1.5">Lihat toko online yang dilihat pelanggan (halaman utama /, tab baru).</p>
           </div>
         </div>
         </CardContent>
@@ -223,11 +223,12 @@ export default function Settings() {
         <CardContent>
         <div className="space-y-3">
           <p className="text-[12.5px] text-muted-foreground">Mode usaha hanya mengubah tampilan &amp; perilaku kasir — data, stok, dan alur penjualan tetap sama. Mode Retail sama persis seperti sekarang.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             {[
               { id: 'retail', nama: 'Retail', ket: 'Toko biasa. Harga grosir otomatis saat qty mencapai batas di bawah.', icon: Store },
               { id: 'cafe', nama: 'Cafe / Restoran', ket: 'Pemilih meja di Kasir, antrean pesanan, halaman Dapur & Meja, QR meja ke toko online.', icon: UtensilsCrossed },
               { id: 'percetakan', nama: 'Percetakan', ket: 'Produk bisa punya panjang × lebar (meter); Kasir menghitung luas m² & harga per m² otomatis.', icon: Printer },
+              { id: 'rental', nama: 'Sewa / Rental', ket: 'Sewa harian + deposit; Kasir menghitung durasi, tanggal kembali & denda telat otomatis.', icon: KeyRound },
             ].map(p => (
               <button key={p.id} type="button" onClick={() => set('businessMode', p.id)}
                 className={'text-left rounded-lg border px-3 py-2.5 ' + ((db.settings?.businessMode || 'retail') === p.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/50')}>
@@ -261,7 +262,10 @@ export default function Settings() {
             </div>
           )}
           {(db.settings?.businessMode || 'retail') === 'cafe' && (
-            <p className="text-[12.5px] text-muted-foreground">Kelola daftar meja di halaman <b>Meja</b> (menu Penjualan). Setiap meja punya QR ke toko online (<span className="font-mono">/belanja?meja=…</span>) untuk self-order pelanggan.</p>
+            <p className="text-[12.5px] text-muted-foreground">Kelola daftar meja di halaman <b>Meja</b> (menu Penjualan). Setiap meja punya QR ke toko online (<span className="font-mono">/?meja=…</span>) untuk self-order pelanggan.</p>
+          )}
+          {(db.settings?.businessMode || 'retail') === 'rental' && (
+            <p className="text-[12.5px] text-muted-foreground">Kelola penyewaan di halaman <b>Penyewaan</b> (menu Penjualan). Produk perlu tarif sewa per hari &amp; deposit — isi di Inventaris (kolom Sewa). Kasir menyewakan (bukan menjual): durasi, tanggal kembali, dan denda telat dihitung otomatis.</p>
           )}
         </div>
         </CardContent>

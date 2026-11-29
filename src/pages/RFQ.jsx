@@ -93,7 +93,7 @@ export default function RFQ() {
         <h1 className="font-disp text-lg md:text-xl font-extrabold">Request for Quotation (RFQ)</h1>
       </div>
       <p className="text-muted-foreground text-[13px] -mt-2 mb-4">Minta penawaran harga ke beberapa pemasok sekaligus, bandingkan, lalu jadikan PO.</p>
-      {notice && <div className="mb-4 p-3 rounded-xl bg-lime-soft text-lime text-[13px]">{notice} <Link to="/pembelian" className="underline font-semibold">Buka Pembelian</Link></div>}
+      {notice && <div className="mb-4 p-3 rounded-xl bg-lime-soft text-lime text-[13px]">{notice} <Link to="/admin/pembelian" className="underline font-semibold">Buka Pembelian</Link></div>}
 
       {suggestions.length > 0 && (
         <Card title="Saran reorder (stok menipis)">
