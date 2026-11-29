@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge.jsx'
 import { Card as ShadCard, CardHeader, CardTitle, CardContent } from '@/components/ui/card.jsx'
 
 export default function Dashboard() {
+  const [periodeHari, setPeriodeHari] = useState(7) // periode grafik: 7 / 30 hari
   let db = null;
   try { db = loadDB(); } catch(e) { return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-6">
@@ -26,8 +27,18 @@ export default function Dashboard() {
   const low = getLowStock(db.products)
   const out = getOutOfStock(db.products)
   const lowAll = [...out, ...low]
-  const week = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map((d,i)=>({d, v: [4.2,6.1,3.8,8.0,9.5,7.0,5.2][i]}))
-  const growth = '+12,4%'
+
+  // Grafik & pertumbuhan dari TRANSAKSI NYATA (bukan angka hardcode).
+  // Seri harian = omzet per hari selama N hari terakhir; bila belum ada
+  // transaksi, semua nilai 0 dan tampil penjelasan, bukan angka palsu.
+  const series = buildDailySeries(db.txs, periodeHari)
+  const { omzetMingguIni, omzetMingguLalu } = weeklyOmzet(db.txs)
+  const growth = omzetMingguLalu > 0
+    ? Math.round(((omzetMingguIni - omzetMingguLalu) / omzetMingguLalu) * 100)
+    : null // minggu lalu belum ada penjualan -> tidak ada pembanding yang jujur
+  // Laba bersih keseluruhan (nyata): laba kotor semua transaksi - semua pengeluaran.
+  const labaBersihAll = db.txs.reduce((s,t)=>s+(t.items||[]).reduce((a,i)=>a+((i.price-(i.cost||0))*i.qty),0),0)
+    - db.expenses.reduce((s,x)=>s+(x.amount||0),0)
 
   // Laporan ringkas — periode hari & minggu, dihitung on-render
   const today = summarize(db.txs, db.expenses, 'day')
@@ -42,8 +53,10 @@ export default function Dashboard() {
           <div>
             <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Total Laba Bersih</div>
             <div className="flex items-center gap-3 mt-1.5">
-              <span className="font-display text-3xl md:text-4xl font-bold text-foreground">{rp(sales)}</span>
-              <Badge variant="success"><Icon as={ArrowUp} size="sm" /> {growth}</Badge>
+              <span className="font-display text-3xl md:text-4xl font-bold text-foreground">{rp(labaBersihAll)}</span>
+              {growth === null
+                ? <Badge variant="outline" title="Belum ada penjualan minggu lalu sebagai pembanding">—</Badge>
+                : <Badge variant="success" title={`Omzet minggu ini ${rp(omzetMingguIni)} vs minggu lalu ${rp(omzetMingguLalu)}`}><Icon as={growth >= 0 ? ArrowUp : ArrowDown} size="sm" /> {growth >= 0 ? '+' : ''}{growth}%</Badge>}
             </div>
           </div>
           <Button asChild className="ml-auto">
@@ -116,18 +129,21 @@ export default function Dashboard() {
         {/* Grafik area */}
         <div className="bg-card border border-border rounded-xl p-5 md:p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-display font-semibold text-[15px]">Kinerja penjualan mingguan</h3>
+            <h3 className="font-display font-semibold text-[15px]">Kinerja penjualan {periodeHari === 7 ? '7 hari terakhir' : '30 hari terakhir'}</h3>
             <div className="hidden md:flex gap-1 bg-secondary rounded-lg p-1">
-              {['1H','1Hr','1M','1B'].map((t,i)=>(<button key={t} className={'px-3 py-1.5 rounded-md text-[11px] font-semibold transition-colors '+(i===3?'bg-primary text-primary-foreground':'text-muted-foreground')}>{t}</button>))}
+              {[{ label: '7 hari', days: 7 }, { label: '30 hari', days: 30 }].map(t => (
+                <Button key={t.days} variant={periodeHari === t.days ? 'default' : 'ghost'} size="sm" onClick={() => setPeriodeHari(t.days)} className="h-7 px-3 text-[11px] rounded-md">{t.label}</Button>
+              ))}
             </div>
           </div>
+          {db.txs.length === 0 && <p className="text-muted-foreground text-[12.5px] mb-2">Belum ada transaksi. Grafik terisi setelah ada penjualan di Kasir atau Toko Online.</p>}
           <ResponsiveContainer width="100%" height={210}>
-            <AreaChart data={week}>
+            <AreaChart data={series}>
               <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#2563EB" stopOpacity={0.4}/><stop offset="100%" stopColor="#2563EB" stopOpacity={0.02}/>
               </linearGradient></defs>
               <XAxis dataKey="d" tickLine={false} axisLine={false} fontSize={11} stroke="#94A3B8"/>
-              <Tooltip contentStyle={{background:'#fff',border:'1px solid #E2E8F0',borderRadius:8,color:'#0F172A',fontSize:12}}/>
+              <Tooltip contentStyle={{background:'#fff',border:'1px solid #E2E8F0',borderRadius:8,color:'#0F172A',fontSize:12}} formatter={(v) => [rp(v), 'Omzet']}/>
               <Area type="monotone" dataKey="v" stroke="#2563EB" strokeWidth={2} fill="url(#g)"/>
             </AreaChart>
           </ResponsiveContainer>
@@ -148,6 +164,51 @@ export default function Dashboard() {
       </div>
     </div>
   )
+}
+// Omzet harian dari transaksi nyata selama N hari terakhir (termasuk hari ini).
+// v = omzet Rupiah hari itu; d = label hari (nama hari untuk 7 hari, tgl/bln untuk 30 hari).
+function buildDailySeries(txs, days) {
+  const now = new Date()
+  const start = new Date(now)
+  start.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() - (days - 1))
+  const namaHari = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
+  const series = []
+  for (let i = 0; i < days; i++) {
+    const d = new Date(start)
+    d.setDate(start.getDate() + i)
+    series.push({ key: d.toDateString(), d: days <= 7 ? namaHari[d.getDay()] : `${d.getDate()}/${d.getMonth() + 1}`, v: 0 })
+  }
+  const byKey = new Map(series.map(p => [p.key, p]))
+  for (const t of txs || []) {
+    const d = new Date(t.date)
+    if (isNaN(d)) continue
+    const p = byKey.get(d.toDateString())
+    if (p) p.v += t.total || 0
+  }
+  return series
+}
+
+// Omzet minggu berjalan (Senin–Minggu) vs minggu lalu — pembanding pertumbuhan.
+function weeklyOmzet(txs, now = new Date()) {
+  const startOfWeek = d => {
+    const x = new Date(d)
+    x.setHours(0, 0, 0, 0)
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7)) // Senin
+    return x
+  }
+  const awalMingguIni = startOfWeek(now)
+  const awalMingguLalu = new Date(awalMingguIni)
+  awalMingguLalu.setDate(awalMingguLalu.getDate() - 7)
+  let omzetMingguIni = 0
+  let omzetMingguLalu = 0
+  for (const t of txs || []) {
+    const d = new Date(t.date)
+    if (isNaN(d)) continue
+    if (d >= awalMingguIni) omzetMingguIni += t.total || 0
+    else if (d >= awalMingguLalu) omzetMingguLalu += t.total || 0
+  }
+  return { omzetMingguIni, omzetMingguLalu }
 }
 function Mini({icon, color, label, value, note}) {
   return <div className="bg-white rounded-xl p-4 border-l-[3px]" style={{borderColor:color}}>

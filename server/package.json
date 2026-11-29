@@ -1,0 +1,1 @@
+{"dependencies":{"mysql2":"^3.24.6"},"name":"toko-kita-mysql-server","private":true,"scripts":{"start":"node index.js"},"type":"module","version":"0.1.0"}

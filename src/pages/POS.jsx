@@ -1,16 +1,34 @@
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { loadDB, saveDB, rp, effPrice, uid } from '../lib/store.js'
+import { getStore, setStore } from '../lib/erpModulesStore.js'
+import { applyStockChanges, getStockMoves } from '../lib/stock.js'
 import { Card } from './Dashboard.jsx'
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Input } from '@/components/ui/input.jsx'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog.jsx'
 import { toast } from '@/components/ui/use-toast.jsx'
+import { logAction } from '../lib/audit.js'
+import {
+  getOpenSession, listSessions, openSession, closeSession, addSessionSale, addSessionCashReturn,
+  listReturns, recordReturn, returnedQtyByTx,
+  listCoupons, createCoupon, validateCoupon, markCouponUsed, setCouponActive,
+  listGiftCards, createGiftCard, getGiftCardByCode, useGiftCard,
+  listLoyalty, getLoyalty, earnPoints, redeemPoints, adjustPoints,
+  listHeld, holdOrder, removeHeld,
+  listReceivables, recordReceivable, markReceivablePaid,
+  appendJournal, buildSaleJournal, buildReturnJournal,
+  LOYALTY_EARN_PER, LOYALTY_POINT_VALUE,
+} from '../lib/pos.js'
 import {
   ShoppingCart, Package, Banknote, CreditCard, Smartphone, Landmark, Search,
-  CheckCircle2, TriangleAlert, Ban, Plus, Minus, ScanBarcode, X
+  CheckCircle2, TriangleAlert, Ban, Plus, Minus, ScanBarcode, X, Clock3, RotateCcw,
+  Ticket, Gift, Star, Pause, Play, Wallet, Printer, History,
 } from 'lucide-react'
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
 const METHODS = [
   ['cash', 'Tunai', Banknote],
@@ -18,8 +36,96 @@ const METHODS = [
   ['transfer', 'Transfer', Landmark],
   ['debit', 'Debit', CreditCard],
 ]
+const METHOD_LABEL = Object.fromEntries(METHODS.map(([k, l]) => [k, l]))
 
-export default function POS() {
+// HPP per baris: pakai harga rata-rata dari pekerja Inventori bila modulnya
+// sudah ada; kalau belum, pakai harga beli produk bila ada, kalau tidak ada
+// HPP = 0 dan baris HPP dilewati (jurnal tetap seimbang). Checkout tidak
+// pernah gagal karena bagian ini.
+async function calcHpp(cart, db) {
+  let getAverageCost = null
+  try {
+    const mod = await import('../lib/inventory.js')
+    getAverageCost = mod.getAverageCost
+  } catch { /* modul Inventori belum ada — fallback di bawah */ }
+  let total = 0
+  const perItem = {}
+  for (const l of cart) {
+    let cost = 0
+    try {
+      if (typeof getAverageCost === 'function') cost = Number(await getAverageCost(l.p.id, db)) || 0
+    } catch { cost = 0 }
+    if (!cost && !l.p.isBundle) cost = Number(l.p.cost ?? l.p.buyPrice ?? 0) || 0
+    if (!cost && l.p.isBundle) {
+      // Paket: HPP = jumlah HPP komponennya
+      for (const comp of l.p.items || []) {
+        let cc = 0
+        try { if (typeof getAverageCost === 'function') cc = Number(await getAverageCost(comp.productId, db)) || 0 } catch { cc = 0 }
+        cost += cc * (comp.qty || 0)
+      }
+    }
+    perItem[l.p.id] = cost
+    total += cost * l.qty
+  }
+  return { total: Math.round(total), perItem }
+}
+
+// Stok yang bisa dijual untuk satu baris keranjang (2026-11-29, N2).
+// Produk biasa = stok fisik. Paket = yang paling membatasi antara stok
+// paket itu sendiri dan stok komponennya (komponen X butuh N per paket).
+export function availableQty(p, products = []) {
+  if (!p) return 0
+  if (!p.isBundle) return Math.max(0, Number(p.stock) || 0)
+  let avail = p.stock == null ? Infinity : Number(p.stock) || 0
+  for (const comp of p.items || []) {
+    const need = Number(comp.qty) || 0
+    if (need <= 0) continue
+    const cp = products.find(x => x.id === comp.productId)
+    avail = Math.min(avail, Math.floor((Number(cp?.stock) || 0) / need))
+  }
+  return Math.max(0, avail === Infinity ? 0 : avail)
+}
+
+// Catat penjualan ke Sales CRM. Pakai createSalesOrder dari pekerja Sales &
+// CRM bila sudah ada; kalau belum, tulis langsung ke tk_sales dengan bentuk
+// yang sama seperti SalesCRM.jsx. Checkout tidak pernah gagal karena ini.
+async function recordSalesOrder({ tx, cashier }) {
+  const fallback = () => {
+    const orders = getStore('tk_sales', [])
+    const so = {
+      id: `SO-${Date.now().toString().slice(-4)}`,
+      customer: tx.customerName || 'Umum',
+      date: new Date().toISOString().split('T')[0],
+      total: tx.total, status: 'Done', salesPerson: cashier || 'Kasir',
+      source: 'pos', ref: tx.id,
+    }
+    setStore('tk_sales', [so, ...orders])
+    return so
+  }
+  try {
+    const mod = await import('../lib/crm.js')
+    if (typeof mod.createSalesOrder === 'function') {
+      // createSalesOrder selalu membuat SO berstatus 'Quotation' dan
+      // menghitung total dari lines + tax — jadi setelah dibuat, samakan
+      // status jadi Done dan total ke total akhir POS (setelah kupon/poin).
+      const so = await mod.createSalesOrder({
+        customer: tx.customerName || 'Umum', customerId: tx.customerId || null,
+        customerName: tx.customerName || 'Umum',
+        date: new Date().toISOString().split('T')[0],
+        lines: (tx.items || []).map(i => ({ productId: i.productId, name: i.name, qty: i.qty, price: i.price, discount: 0 })),
+        tax: tx.tax || 0, source: 'pos', salesPerson: cashier || 'Kasir',
+        ref: tx.id,
+      })
+      if (so && typeof mod.updateSalesOrder === 'function') {
+        return mod.updateSalesOrder(so.id, { status: 'Done', total: tx.total, ref: tx.id })
+      }
+      return so
+    }
+    return fallback()
+  } catch { return fallback() }
+}
+
+export default function POS({ mode } = {}) {
   const [db, setDb] = useState(loadDB())
   const [cart, setCart] = useState([])
   const [method, setMethod] = useState('cash')
@@ -27,16 +133,52 @@ export default function POS() {
   const [done, setDone] = useState(null)
   const [q, setQ] = useState('')
   const [scanning, setScanning] = useState(false)
-  // cooldown toast stok (sekali per item per sesi / debounce 5 detik)
   const warnedLow = useRef({})
   const warnedOut = useRef({})
 
+  // --- data POS (sesi, retur, kupon, loyalitas, tahan order, hutang) ---
+  const [posData, setPosData] = useState(() => ({
+    session: getOpenSession(), sessions: listSessions(), returns: listReturns(),
+    coupons: listCoupons(), giftCards: listGiftCards(), loyalty: listLoyalty(),
+    held: listHeld(), receivables: listReceivables(),
+  }))
+  const refreshPos = () => setPosData({
+    session: getOpenSession(), sessions: listSessions(), returns: listReturns(),
+    coupons: listCoupons(), giftCards: listGiftCards(), loyalty: listLoyalty(),
+    held: listHeld(), receivables: listReceivables(),
+  })
+  const session = posData.session
+
+  // --- pelanggan & promo di keranjang ---
+  const [customerId, setCustomerId] = useState('')
+  const customer = db.customers?.find(c => c.id === customerId) || null
+  const loyaltyRow = customerId ? getLoyalty(customerId) : null
+  const [couponCode, setCouponCode] = useState('')
+  const [appliedCoupon, setAppliedCoupon] = useState(null) // { coupon, discount }
+  const [giftCode, setGiftCode] = useState('')
+  const giftCard = giftCode ? getGiftCardByCode(giftCode) : null
+  const [redeemInput, setRedeemInput] = useState('')
+  const [payLater, setPayLater] = useState(false)
+
+  // --- panel bawah & modal ---
+  const [panel, setPanel] = useState('sesi')
+  const [openSesiModal, setOpenSesiModal] = useState(false)
+  const [closeSesiModal, setCloseSesiModal] = useState(false)
+  const [cashierName, setCashierName] = useState(mode === 'kasir' ? 'Kasir' : 'Admin')
+  const [openingCash, setOpeningCash] = useState('')
+  const [closingCash, setClosingCash] = useState('')
+  const [heldNote, setHeldNote] = useState('')
+  const [returnTxId, setReturnTxId] = useState('')
+  const [returnQty, setReturnQty] = useState({})
+  const [returnReason, setReturnReason] = useState('')
+  const [cpn, setCpn] = useState({ code: '', type: 'percent', value: '', minPurchase: '', expiresAt: '', usageLimit: '' })
+  const [gc, setGc] = useState({ code: '', balance: '' })
+
   const handleScan = (code) => {
-    // Cari produk berdasarkan kode/barcode
     const p = db.products.find(x => x.barcode === code || x.code === code)
     if (p) {
       addP(p)
-      toast({ title: `Ditambahkan: ${p.name}`, description: 'Scan berhasil' })
+      toast({ title: `Ditambahkan: ${p.name}` })
     } else {
       toast({ title: 'Produk tidak ditemukan', description: `Kode: ${code}`, variant: 'destructive' })
     }
@@ -47,22 +189,31 @@ export default function POS() {
   const [splitMethod, setSplitMethod] = useState('qris')
   const [splitAmount, setSplitAmount] = useState('')
   const ppnOn = db.settings?.ppnOn
-  const sub = cart.reduce((s,l)=>s + effPrice(l.p)*l.qty, 0)
-  const disc = cart.reduce((s,l)=>s + (l.p.price-effPrice(l.p))*l.qty, 0)
-  const tax = ppnOn ? Math.round(sub*0.11) : 0
-  const total = sub + tax
-  // Split: metode 1 (method) + metode 2 (splitMethod). Sisa = total - splitAmount
-  const splitRest = Math.max(0, total - (Number(splitAmount)||0))
+  const sub = cart.reduce((s, l) => s + effPrice(l.p) * l.qty, 0)
+  const disc = cart.reduce((s, l) => s + (l.p.price - effPrice(l.p)) * l.qty, 0)
+  const tax = ppnOn ? Math.round(sub * 0.11) : 0
+  const couponDisc = appliedCoupon ? Math.min(appliedCoupon.discount, sub + tax) : 0
+  const redeemPts = Math.min(
+    Math.max(0, Math.floor(Number(redeemInput) || 0)),
+    loyaltyRow?.points || 0,
+  )
+  const loyaltyDisc = Math.min(redeemPts * LOYALTY_POINT_VALUE, Math.max(0, sub + tax - couponDisc))
+  const totalAfterDisc = Math.max(0, sub + tax - couponDisc - loyaltyDisc)
+  const giftPreview = giftCard ? Math.min(giftCard.balance, totalAfterDisc) : 0
+  const total = totalAfterDisc - giftPreview // jumlah yang harus dibayar (setelah gift card)
+  const splitRest = Math.max(0, total - (Number(splitAmount) || 0))
   const change = !splitOn
-    ? Math.max(0, (Number(paid)||0) - total)
-    : (splitMethod === 'cash' ? Math.max(0, (Number(paid)||0) - splitRest) : 0)
-  const paidValid = splitOn
-    ? splitRest >= 0 && (splitMethod !== 'cash' || method !== 'cash' || (Number(paid)||0) >= splitRest)
-    : (method === 'cash' ? (Number(paid)||0) >= total : true)
+    ? Math.max(0, (Number(paid) || 0) - total)
+    : (splitMethod === 'cash' ? Math.max(0, (Number(paid) || 0) - splitRest) : 0)
+  const paidValid = payLater
+    ? !!customerId
+    : splitOn
+      ? splitRest >= 0 && (splitMethod !== 'cash' || method !== 'cash' || (Number(paid) || 0) >= splitRest)
+      : (method === 'cash' ? (Number(paid) || 0) >= total : true)
 
   const list = useMemo(() =>
-    [...db.products, ...db.bundles?.map(b=>({...b, isBundle:true}))].filter(p=>p.name.toLowerCase().includes(q.toLowerCase()))
-  , [db, q])
+    [...db.products, ...db.bundles?.map(b => ({ ...b, isBundle: true }))].filter(p => p.name.toLowerCase().includes(q.toLowerCase()))
+    , [db, q])
 
   const notifyStock = p => {
     if (p.isBundle) return
@@ -81,144 +232,477 @@ export default function POS() {
   }
 
   const addP = p => {
+    if (!session) { toast({ title: 'Buka sesi kasir dulu', description: 'Kasir tidak bisa jualan sebelum sesi dibuka.', variant: 'destructive' }); return }
     notifyStock(p)
+    // Jual tidak boleh melebihi stok (2026-11-29): qty di keranjang + 1
+    // harus muat di stok yang tersedia.
+    const inCart = cart.find(l => l.p.id === p.id)?.qty || 0
+    const avail = availableQty(p, db.products)
+    if (inCart + 1 > avail) {
+      toast({ title: `Stok ${p.name} tidak cukup`, description: `Tersisa ${avail} — tidak bisa tambah lagi.`, variant: 'destructive' })
+      return
+    }
     setCart(c => {
-      const f = c.find(l=>l.p.id===p.id)
-      return f ? c?.map(l=>l.p.id===p.id?{...l,qty:l.qty+1}:l) : [...c, {p, qty:1}]
-    })
-  }
-  const setQty = (id,qty) => {
-    if (qty <= 0) return setCart(c => c.filter(l=>l.p.id!==id))
-    setCart(c => {
-      const line = c.find(l=>l.p.id===id)
-      if (line && qty > line.qty && !line.p.isBundle) notifyStock(line.p)
-      return c?.map(l=>l.p.id===id?{...l,qty}:l)
+      const f = c.find(l => l.p.id === p.id)
+      return f ? c?.map(l => l.p.id === p.id ? { ...l, qty: l.qty + 1 } : l) : [...c, { p, qty: 1 }]
     })
   }
 
-  const checkout = () => {
+  // Tambahan dari command palette (Ctrl+K → + POS): produk yang dipilih
+  // palette dikirim lewat ?add=<id>; dibaca saat mount / param berubah,
+  // lalu param dibersihkan supaya refresh tidak menambah lagi. Bila sesi
+  // kasir belum dibuka, addP menolak dengan toast (perilaku POS yang sama).
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    const id = searchParams.get('add')
+    if (!id) return
+    setSearchParams({}, { replace: true })
+    const p = db.products.find(x => x.id === id)
+    if (p) addP(p)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
+  const setQty = (id, qty) => {
+    if (qty <= 0) return setCart(c => c.filter(l => l.p.id !== id))
+    const line = cart.find(l => l.p.id === id)
+    if (line) {
+      // Jual tidak boleh melebihi stok: tolak qty di atas stok tersedia.
+      const avail = availableQty(line.p, db.products)
+      if (qty > avail) {
+        toast({ title: `Stok ${line.p.name} tidak cukup`, description: `Maksimal ${avail} (tersisa ${avail}).`, variant: 'destructive' })
+        return
+      }
+      if (qty > line.qty && !line.p.isBundle) notifyStock(line.p)
+    }
+    setCart(c => c?.map(l => l.p.id === id ? { ...l, qty } : l))
+  }
+
+  const applyCoupon = () => {
+    const res = validateCoupon(couponCode, sub)
+    if (!res.ok) { toast({ title: 'Kupon tidak bisa dipakai', description: res.message, variant: 'destructive' }); return }
+    setAppliedCoupon(res)
+    toast({ title: `Kupon ${res.coupon.code} dipakai`, description: `Diskon ${rp(res.discount)}` })
+  }
+
+  const doOpenSession = () => {
+    const res = openSession({ cashier: cashierName.trim() || 'Kasir', openingCash })
+    if (!res.ok) { toast({ title: 'Gagal buka sesi', description: res.message, variant: 'destructive' }); return }
+    setOpenSesiModal(false); setOpeningCash('')
+    refreshPos()
+    logAction({
+      action: 'buka-sesi', entity: 'sesi-kasir', entityId: res.session.id,
+      detail: `Sesi kasir dibuka oleh ${res.session.cashier} · kas awal ${rp(res.session.openingCash)}`,
+      before: null, after: { cashier: res.session.cashier, openingCash: res.session.openingCash, status: 'open' },
+    })
+    toast({ title: 'Sesi kasir dibuka', description: `${res.session.cashier} · kas awal ${rp(res.session.openingCash)}` })
+  }
+
+  const doCloseSession = () => {
+    const res = closeSession(session.id, closingCash)
+    if (!res.ok) { toast({ title: 'Gagal tutup sesi', description: res.message, variant: 'destructive' }); return }
+    setCloseSesiModal(false); setClosingCash('')
+    refreshPos()
+    const s = res.session
+    logAction({
+      action: 'tutup-sesi', entity: 'sesi-kasir', entityId: s.id,
+      detail: `Sesi kasir ditutup · penjualan ${rp(s.totalSales)} · kas seharusnya ${rp(s.expectedCash)} · selisih ${s.difference >= 0 ? '+' : ''}${rp(s.difference)}`,
+      before: { cashier: s.cashier, status: 'open', totalSales: s.totalSales },
+      after: { cashier: s.cashier, status: 'closed', totalSales: s.totalSales, closingCash: s.closingCash, expectedCash: s.expectedCash, difference: s.difference },
+    })
+    toast({ title: 'Sesi ditutup', description: `Kas seharusnya ${rp(s.expectedCash)} · selisih ${s.difference >= 0 ? '+' : ''}${rp(s.difference)}` })
+  }
+
+  const doHoldOrder = () => {
+    const res = holdOrder({ cart, customerId: customerId || null, customerName: customer?.name || '', note: heldNote })
+    if (!res.ok) { toast({ title: 'Gagal menahan order', description: res.message, variant: 'destructive' }); return }
+    setCart([]); setHeldNote(''); setPaid(''); setSplitAmount(''); setSplitOn(false)
+    setAppliedCoupon(null); setCouponCode(''); setGiftCode(''); setRedeemInput(''); setPayLater(false)
+    refreshPos()
+    toast({ title: 'Order ditahan', description: 'Panggil lagi dari panel Order Tertahan.' })
+  }
+
+  const doRecallHeld = (h) => {
+    if (cart.length) { toast({ title: 'Keranjang masih terisi', description: 'Selesaikan atau tahan dulu keranjang saat ini.', variant: 'destructive' }); return }
+    const all = [...db.products, ...db.bundles?.map(b => ({ ...b, isBundle: true }))]
+    const lines = []
+    for (const it of h.items) {
+      const p = all.find(x => x.id === it.productId)
+      if (!p) { toast({ title: `Produk ${it.productId} tidak ditemukan lagi`, description: 'Baris itu dilewati.', variant: 'destructive' }); continue }
+      lines.push({ p, qty: it.qty })
+    }
+    if (!lines.length) { toast({ title: 'Order tertahan kosong', description: 'Semua produknya sudah tidak ada.', variant: 'destructive' }); return }
+    setCart(lines)
+    if (h.customerId) setCustomerId(h.customerId)
+    removeHeld(h.id)
+    refreshPos()
+    toast({ title: 'Order dipanggil lagi', description: `${lines.length} baris kembali ke keranjang.` })
+  }
+
+  const checkout = async () => {
     if (!cart.length) return
+    if (!session) { toast({ title: 'Buka sesi kasir dulu', description: 'Kasir tidak bisa jualan sebelum sesi dibuka.', variant: 'destructive' }); return }
+    if (payLater && !customerId) { toast({ title: 'Pilih pelanggan dulu', description: 'Bayar nanti hanya untuk pelanggan yang dipilih.', variant: 'destructive' }); return }
     if (splitOn && !Number(splitAmount)) { toast({ title: 'Isi nominal split dulu', variant: 'destructive' }); return }
     if (splitOn && Number(splitAmount) > total) { toast({ title: 'Nominal split melebihi total', variant: 'destructive' }); return }
-    // kurangi stok
-    const products = db.products?.map(p => {
-      const line = cart.find(l=>l.p.id===p.id)
-      return line ? {...p, stock: p.stock - line.qty} : p
+    if (!payLater && !paidValid) { toast({ title: 'Pembayaran belum cukup', variant: 'destructive' }); return }
+
+    // Validasi akhir lawan DB SEGAR (2026-11-29, N2): stok bisa berubah
+    // setelah halaman dimuat — checkout dibatalkan bila ada baris yang
+    // melebihi stok, supaya tidak ada penjualan minus.
+    const freshForCheck = loadDB()
+    const over = []
+    for (const l of cart) {
+      const fp = l.p.isBundle
+        ? (freshForCheck.bundles || []).find(b => b.id === l.p.id)
+        : (freshForCheck.products || []).find(p => p.id === l.p.id)
+      const avail = fp ? availableQty({ ...fp, isBundle: !!l.p.isBundle }, freshForCheck.products) : 0
+      if (l.qty > avail) over.push(`${l.p.name} (minta ${l.qty}, tersisa ${avail})`)
+    }
+    if (over.length) {
+      toast({ title: 'Stok tidak cukup — checkout dibatalkan', description: over.join('; '), variant: 'destructive' })
+      return
+    }
+
+    const hpp = await calcHpp(cart, db)
+    const txId = uid('t')
+    // Kurangi stok lewat applyStockChanges (pekerja Inventori) agar setiap
+    // pergerakan tercatat di tk_stock_moves; stok tidak bisa minus.
+    const stockChanges = []
+    cart.forEach(l => {
+      if (l.p.isBundle) {
+        ;(l.p.items || []).forEach(comp => stockChanges.push({ productId: comp.productId, qty: -(comp.qty || 0) * l.qty, type: 'sale', ref: txId, auditEntity: 'penjualan', auditEntityId: txId }))
+      } else {
+        stockChanges.push({ productId: l.p.id, qty: -l.qty, type: 'sale', ref: txId, auditEntity: 'penjualan', auditEntityId: txId })
+      }
     })
-    // bundle: kurangi stok komponen
-    let prods = products
-    cart.filter(l=>l.p.isBundle).forEach(l => {
-      prods = prods?.map(p => {
-        const comp = l.p.items?.find(i=>i.productId===p.id)
-        return comp ? {...p, stock: p.stock - comp.qty*l.qty} : p
+    // Re-base ke DB segar: state `db` halaman ini dimuat saat mount dan bisa
+    // basi — sesi kasir (tk_pos_sessions), jurnal, dsb ditulis modul lain
+    // setelah mount. Menulis snapshot basi akan MENGHAPUS field tersebut
+    // (pernah: sesi kasir hilang setelah checkout, addSessionSale gagal).
+    // Pakai DB yang sudah dimuat untuk validasi di atas (masih segar).
+    const freshDb = freshForCheck
+    let dbAfterStock = freshDb
+    try {
+      dbAfterStock = applyStockChanges(freshDb, stockChanges)
+    } catch (e) {
+      console.warn('applyStockChanges gagal, pakai pengurangan stok manual:', e)
+      const products = freshDb.products?.map(p => {
+        const line = cart.find(l => l.p.id === p.id)
+        return line ? { ...p, stock: p.stock - line.qty } : p
       })
-    })
-    // toast stok habis setelah checkout
-    prods.filter(p => p.stock === 0 && db.products.find(x=>x.id===p.id)?.stock > 0).forEach(p => {
+      let prods = products
+      cart.filter(l => l.p.isBundle).forEach(l => {
+        prods = prods?.map(p => {
+          const comp = l.p.items?.find(i => i.productId === p.id)
+          return comp ? { ...p, stock: p.stock - comp.qty * l.qty } : p
+        })
+      })
+      dbAfterStock = { ...freshDb, products: prods }
+      // Jalur darurat ini tetap harus berjejak: catat per produk manual.
+      cart.forEach(l => {
+        const targets = l.p.isBundle
+          ? (l.p.items || []).map(comp => ({ productId: comp.productId, qty: (comp.qty || 0) * l.qty }))
+          : [{ productId: l.p.id, qty: l.qty }]
+        targets.forEach(t => {
+          const bp = freshDb.products.find(p => p.id === t.productId)
+          const ap = prods.find(p => p.id === t.productId)
+          if (!bp || !ap) return
+          logAction({
+            action: 'jual', entity: 'penjualan', entityId: txId,
+            detail: `Penjualan ${ap.name}: stok ${bp.stock} → ${ap.stock} (jalur darurat, applyStockChanges gagal)`,
+            before: { produk: ap.name, stok: bp.stock }, after: { produk: ap.name, stok: ap.stock },
+          })
+        })
+      })
+    }
+    const prods = dbAfterStock.products
+    prods.filter(p => p.stock === 0 && db.products.find(x => x.id === p.id)?.stock > 0).forEach(p => {
       toast({ title: `Stok ${p.name} habis`, variant: 'destructive' })
     })
+
+    const cashier = session.cashier
     const tx = {
-      id: uid('t'), date: new Date().toISOString(),
-      items: cart?.map(l=>({name:l.p.name, qty:l.qty, price:effPrice(l.p), disc:l.p.discount||0})),
-      sub, disc, tax, total, method: splitOn ? 'split' : method,
+      id: txId, date: new Date().toISOString(),
+      items: cart?.map(l => ({ productId: l.p.id, name: l.p.name, qty: l.qty, price: effPrice(l.p), disc: l.p.discount || 0, isBundle: !!l.p.isBundle, cost: hpp.perItem[l.p.id] || 0 })),
+      sub, disc, tax, total: totalAfterDisc,
+      couponCode: appliedCoupon?.coupon.code || null, couponDiscount: couponDisc,
+      loyaltyDiscount: loyaltyDisc, loyaltyPointsUsed: redeemPts,
+      giftCardCode: giftCard?.code || null, giftCardUsed: giftPreview,
+      customerId: customerId || null, customerName: customer?.name || 'Umum',
+      cashier, sessionId: session.id, hpp: hpp.total,
+      method: payLater ? 'later' : (splitOn ? 'split' : method),
+      payLater,
     }
-    // split: catat 2 baris pembayaran; selain itu 1 baris
+    // Pembayaran per metode (untuk jurnal & struk). Gift card & bayar nanti
+    // dicatat sebagai baris pembayaran juga, bukan sebagai diskon.
     let pays
-    if (splitOn) {
+    if (payLater) {
+      pays = [{ txId: tx.id, method: 'later', paid: totalAfterDisc, change: 0 }]
+    } else if (splitOn) {
       const sAmt = Number(splitAmount)
       const rest = total - sAmt
       pays = [
-        { txId: tx.id, method: method, paid: sAmt, split: true },
+        { txId: tx.id, method, paid: sAmt, split: true },
         { txId: tx.id, method: splitMethod, paid: rest, split: true },
       ]
-      if (method === 'cash') pays[0].change = Math.max(0, (Number(paid)||0) - sAmt)
-      if (splitMethod === 'cash') pays[1].change = Math.max(0, (Number(paid)||0) - rest)
+      if (method === 'cash') pays[0].change = Math.max(0, (Number(paid) || 0) - sAmt)
+      if (splitMethod === 'cash') pays[1].change = Math.max(0, (Number(paid) || 0) - rest)
     } else {
-      pays = [{ txId: tx.id, method, paid: Number(paid)||total, change: method==='cash' ? change : 0 }]
+      // paid = jumlah yang DITERAPKAN ke tagihan (bukan uang tunai yang
+      // diserahkan) supaya jurnal seimbang: debit = total tagihan, dan
+      // kembalian bukan bagian jurnal. Uang tunai yang diserahkan dicatat
+      // terpisah di `tendered` untuk struk.
+      pays = [{ txId: tx.id, method, paid: total, tendered: method === 'cash' ? (Number(paid) || total) : total, change: method === 'cash' ? change : 0 }]
     }
-    const db2 = {...db, products: prods, txs: [...db.txs, tx], payments: [...db.payments, ...pays]}
+    if (giftPreview > 0) pays.push({ txId: tx.id, method: 'giftcard', paid: giftPreview, change: 0 })
+    // Tunai yang masuk laci = jumlah tunai yang diterapkan ke tagihan
+    // (uang diserahkan dikurangi kembalian). pays[].paid sudah berupa jumlah
+    // yang diterapkan, jadi tidak perlu dikurangi kembalian lagi.
+    const cashIn = pays.filter(p => p.method === 'cash').reduce((s, p) => s + (Number(p.paid) || 0), 0)
+
+    const db2 = { ...freshDb, products: dbAfterStock.products, txs: [...(freshDb.txs || []), tx], payments: [...(freshDb.payments || []), ...pays], tk_stock_moves: getStockMoves() }
     saveDB(db2); setDb(db2)
-    setDone({tx, change, paid: splitOn ? total : (Number(paid)||total), split: splitOn ? {method: splitMethod, amount: Number(splitAmount), rest: total - Number(splitAmount)} : null})
+    logAction({
+      action: 'jual', entity: 'penjualan', entityId: tx.id,
+      detail: `Penjualan ${tx.items.length} item · total ${rp(totalAfterDisc)} · ${tx.payLater ? 'bayar nanti (hutang)' : METHOD_LABEL[method] || method} · pelanggan ${tx.customerName}`,
+      before: null,
+      after: {
+        items: tx.items.map(i => `${i.qty}× ${i.name}`),
+        subtotal: sub, diskon: disc + couponDisc + loyaltyDisc, pajak: tax, total: totalAfterDisc,
+        metode: tx.method, pelanggan: tx.customerName, kasir: cashier,
+      },
+    })
+
+    // --- integrasi (semua dibungkus agar checkout tidak pernah gagal) ---
+    try {
+      if (appliedCoupon) markCouponUsed(appliedCoupon.coupon.id)
+      if (giftPreview > 0 && giftCard) useGiftCard(giftCard.code, giftPreview)
+      if (redeemPts > 0 && customerId) redeemPoints(customerId, redeemPts)
+      if (customerId) {
+        const earned = earnPoints(customerId, customer?.name, totalAfterDisc)
+        tx.loyaltyEarned = earned?.points || 0
+      }
+      if (payLater) recordReceivable({ txId: tx.id, customerId, customerName: customer?.name, total: totalAfterDisc, cashier })
+      appendJournal(buildSaleJournal({ tx, pays, hpp: hpp.total }))
+    } catch (e) { console.warn('Integrasi POS gagal (transaksi tetap tersimpan):', e) }
+    try { await recordSalesOrder({ tx, cashier }) } catch (e) { console.warn('Sales CRM gagal dicatat:', e) }
+    try { addSessionSale(session.id, { cash: cashIn, nonCash: totalAfterDisc - cashIn, total: totalAfterDisc }) } catch { /* abaikan */ }
+    refreshPos()
+
+    setDone({
+      tx, change, paid: payLater ? 0 : (splitOn ? total : (Number(paid) || total)),
+      pays, cashier, giftUsed: giftPreview,
+      loyaltyEarned: tx.loyaltyEarned || 0,
+      loyaltyBalance: customerId ? (getLoyalty(customerId)?.points || 0) : null,
+      split: splitOn ? { baseMethod: method, method: splitMethod, amount: Number(splitAmount), rest: total - Number(splitAmount) } : null,
+    })
     setCart([]); setPaid(''); setSplitAmount(''); setSplitOn(false)
-    toast({ title: 'Transaksi berhasil', description: splitOn ? `${rp(total)} · split ${method} + ${splitMethod}` : `${tx.items.length} item · ${rp(total)}` })
+    setAppliedCoupon(null); setCouponCode(''); setGiftCode(''); setRedeemInput(''); setPayLater(false)
+    toast({ title: 'Transaksi berhasil', description: splitOn ? `${rp(totalAfterDisc)} · split ${method} + ${splitMethod}` : `${tx.items.length} item · ${rp(totalAfterDisc)}` })
   }
   const newSale = () => setDone(null)
 
+  // --- retur ---
+  const returnTx = db.txs.find(t => t.id === returnTxId) || null
+  const alreadyReturned = returnTx ? returnedQtyByTx(returnTx.id) : {}
+  const doReturn = () => {
+    if (!returnTx) return
+    const items = []
+    let hppRet = 0
+    for (const it of returnTx.items || []) {
+      if (it.isBundle) continue // paket tidak bisa diretur per item di sini
+      const qty = Math.floor(Number(returnQty[it.productId]) || 0)
+      const max = (it.qty || 0) - (alreadyReturned[it.productId] || 0)
+      if (qty <= 0) continue
+      if (qty > max) { toast({ title: `Jumlah retur ${it.name} melebihi sisa`, description: `Maksimal ${max}.`, variant: 'destructive' }); return }
+      items.push({ productId: it.productId, name: it.name, qty, price: it.price })
+      hppRet += (it.cost || 0) * qty
+    }
+    if (!items.length) { toast({ title: 'Pilih item dan jumlah yang diretur', variant: 'destructive' }); return }
+    const retTotal = items.reduce((s, i) => s + i.price * i.qty, 0)
+    const ret = recordReturn({
+      txId: returnTx.id, customerId: returnTx.customerId, customerName: returnTx.customerName,
+      items, reason: returnReason, cashier: session?.cashier || returnTx.cashier || 'Kasir',
+      method: returnTx.method === 'split' || returnTx.method === 'later' ? 'cash' : returnTx.method, hpp: hppRet,
+    })
+    // Kembalikan stok lewat applyStockChanges agar jejak tercatat.
+    // Re-base ke DB segar (lihat checkout): snapshot `db` bisa basi dan
+    // menulisnya kembali akan menghapus field modul lain (sesi, jurnal).
+    const freshRet = loadDB()
+    let retProducts = freshRet.products
+    try {
+      retProducts = applyStockChanges(freshRet, items.map(it => ({ productId: it.productId, qty: it.qty, type: 'return', ref: ret.id, auditEntity: 'penjualan', auditEntityId: ret.id }))).products
+    } catch (e) {
+      console.warn('applyStockChanges retur gagal, pakai penambahan stok manual:', e)
+      retProducts = freshRet.products?.map(p => {
+        const it = items.find(i => i.productId === p.id)
+        return it ? { ...p, stock: p.stock + it.qty } : p
+      })
+      // Jalur darurat ini tetap harus berjejak: catat per produk manual.
+      items.forEach(it => {
+        const bp = freshRet.products.find(p => p.id === it.productId)
+        const ap = retProducts.find(p => p.id === it.productId)
+        if (!bp || !ap) return
+        logAction({
+          action: 'retur', entity: 'penjualan', entityId: ret.id,
+          detail: `Retur ${ap.name}: stok ${bp.stock} → ${ap.stock} (jalur darurat, applyStockChanges gagal)`,
+          before: { produk: ap.name, stok: bp.stock }, after: { produk: ap.name, stok: ap.stock },
+        })
+      })
+    }
+    const db2 = { ...freshRet, products: retProducts, tk_stock_moves: getStockMoves() }
+    saveDB(db2); setDb(db2)
+    logAction({
+      action: 'retur', entity: 'penjualan', entityId: returnTx.id,
+      detail: `Retur ${items.length} item dari transaksi ${returnTx.id} · total ${rp(retTotal)}${returnReason ? ` · alasan: ${returnReason}` : ''}`,
+      before: { transaksi: returnTx.id, pelanggan: returnTx.customerName, totalTransaksi: returnTx.total },
+      after: { items: items.map(i => `${i.qty}× ${i.name}`), totalRetur: retTotal, alasan: returnReason || '—' },
+    })
+    try {
+      appendJournal(buildReturnJournal({ ret, hpp: hppRet }))
+      if (ret.method === 'cash' && session) addSessionCashReturn(session.id, retTotal)
+      if (returnTx.customerId && (returnTx.loyaltyEarned || 0) > 0 && (returnTx.total || 0) > 0) {
+        adjustPoints(returnTx.customerId, -Math.floor(returnTx.loyaltyEarned * retTotal / returnTx.total))
+      }
+    } catch (e) { console.warn('Integrasi retur gagal:', e) }
+    setReturnQty({}); setReturnReason(''); setReturnTxId('')
+    refreshPos()
+    toast({ title: 'Retur dicatat', description: `${items.length} item · ${rp(retTotal)} · stok dikembalikan` })
+  }
+
+  const doCreateCoupon = () => {
+    const res = createCoupon({ code: cpn.code, type: cpn.type, value: Number(cpn.value), minPurchase: cpn.minPurchase, expiresAt: cpn.expiresAt, usageLimit: cpn.usageLimit })
+    if (!res.ok) { toast({ title: 'Gagal buat kupon', description: res.message, variant: 'destructive' }); return }
+    setCpn({ code: '', type: 'percent', value: '', minPurchase: '', expiresAt: '', usageLimit: '' })
+    refreshPos()
+    toast({ title: `Kupon ${res.coupon.code} dibuat` })
+  }
+  const doCreateGiftCard = () => {
+    const res = createGiftCard({ code: gc.code, balance: Number(gc.balance) })
+    if (!res.ok) { toast({ title: 'Gagal buat gift card', description: res.message, variant: 'destructive' }); return }
+    setGc({ code: '', balance: '' })
+    refreshPos()
+    toast({ title: `Gift card ${res.giftCard.code} dibuat`, description: `Saldo ${rp(res.giftCard.balance)}` })
+  }
+  const doPayReceivable = (r) => {
+    const paidRec = markReceivablePaid(r.id)
+    if (!paidRec) return
+    try {
+      appendJournal({
+        memo: `Pelunasan hutang pelanggan ${r.customerName} (${r.txId})`, ref: r.id, source: 'pos',
+        lines: [
+          { account: '1100', accountName: 'Kas', debit: r.total, credit: 0 },
+          { account: '1200', accountName: 'Piutang Usaha', debit: 0, credit: r.total },
+        ],
+      })
+    } catch (e) { console.warn('Jurnal pelunasan gagal:', e) }
+    refreshPos()
+    toast({ title: 'Hutang ditandai lunas', description: `${r.customerName} · ${rp(r.total)}` })
+  }
+
+  // ============================== STRUK ==============================
   if (done) return (
     <div className="p-4 md:p-7 max-w-lg mx-auto text-center">
       <div className="card p-8">
-        <Icon as={CheckCircle2} size="lg" className="text-lime mx-auto mb-3" strokeWidth={1.5} style={{width:40, height:40}} />
-        <h1 className="font-disp text-xl font-extrabold mb-1">Transaksi berhasil</h1>
-        <p className="text-inksoft text-[13px] mb-5">{done.tx.items.length} item · {done.split ? 'SPLIT' : done.tx.method.toUpperCase()}</p>
+        <Icon as={CheckCircle2} size="lg" className="text-lime mx-auto mb-3" strokeWidth={1.5} style={{ width: 40, height: 40 }} />
+        <h1 className="font-disp text-xl font-extrabold mb-1">{db.settings?.shopName || 'Toko Kita'}</h1>
+        <p className="text-inksoft text-[13px]">Struk Penjualan · {new Date(done.tx.date).toLocaleString('id-ID')}</p>
+        <p className="text-inksoft text-[12px] mb-5">
+          Kasir: {done.cashier} · Sesi: {done.tx.sessionId} · Pelanggan: {done.tx.customerName}
+          {done.tx.couponCode && <> · Kupon: {done.tx.couponCode}</>}
+        </p>
         <div className="card2 p-4 text-left text-[13.5px] space-y-1.5 mb-5">
-          {done.tx.items?.map((i,idx)=>(
-            <div key={idx} className="flex justify-between"><span>{i.qty}× {i.name}{i.disc?` (-${i.disc}%)`:''}</span><b>{rp(i.price*i.qty)}</b></div>
+          {done.tx.items?.map((i, idx) => (
+            <div key={idx} className="flex justify-between"><span>{i.qty}× {i.name}{i.disc ? ` (-${i.disc}%)` : ''}</span><b>{rp(i.price * i.qty)}</b></div>
           ))}
           <div className="flex justify-between border-t border-line pt-2"><span>Subtotal</span><span>{rp(done.tx.sub)}</span></div>
-          {done.tx.tax>0 && <div className="flex justify-between"><span>PPN 11%</span><span>{rp(done.tx.tax)}</span></div>}
+          {done.tx.disc > 0 && <div className="flex justify-between text-coral"><span>Diskon produk</span><span>−{rp(done.tx.disc)}</span></div>}
+          {done.tx.couponDiscount > 0 && <div className="flex justify-between text-coral"><span>Diskon kupon ({done.tx.couponCode})</span><span>−{rp(done.tx.couponDiscount)}</span></div>}
+          {done.tx.loyaltyDiscount > 0 && <div className="flex justify-between text-coral"><span>Tukar poin ({done.tx.loyaltyPointsUsed} poin)</span><span>−{rp(done.tx.loyaltyDiscount)}</span></div>}
+          {done.tx.tax > 0 && <div className="flex justify-between"><span>PPN 11%</span><span>{rp(done.tx.tax)}</span></div>}
           <div className="flex justify-between font-bold text-[15px]"><span>Total</span><span className="text-hero">{rp(done.tx.total)}</span></div>
-          {done.split ? (
-            <>
-              <div className="border-t border-line mt-2 pt-2 space-y-1">
-                <div className="flex justify-between text-inksoft"><span>{METHODS.find(([k])=>k===done.split.baseMethod)?.[1] || done.tx.method}</span><b>{rp(done.split.amount)}</b></div>
-                <div className="flex justify-between text-inksoft"><span>{METHODS.find(([k])=>k===done.split.method)?.[1] || done.split.method}</span><b>{rp(done.split.rest)}</b></div>
+          {done.giftUsed > 0 && <div className="flex justify-between text-inksoft"><span>Gift card ({done.tx.giftCardCode})</span><span>−{rp(done.giftUsed)}</span></div>}
+          <div className="border-t border-line mt-2 pt-2 space-y-1">
+            {done.pays?.map((p, idx) => (
+              <div key={idx} className="flex justify-between text-inksoft">
+                <span>{p.method === 'giftcard' ? 'Gift card' : p.method === 'later' ? 'Bayar nanti (hutang)' : METHOD_LABEL[p.method] || p.method}{p.split ? ' (split)' : ''}</span>
+                <b>{rp(p.paid)}</b>
               </div>
-              {(done.split.baseMethod === 'cash' || done.split.method === 'cash') && (<>
-                <div className="flex justify-between text-inksoft mt-2"><span>Bayar tunai</span><b>{rp(done.paid)}</b></div>
-                {done.change > 0 && <div className="flex justify-between"><span>Kembalian</span><b className="text-lime">{rp(done.change)}</b></div>}
-              </>)}
-            </>
-          ) : (
-            <>
-              <div className="flex justify-between text-inksoft"><span>Bayar ({done.tx.method})</span><span>{rp(done.paid)}</span></div>
-              {done.tx.method==='cash' && <div className="flex justify-between"><span>Kembalian</span><b className="text-lime">{rp(done.change)}</b></div>}
-            </>
-          )}
+            ))}
+          </div>
+          {!done.tx.payLater && <>
+            <div className="flex justify-between text-inksoft"><span>Dibayar</span><span>{rp(done.paid)}</span></div>
+            {done.change > 0 && <div className="flex justify-between"><span>Kembalian</span><b className="text-lime">{rp(done.change)}</b></div>}
+          </>}
+          {done.tx.payLater && <div className="flex justify-between text-coral font-semibold"><span>Belum dibayar — dicatat sebagai hutang pelanggan</span><span>{rp(done.tx.total)}</span></div>}
+          {done.loyaltyEarned > 0 && <div className="flex justify-between text-inksoft border-t border-line pt-2"><span>Poin didapat (1 poin / {rp(LOYALTY_EARN_PER)})</span><b>+{done.loyaltyEarned} poin</b></div>}
+          {done.loyaltyBalance != null && <div className="flex justify-between text-inksoft"><span>Saldo poin pelanggan</span><b>{done.loyaltyBalance} poin</b></div>}
+          <p className="text-center text-dim text-[11.5px] pt-2">Terima kasih sudah berbelanja di {db.settings?.shopName || 'Toko Kita'}</p>
         </div>
-        <Button onClick={newSale} className="px-6 h-12 text-[14px]">Transaksi baru</Button>
+        <div className="flex gap-2 justify-center">
+          <Button onClick={() => window.print()} variant="outline" className="px-5 h-12 text-[14px] gap-2"><Icon as={Printer} size="md" /> Cetak</Button>
+          <Button onClick={newSale} className="px-6 h-12 text-[14px]">Transaksi baru</Button>
+        </div>
       </div>
     </div>
   )
 
+  const expectedCash = session ? (session.openingCash || 0) + (session.cashSales || 0) - (session.cashReturns || 0) : 0
+  const closingDiff = (Number(closingCash) || 0) - expectedCash
+  const panelTabs = [['sesi', 'Sesi Kasir'], ['tahan', 'Order Tertahan'], ['retur', 'Retur'], ['promo', 'Kupon & Gift Card'], ['hutang', 'Hutang Pelanggan']]
+
   return (
     <div className="p-3 md:p-6 max-w-6xl mx-auto">
-      <div className="flex items-center gap-3 mb-4">
+      <div className="flex items-center gap-3 mb-4 flex-wrap">
         <Icon as={ShoppingCart} size="lg" className="text-hero" />
         <h1 className="font-disp text-lg md:text-xl font-extrabold">Kasir</h1>
-        <button onClick={()=>{const s={...db.settings, ppnOn:!ppnOn}; const d2={...db, settings:s}; saveDB(d2); setDb(d2)}}
-          className={'pill ml-auto ' + (ppnOn?'bg-hero-soft text-hero':'bg-card2 text-inksoft')}>
-          PPN 11% {ppnOn?'AKTIF':'nonaktif'}
-        </button>
+        {session ? (
+          <span className="pill bg-lime-soft text-lime flex items-center gap-1"><Icon as={Clock3} size="sm" /> Sesi: {session.cashier} · sejak {new Date(session.openedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · tunai {rp(session.cashSales || 0)}</span>
+        ) : (
+          <span className="pill bg-coral-soft text-coral flex items-center gap-1"><Icon as={TriangleAlert} size="sm" /> Belum ada sesi kasir</span>
+        )}
+        <Button variant="secondary" size="sm" onClick={() => { const fresh = loadDB(); const d2 = { ...fresh, settings: { ...fresh.settings, ppnOn: !ppnOn } }; saveDB(d2); setDb(d2) }}
+          className={'ml-auto h-8 rounded-full ' + (ppnOn ? 'bg-hero-soft text-hero' : 'bg-card2 text-inksoft')}>
+          PPN 11% {ppnOn ? 'AKTIF' : 'nonaktif'}
+        </Button>
       </div>
+
+      {!session && (
+        <div className="card p-4 mb-4 flex flex-wrap items-center gap-3">
+          <Icon as={Wallet} size="md" className="text-hero" />
+          <p className="text-[13.5px] flex-1 min-w-[200px]"><b>Buka sesi kasir dulu</b> sebelum jualan. Isi kas awal laci, lalu tutup sesi di akhir shift untuk menghitung selisih kas.</p>
+          <Button onClick={() => setOpenSesiModal(true)} className="gap-2"><Icon as={Clock3} size="md" /> Buka Sesi</Button>
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-4">
         {/* katalog */}
         <div>
           <div className="relative mb-3">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-inksoft"><Icon as={Search} size="sm" strokeWidth={1.5}/></span>
-            <Input className="mb-0 h-10 pl-9" placeholder="Cari produk… atau scan" value={q} onChange={e=>setQ(e.target.value)}/>
-            <button onClick={()=>setScanning(true)} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-slate-100 rounded" title="Scan Barcode">
-              <Icon as={ScanBarcode} size="sm"/>
-            </button>
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-inksoft"><Icon as={Search} size="sm" strokeWidth={1.5} /></span>
+            <Input className="mb-0 h-10 pl-9" placeholder="Cari produk… atau scan" value={q} onChange={e => setQ(e.target.value)} />
+            <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-3 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode">
+              <Icon as={ScanBarcode} size="sm" />
+            </Button>
           </div>
           {scanning && (
-            <BarcodeScannerModal onScan={handleScan} onClose={()=>setScanning(false)}/>
+            <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />
           )}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {list?.map(p => {
               const habis = !p.isBundle && p.stock === 0
               return (
-                <button key={p.id} onClick={()=>addP(p)} disabled={habis}
-                  className={'card p-3.5 text-left hover:shadow-pop transition-shadow relative ' + (habis?'opacity-60 cursor-not-allowed':'')}>
+                <button key={p.id} onClick={() => addP(p)} disabled={habis || !session}
+                  className={'card p-3.5 text-left hover:shadow-pop transition-shadow relative ' + (habis || !session ? 'opacity-60 cursor-not-allowed' : '')}>
                   {p.isBundle && <span className="absolute top-2 right-2 pill bg-bluea-soft text-bluea">PAKET</span>}
-                  {(p.discount>0) && <span className="absolute top-2 left-2 pill bg-coral-soft text-coral">-{p.discount}%</span>}
+                  {(p.discount > 0) && <span className="absolute top-2 left-2 pill bg-coral-soft text-coral">-{p.discount}%</span>}
                   <div className="mb-1 text-inksoft"><Icon as={Package} size="md" /></div>
                   <b className="text-[12.5px] block leading-tight truncate">{p.name}</b>
                   <div className="flex items-baseline gap-1.5 mt-0.5">
                     <span className="text-hero font-bold text-[13px]">{rp(effPrice(p))}</span>
-                    {p.discount>0 && <s className="text-dim text-[10.5px]">{rp(p.price)}</s>}
+                    {p.discount > 0 && <s className="text-dim text-[10.5px]">{rp(p.price)}</s>}
                   </div>
-                  {!p.isBundle && <div className={'text-[10.5px] flex items-center gap-1 '+(p.stock<=p.minStock?'text-coral font-semibold':'text-dim')}>
-                    {habis && <Icon as={Ban} size="sm" strokeWidth={1.5}/>} {habis ? 'Habis' : `stok ${p.stock}`}
+                  {!p.isBundle && <div className={'text-[10.5px] flex items-center gap-1 ' + (p.stock <= p.minStock ? 'text-coral font-semibold' : 'text-dim')}>
+                    {habis && <Icon as={Ban} size="sm" strokeWidth={1.5} />} {habis ? 'Habis' : `stok ${p.stock}`}
                   </div>}
                 </button>
               )
@@ -228,71 +712,377 @@ export default function POS() {
         {/* keranjang */}
         <div className="card p-4 h-fit sticky top-24">
           <h3 className="font-disp font-bold text-[14.5px] mb-3">Keranjang ({cart.length})</h3>
+          {/* pelanggan & loyalitas */}
+          <div className="mb-3 space-y-2">
+            <Select value={(customerId) || '__all__'} onValueChange={v => { setCustomerId((v === '__all__' ? '' : v)); setRedeemInput(''); setPayLater(false) }}>
+              <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12.5px] bg-white"><SelectValue placeholder="Pelanggan: Umum (tanpa nama)" /></SelectTrigger>
+              <SelectContent>
+              <SelectItem value="__all__">Pelanggan: Umum (tanpa nama)</SelectItem>
+                {db.customers?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            {customer && (
+              <div className="flex items-center justify-between text-[12.5px] bg-card2 rounded-lg px-3 py-2">
+                <span className="flex items-center gap-1.5"><Icon as={Star} size="sm" className="text-hero" /> Poin {customer.name}: <b>{loyaltyRow?.points || 0} poin</b></span>
+                <span className="text-dim">1 poin / {rp(LOYALTY_EARN_PER)} · 1 poin = {rp(LOYALTY_POINT_VALUE)}</span>
+              </div>
+            )}
+            {customer && (loyaltyRow?.points || 0) > 0 && (
+              <div className="flex gap-2">
+                <Input type="number" placeholder="Tukar poin (jumlah)" value={redeemInput} onChange={e => setRedeemInput(e.target.value)} className="text-[12.5px]" />
+                <Button variant="outline" size="sm" onClick={() => setRedeemInput(String(loyaltyRow.points))}>Pakai semua</Button>
+              </div>
+            )}
+            {loyaltyDisc > 0 && <p className="text-[12px] text-coral">Diskon tukar poin: −{rp(loyaltyDisc)} ({redeemPts} poin)</p>}
+          </div>
           {!cart.length && <p className="text-inksoft text-[13px]">Klik produk untuk menambah.</p>}
           {cart?.map(l => (
             <div key={l.p.id} className="flex items-center gap-2 py-2 border-b border-line last:border-0">
               <span className="w-8 h-8 rounded-lg bg-card2 grid place-items-center text-inksoft"><Icon as={Package} size="md" /></span>
               <div className="min-w-0 flex-1"><b className="text-[12.5px] block truncate">{l.p.name}</b><span className="text-[11px] text-inksoft">{rp(effPrice(l.p))}</span></div>
               <div className="flex items-center gap-1.5">
-                <button onClick={()=>setQty(l.p.id,l.qty-1)} aria-label="Kurangi" className="w-7 h-7 rounded-lg bg-card2 grid place-items-center"><Icon as={Minus} size="sm" strokeWidth={1.5}/></button>
+                <Button variant="secondary" size="icon" onClick={() => setQty(l.p.id, l.qty - 1)} aria-label="Kurangi" className="h-7 w-7 rounded-lg"><Icon as={Minus} size="sm" strokeWidth={1.5} /></Button>
                 <span className="w-6 text-center text-[13px] font-bold">{l.qty}</span>
-                <button onClick={()=>setQty(l.p.id,l.qty+1)} aria-label="Tambah" className="w-7 h-7 rounded-lg bg-hero text-white grid place-items-center"><Icon as={Plus} size="sm" strokeWidth={1.5}/></button>
+                <Button size="icon" onClick={() => setQty(l.p.id, l.qty + 1)} aria-label="Tambah" className="h-7 w-7 rounded-lg bg-hero text-white"><Icon as={Plus} size="sm" strokeWidth={1.5} /></Button>
               </div>
             </div>
           ))}
-          {cart.length>0 && <>
+          {cart.length > 0 && <>
             <div className="mt-3 space-y-1 text-[13px]">
               <div className="flex justify-between text-inksoft"><span>Subtotal</span><span>{rp(sub)}</span></div>
-              {disc>0 && <div className="flex justify-between text-coral"><span>Diskon produk</span><span>−{rp(disc)}</span></div>}
+              {disc > 0 && <div className="flex justify-between text-coral"><span>Diskon produk</span><span>−{rp(disc)}</span></div>}
               {ppnOn && <div className="flex justify-between text-inksoft"><span>PPN 11%</span><span>{rp(tax)}</span></div>}
-              <div className="flex justify-between font-disp font-extrabold text-[16px] pt-1 border-t border-line"><span>Total</span><span className="text-hero">{rp(total)}</span></div>
+              {couponDisc > 0 && <div className="flex justify-between text-coral"><span>Diskon kupon ({appliedCoupon.coupon.code})</span><span>−{rp(couponDisc)}</span></div>}
+              {loyaltyDisc > 0 && <div className="flex justify-between text-coral"><span>Tukar poin</span><span>−{rp(loyaltyDisc)}</span></div>}
+              {giftPreview > 0 && <div className="flex justify-between text-inksoft"><span>Gift card ({giftCard.code})</span><span>−{rp(giftPreview)}</span></div>}
+              <div className="flex justify-between font-disp font-extrabold text-[16px] pt-1 border-t border-line"><span>Total bayar</span><span className="text-hero">{rp(total)}</span></div>
+            </div>
+            {/* kupon & gift card */}
+            <div className="mt-2.5 p-3 card2 rounded-xl space-y-2">
+              <div className="flex gap-2">
+                <Input placeholder="Kode kupon" value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} className="text-[12.5px]" />
+                {appliedCoupon
+                  ? <Button variant="outline" size="sm" onClick={() => { setAppliedCoupon(null); setCouponCode('') }}>Batal</Button>
+                  : <Button variant="outline" size="sm" onClick={applyCoupon} className="gap-1"><Icon as={Ticket} size="sm" /> Pakai</Button>}
+              </div>
+              <div className="flex gap-2">
+                <Input placeholder="Kode gift card" value={giftCode} onChange={e => setGiftCode(e.target.value.toUpperCase())} className="text-[12.5px]" />
+                {giftCard && <span className="text-[12px] self-center whitespace-nowrap">Saldo: <b>{rp(giftCard.balance)}</b></span>}
+              </div>
+              {giftCode && !giftCard && <p className="text-[11.5px] text-coral">Gift card tidak ditemukan.</p>}
             </div>
             <div className="grid grid-cols-4 gap-1.5 mt-3">
-              {METHODS?.map(([k,label,Ic])=>(
-                <button key={k} onClick={()=>setMethod(k)}
-                  className={'rounded-xl py-2 flex flex-col items-center gap-1 text-[10.5px] font-semibold '+(method===k?'bg-hero text-white':'bg-card2 text-inksoft')}>
-                  <Icon as={Ic} size="sm" strokeWidth={1.5}/>{label}
-                </button>
+              {METHODS?.map(([k, label, Ic]) => (
+                <Button key={k} variant={method === k ? 'default' : 'secondary'} size="sm" onClick={() => setMethod(k)}
+                  className="h-auto flex-col gap-1 rounded-xl py-2 text-[10.5px]">
+                  <Icon as={Ic} size="sm" strokeWidth={1.5} />{label}
+                </Button>
               ))}
             </div>
-            {method==='cash' && !splitOn && <>
-              <Input className="mt-2.5" type="number" placeholder="Uang diterima" value={paid} onChange={e=>setPaid(e.target.value)}/>
-              {Number(paid)>0 && <div className="text-right text-[12.5px] mt-1">Kembalian: <b className={(change>=0?'text-lime':'text-coral')}>{rp(Math.abs(change))}{change<0?' kurang':''}</b></div>}
+            {method === 'cash' && !splitOn && !payLater && <>
+              <Input className="mt-2.5" type="number" placeholder="Uang diterima" value={paid} onChange={e => setPaid(e.target.value)} />
+              {Number(paid) > 0 && <div className="text-right text-[12.5px] mt-1">Kembalian: <b className={(change >= 0 ? 'text-lime' : 'text-coral')}>{rp(Math.abs(change))}{change < 0 ? ' kurang' : ''}</b></div>}
             </>}
             {/* Split payment */}
             <div className="mt-2.5 p-3 card2 rounded-xl space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[12px] font-semibold text-inksoft flex items-center gap-1.5">
-                  <input type="checkbox" checked={splitOn} onChange={e=>setSplitOn(e.target.checked)} className="accent-[#2563EB] w-4 h-4"/>
+                  <input type="checkbox" checked={splitOn} onChange={e => setSplitOn(e.target.checked)} className="accent-[#2563EB] w-4 h-4" disabled={payLater} />
                   Split pembayaran (2 metode)
                 </label>
                 <span className="text-[11px] text-dim">sisa {rp(splitRest)}</span>
               </div>
               {splitOn && <>
                 <div className="grid grid-cols-2 gap-2">
-                  <select value={splitMethod} onChange={e=>setSplitMethod(e.target.value)}
-                    className="w-full p-2 border border-line rounded-lg text-[12.5px] bg-white">
-                    {METHODS.filter(([k])=>k!==method)?.map(([k,label])=>
-                      <option key={k} value={k}>{label}</option>)}
-                  </select>
-                  <Input type="number" placeholder="Nominal " value={splitAmount} onChange={e=>setSplitAmount(e.target.value)} className="text-[12.5px]"/>
+                  <Select value={splitMethod} onValueChange={v => setSplitMethod(v)}>
+                    <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12.5px] bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                    <SelectContent>
+                    {METHODS.filter(([k]) => k !== method)?.map(([k, label]) =>
+                        <SelectItem key={k} value={k}>{label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <Input type="number" placeholder="Nominal " value={splitAmount} onChange={e => setSplitAmount(e.target.value)} className="text-[12.5px]" />
                 </div>
                 <div className="text-[11.5px] text-inksoft space-y-0.5">
-                  <div className="flex justify-between"><span>Metode 1: {METHODS.find(([k])=>k===method)?.[1]}</span><b>{rp(splitAmount||0)}</b></div>
-                  <div className="flex justify-between"><span>Metode 2: {METHODS.find(([k])=>k===splitMethod)?.[1]}</span><b>{rp(splitRest)}</b></div>
+                  <div className="flex justify-between"><span>Metode 1: {METHODS.find(([k]) => k === method)?.[1]}</span><b>{rp(splitAmount || 0)}</b></div>
+                  <div className="flex justify-between"><span>Metode 2: {METHODS.find(([k]) => k === splitMethod)?.[1]}</span><b>{rp(splitRest)}</b></div>
                 </div>
-                {(method==='cash' || splitMethod==='cash') && (
-                  <Input type="number" placeholder="Uang tunai diterima" value={paid} onChange={e=>setPaid(e.target.value)}/>
+                {(method === 'cash' || splitMethod === 'cash') && (
+                  <Input type="number" placeholder="Uang tunai diterima" value={paid} onChange={e => setPaid(e.target.value)} />
                 )}
               </>}
             </div>
-            <Button onClick={checkout} disabled={!paidValid}
-              className="w-full h-12 mt-3 text-[14px] gap-2">
-              <Icon as={CreditCard} size="md" /> Bayar {rp(total)}
-            </Button>
+            {/* Bayar nanti — pencatatan saja, bukan pemrosesan pembayaran */}
+            <label className="mt-2.5 flex items-center gap-2 text-[12.5px] font-semibold text-inksoft">
+              <input type="checkbox" checked={payLater} disabled={!customerId} onChange={e => { setPayLater(e.target.checked); setSplitOn(false) }} className="accent-[#2563EB] w-4 h-4" />
+              Bayar nanti (dicatat sebagai hutang pelanggan)
+            </label>
+            {!customerId && <p className="text-[11.5px] text-dim">Pilih pelanggan di atas untuk mengaktifkan bayar nanti.</p>}
+            <div className="flex gap-2 mt-3">
+              <Button onClick={checkout} disabled={!paidValid || !session}
+                className="flex-1 h-12 text-[14px] gap-2">
+                <Icon as={CreditCard} size="md" /> {payLater ? `Catat Hutang ${rp(total)}` : `Bayar ${rp(total)}`}
+              </Button>
+              <Button onClick={doHoldOrder} variant="outline" className="h-12 gap-1" title="Tahan order ini sementara">
+                <Icon as={Pause} size="md" /> Tahan
+              </Button>
+            </div>
           </>}
         </div>
       </div>
+
+      {/* ============ PANEL BAWAH: sesi / tahan / retur / promo / hutang ============ */}
+      <div className="card p-4 mt-4">
+        <div className="flex gap-2 flex-wrap mb-4">
+          {panelTabs.map(([k, label]) => (
+            <Button key={k} variant={panel === k ? 'default' : 'secondary'} size="sm" onClick={() => setPanel(k)}
+              className="h-8 rounded-full">
+              {label}
+              {k === 'tahan' && posData.held.length > 0 && <Badge className="ml-1 bg-white text-hero">{posData.held.length}</Badge>}
+              {k === 'hutang' && posData.receivables.filter(r => r.status !== 'Lunas').length > 0 && <Badge className="ml-1 bg-white text-coral">{posData.receivables.filter(r => r.status !== 'Lunas').length}</Badge>}
+            </Button>
+          ))}
+        </div>
+
+        {panel === 'sesi' && (
+          <div className="space-y-3">
+            {session ? (
+              <div className="flex flex-wrap items-center gap-3 text-[13.5px]">
+                <span><b>Sesi berjalan:</b> {session.cashier} · dibuka {new Date(session.openedAt).toLocaleString('id-ID')}</span>
+                <span>Kas awal: <b>{rp(session.openingCash)}</b></span>
+                <span>Penjualan tunai: <b>{rp(session.cashSales)}</b></span>
+                <span>Penjualan non-tunai (termasuk gift card): <b>{rp(session.nonCashSales)}</b></span>
+                <span>Transaksi: <b>{session.txCount}</b></span>
+                <Button onClick={() => setCloseSesiModal(true)} variant="outline" className="ml-auto gap-2"><Icon as={Clock3} size="md" /> Tutup Sesi</Button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3 text-[13.5px]">
+                <span>Tidak ada sesi kasir yang terbuka.</span>
+                <Button onClick={() => setOpenSesiModal(true)} className="gap-2"><Icon as={Clock3} size="md" /> Buka Sesi</Button>
+              </div>
+            )}
+            <h4 className="font-disp font-bold text-[13.5px] pt-2 flex items-center gap-2"><Icon as={History} size="md" /> Riwayat Sesi</h4>
+            {posData.sessions.length === 0 && <p className="text-inksoft text-[13px]">Belum ada sesi kasir. Buka sesi untuk mulai berjualan.</p>}
+            {posData.sessions.slice(0, 8).map(s => (
+              <div key={s.id} className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] border-b border-line last:border-0 py-2">
+                <span className="font-mono text-dim">{s.id}</span>
+                <span>{s.cashier}</span>
+                <span>{new Date(s.openedAt).toLocaleString('id-ID')}{s.closedAt ? ` → ${new Date(s.closedAt).toLocaleString('id-ID')}` : ''}</span>
+                <span>Kas awal {rp(s.openingCash)}</span>
+                <span>Penjualan {rp(s.totalSales)}</span>
+                {s.status === 'closed' && <>
+                  <span>Kas akhir {rp(s.closingCash)}</span>
+                  <span>Seharusnya {rp(s.expectedCash)}</span>
+                  <b className={s.difference === 0 ? 'text-lime' : 'text-coral'}>Selisih {s.difference > 0 ? '+' : ''}{rp(s.difference)}</b>
+                </>}
+                {s.status === 'open' && <Badge>Berjalan</Badge>}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {panel === 'tahan' && (
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <Input placeholder="Catatan untuk order yang ditahan (mis. nama pelanggan / meja)" value={heldNote} onChange={e => setHeldNote(e.target.value)} className="text-[13px]" />
+            </div>
+            {posData.held.length === 0 && <p className="text-inksoft text-[13px]">Belum ada order tertahan. Klik tombol <b>Tahan</b> di keranjang untuk menyimpan keranjang sementara.</p>}
+            {posData.held.map(h => (
+              <div key={h.id} className="flex flex-wrap items-center gap-3 text-[13px] border-b border-line last:border-0 py-2">
+                <span className="font-mono text-dim">{h.id}</span>
+                <span>{new Date(h.createdAt).toLocaleString('id-ID')}</span>
+                <span>{h.customerName || 'Umum'}</span>
+                <span>{h.items.length} baris</span>
+                {h.note && <span className="text-inksoft">“{h.note}”</span>}
+                <span className="ml-auto flex gap-2">
+                  <Button size="sm" onClick={() => doRecallHeld(h)} className="gap-1"><Icon as={Play} size="sm" /> Panggil</Button>
+                  <Button size="sm" variant="outline" onClick={() => { removeHeld(h.id); refreshPos() }}><Icon as={X} size="sm" /></Button>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {panel === 'retur' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <Select value={(returnTxId) || '__all__'} onValueChange={v => { setReturnTxId((v === '__all__' ? '' : v)); setReturnQty({}) }}>
+                <SelectTrigger className="flex-1 min-w-[220px] p-2 border border-line rounded-lg text-[13px] bg-white"><SelectValue placeholder="Pilih transaksi yang mau diretur…" /></SelectTrigger>
+                <SelectContent>
+                <SelectItem value="__all__">Pilih transaksi yang mau diretur…</SelectItem>
+                  {db.txs.slice().reverse().slice(0, 30).map(t => (
+                    <SelectItem key={t.id} value={t.id}>{new Date(t.date).toLocaleString('id-ID')} · {t.customerName || 'Umum'} · {rp(t.total)} · {t.id}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input placeholder="Alasan retur (mis. barang rusak)" value={returnReason} onChange={e => setReturnReason(e.target.value)} className="flex-1 min-w-[200px] text-[13px]" />
+            </div>
+            {returnTx && (
+              <div className="space-y-2">
+                {returnTx.items?.map(it => {
+                  const max = (it.qty || 0) - (alreadyReturned[it.productId] || 0)
+                  if (it.isBundle) return <p key={it.productId} className="text-[12.5px] text-dim">{it.name}: paket tidak bisa diretur per item di sini.</p>
+                  return (
+                    <div key={it.productId} className="flex items-center gap-3 text-[13px]">
+                      <span className="flex-1">{it.name} <span className="text-dim">(dibeli {it.qty}, sudah diretur {alreadyReturned[it.productId] || 0})</span></span>
+                      <span className="text-dim">{rp(it.price)}</span>
+                      <Input type="number" min="0" max={max} placeholder="0" disabled={max <= 0}
+                        value={returnQty[it.productId] ?? ''} onChange={e => setReturnQty(q => ({ ...q, [it.productId]: e.target.value }))}
+                        className="w-20 text-[13px]" />
+                      <span className="text-dim w-14 text-right">maks {max}</span>
+                    </div>
+                  )
+                })}
+                <Button onClick={doReturn} className="gap-2"><Icon as={RotateCcw} size="md" /> Proses Retur (stok kembali)</Button>
+              </div>
+            )}
+            <h4 className="font-disp font-bold text-[13.5px] pt-2">Riwayat Retur</h4>
+            {posData.returns.length === 0 && <p className="text-inksoft text-[13px]">Belum ada retur.</p>}
+            {posData.returns.slice(0, 10).map(r => (
+              <div key={r.id} className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] border-b border-line last:border-0 py-2">
+                <span className="font-mono text-dim">{r.id}</span>
+                <span>{new Date(r.date).toLocaleString('id-ID')}</span>
+                <span>{r.customerName || 'Umum'}</span>
+                <span>{r.items?.map(i => `${i.qty}× ${i.name}`).join(', ')}</span>
+                {r.reason && <span className="text-inksoft">“{r.reason}”</span>}
+                <b className="text-coral">{rp(r.total)}</b>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {panel === 'promo' && (
+          <div className="grid md:grid-cols-2 gap-5">
+            <div className="space-y-3">
+              <h4 className="font-disp font-bold text-[13.5px] flex items-center gap-2"><Icon as={Ticket} size="md" /> Kupon</h4>
+              <div className="grid grid-cols-2 gap-2">
+                <Input placeholder="Kode kupon (mis. HEMAT10)" value={cpn.code} onChange={e => setCpn(c => ({ ...c, code: e.target.value.toUpperCase() }))} className="text-[13px]" />
+                <Select value={cpn.type} onValueChange={v => setCpn(c => ({ ...c, type: v }))}>
+                  <SelectTrigger className="p-2 border border-line rounded-lg text-[13px] bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                  <SelectContent>
+                  <SelectItem value="percent">Persen (%)</SelectItem>
+                    <SelectItem value="fixed">Nominal (Rp)</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input type="number" placeholder={cpn.type === 'percent' ? 'Nilai % (1–100)' : 'Nominal (Rp)'} value={cpn.value} onChange={e => setCpn(c => ({ ...c, value: e.target.value }))} className="text-[13px]" />
+                <Input type="number" placeholder="Min. belanja (Rp, boleh kosong)" value={cpn.minPurchase} onChange={e => setCpn(c => ({ ...c, minPurchase: e.target.value }))} className="text-[13px]" />
+                <Input type="date" value={cpn.expiresAt} onChange={e => setCpn(c => ({ ...c, expiresAt: e.target.value }))} className="text-[13px]" />
+                <Input type="number" placeholder="Batas pakai (boleh kosong)" value={cpn.usageLimit} onChange={e => setCpn(c => ({ ...c, usageLimit: e.target.value }))} className="text-[13px]" />
+              </div>
+              <Button onClick={doCreateCoupon} className="gap-2"><Icon as={Plus} size="md" /> Buat Kupon</Button>
+              {posData.coupons.length === 0 && <p className="text-inksoft text-[13px]">Belum ada kupon. Buat kupon pertama di atas. Kupon yang sama juga bisa dipakai di toko online.</p>}
+              {posData.coupons.map(c => (
+                <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] border-b border-line last:border-0 py-2">
+                  <b className="font-mono">{c.code}</b>
+                  <span>{c.type === 'percent' ? `${c.value}%` : rp(c.value)}</span>
+                  {c.minPurchase > 0 && <span className="text-dim">min {rp(c.minPurchase)}</span>}
+                  {c.expiresAt && <span className="text-dim">s.d. {c.expiresAt}</span>}
+                  <span className="text-dim">dipakai {c.usedCount || 0}{c.usageLimit ? `/${c.usageLimit}` : ''}</span>
+                  <Button size="sm" variant="outline" className="ml-auto" onClick={() => { setCouponActive(c.id, !c.active); refreshPos() }}>{c.active ? 'Nonaktifkan' : 'Aktifkan'}</Button>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-3">
+              <h4 className="font-disp font-bold text-[13.5px] flex items-center gap-2"><Icon as={Gift} size="md" /> Gift Card</h4>
+              <div className="flex gap-2">
+                <Input placeholder="Kode gift card" value={gc.code} onChange={e => setGc(g => ({ ...g, code: e.target.value.toUpperCase() }))} className="text-[13px]" />
+                <Input type="number" placeholder="Saldo awal (Rp)" value={gc.balance} onChange={e => setGc(g => ({ ...g, balance: e.target.value }))} className="text-[13px]" />
+                <Button onClick={doCreateGiftCard} className="gap-2 whitespace-nowrap"><Icon as={Plus} size="md" /> Buat</Button>
+              </div>
+              {posData.giftCards.length === 0 && <p className="text-inksoft text-[13px]">Belum ada gift card. Buat gift card dengan saldo awal, lalu pelanggan bisa memakainya (sebagian atau seluruhnya) di kasir.</p>}
+              {posData.giftCards.map(g => (
+                <div key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] border-b border-line last:border-0 py-2">
+                  <b className="font-mono">{g.code}</b>
+                  <span>Sisa saldo: <b>{rp(g.balance)}</b></span>
+                  <span className="text-dim">dibuat {new Date(g.createdAt).toLocaleDateString('id-ID')}</span>
+                </div>
+              ))}
+              <h4 className="font-disp font-bold text-[13.5px] pt-2 flex items-center gap-2"><Icon as={Star} size="md" /> Poin Loyalitas Pelanggan</h4>
+              {posData.loyalty.length === 0 && <p className="text-inksoft text-[13px]">Belum ada pelanggan yang punya poin. Poin didapat otomatis dari belanja (1 poin / {rp(LOYALTY_EARN_PER)}).</p>}
+              {posData.loyalty.map(l => (
+                <div key={l.customerId} className="flex gap-x-3 text-[12.5px] border-b border-line last:border-0 py-1.5">
+                  <span className="flex-1">{l.customerName || l.customerId}</span>
+                  <b>{l.points} poin</b>
+                  <span className="text-dim">≈ {rp(l.points * LOYALTY_POINT_VALUE)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {panel === 'hutang' && (
+          <div className="space-y-2">
+            <p className="text-[12.5px] text-inksoft">Pembayaran “bayar nanti” di kasir dicatat di sini sebagai hutang pelanggan. Ini pencatatan saja, bukan pemrosesan pembayaran.</p>
+            {posData.receivables.length === 0 && <p className="text-inksoft text-[13px]">Belum ada hutang pelanggan.</p>}
+            {posData.receivables.map(r => (
+              <div key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] border-b border-line last:border-0 py-2">
+                <span className="font-mono text-dim">{r.id}</span>
+                <span>{new Date(r.createdAt).toLocaleString('id-ID')}</span>
+                <span className="flex-1">{r.customerName} <span className="text-dim">(transaksi {r.txId})</span></span>
+                <b>{rp(r.total)}</b>
+                {r.status === 'Lunas'
+                  ? <Badge className="bg-lime-soft text-lime">Lunas {r.paidAt ? new Date(r.paidAt).toLocaleDateString('id-ID') : ''}</Badge>
+                  : <><Badge variant="outline" className="text-coral border-coral">Belum lunas</Badge>
+                    <Button size="sm" onClick={() => doPayReceivable(r)}>Tandai lunas</Button></>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ============ MODAL BUKA SESI ============ */}
+      <Dialog open={openSesiModal} onOpenChange={setOpenSesiModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Buka Sesi Kasir</DialogTitle>
+            <DialogDescription>Isi nama kasir dan jumlah kas awal di laci. Tanpa sesi terbuka, kasir tidak bisa berjualan.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-[12.5px] font-semibold">Nama kasir</label>
+              <Input value={cashierName} onChange={e => setCashierName(e.target.value)} placeholder="Nama kasir" />
+            </div>
+            <div>
+              <label className="text-[12.5px] font-semibold">Kas awal (Rp)</label>
+              <Input type="number" value={openingCash} onChange={e => setOpeningCash(e.target.value)} placeholder="0" />
+            </div>
+            <Button onClick={doOpenSession} className="w-full h-11">Buka Sesi</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ============ MODAL TUTUP SESI ============ */}
+      <Dialog open={closeSesiModal} onOpenChange={setCloseSesiModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Tutup Sesi Kasir</DialogTitle>
+            <DialogDescription>Hitung uang tunai di laci dan isi kas akhir. Selisih dihitung otomatis dari penjualan tunai sesi ini.</DialogDescription>
+          </DialogHeader>
+          {session && (
+            <div className="space-y-3">
+              <div className="card2 p-3 space-y-1 text-[13px]">
+                <div className="flex justify-between"><span>Kasir</span><b>{session.cashier}</b></div>
+                <div className="flex justify-between"><span>Kas awal</span><b>{rp(session.openingCash)}</b></div>
+                <div className="flex justify-between"><span>Penjualan tunai</span><b>{rp(session.cashSales)}</b></div>
+                <div className="flex justify-between"><span>Retur tunai</span><b>−{rp(session.cashReturns)}</b></div>
+                <div className="flex justify-between"><span>Penjualan non-tunai</span><b>{rp(session.nonCashSales)}</b></div>
+                <div className="flex justify-between"><span>Jumlah transaksi</span><b>{session.txCount}</b></div>
+                <div className="flex justify-between border-t border-line pt-1"><span>Kas seharusnya ada</span><b>{rp(expectedCash)}</b></div>
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold">Kas akhir dihitung (Rp)</label>
+                <Input type="number" value={closingCash} onChange={e => setClosingCash(e.target.value)} placeholder="0" />
+                {closingCash !== '' && (
+                  <p className={'text-[13px] mt-1 font-semibold ' + (closingDiff === 0 ? 'text-lime' : 'text-coral')}>
+                    Selisih: {closingDiff > 0 ? '+' : ''}{rp(closingDiff)} {closingDiff === 0 ? '(pas)' : closingDiff > 0 ? '(lebih)' : '(kurang)'}
+                  </p>
+                )}
+              </div>
+              <Button onClick={doCloseSession} className="w-full h-11">Tutup Sesi</Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

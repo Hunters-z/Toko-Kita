@@ -1,132 +1,98 @@
-import React, { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
-import { Badge } from '../components/ui/badge';
-import { getStore, setStore, seedErpModules } from '../lib/erpModulesStore';
-import { ShoppingBag, Users, CheckCircle, Clock, Plus } from 'lucide-react';
+import { useState } from 'react'
+import { loadDB, rp } from '../lib/store.js'
+import { Card } from './Dashboard.jsx'
+import { Badge } from '@/components/ui/badge.jsx'
+import {
+  LEAD_STAGES, getLeads, getSalesOrders, getQuotations, getDeliveries,
+  overdueActivities, leadScore,
+} from '../lib/crm.js'
 
 export default function SalesCRM() {
-  const [orders, setOrders] = useState([]);
-  const [customer, setCustomer] = useState('');
-  const [total, setTotal] = useState('');
-  const [salesPerson, setSalesPerson] = useState('Admin');
+  const [db] = useState(loadDB())
+  const leads = getLeads()
+  const orders = getSalesOrders()
+  const quotes = getQuotations()
+  const deliveries = getDeliveries()
+  const overdue = overdueActivities()
 
-  useEffect(() => {
-    seedErpModules();
-    setOrders(getStore('tk_sales'));
-  }, []);
+  const pipelineValue = leads.filter(l => l.stage !== 'Kalah').reduce((s, l) => s + (Number(l.budget) || 0), 0)
+  const month = new Date().toISOString().slice(0, 7)
+  const monthOrders = orders.filter(o => (o.date || '').startsWith(month))
+  const monthTotal = monthOrders.reduce((s, o) => s + (o.total || 0), 0)
+  const outstanding = (db.invoices || [])
+    .filter(i => i.status !== 'Dibayar')
+    .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.paidAmount || 0)), 0)
+  const openQuotes = quotes.filter(q => q.status === 'Draft' || q.status === 'Sent')
 
-  const handleAdd = (e) => {
-    e.preventDefault();
-    if (!customer || !total) return;
-    const newSO = {
-      id: `SO-${Date.now().toString().slice(-4)}`,
-      customer,
-      date: new Date().toISOString().split('T')[0],
-      total: parseInt(total, 10),
-      status: 'Quotation',
-      salesPerson
-    };
-    const updated = [newSO, ...orders];
-    setOrders(updated);
-    setStore('tk_sales', updated);
-    setCustomer('');
-    setTotal('');
-  };
-
-  const updateStatus = (id, status) => {
-    const updated = orders.map(o => o.id === id ? { ...o, status } : o);
-    setOrders(updated);
-    setStore('tk_sales', updated);
-  };
+  const stats = [
+    { label: 'Nilai Pipeline (lead aktif)', value: rp(pipelineValue) },
+    { label: 'SO bulan ini', value: `${monthOrders.length} pesanan · ${rp(monthTotal)}` },
+    { label: 'Quotation terbuka', value: String(openQuotes.length) },
+    { label: 'Piutang berjalan', value: rp(outstanding) },
+    { label: 'Delivery bulan ini', value: String(deliveries.filter(d => (d.date || '').startsWith(month)).length) },
+    { label: 'Aktivitas terlambat', value: String(overdue.length) },
+  ]
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Penjualan & CRM (Sales)</h1>
-        <p className="text-sm text-muted-foreground">Kelola Quotation, Sales Order, dan pipeline prospek pelanggan.</p>
+    <div className="p-6 max-w-6xl mx-auto">
+      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Penjualan & CRM (Sales)</h1>
+      <p className="text-inksoft text-[13px] mb-6">Dasbor penjualan. Semua angka dibaca dari data nyata: lead, quotation, SO, delivery, invoice.</p>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        {stats.map(s => (
+          <div key={s.label} className="bg-white border border-line rounded-2xl p-4">
+            <div className="text-inksoft text-[12px]">{s.label}</div>
+            <b className="text-[16px]">{s.value}</b>
+          </div>
+        ))}
       </div>
 
-      <Card className="card">
-        <CardHeader>
-          <CardTitle className="text-base">Buat Penawaran / Pesanan Baru</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <Input
-              placeholder="Nama Pelanggan / Perusahaan"
-              value={customer}
-              onChange={e => setCustomer(e.target.value)}
-              className="inp text-sm"
-            />
-            <Input
-              type="number"
-              placeholder="Total Estimasi (Rp)"
-              value={total}
-              onChange={e => setTotal(e.target.value)}
-              className="inp text-sm"
-            />
-            <Input
-              placeholder="Sales Person"
-              value={salesPerson}
-              onChange={e => setSalesPerson(e.target.value)}
-              className="inp text-sm"
-            />
-            <Button type="submit" className="btn-primary w-full">
-              <Plus className="w-4 h-4 mr-1" /> Buat Penawaran
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      <div className="mt-4">
+        <Card title="Pipeline lead per tahap">
+          <div className="flex flex-wrap gap-2">
+            {LEAD_STAGES.map(stage => {
+              const inStage = leads.filter(l => l.stage === stage)
+              return (
+                <div key={stage} className="border border-line rounded-xl px-3 py-2 text-[13px]">
+                  <b>{stage}</b> · {inStage.length} lead
+                  <span className="block text-inksoft text-[12px]">{rp(inStage.reduce((s, l) => s + (Number(l.budget) || 0), 0))}</span>
+                </div>
+              )
+            })}
+          </div>
+          {leads.length === 0 && <p className="text-inksoft text-[13px] mt-2">Belum ada lead. Tambah di halaman Leads.</p>}
+        </Card>
+      </div>
 
-      <Card className="card">
-        <CardHeader>
-          <CardTitle className="text-base">Daftar Sales Order & Quotation</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ID / Tanggal</TableHead>
-                <TableHead>Pelanggan</TableHead>
-                <TableHead>Sales</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Total (Rp)</TableHead>
-                <TableHead className="text-center">Aksi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {orders.map(o => (
-                <TableRow key={o.id}>
-                  <TableCell className="font-mono text-xs">{o.id}<br/><span className="text-muted-foreground">{o.date}</span></TableCell>
-                  <TableCell className="font-medium">{o.customer}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{o.salesPerson}</TableCell>
-                  <TableCell>
-                    <Badge variant={o.status === 'Done' ? 'default' : o.status === 'Confirmed' ? 'secondary' : 'outline'}>
-                      {o.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right font-bold">Rp {o.total.toLocaleString('id-ID')}</TableCell>
-                  <TableCell className="text-center space-x-2">
-                    {o.status === 'Quotation' && (
-                      <Button size="sm" variant="outline" onClick={() => updateStatus(o.id, 'Confirmed')}>
-                        Confirm
-                      </Button>
-                    )}
-                    {o.status === 'Confirmed' && (
-                      <Button size="sm" variant="default" onClick={() => updateStatus(o.id, 'Done')}>
-                        Selesai
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <div className="mt-4 grid md:grid-cols-2 gap-4">
+        <Card title="Sales Order terbaru">
+          {orders.length === 0 && <p className="text-inksoft text-[13px]">Belum ada Sales Order.</p>}
+          {orders.slice(0, 5).map(o => (
+            <div key={o.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+              <b className="font-disp">{o.number}</b>
+              <span>{o.customerName}</span>
+              <Badge variant="outline">{o.status}</Badge>
+              <b className="ml-auto">{rp(o.total)}</b>
+            </div>
+          ))}
+        </Card>
+        <Card title="Lead skor tertinggi">
+          {leads.length === 0 && <p className="text-inksoft text-[13px]">Belum ada lead.</p>}
+          {[...leads].sort((a, b) => leadScore(b) - leadScore(a)).slice(0, 5).map(l => (
+            <div key={l.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+              <b>{l.name}</b>
+              <span className="text-inksoft">{l.stage} · {l.source}</span>
+              <span className="ml-auto pill bg-gold-soft text-gold font-bold">Skor {leadScore(l)}</span>
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      {overdue.length > 0 && (
+        <div className="mt-4 bg-coral-soft border border-coral/30 rounded-2xl p-4 text-[13px]">
+          <b>{overdue.length} aktivitas CRM terlambat</b>. Lihat detailnya di halaman Leads.
+        </div>
+      )}
     </div>
-  );
+  )
 }

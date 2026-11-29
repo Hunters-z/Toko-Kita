@@ -1,0 +1,159 @@
+// Klaim Pengeluaran Pegawai — ajukan klaim, admin setujui/tolak, tandai dibayar.
+// Saat dibayar: tercatat sebagai pengeluaran di database utama (koleksi expenses)
+// + jurnal double-entry ke tk_journal (debit Beban Operasional 5200,
+// kredit Kas 1100). Data klaim: localStorage tk_expense_claims (src/lib/hr.js).
+import { useState, useEffect, useMemo } from 'react'
+import { loadDB, saveDB, uid, rp } from '../lib/store.js'
+import { getAdminSession, getPegawaiSession } from '../lib/session.js'
+import { loadClaims, saveClaims, appendJournal, todayStr, fmtDate, newId } from '../lib/hr.js'
+import { Button } from '@/components/ui/button.jsx'
+import { Badge } from '@/components/ui/badge.jsx'
+import { Input } from '@/components/ui/input.jsx'
+import { Label } from '@/components/ui/label.jsx'
+import { Textarea } from '@/components/ui/textarea.jsx'
+import { Icon } from '@/components/ui/icon.jsx'
+import { toast } from '@/components/ui/use-toast.jsx'
+import { Receipt, CheckCircle2, XCircle, Clock, Banknote, Send } from 'lucide-react'
+
+function StatusBadge({ status }) {
+  if (status === 'Disetujui') return <Badge variant="success" className="gap-1"><Icon as={CheckCircle2} size="sm" /> Disetujui</Badge>
+  if (status === 'Ditolak') return <Badge variant="destructive" className="gap-1"><Icon as={XCircle} size="sm" /> Ditolak</Badge>
+  if (status === 'Dibayar') return <Badge className="gap-1 bg-ocean-soft text-ocean-ink border-0"><Icon as={Banknote} size="sm" /> Dibayar</Badge>
+  return <Badge className="gap-1 bg-gold-soft text-gold border-0"><Icon as={Clock} size="sm" /> Diajukan</Badge>
+}
+
+export default function ExpenseClaims() {
+  const db = loadDB()
+  const admin = getAdminSession()
+  const pegawai = getPegawaiSession(db)
+  const me = admin ? null : db.employees.find(e => e.id === pegawai?.employeeId)
+
+  const [claims, setClaims] = useState(loadClaims)
+  const [form, setForm] = useState({ date: todayStr(), desc: '', amount: '', note: '' })
+
+  useEffect(() => { saveClaims(claims) }, [claims])
+
+  const visible = useMemo(
+    () => admin ? [...claims].sort((a, b) => (b.createdAt || '') < (a.createdAt || '') ? -1 : 1)
+      : claims.filter(c => c.employeeId === me?.id).sort((a, b) => (b.createdAt || '') < (a.createdAt || '') ? -1 : 1),
+    [claims, admin, me]
+  )
+  const pending = visible.filter(c => c.status === 'Diajukan').length
+  const totalDibayar = visible.filter(c => c.status === 'Dibayar').reduce((s, c) => s + Number(c.amount || 0), 0)
+
+  const submit = e => {
+    e.preventDefault()
+    if (!me) return
+    if (!form.desc.trim()) { toast({ title: 'Keterangan wajib diisi', variant: 'destructive' }); return }
+    if (!(Number(form.amount) > 0)) { toast({ title: 'Nominal harus lebih dari 0', variant: 'destructive' }); return }
+    const rec = {
+      id: newId('clm_'), employeeId: me.id, date: form.date, desc: form.desc.trim(),
+      amount: Number(form.amount), note: form.note.trim(), status: 'Diajukan',
+      createdAt: new Date().toISOString(),
+    }
+    setClaims(prev => [rec, ...prev])
+    setForm({ date: todayStr(), desc: '', amount: '', note: '' })
+    toast({ title: 'Klaim diajukan', description: 'Menunggu persetujuan admin.' })
+  }
+
+  const decide = (id, status) => {
+    setClaims(prev => prev.map(c => c.id === id ? { ...c, status, decidedAt: new Date().toISOString() } : c))
+    toast({ title: status === 'Disetujui' ? 'Klaim disetujui' : 'Klaim ditolak' })
+  }
+
+  const pay = claim => {
+    const emp = db.employees.find(e => e.id === claim.employeeId)
+    const desc = `Klaim ${emp?.name || '?'}: ${claim.desc}`
+    // 1) Pengeluaran di database utama (masuk laporan keuangan toko).
+    const nextDb = {
+      ...db,
+      expenses: [{ id: 'x' + Date.now(), desc, cat: 'Lain-lain', amount: Number(claim.amount), at: new Date().toISOString() }, ...db.expenses],
+    }
+    saveDB(nextDb)
+    // 2) Jurnal double-entry: debit Beban Operasional 5200, kredit Kas 1100.
+    appendJournal({
+      id: uid('jrn_'), date: todayStr(),
+      memo: `Pembayaran ${desc}`,
+      source: 'klaim-pengeluaran', refId: claim.id,
+      lines: [
+        { account: '5200', name: 'Beban Operasional', debit: Number(claim.amount), credit: 0 },
+        { account: '1100', name: 'Kas', debit: 0, credit: Number(claim.amount) },
+      ],
+    })
+    setClaims(prev => prev.map(c => c.id === claim.id ? { ...c, status: 'Dibayar', paidAt: new Date().toISOString() } : c))
+    toast({ title: 'Klaim dibayar', description: `${rp(claim.amount)} tercatat di Pengeluaran + jurnal (5200/1100).` })
+  }
+
+  const empName = id => db.employees.find(e => e.id === id)?.name || '?'
+
+  return (
+    <div className="p-4 md:p-7 max-w-4xl mx-auto space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <Icon as={Receipt} size="lg" className="text-blue-600" />
+          <h1 className="font-disp text-lg md:text-xl font-extrabold text-slate-900">Klaim Pengeluaran</h1>
+        </div>
+        {pending > 0 && <span className="bg-gold-soft text-gold text-[11px] font-semibold px-2.5 py-0.5 rounded-full">{pending} menunggu</span>}
+        {totalDibayar > 0 && <span className="text-[12px] text-slate-500">Total dibayar: <b className="text-slate-700">{rp(totalDibayar)}</b></span>}
+      </div>
+
+      {!admin && me && (
+        <form onSubmit={submit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
+          <h3 className="font-disp font-bold text-[14.5px] text-slate-900">Ajukan Klaim</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-slate-700">Tanggal pengeluaran</Label>
+              <Input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-slate-700">Nominal (Rp)</Label>
+              <Input type="number" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} placeholder="cth. 150000" />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-slate-700">Keterangan</Label>
+            <Input value={form.desc} onChange={e => setForm({ ...form, desc: e.target.value })} placeholder="cth. Bensin antar barang ke pelanggan" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-slate-700">Catatan / lampiran</Label>
+            <Textarea value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="cth. Kwitansi SPBU no. 123, foto kwitansi tersimpan di arsip toko" />
+          </div>
+          <Button type="submit" className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={Send} size="sm" /> Kirim klaim</Button>
+        </form>
+      )}
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h3 className="font-disp font-bold text-[14.5px] mb-3 text-slate-900">{admin ? 'Semua Klaim Karyawan' : 'Riwayat Klaim Saya'}</h3>
+        {visible.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada klaim.</p>}
+        {visible.map(c => (
+          <div key={c.id} className="py-3 border-b border-slate-100 last:border-0">
+            <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
+              <span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center shrink-0"><Icon as={Receipt} size="sm" /></span>
+              <div className="min-w-0">
+                {admin && <b className="block text-slate-900">{empName(c.employeeId)}</b>}
+                <span className="text-slate-600">{c.desc} · {fmtDate(c.date)}</span>
+                {c.note && <span className="block text-[12px] text-slate-500 italic">"{c.note}"</span>}
+              </div>
+              <div className="ml-auto flex items-center gap-2">
+                <b className="text-slate-900">{rp(c.amount)}</b>
+                <StatusBadge status={c.status} />
+                {admin && c.status === 'Diajukan' && (
+                  <span className="flex gap-1.5">
+                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-green-700 hover:bg-green-50" onClick={() => decide(c.id, 'Disetujui')}><Icon as={CheckCircle2} size="sm" /> Setujui</Button>
+                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-red-600 hover:bg-red-50" onClick={() => decide(c.id, 'Ditolak')}><Icon as={XCircle} size="sm" /> Tolak</Button>
+                  </span>
+                )}
+                {admin && c.status === 'Disetujui' && (
+                  <Button size="sm" className="h-7 rounded-full text-[11px] gap-1 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => pay(c)}>
+                    <Icon as={Banknote} size="sm" /> Tandai dibayar
+                  </Button>
+                )}
+              </div>
+            </div>
+            {c.status === 'Dibayar' && <p className="text-[11.5px] text-slate-500 pl-[46px] mt-1">Dibayar {c.paidAt ? fmtDate(c.paidAt.slice(0, 10)) : ''}. Tercatat di Pengeluaran toko + jurnal 5200/1100.</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

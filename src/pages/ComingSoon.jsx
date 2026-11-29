@@ -10,7 +10,7 @@ export default function ComingSoon({ title }) {
       </div>
       <div>
         <h1 className="text-2xl font-extrabold font-disp text-foreground">{title}</h1>
-        <p className="text-muted-foreground text-sm mt-1">Fitur ini sedang dalam tahap pengembangan dengan standar modul Odoo ERP.</p>
+        <p className="text-muted-foreground text-sm mt-1">Fitur ini masih dikembangkan.</p>
       </div>
       <Card className="border-dashed bg-card text-card-foreground">
         <CardHeader>

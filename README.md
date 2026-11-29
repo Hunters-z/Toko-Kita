@@ -1,10 +1,12 @@
 # Toko Kita 🏪
 
+> English version: [README.en.md](README.en.md)
+
 ERP + kasir lengkap untuk UMKM Indonesia — **ringan, tanpa server, gratis**. Alternatif simpel Odoo, dibuat dengan React + Vite + Tailwind + **shadcn/ui**.
 
-![UI](https://img.shields.io/badge/UI-dark%20premium-F97316) ![bundle](https://img.shields.io/badge/bundle-gzip%20~75KB-16A34A) ![license](https://img.shields.io/badge/license-MIT-black)
+![UI](https://img.shields.io/badge/UI-dark%20premium-F97316) ![bundle](https://img.shields.io/badge/bundle--gzip%20~200KB-16A34A) ![license](https://img.shields.io/badge/license-MIT-black)
 
-> 🎨 **Desain baru**: dark premium ala FinPoint — hitam #111, kartu radius 20px, aksen oranye, badge hijau, font Sora + Plus Jakarta Sans, semua ikon minimalis Lucide (tanpa emoji).
+> 🎨 **Desain baru**: dark premium — hitam #111, kartu radius 20px, aksen oranye, badge hijau, font Sora + Plus Jakarta Sans, semua ikon minimalis Lucide (tanpa emoji).
 
 ## ✨ Fitur
 
@@ -35,7 +37,7 @@ ERP + kasir lengkap untuk UMKM Indonesia — **ringan, tanpa server, gratis**. A
 ## 🚀 Instalasi A — Vercel (dianjurkan)
 
 1. Import repo ini di [vercel.com/new](https://vercel.com/new)
-2. Framework terdeteksi otomatis: **Vite** · tidak perlu env var apa pun
+2. Framework terdeteksi otomatis: **Vite** · tidak perlu env var apa pun kalau pakai backend Lokal (bawaan). Kalau pakai Supabase/MySQL, isi env var di dashboard — lihat bagian [Deploy](#-deploy-ke-vercel).
 3. **Deploy** → URL langsung hidup
 
 **Jalankan lokal:**
@@ -44,7 +46,7 @@ git clone https://github.com/Hunters-z/Toko-Kita
 cd Toko-Kita
 npm install
 npm run dev          # http://localhost:5173
-npm run build        # produksi ke dist/
+npx vite build       # produksi ke dist/ (jangan npm run build: script itu menghapus node_modules lalu install ulang)
 ```
 
 ---
@@ -92,31 +94,143 @@ Buka URL itu di browser dengan tambahan parameter:
 
 **5. Sheet otomatis terbentuk**
 
-Saat pertama diakses, Apps Script membuat 9 sheet dengan header siap pakai:
+Saat pertama diakses, Apps Script membuat 13 sheet dengan header siap pakai:
 
-`Produk` · `Transaksi` · `Pelanggan` · `Invoice` · `Pegawai` · `Absen` · `Pemasok` · `Pengeluaran` · `Pembelian`
+`Produk` · `Transaksi` · `Pelanggan` · `Invoice` · `Pegawai` · `Absen` · `Pemasok` · `Pengeluaran` · `Pembelian` · `Izin` · `Gaji` · `Website` · `Opname`
 
 Kamu bisa **menambah/mengedit baris langsung di Google Sheets** — API akan membaca data terbaru.
 
 ### Cara pakai bersama aplikasi React
 
 Di aplikasi Toko Kita (mode Vercel), buka **Pengaturan → Sinkron Google Sheets** dan tempel URL `/exec` tadi.
+Lalu **hubungkan dengan PIN admin Web App GAS** (kolom PIN di kartu yang sama, tombol "Hubungkan") — sejak
+perbaikan keamanan 29 Nov 2026, sinkron **wajib login**: tanpa token sesi admin, server menolak tarik/dorong data.
+Sesi berlaku 12 jam; bila kedaluwarsa, hubungkan ulang (data lokal tidak berubah saat sinkron ditolak).
+**PENTING — deploy bersamaan:** setelah memperbarui `Code.gs`, deploy ulang Web App-nya (Deploy → Kelola
+deployment → ✏️ → Versi baru) **bersamaan** dengan deploy aplikasi React yang baru. Deployment GAS lama menolak
+sync aplikasi baru, dan aplikasi lama (tanpa token) ditolak deployment GAS baru.
 Untuk saat ini kamu juga bisa memakai Sheet sebagai sumber data untuk:
-- **Looker Studio** (dashboard gratis dari Google) → Data source: URL `?action=all`
+- **Looker Studio** (dashboard gratis dari Google) → Data source: URL `?action=all` — **tidak lagi bisa tanpa
+  token sejak 29 Nov 2026** (butuh `?action=all&token=<token sesi admin>`, token kedaluwarsa 12 jam; untuk
+  dashboard permanen, pakai konektor Sheets langsung, bukan URL ini)
 - **Google Form** untuk input cepat dari HP (Form → Responses → Spreadsheet yang sama)
-- **Add-on / script lain** yang memanggil API yang sama
+- **Add-on / script lain** yang memanggil API yang sama (wajib kirim token admin, lihat `gas-build/API-SERVER.md` §1)
 
 ### Tips & catatan
 - **Update kode**: setelah mengubah `Code.gs`, deploy ulang lewat **Deploy → Kelola deployment → ✏️ → Versi baru**. URL tetap sama.
-- **Jangan bagikan URL publik** kalau data sensitif — akses "Anyone" berarti siapa pun yang punya URL bisa membaca. Untuk internal, ganti akses ke **Saya** lalu pakai dengan login Google.
+- **Jangan bagikan URL publik** kalau data sensitif — akses "Anyone" berarti siapa pun yang punya URL bisa
+  membuka halaman Web App. Sejak 29 Nov 2026, URL saja **tidak cukup** untuk membaca/menulis data: `?action=all`,
+  `?action=<sheet>`, dan `doPost` butuh token sesi admin (didapat lewat login PIN di aplikasi / halaman Login).
+  Yang masih terbuka tanpa token hanya `?action=ping` (uji koneksi). Untuk internal, ganti akses ke **Saya**
+  lalu pakai dengan login Google.
 - Kuota gratis Apps Script: ±20.000 request/hari — lebih dari cukup untuk toko kecil.
 - Butuh mode **sepenuhnya spreadsheet tanpa React**? Cukup pakai sheet `Produk` + `Transaksi` dan buat form input lewat **Data → Buat formulir**.
+
+---
+
+## 💾 Backend data
+
+Aplikasi ini **local-first**: data tinggal di perangkat (`localStorage`) dan
+aplikasi tetap jalan penuh tanpa internet. Backend jarak jauh hanya tempat
+sinkron di latar belakang antar perangkat — bukan database utama.
+
+| Backend | Cocok untuk | Cara pilih |
+|---|---|---|
+| **Lokal** (bawaan) | Satu perangkat, tanpa setup | Tidak perlu apa-apa |
+| **Supabase** | Multi-perangkat, tanpa kelola server | Pengaturan → Backend data, isi URL + anon key project Supabase |
+| **MySQL** | Data di server/MySQL sendiri | Pengaturan → Backend data, isi URL API + API key server tipis `server/` |
+
+Detail lengkap — arsitektur, env var, skema tabel, aturan gabung/konflik,
+keamanan, dan batas-batasnya — ada di [`docs/data-layer.md`](docs/data-layer.md).
+
+Catatan: sinkron Google Sheets (Instalasi B) adalah fitur **terpisah**, bukan
+salah satu backend di atas.
+
+---
+
+## 🌐 Deploy ke Vercel
+
+1. Import repo ini di [vercel.com/new](https://vercel.com/new).
+2. **Framework Preset**: **Vite** (biasanya terdeteksi otomatis).
+3. **Build Command** — ⚠️ ubah dari default menjadi:
+   ```
+   npx vite build
+   ```
+   Jangan pakai `npm run build`: script itu di `package.json` menghapus
+   `node_modules` lalu install ulang sebelum build — lambat dan berisiko
+   gagal di lingkungan build Vercel. `npx vite build` memakai dependensi
+   yang sudah di-install Vercel.
+4. **Output Directory**: `dist` (default Vite).
+5. **Environment Variables** — di dashboard Vercel (Settings →
+   Environment Variables), isi hanya yang kamu pakai:
+
+   | Variabel | Kapan diisi |
+   |---|---|
+   | `VITE_DB_ADAPTER` | Kalau backend awal bukan Lokal (`supabase` / `mysql`) |
+   | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` | Kalau backend awal Supabase |
+   | `VITE_MYSQL_API_URL` | Kalau backend awal MySQL (URL server tipis `server/`) |
+
+   Backend Lokal tidak butuh env var apa pun. Env var hanya nilai **awal**:
+   kredensial yang diisi di Pengaturan menimpa env, dan env baru berlaku
+   setelah **deploy ulang** (env Vite dibekukan saat build).
+6. **Deploy** → URL langsung hidup. Routing SPA sudah ditangani
+   `vercel.json` (semua path diarahkan ke `/index.html`).
+
+---
+
+## 🖥️ Self-host
+
+### Hosting statis (aplikasi saja)
+
+```bash
+npx vite build       # hasil build ke dist/ (jangan npm run build: script itu menghapus node_modules lalu install ulang)
+npx serve dist       # sajikan di http://localhost:3000
+```
+
+> Catatan: `npm run build` menghapus `node_modules` lalu install ulang
+> (lihat `package.json`) — beri waktu lebih di build pertama, atau jalankan
+> `npx vite build` langsung kalau dependensi sudah ter-install.
+
+Dengan nginx, arahkan root ke `dist/` dan jatuhkan semua path yang bukan
+file ke `index.html` (React Router):
+
+```nginx
+server {
+  listen 80;
+  server_name toko.contoh.id;
+  root /var/www/toko-kita/dist;
+  index index.html;
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+}
+```
+
+### Server MySQL tipis (hanya kalau pakai backend MySQL)
+
+Server tipis di `server/` (Node stdlib `http` + `mysql2`) hanya menyimpan
+dan mengembalikan seluruh isi DB sebagai satu dokumen JSON — tanpa logika
+bisnis. Cara menjalankan:
+
+```bash
+cd server
+npm install
+# isi env (koneksi MySQL + API key) — lihat server/README.md
+node index.js
+```
+
+Jalankan sebagai layanan yang tetap hidup (mis. `systemd` atau `pm2`) dan
+di belakang HTTPS. Untuk MySQL-nya sendiri: buat database + user khusus,
+lalu buat tabel `kv_store` sesuai skema di `server/README.md`. Detail
+lengkap (env server, endpoint, skema) ada di `server/README.md` dan
+[`docs/data-layer.md`](docs/data-layer.md).
 
 ---
 
 ## 🔒 Privasi
 - **Mode Vercel**: data tinggal di perangkat (localStorage), tidak pernah dikirim ke mana pun.
 - **Mode Apps Script**: data tinggal di Google Sheets milikmu sendiri, di akun Google-mu.
+- **Mode Supabase/MySQL**: data tersinkron ke backend pilihanmu sendiri (project Supabase / server MySQL milikmu). Anon key Supabase dan API key MySQL terlihat di browser — perlindungan sebenarnya adalah RLS (Supabase) dan pemeriksaan API key + CORS + HTTPS di server (MySQL). Detailnya di [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
 
 ---
 
@@ -133,22 +247,33 @@ Untuk saat ini kamu juga bisa memakai Sheet sebagai sumber data untuk:
 - [ ] Approval Izin/Cuti & slip gaji PDF otomatis — roadmap Q4
 - [x] **Ekstensi Odoo-style Modular: Keuangan, Penjualan CRM, Website Builder, Supply Chain, HR, Pemasaran**
 - [x] **Apps Script dashboard (index.html) terintegrasi role-based: Admin / Kasir / Karyawan**
-- [x] **Ekstensi Odoo-style Modular: Keuangan, Penjualan CRM, Website Builder, Supply Chain, HR, Pemasaran**
 - [x] **Google Sheets (Apps Script) diperluas: Finance, Sales, SCM, Marketing**
 - [x] **Audit Hallmark Design System (Anti-AI-Slop): Floor rules diterapkan (CSS tokens, fokus-visible, reduced-motion, overflow-x:clip)**
 - [x] **Halaman web Apps Script (dashboard `?page=ui`)**
 - [x] Notifikasi stok menipis (Dashboard + toast POS)
 - [x] Ringkasan harian/mingguan di Dashboard
-- [ ] **Pisah halaman login & akses Admin vs Karyawan** (sedang dikerjakan)
 - [ ] Sinkron dua arah Google Sheets dari UI
 - [ ] Cetak struk thermal (ESC/POS)
 - [ ] Multi-outlet & multi-kasir
-- [ ] Supabase adapter (multi-device realtime)
+- [ ] Supabase/MySQL adapter — sinkron latar belakang antar perangkat (lihat `docs/data-layer.md`; sudah dites melawan mock lokal, belum dengan layanan asli)
 
 ---
 
 ## 🧱 Teknologi
-React 18 · Vite · Tailwind CSS · **shadcn/ui (Radix)** · Recharts · Lucide Icons · WebAuthn API · localStorage / Google Sheets · Google Apps Script
+React 18 · Vite · Tailwind CSS · **shadcn/ui (Radix)** · Recharts · Lucide Icons · WebAuthn API · localStorage (+ Supabase / MySQL opsional, sinkron latar belakang) / Google Sheets · Google Apps Script
+
+## 🙏 Kredit Skill
+Skill-skill berikut dipakai oleh agen saat mengembangkan dan memperbaiki project ini — bukan oleh aplikasi saat berjalan (aplikasi Toko-Kita sendiri tidak memakai skill). Pembuatnya dicantumkan sebagai bentuk penghargaan — terima kasih kepada mereka.
+
+| Skill | Pembuat | Dipakai untuk |
+|---|---|---|
+| hallmark | Nutlope — [github.com/Nutlope/hallmark](https://github.com/Nutlope/hallmark) | Standarisasi UI ke shadcn (tahap 2): panduan desain anti-slop |
+| frontend-design | Anthropic — [github.com/anthropics/skills](https://github.com/anthropics/skills) | Standarisasi UI ke shadcn (tahap 2): arah visual frontend |
+| anti-slop | miqdadbadjuber — [github.com/miqdadbadjuber/anti-slop](https://github.com/miqdadbadjuber/anti-slop) | Standarisasi UI ke shadcn (tahap 2): filter desain/teks generik AI |
+| security-audit | Cloudflare — [github.com/cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | Audit keamanan codebase (tahap 3) |
+| humanizer | blader — [github.com/blader/humanizer](https://github.com/blader/humanizer) | Penulisan ulang teks UI (tahap 4) |
+| architecture-diagram-generator | cocoon-ai — [github.com/cocoon-ai/architecture-diagram-generator](https://github.com/cocoon-ai/architecture-diagram-generator) | Diagram arsitektur (tahap 5) |
+| superpowers | obra — [github.com/obra/superpowers](https://github.com/obra/superpowers) | Alur kerja pengembangan (rencana, TDD, debugging, verifikasi) |
 
 ## 📄 Lisensi
 MIT — bebas dipakai, dimodifikasi, dan dijual kembali. Kontribusi terbuka.

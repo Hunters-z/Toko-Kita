@@ -1,71 +1,83 @@
-// Light modular localStorage store for Toko Kita ERP (Odoo-like extensions)
-// Keys: tk_finance, tk_sales, tk_website, tk_scm, tk_hr, tk_marketing
+// Modul ekstensi ERP (gaya Odoo) — Keuangan, Sales, Website, SCM, HR, Marketing.
+//
+// ARSITEKTUR (diperbaiki 2026-11-28): modul-modul ini membaca/menulis DATABASE
+// UTAMA (localStorage toko_kita_db_v1 via loadDB/saveDB dari store.js) dengan
+// key yang sama (tk_sales, tk_finance, tk_scm, tk_hr, tk_marketing, tk_website)
+// sebagai field di dalam objek DB. SEBELUMNYA tiap modul memakai key
+// localStorage terpisah dengan data contoh sendiri — tidak terhubung ke
+// transaksi nyata. Tanda tangan getStore/setStore TIDAK BERUBAH.
+//
+// MIGRASI: bila key tk_* lama masih ada di localStorage, isinya sekali jalan
+// disalin ke dalam DB utama lalu key lama dihapus (migrateLegacyKeys, idempotent).
+import { loadDB, saveDB } from './store.js'
 
+export const MODULE_KEYS = ['tk_finance', 'tk_sales', 'tk_website', 'tk_scm', 'tk_hr', 'tk_marketing']
+
+// Salin isi key tk_* lama (localStorage terpisah) ke dalam DB utama, lalu hapus
+// key lama. Berjalan sekali — setelah key lama terhapus, fungsi ini no-op.
+function migrateLegacyKeys() {
+  let legacyFound = false
+  const legacy = {}
+  for (const key of MODULE_KEYS) {
+    const raw = localStorage.getItem(key)
+    if (raw == null) continue
+    legacyFound = true
+    try { legacy[key] = JSON.parse(raw) } catch { /* isi korup: buang saja */ }
+    localStorage.removeItem(key)
+  }
+  if (!legacyFound) return
+  const db = loadDB()
+  let changed = false
+  for (const [key, value] of Object.entries(legacy)) {
+    if (value !== undefined && db[key] === undefined) { db[key] = value; changed = true }
+  }
+  if (changed) saveDB(db)
+}
+
+// Baca modul dari DB utama (fallback ke defaultVal bila belum ada).
 export const getStore = (key, defaultVal = []) => {
   try {
-    const data = localStorage.getItem(key);
-    return data ? JSON.parse(data) : defaultVal;
+    migrateLegacyKeys()
+    const db = loadDB()
+    return db[key] !== undefined ? db[key] : defaultVal
   } catch {
-    return defaultVal;
+    return defaultVal
   }
-};
+}
 
+// Tulis modul ke DB utama.
 export const setStore = (key, val) => {
   try {
-    localStorage.setItem(key, JSON.stringify(val));
+    migrateLegacyKeys()
+    const db = loadDB()
+    db[key] = val
+    saveDB(db)
   } catch (e) {
-    console.warn(`Failed to save ${key}:`, e);
+    console.warn(`Failed to save ${key}:`, e)
   }
-};
+}
 
-// Seed initial mock data if empty
+// Seed AWAL — hanya master data / konfigurasi yang jelas-jelas bukan transaksi.
+// DILARANG mengisi data transaksi contoh (penjualan, PO, karyawan, kampanye
+// palsu) yang menyamar sebagai data nyata. Modul yang butuh data transaksi
+// harus membacanya dari DB utama (produk, pembelian, pegawai, dst).
+// Satu-satunya yang di-seed: konfigurasi default toko online (judul hero dkk),
+// karena PublicStore/WebsiteBuilder butuh nilai awal untuk tampil.
 export const seedErpModules = () => {
-  if (!localStorage.getItem('tk_finance')) {
-    setStore('tk_finance', [
-      { id: 'FIN-001', date: '2026-11-10', type: 'Pemasukan', category: 'Penjualan POS', amount: 3450000, note: 'Kasir Utama', account: 'Kas' },
-      { id: 'FIN-002', date: '2026-11-11', type: 'Pengeluaran', category: 'Sewa Toko', amount: 1200000, note: 'Bulan November', account: 'Bank BCA' },
-      { id: 'FIN-003', date: '2026-11-12', type: 'Pemasukan', category: 'Pelunasan Invoice #102', amount: 2100000, note: 'Toko Berkah', account: 'Bank BCA' },
-    ]);
-  }
-
-  if (!localStorage.getItem('tk_sales')) {
-    setStore('tk_sales', [
-      { id: 'SO-101', customer: 'Budi Santoso', date: '2026-11-12', total: 1450000, status: 'Quotation', salesPerson: 'Kasir 1' },
-      { id: 'SO-102', customer: 'CV Maju Jaya', date: '2026-11-13', total: 4200000, status: 'Confirmed', salesPerson: 'Admin' },
-      { id: 'SO-103', customer: 'Siti Rahma', date: '2026-11-13', total: 850000, status: 'Done', salesPerson: 'Kasir 2' },
-    ]);
-  }
-
-  if (!localStorage.getItem('tk_website')) {
-    setStore('tk_website', {
-      heroTitle: 'Toko Kita — Grosir & Eceran Terpercaya',
+  const db = loadDB()
+  if (db.tk_website === undefined) {
+    db.tk_website = {
+      heroTitle: 'Toko Kita — Grosir & Eceran',
       heroSubtitle: 'Menyediakan kebutuhan harian terbaik dengan harga terjangkau.',
       bannerUrl: '',
-      contactPhone: '081234567890',
+      contactPhone: '',
       isOnlineStoreActive: true,
-      featuredCategory: 'Makanan & Minuman'
-    });
+      featuredCategory: ''
+    }
+    saveDB(db)
   }
-
-  if (!localStorage.getItem('tk_scm')) {
-    setStore('tk_scm', [
-      { id: 'PO-01', supplier: 'PT Indofood Sukses', item: 'Minstan Goreng 1 Karton', qty: 25, unitPrice: 110000, status: 'Shipping', eta: '2026-11-15' },
-      { id: 'PO-02', supplier: 'CV Sembako Jaya', item: 'Minyak Goreng 2L', qty: 40, unitPrice: 32000, status: 'Received', eta: '2026-11-11' },
-    ]);
-  }
-
-  if (!localStorage.getItem('tk_hr')) {
-    setStore('tk_hr', [
-      { id: 'EMP-01', name: 'Ahmad Fauzi', role: 'Kasir', department: 'Operasional', salary: 3500000, status: 'Aktif' },
-      { id: 'EMP-02', name: 'Dewi Lestari', role: 'Staff Gudang', department: 'Supply Chain', salary: 3300000, status: 'Aktif' },
-      { id: 'EMP-03', name: 'Rian Hidayat', role: 'Sales Field', department: 'Pemasaran', salary: 3800000, status: 'Aktif' },
-    ]);
-  }
-
-  if (!localStorage.getItem('tk_marketing')) {
-    setStore('tk_marketing', [
-      { id: 'CAM-01', name: 'Promo Akhir Tahun', channel: 'WhatsApp Broadcast', budget: 150000, status: 'Aktif', leadCount: 42 },
-      { id: 'CAM-02', name: 'Diskon Member Baru', channel: 'Voucher Fisik', budget: 300000, status: 'Selesai', leadCount: 88 },
-    ]);
-  }
+  // tk_finance, tk_sales, tk_scm, tk_hr, tk_marketing: TIDAK di-seed.
+  // Keuangan dibaca dari transaksi/pengeluaran nyata, Sales dari transaksi,
+  // SCM dari pembelian + inventori, HR dari data pegawai, Marketing dari
+  // kampanye yang dibuat pengguna. Kosong = belum ada data, bukan nol palsu.
 };

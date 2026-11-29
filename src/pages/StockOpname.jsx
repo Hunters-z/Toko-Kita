@@ -7,6 +7,11 @@ import { Icon } from '../components/ui/icon.jsx'
 import { ClipboardList, Check, Scale, AlertTriangle, ScanBarcode, X, Smartphone, Layers, Plus, Trash2, Search } from 'lucide-react'
 import { toast } from '../components/ui/use-toast.jsx'
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
+import { recordStockMove, getStockMoves } from '../lib/stock.js'
+import { logAction } from '../lib/audit.js'
+import { getWarehouses, getLocations, getLots, updateLot } from '../lib/inventory.js'
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
+import { Input } from '@/components/ui/input.jsx'
 
 // ZONA: zona hanya muncul bila user membuat zona baru (sebagai objek di opname)
 const DEFAULT_ZONES = []
@@ -22,6 +27,10 @@ export default function StockOpname() {
   const [saving, setSaving] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [scanCode, setScanCode] = useState('')
+  const [opnameWarehouse, setOpnameWarehouse] = useState('')
+  const [opnameLocation, setOpnameLocation] = useState('')
+  const warehouses = getWarehouses()
+  const locations = getLocations(opnameWarehouse || undefined)
 
   const addZone = () => {
     const z = customZone.trim()
@@ -32,15 +41,15 @@ export default function StockOpname() {
     }
   }
 
-  const handleEntry = (productId, physicalStock, zone = activeZone) => {
-    setEntries(prev => ({ ...prev, [productId]: { physicalStock, zone } }))
+  const handleEntry = (productId, physicalStock, zone = activeZone, lotId) => {
+    setEntries(prev => ({ ...prev, [productId]: { ...prev[productId], physicalStock, zone, lotId: lotId !== undefined ? lotId : prev[productId]?.lotId || '' } }))
   }
 
   const handleScan = (code) => {
     const p = db.products.find(x => x.barcode === code || x.code === code || x.sku === code)
     if (p) {
       handleEntry(p.id, '', activeZone)
-      toast({ title: 'Produk ditemukan', description: `${p.name} — masukkan stok fisik` })
+      toast({ title: 'Produk ditemukan', description: `${p.name}. Masukkan stok fisik` })
     } else {
       toast({ title: 'Produk tidak ditemukan', description: `Kode: ${code}`, variant: 'destructive' })
     }
@@ -82,6 +91,9 @@ export default function StockOpname() {
         physicalStock,
         diff: physicalStock - product.stock,
         zone: data.zone || 'Tanpa Zon',
+        warehouse: warehouses.find(w => w.id === opnameWarehouse)?.name || '',
+        location: locations.find(l => l.id === opnameLocation)?.name || '',
+        lotId: data.lotId || '',
         status: 'applied'
       }
     }).filter(r => r)
@@ -103,11 +115,58 @@ export default function StockOpname() {
       products: updatedProducts,
       opname: [...(db.opname || []), ...opnameRecords]
     }
-    saveDB(nextDb)
-    setDb(nextDb)
+    // Koreksi opname menulis jejak pergerakan stok (tipe 'opname').
+    const whName = warehouses.find(w => w.id === opnameWarehouse)?.name || ''
+    const locName = locations.find(l => l.id === opnameLocation)?.name || ''
+    const place = locName ? `${whName} / ${locName}` : whName
+    // Stempel move = tanggal opname + JAM ASLI saat menyimpan (2026-11-29):
+    // dulu hanya tanggal (new Date(opnameDate)) sehingga jam jadi 00.00.
+    const moveDate = new Date(`${opnameDate}T${new Date().toTimeString().slice(0, 8)}`).toISOString()
+    opnameRecords.forEach(r => {
+      if (r.diff === 0) return
+      const entry = entries[r.productId]
+      const lot = entry?.lotId ? getLots(r.productId).find(x => x.id === entry.lotId) : null
+      recordStockMove({
+        date: moveDate,
+        productId: r.productId, productName: r.productName,
+        qty: r.diff, type: 'opname', ref: `Opname ${opnameDate}`,
+        from: r.diff < 0 ? place : '', to: r.diff > 0 ? place : '',
+        lot: lot?.lotNumber || '',
+        oldStock: r.systemStock, newStock: r.physicalStock,
+      })
+      // Jejak audit (2026-11-29): selisih fisik vs sistem per produk.
+      logAction({
+        action: 'opname', entity: 'opname', entityId: r.id,
+        detail: `Opname ${opnameDate} · ${r.productName}: sistem ${r.systemStock} → fisik ${r.physicalStock} (selisih ${r.diff > 0 ? '+' : ''}${r.diff})${place ? ` · ${place}` : ''}${r.zone && r.zone !== 'Tanpa Zon' ? ` · zona ${r.zone}` : ''}${lot ? ` · lot ${lot.lotNumber}` : ''}`,
+        before: { produk: r.productName, stokSistem: r.systemStock },
+        after: { produk: r.productName, stokFisik: r.physicalStock, selisih: r.diff },
+      })
+      // Bila lot dipilih, sesuaikan qty lot dengan selisih opname.
+      if (lot) updateLot(lot.id, { qty: Math.max(0, Number(lot.qty) + r.diff) })
+    })
+    // Bila semua yang dihitung cocok dengan sistem, catat satu entri ringkas
+    // supaya opname tanpa selisih pun tetap berjejak.
+    if (!opnameRecords.some(r => r.diff !== 0)) {
+      logAction({
+        action: 'opname', entity: 'opname', entityId: 'op-' + opnameDate,
+        detail: `Opname ${opnameDate} · ${opnameRecords.length} item dihitung${place ? ` · ${place}` : ''} · tidak ada selisih`,
+        before: null,
+        after: { tanggal: opnameDate, itemDihitung: opnameRecords.length, selisih: 0 },
+      })
+    }
+    // recordStockMove di atas menulis lewat loadDB/saveDB segar; nextDb di sini
+    // berasal dari snapshot `db` saat mount — tanpa gabung ulang, saveDB di
+    // bawah akan menimpa tk_stock_moves dengan nilai basi dan move opname
+    // hilang (pola yang sama seperti crm.js / purchase.js).
+    // updateLot() di dalam loop di atas juga menulis lewat setStore (DB
+    // segar): tanpa gabung ulang, perubahan qty lot ikut tertimpa snapshot
+    // basi (bug yang sama, 2026-11-29).
+    const savedDb = { ...nextDb, tk_stock_moves: getStockMoves(), tk_lots: getLots() }
+    saveDB(savedDb)
+    setDb(savedDb)
     setEntries({})
     setSaving(false)
-    toast({ title: `Stock opname berhasil disimpan! ${opnameRecords.length} item terkoreksi.` })
+    toast({ title: `Stock opname disimpan. ${opnameRecords.length} item terkoreksi.` })
   }
 
   return (
@@ -132,23 +191,34 @@ export default function StockOpname() {
           <CardTitle>Tanggal & Zona Opname</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <input type="date" value={opnameDate} onChange={e => setOpnameDate(e.target.value)} className="bg-white border border-line rounded-xl px-3.5 py-2 text-[14px] w-full sm:w-48" />
-          
+          <Input type="date" value={opnameDate} onChange={e => setOpnameDate(e.target.value)} className="bg-white border border-line rounded-xl px-3.5 py-2 text-[14px] w-full sm:w-48" />
+
+          {/* Gudang & lokasi opname */}
+          <div className="flex flex-wrap gap-2">
+            <Select value={(opnameWarehouse) || '__all__'} onValueChange={v => { setOpnameWarehouse((v === '__all__' ? '' : v)); setOpnameLocation('') }}>
+              <SelectTrigger className="bg-white border border-line rounded-xl px-3 py-2 text-[13px]"><SelectValue placeholder="— Semua gudang —" /></SelectTrigger>
+              <SelectContent>
+              <SelectItem value="__all__">— Semua gudang —</SelectItem>
+                {warehouses.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={(opnameLocation) || '__all__'} disabled={!opnameWarehouse} onValueChange={v => setOpnameLocation((v === '__all__' ? '' : v))}>
+              <SelectTrigger className="bg-white border border-line rounded-xl px-3 py-2 text-[13px]"><SelectValue placeholder="— Semua lokasi —" /></SelectTrigger>
+              <SelectContent>
+              <SelectItem value="__all__">— Semua lokasi —</SelectItem>
+                {locations.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Zona sism rack */}
           <div className="flex flex-wrap gap-2 items-center">
-            <button onClick={()=>setActiveZone('')} className={`pill px-3 py-1.5 text-[12px] font-medium transition-colors ${activeZone===''?'bg-hero text-white':'bg-card2 text-inksoft'}`}>Semua Zona</button>
+            <Button variant={activeZone===''?'default':'secondary'} size="sm" onClick={()=>setActiveZone('')} className="h-8 rounded-full px-3 text-[12px]">Semua Zona</Button>
             {zones?.map(z => (
-              <button key={z} onClick={()=>setActiveZone(z)} className={`pill px-3 py-1.5 text-[12px] font-medium transition-colors ${activeZone===z?'bg-hero text-white':'bg-card2 text-inksoft'}`}>{z}</button>
+              <Button key={z} variant={activeZone===z?'default':'secondary'} size="sm" onClick={()=>setActiveZone(z)} className="h-8 rounded-full px-3 text-[12px]">{z}</Button>
             ))}
             <div className="flex items-center gap-1.5 ml-auto">
-              <input 
-                type="text" 
-                placeholder="Zona baru…" 
-                value={customZone}
-                onChange={e=>setCustomZone(e.target.value)}
-                onKeyDown={e=>e.key==='Enter'&&addZone()}
-                className="bg-white border border-line rounded-lg px-2.5 py-1 text-[12px] w-32"
-              />
+              <Input type="text" placeholder="Zona baru…" value={customZone} onChange={e=>setCustomZone(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addZone()} className="bg-white border border-line rounded-lg px-2.5 py-1 text-[12px] w-32" />
               <Button size="sm" variant="ghost" onClick={addZone} className="h-8 w-8 p-0"><Icon as={Plus} size="xs"/></Button>
             </div>
           </div>
@@ -160,9 +230,9 @@ export default function StockOpname() {
           <div className="text-[13px] font-medium text-inksoft flex items-center gap-1.5">
             <Icon as={Layers} size="sm" className="text-hero"/> Menampilkan zona: <b className="text-ink">{activeZone}</b>
           </div>
-          <button onClick={()=>setActiveZone('')} className="text-[11.5px] text-coral font-medium flex items-center gap-1">
+          <Button variant="link" onClick={()=>setActiveZone('')} className="text-[11.5px] text-coral font-medium gap-1 p-0 h-auto">
             <Icon as={X} size="xs"/> Reset zon
-          </button>
+          </Button>
         </div>
       )}
 
@@ -172,13 +242,7 @@ export default function StockOpname() {
             <CardTitle>Input Stok Fisik</CardTitle>
             <div className="relative">
               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-inksoft"><Icon as={Search} size="xs"/></span>
-              <input 
-                type="text" 
-                placeholder="Cari produk…" 
-                value={search}
-                onChange={e=>setSearch(e.target.value)}
-                className="bg-card2 border border-line rounded-lg pl-7 pr-3 py-1.5 text-[12px] w-44"
-              />
+              <Input type="text" placeholder="Cari produk…" value={search} onChange={e=>setSearch(e.target.value)} className="bg-card2 border border-line rounded-lg pl-7 pr-3 py-1.5 text-[12px] w-44" />
             </div>
           </div>
         </CardHeader>
@@ -196,14 +260,16 @@ export default function StockOpname() {
                     <div className="text-[12px] text-muted">Sistem: {p.stock} {p.barcode ? ` · ${p.barcode}` : ''}</div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="Fisik"
-                      value={physicalStock}
-                      onChange={e => handleEntry(p.id, e.target.value, activeZone)}
-                      className="w-20 bg-white border border-line rounded-xl px-3 py-1.5 text-right text-[13px]"
-                    />
+                    {getLots(p.id).length > 0 && (
+                      <Select value={(entry?.lotId || '') || '__all__'} onValueChange={v => handleEntry(p.id, entry?.physicalStock ?? '', activeZone, (v === '__all__' ? '' : v))}>
+                        <SelectTrigger className="w-28 bg-white border border-line rounded-xl px-2 py-1.5 text-[12px]"><SelectValue placeholder="— Lot —" /></SelectTrigger>
+                        <SelectContent>
+                        <SelectItem value="__all__">— Lot —</SelectItem>
+                          {getLots(p.id).map(l => <SelectItem key={l.id} value={l.id}>{l.lotNumber} ({l.qty})</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    <Input type="number" min="0" placeholder="Fisik" value={physicalStock} onChange={e => handleEntry(p.id, e.target.value, activeZone)} className="w-20 bg-white border border-line rounded-xl px-3 py-1.5 text-right text-[13px]" />
                     {diff !== null && (
                       <span className={`pill text-[11px] font-bold px-2.5 py-1 ${diff === 0 ? 'bg-emerald-50 text-emerald-700' : diff > 0 ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'}`}>
                         {diff > 0 ? '+' : ''}{diff}
@@ -243,7 +309,7 @@ export default function StockOpname() {
                   <div>
                     <b className="text-[13px]">{r.productName}</b>
                     <span className="text-[11px] text-muted block">
-                      {r.zone} · Sistem: {r.systemStock} → Fisik: {r.physicalStock}
+                      {r.zone}{r.warehouse ? ` · ${r.warehouse}${r.location ? ' / ' + r.location : ''}` : ''} · Sistem: {r.systemStock} → Fisik: {r.physicalStock}
                     </span>
                   </div>
                   <span className={`text-[12px] font-bold ${r.diff === 0 ? 'text-muted' : r.diff > 0 ? 'text-blue-600' : 'text-red-600'}`}>

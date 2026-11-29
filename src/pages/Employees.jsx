@@ -1,61 +1,173 @@
-import { useEffect, useState } from 'react'
-import { loadDB, saveDB } from '../lib/store.js'
+import { useState } from 'react'
+import { loadDB, saveDB, rp } from '../lib/store.js'
+import { activeContract, effectivePay, fmtDate } from '../lib/hr.js'
 import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Input } from './Inventory.jsx'
-import { registerFingerprint } from '../lib/auth.js'
+import { changePegawaiPin, migrateLegacyPins } from '../lib/session.js'
+import { logAction } from '../lib/audit.js'
+import { descriptorFromImage } from '../lib/face.js'
+import FaceCaptureDialog from '../components/FaceCaptureDialog.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
-import { Briefcase, Fingerprint, Hash, CheckCircle2, TriangleAlert, UserRound } from 'lucide-react'
+import { Briefcase, Hash, ScanFace, UserRound, Pencil, Ban, CheckCircle2 } from 'lucide-react'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Label } from '@/components/ui/label.jsx'
 
+const CONTRACT_TYPES = ['Tetap', 'Kontrak', 'Magang']
+const EMPTY_FORM = {
+  name: '', role: '', department: '', hireDate: '', contractType: 'Tetap',
+  baseSalary: '', allowance: '', phone: '', address: '', username: '', pin: '',
+}
+const toForm = emp => ({
+  name: emp.name || '', role: emp.role || '', department: emp.department || '',
+  hireDate: emp.hireDate || '', contractType: emp.contractType || 'Tetap',
+  baseSalary: emp.baseSalary ?? '', allowance: emp.allowance ?? '',
+  phone: emp.phone || '', address: emp.address || '',
+  username: emp.username || '',
+  // PIN sengaja TIDAK dimuat ke form: PIN tersimpan sebagai hash SHA-256
+  // (lihat session.js) — tidak boleh ditampilkan, dan memvalidasinya sebagai
+  // PIN 4–6 angka akan membuat edit pegawai gagal total.
+})
+
 export default function Employees() {
   const [db, setDb] = useState(loadDB())
-  const [form, setForm] = useState({name:'', role:'', pin:''})
+  const [form, setForm] = useState(EMPTY_FORM)
   const [msg, setMsg] = useState('')
   const [editId, setEditId] = useState(null)
-  const [edit, setEdit] = useState({username:'', pin:''})
+  const [edit, setEdit] = useState(EMPTY_FORM)
+  const [loginId, setLoginId] = useState(null)
+  const [enrollEmp, setEnrollEmp] = useState(null) // pegawai yang sedang didaftarkan wajahnya
+  const [login, setLogin] = useState({ username: '', oldPin: '', newPin: '' })
 
-  const add = e => {
+  const flash = t => { setMsg(t); setTimeout(() => setMsg(''), 5000) }
+  const persist = next => { saveDB(next); setDb(next) }
+  const departments = [...new Set(db.employees.map(e => e.department).filter(Boolean))]
+
+  const validPin = pin => /^\d{4,6}$/.test(String(pin || ''))
+  const usernameTaken = (username, exceptId) => {
+    const u = String(username || '').trim().toLowerCase()
+    return !!u && db.employees.some(x => x.id !== exceptId && x.username && x.username.toLowerCase() === u)
+  }
+
+  const add = async e => {
     e.preventDefault()
-    if (db.employees.some(x => x.username && x.username.toLowerCase() === form.username.trim().toLowerCase())) {
-      flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.')
-      return
+    if (!form.name.trim()) { flash('Nama pegawai wajib diisi.'); return }
+    if (usernameTaken(form.username)) { flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return }
+    if (!validPin(form.pin)) { flash('PIN harus 4–6 angka.'); return }
+    if (form.pin === '1234') { flash('PIN tidak boleh 1234 (PIN default). Pakai PIN lain.'); return }
+    const rec = {
+      ...form, name: form.name.trim(), username: form.username.trim(),
+      baseSalary: Number(form.baseSalary || 0), allowance: Number(form.allowance || 0),
+      id: 'e' + Date.now(), faceDescriptor: null, active: true,
     }
-    const next = {...db, employees:[...db.employees, {...form, id:'e'+Date.now(), credId:null}]}
-    saveDB(next); setDb(next); setForm({name:'', role:'', pin:''})
-    flash(`${form.name} terdaftar. Ia bisa login di halaman Absen dengan username dan PIN ini.`)
+    const nextDb = { ...db, employees: [...db.employees, rec] }
+    persist(nextDb)
+    logAction({
+      action: 'buat', entity: 'pegawai', entityId: rec.id,
+      detail: `Pegawai "${rec.name}" (${rec.role || 'tanpa peran'}) ditambahkan`,
+      before: null,
+      after: { name: rec.name, role: rec.role, department: rec.department, baseSalary: rec.baseSalary, allowance: rec.allowance, username: rec.username },
+    })
+    // PIN awal langsung di-hash (SHA-256) — tidak tersimpan plaintext.
+    await migrateLegacyPins(nextDb)
+    setDb(loadDB())
+    setForm(EMPTY_FORM)
+    flash(`${rec.name} terdaftar. Ia bisa login di halaman Absen dengan username dan PIN ini.`)
   }
-  const flash = t => { setMsg(t); setTimeout(()=>setMsg(''),5000) }
-  const del = id => { const next={...db, employees:db.employees.filter(x=>x.id!==id)}; saveDB(next); setDb(next) }
-  const mulaiEdit = emp => { setEditId(emp.id); setEdit({username: emp.username || '', pin: emp.pin || ''}) }
-  const simpanEdit = () => {
-    const bersih = edit.username.trim()
-    if (bersih && db.employees.some(x => x.id !== editId && x.username && x.username.toLowerCase() === bersih.toLowerCase())) {
-      flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return
+
+  const mulaiEdit = emp => { setEditId(emp.id); setEdit(toForm(emp)); setLoginId(null) }
+  const simpanEdit = e => {
+    e.preventDefault()
+    if (!edit.name.trim()) { flash('Nama pegawai wajib diisi.'); return }
+    if (usernameTaken(edit.username, editId)) { flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return }
+    // PIN tidak disentuh di sini (tidak ada di state edit) — ganti PIN lewat
+    // tombol "Akses login" yang memakai changePegawaiPin. Buang kunci pin
+    // dari state form (EMPTY_FORM memilikinya untuk form tambah) supaya
+    // PIN tersimpan tidak tertimpa string kosong.
+    const { pin: _pin, ...editData } = edit
+    const lama = db.employees.find(x => x.id === editId)
+    const next = {
+      ...db, employees: db.employees.map(x => x.id === editId ? {
+        ...x, ...editData, name: edit.name.trim(), username: edit.username.trim(),
+        baseSalary: Number(edit.baseSalary || 0), allowance: Number(edit.allowance || 0),
+      } : x),
     }
-    if (bersih && !/^[a-zA-Z0-9._-]{3,}$/.test(bersih)) {
-      flash('Username minimal 3 karakter, boleh huruf, angka, titik, garis bawah.'); return
-    }
-    if (bersih && !/^\d{4,6}$/.test(String(edit.pin))) {
-      flash('PIN harus 4–6 angka.'); return
-    }
-    const next={...db, employees:db.employees?.map(x=>x.id===editId?{...x, username: bersih, pin: edit.pin}:x)}
-    saveDB(next); setDb(next); setEditId(null)
-    flash('Akses login pegawai tersimpan.')
+    persist(next); setEditId(null)
+    const baru = next.employees.find(x => x.id === editId)
+    logAction({
+      action: 'ubah', entity: 'pegawai', entityId: editId,
+      detail: `Data pegawai "${baru?.name || editId}" diubah`,
+      before: lama ? { name: lama.name, role: lama.role, department: lama.department, baseSalary: lama.baseSalary, allowance: lama.allowance, username: lama.username, phone: lama.phone } : null,
+      after: baru ? { name: baru.name, role: baru.role, department: baru.department, baseSalary: baru.baseSalary, allowance: baru.allowance, username: baru.username, phone: baru.phone } : null,
+    })
+    flash('Data pegawai tersimpan.')
   }
-  const enroll = async emp => {
-    try {
-      const credId = await registerFingerprint(emp)
-      const next={...db, employees:db.employees?.map(x=>x.id===emp.id?{...x,credId}:x)}
-      saveDB(next); setDb(next); setMsg(`Fingerprint terdaftar untuk ${emp.name}`)
- } catch(err) { setMsg((err.name==='NotAllowedError' ? 'Registrasi dibatalkan' : err.message)) }
-    setTimeout(()=>setMsg(''),4000)
+
+  const toggleActive = emp => {
+    const next = { ...db, employees: db.employees.map(x => x.id === emp.id ? { ...x, active: x.active === false ? true : false } : x) }
+    persist(next)
+    const aktifLagi = emp.active === false
+    logAction({
+      action: 'ubah', entity: 'pegawai', entityId: emp.id,
+      detail: `Pegawai "${emp.name}" ${aktifLagi ? 'diaktifkan kembali' : 'dinonaktifkan'}`,
+      before: { name: emp.name, active: emp.active !== false },
+      after: { name: emp.name, active: aktifLagi },
+    })
+    flash(emp.active === false ? `${emp.name} diaktifkan kembali.` : `${emp.name} dinonaktifkan. Tidak lagi muncul di daftar absen dan gaji.`)
   }
+
+  // PIN tidak pernah ditampilkan atau diisi ulang dari data tersimpan
+  // (nilainya hash SHA-256). Pegawai yang sudah punya PIN diganti lewat
+  // changePegawaiPin (butuh PIN lama); yang belum punya PIN diberi PIN awal
+  // yang langsung di-hash.
+  const mulaiLogin = emp => { setLoginId(emp.id); setLogin({ username: emp.username || '', oldPin: '', newPin: '' }); setEditId(null) }
+  const simpanLogin = async () => {
+    const emp = db.employees.find(x => x.id === loginId)
+    if (!emp) return
+    const bersih = login.username.trim()
+    if (!bersih) { flash('Username wajib diisi untuk akses login.'); return }
+    if (usernameTaken(bersih, loginId)) { flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return }
+    if (!/^[a-zA-Z0-9._-]{3,}$/.test(bersih)) { flash('Username minimal 3 karakter, boleh huruf, angka, titik, garis bawah.'); return }
+    if (emp.pin) {
+      if (!login.oldPin || !login.newPin) { flash('Isi PIN lama dan PIN baru untuk mengganti PIN.'); return }
+      const hasil = await changePegawaiPin(db, loginId, login.oldPin, login.newPin)
+      if (!hasil.ok) { flash(hasil.error || 'Ganti PIN gagal.'); return }
+      persist({ ...db, employees: db.employees.map(x => x.id === loginId ? { ...x, username: bersih } : x) })
+      setLoginId(null)
+      flash('Username dan PIN pegawai tersimpan.')
+    } else {
+      if (!validPin(login.newPin)) { flash('PIN awal harus 4–6 angka.'); return }
+      if (login.newPin === '1234') { flash('PIN tidak boleh 1234 (PIN default). Pakai PIN lain.'); return }
+      const nextDb = { ...db, employees: db.employees.map(x => x.id === loginId ? { ...x, username: bersih, pin: login.newPin } : x) }
+      persist(nextDb)
+      await migrateLegacyPins(nextDb)
+      setDb(loadDB())
+      setLoginId(null)
+      flash('Akses login pegawai tersimpan. Sampaikan PIN awal ini ke pegawai dan minta ia segera menggantinya.')
+    }
+  }
+
+  // Pendaftaran wajah: foto dicek harus mengandung satu wajah terdeteksi,
+  // lalu hanya deskriptor 128 angkanya yang disimpan (BUKAN foto mentah).
+  // Pegawai tanpa deskriptor tidak bisa absen wajah.
+  const cekWajahDaftar = async photo => {
+    let desc = null
+    try { desc = await descriptorFromImage(photo) } catch (err) { return { cocok: false, pesan: 'Pengenalan wajah gagal dimuat. Periksa koneksi lalu coba lagi.' } }
+    if (!desc) return { cocok: false, pesan: 'Tidak ada wajah terdeteksi di foto. Pastikan seluruh wajah terlihat jelas dan cukup cahaya, lalu ambil ulang.' }
+    return { cocok: true, descriptor: Array.from(desc) }
+  }
+  const simpanWajah = async (photo, hasil) => {
+    if (!enrollEmp || !hasil?.descriptor) return
+    persist({ ...db, employees: db.employees.map(x => x.id === enrollEmp.id ? { ...x, faceDescriptor: hasil.descriptor } : x) })
+    flash(`Wajah terdaftar untuk ${enrollEmp.name}. Ia kini bisa absen dengan verifikasi wajah.`)
+    setEnrollEmp(null)
+  }
+
   // rekap hari ini
   const today = new Date().toDateString()
-  const todayAtt = db.attendance.filter(a=>new Date(a.in).toDateString()===today)
+  const todayAtt = db.attendance.filter(a => new Date(a.in).toDateString() === today)
+
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-5">
@@ -65,93 +177,183 @@ export default function Employees() {
       {msg && <div className="card p-3.5 mb-4 text-[13px] font-semibold">{msg}</div>}
       <Card title="Pengaturan Peran (Role)">
         <div className="flex gap-2">
-          <Input placeholder="Nama Peran baru" id="newRole"/>
+          <Input placeholder="Nama Peran baru" id="newRole" />
           <Button onClick={() => {
-            const r = document.getElementById('newRole').value;
-            if(!r) return;
-            const next = {...db, settings:{...db.settings, roles:[...(db.settings.roles||['Kasir','Gudang','Manager']), r]}};
-            saveDB(next); setDb(next); document.getElementById('newRole').value='';
+            const r = document.getElementById('newRole').value
+            if (!r) return
+            persist({ ...db, settings: { ...db.settings, roles: [...(db.settings.roles || ['Kasir', 'Gudang', 'Manager']), r] } })
+            document.getElementById('newRole').value = ''
           }}>Tambah Peran</Button>
         </div>
       </Card>
+
       <Card title="Daftar pegawai">
+        {db.employees?.length === 0 && <p className="text-inksoft text-[13px]">Belum ada pegawai. Tambahkan pegawai pertama lewat formulir di bawah.</p>}
         {db.employees?.map(emp => {
-          const att = todayAtt.find(a=>a.empId===emp.id)
+          const att = todayAtt.find(a => a.empId === emp.id)
+          const inactive = emp.active === false
+          const contract = activeContract(emp.id)
+          const pay = effectivePay(emp)
           return (
-            <div key={emp.id} className="py-3 border-b border-line last:border-0">
+            <div key={emp.id} className={'py-3 border-b border-line last:border-0' + (inactive ? ' opacity-60' : '')}>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-ocean to-blue-600 text-white grid place-items-center font-bold text-xs">{emp.name.slice(0,2).toUpperCase()}</div>
-                <div><b className="text-[14px]">{emp.name}</b><div className="text-[12px] text-inksoft">{emp.role}</div></div>
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-ocean to-blue-600 text-white grid place-items-center font-bold text-xs">{emp.name.slice(0, 2).toUpperCase()}</div>
+                <div>
+                  <b className="text-[14px]">{emp.name}</b>
+                  <div className="text-[12px] text-inksoft">{emp.role}{emp.department ? ` · ${emp.department}` : ''}{emp.hireDate ? ` · masuk ${fmtDate(emp.hireDate)}` : ''}</div>
+                  <div className="text-[12px] text-inksoft">
+                    {contract ? `Kontrak ${contract.type} aktif · ${rp(pay.baseSalary)} + tunjangan ${rp(pay.allowance)}`
+                      : pay.baseSalary > 0 ? `Gaji pokok ${rp(pay.baseSalary)} + tunjangan ${rp(pay.allowance)}` : 'Belum ada data gaji'}
+                    {emp.phone ? ` · ${emp.phone}` : ''}
+                  </div>
+                </div>
                 <div className="ml-auto flex items-center gap-2 flex-wrap">
-                  {att ? <span className="pill bg-mint-soft text-emerald-700">Hadir {new Date(att.in).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span>
-                       : <span className="pill bg-amber-soft text-amber-700">Belum absen</span>}
-                  {emp.credId ? <span className="pill bg-ocean-soft text-ocean-ink flex items-center gap-1"><Icon as={Fingerprint} size="sm" strokeWidth={1.5}/> Biometrik aktif</span>
-                       : <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7" onClick={()=>enroll(emp)}>Daftar fingerprint</Button>}
-                  <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1" onClick={()=>mulaiEdit(emp)}><Icon as={UserRound} size="sm" strokeWidth={1.5}/> Akses login</Button>
-                  <Button size="sm" variant="destructive" className="rounded-full text-[11px] h-7" onClick={()=>del(emp.id)}>Hapus</Button>
+                  {inactive
+                    ? <Badge variant="outline">Nonaktif</Badge>
+                    : att ? <span className="pill bg-mint-soft text-emerald-700">Hadir {new Date(att.in).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
+                      : <span className="pill bg-amber-soft text-amber-700">Belum absen</span>}
+                  {emp.faceDescriptor?.length
+                    ? <span className="pill bg-mint-soft text-emerald-700 flex items-center gap-1"><Icon as={ScanFace} size="sm" strokeWidth={1.5} /> Wajah terdaftar</span>
+                    : <span className="pill bg-amber-soft text-amber-700">Wajah belum terdaftar</span>}
+                  <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7" onClick={() => setEnrollEmp(emp)}>{emp.faceDescriptor?.length ? 'Ubah wajah' : 'Daftar wajah'}</Button>
+                  <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1" onClick={() => mulaiEdit(emp)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button>
+                  <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1" onClick={() => mulaiLogin(emp)}><Icon as={UserRound} size="sm" strokeWidth={1.5} /> Akses login</Button>
+                  <Button size="sm" variant={inactive ? 'default' : 'destructive'} className="rounded-full text-[11px] h-7 gap-1" onClick={() => toggleActive(emp)}>
+                    <Icon as={inactive ? CheckCircle2 : Ban} size="sm" strokeWidth={1.5} /> {inactive ? 'Aktifkan' : 'Nonaktifkan'}
+                  </Button>
                 </div>
               </div>
-              <div className="text-[11.5px] text-dim mt-1 ml-13 pl-[52px]">
-                {emp.username ? <>Username: <b className="text-inksoft">{emp.username}</b> · login aktif</> : 'Belum punya akses login — atur lewat tombol Akses login'}
+              <div className="text-[11.5px] text-dim mt-1 pl-[52px]">
+                {emp.username ? <>Username: <b className="text-inksoft">{emp.username}</b> · login aktif</> : 'Belum punya akses login. Atur lewat tombol Akses login'}
+                {emp.address ? <> · {emp.address}</> : ''}
               </div>
             </div>
           )
         })}
       </Card>
 
-      {/* Atur username + PIN pegawai */}
+      {/* Ubah data pegawai */}
       {editId && (() => {
         const emp = db.employees.find(x => x.id === editId)
+        const pay = effectivePay(emp)
         return (
-          <form onSubmit={e => { e.preventDefault(); simpanEdit() }} className="mt-4 card p-5 space-y-3">
-            <h3 className="font-disp font-bold text-[14.5px]">Akses login — {emp.name}</h3>
+          <form onSubmit={simpanEdit} className="mt-4 card p-5 space-y-3">
+            <h3 className="font-disp font-bold text-[14.5px]">Ubah data — {emp.name}</h3>
+            {activeContract(emp.id) && <p className="text-[12px] text-amber-700 bg-amber-soft rounded-lg px-3 py-2">Pegawai ini punya kontrak aktif. Gaji yang dipakai di Slip Gaji mengikuti kontrak ({rp(pay.baseSalary)} + tunjangan {rp(pay.allowance)}). Ubah gaji lewat menu Kontrak.</p>}
             <div className="flex flex-wrap gap-2.5 items-end">
-              <Input label="Username" value={edit.username} onChange={e=>setEdit({...edit, username:e.target.value})} placeholder="cth. rina" required/>
-              <Input label="PIN (4–6 angka)" value={edit.pin} onChange={e=>setEdit({...edit, pin:e.target.value})} placeholder="cth. 1234" required/>
-              <Button size="sm" type="submit">Simpan akses</Button>
-              <Button size="sm" variant="outline" type="button" onClick={()=>setEditId(null)}>Batal</Button>
+              <Input label="Nama" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} required />
+              <div className="space-y-1.5">
+                <Label>Jabatan</Label>
+                <Select value={edit.role} onValueChange={v => setEdit({ ...edit, role: v })}>
+                  <SelectTrigger><SelectValue placeholder="Pilih Jabatan" /></SelectTrigger>
+                  <SelectContent>
+                    {db.settings.roles?.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Input label="Departemen" value={edit.department} onChange={e => setEdit({ ...edit, department: e.target.value })} placeholder="cth. Operasional" list="dept-list" />
+              <datalist id="dept-list">{departments.map(d => <option key={d} value={d} />)}</datalist>
+              <Input label="Tanggal masuk" type="date" value={edit.hireDate} onChange={e => setEdit({ ...edit, hireDate: e.target.value })} />
+              <div className="space-y-1.5">
+                <Label>Status kontrak</Label>
+                <Select value={edit.contractType} onValueChange={v => setEdit({ ...edit, contractType: v })}>
+                  <SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger>
+                  <SelectContent>{CONTRACT_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <Input label="Gaji pokok (Rp/bulan)" type="number" value={edit.baseSalary} onChange={e => setEdit({ ...edit, baseSalary: e.target.value })} />
+              <Input label="Tunjangan (Rp/bulan)" type="number" value={edit.allowance} onChange={e => setEdit({ ...edit, allowance: e.target.value })} />
+              <Input label="Nomor HP" value={edit.phone} onChange={e => setEdit({ ...edit, phone: e.target.value })} placeholder="cth. 0812-3456-7890" />
+              <Input label="Alamat" value={edit.address} onChange={e => setEdit({ ...edit, address: e.target.value })} placeholder="Alamat tinggal" />
+              <Button size="sm" type="submit">Simpan perubahan</Button>
+              <Button size="sm" variant="outline" type="button" onClick={() => setEditId(null)}>Batal</Button>
             </div>
-            <p className="text-[11.5px] text-dim">Pegawai memakai username dan PIN ini untuk login di halaman Absen dan mencatat kehadirannya sendiri.</p>
           </form>
         )
       })()}
 
-      <form onSubmit={add} className="mt-4 card p-5 flex flex-wrap gap-2.5 items-end">
-        <Input label="Nama" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required/>
-        <div className="space-y-1.5 w-full">
-          <Label>Jabatan</Label>
-          <Select value={form.role} onValueChange={v => setForm({...form, role: v})}>
-            <SelectTrigger>
-              <SelectValue placeholder="Pilih Jabatan" />
-            </SelectTrigger>
-            <SelectContent>
-              {db.settings.roles?.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>) || (
+      {/* Atur username + PIN pegawai */}
+      {loginId && (() => {
+        const emp = db.employees.find(x => x.id === loginId)
+        return (
+          <form onSubmit={e => { e.preventDefault(); simpanLogin() }} className="mt-4 card p-5 space-y-3">
+            <h3 className="font-disp font-bold text-[14.5px]">Akses login — {emp.name}</h3>
+            <div className="flex flex-wrap gap-2.5 items-end">
+              <Input label="Username" value={login.username} onChange={e => setLogin({ ...login, username: e.target.value })} placeholder="cth. rina" required />
+              {emp.pin ? (
                 <>
-                  <SelectItem value="Kasir">Kasir</SelectItem>
-                  <SelectItem value="Gudang">Gudang</SelectItem>
-                  <SelectItem value="Manager">Manager</SelectItem>
+                  <Input label="PIN lama" type="password" inputMode="numeric" value={login.oldPin} onChange={e => setLogin({ ...login, oldPin: e.target.value })} placeholder="PIN saat ini" required />
+                  <Input label="PIN baru (4–6 angka)" type="password" inputMode="numeric" value={login.newPin} onChange={e => setLogin({ ...login, newPin: e.target.value })} placeholder="PIN baru" required />
                 </>
+              ) : (
+                <Input label="PIN awal (4–6 angka)" type="password" inputMode="numeric" value={login.newPin} onChange={e => setLogin({ ...login, newPin: e.target.value })} placeholder="cth. 5678" required />
               )}
-            </SelectContent>
-          </Select>
+              <Button size="sm" type="submit">Simpan akses</Button>
+              <Button size="sm" variant="outline" type="button" onClick={() => setLoginId(null)}>Batal</Button>
+            </div>
+            <p className="text-[11.5px] text-dim">PIN tidak pernah ditampilkan, hanya bisa diganti. {emp.pin ? 'Masukkan PIN lama pegawai untuk menggantinya dengan PIN baru.' : 'Pegawai memakai username dan PIN awal ini untuk login di halaman Absen.'}</p>
+          </form>
+        )
+      })()}
+
+      {/* Tambah pegawai */}
+      <form onSubmit={add} className="mt-4 card p-5 space-y-3">
+        <h3 className="font-disp font-bold text-[14.5px]">Tambah pegawai</h3>
+        <div className="flex flex-wrap gap-2.5 items-end">
+          <Input label="Nama" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
+          <div className="space-y-1.5">
+            <Label>Jabatan</Label>
+            <Select value={form.role} onValueChange={v => setForm({ ...form, role: v })}>
+              <SelectTrigger><SelectValue placeholder="Pilih Jabatan" /></SelectTrigger>
+              <SelectContent>
+                {db.settings.roles?.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <Input label="Departemen" value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} placeholder="cth. Operasional" list="dept-list-add" />
+          <datalist id="dept-list-add">{departments.map(d => <option key={d} value={d} />)}</datalist>
+          <Input label="Tanggal masuk" type="date" value={form.hireDate} onChange={e => setForm({ ...form, hireDate: e.target.value })} />
+          <div className="space-y-1.5">
+            <Label>Status kontrak</Label>
+            <Select value={form.contractType} onValueChange={v => setForm({ ...form, contractType: v })}>
+              <SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger>
+              <SelectContent>{CONTRACT_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <Input label="Gaji pokok (Rp/bulan)" type="number" value={form.baseSalary} onChange={e => setForm({ ...form, baseSalary: e.target.value })} />
+          <Input label="Tunjangan (Rp/bulan)" type="number" value={form.allowance} onChange={e => setForm({ ...form, allowance: e.target.value })} />
+          <Input label="Nomor HP" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="cth. 0812-3456-7890" />
+          <Input label="Alamat" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="Alamat tinggal" />
+          <Input label="Username" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} placeholder="cth. doni" />
+          <Input label="PIN login (4–6 angka)" type="password" inputMode="numeric" value={form.pin} onChange={e => setForm({ ...form, pin: e.target.value })} placeholder="cth. 5678" required />
+          <Button size="sm" type="submit">Tambah pegawai</Button>
         </div>
-        <Input label="Username" value={form.username} onChange={e => setForm({...form, username: e.target.value})} placeholder="cth. doni"/>
-        <Input label="PIN login (4–6 angka)" value={form.pin} onChange={e => setForm({...form, pin: e.target.value})} required/>
-        <Button size="sm" type="submit">Tambah pegawai</Button>
       </form>
-      <p className="text-[11.5px] text-dim mt-2">Isi username dan PIN agar pegawai bisa login sendiri di halaman Absen. PIN disimpan lokal di perangkat ini.</p>
+      <p className="text-[11.5px] text-dim mt-2">Isi username dan PIN agar pegawai bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap pegawai lewat tombol "Daftar wajah" — absen memakai verifikasi wajah + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Pegawai nonaktif tidak muncul di daftar absen dan gaji.</p>
+
       <div className="mt-4 card p-5">
         <h3 className="font-disp font-bold text-[14.5px] mb-3">Riwayat absensi terbaru</h3>
-        {db.attendance.length===0 && <p className="text-inksoft text-[13px]">Belum ada absensi. Pegawai absen lewat menu Absen.</p>}
-        {[...db.attendance].reverse().slice(0,15)?.map((a,i) => (
+        {db.attendance.length === 0 && <p className="text-inksoft text-[13px]">Belum ada absensi. Pegawai absen lewat menu Absen.</p>}
+        {[...db.attendance].reverse().slice(0, 15)?.map((a, i) => (
           <div key={i} className="flex gap-3 py-2 text-[13px] border-b border-line last:border-0">
-            <b>{db.employees.find(e=>e.id===a.empId)?.name||'?'}</b>
-            <span className="text-inksoft">masuk {new Date(a.in).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span>
-            {a.out && <span className="text-inksoft">· pulang {new Date(a.out).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span>}
-            <span className="ml-auto text-[11px] pill bg-ocean-soft text-ocean-ink flex items-center gap-1">{a.method==='fingerprint'?<><Icon as={Fingerprint} size="sm" strokeWidth={1.5}/> Fingerprint</> : <><Icon as={Hash} size="sm" strokeWidth={1.5}/> PIN</>}</span>
+            <b>{db.employees.find(e => e.id === a.empId)?.name || '?'}</b>
+            <span className="text-inksoft">masuk {new Date(a.in).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+            {a.out && <span className="text-inksoft">· pulang {new Date(a.out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>}
+            <span className="ml-auto text-[11px] pill bg-ocean-soft text-ocean-ink flex items-center gap-1">{a.method === 'wajah' ? <><Icon as={ScanFace} size="sm" strokeWidth={1.5} /> Wajah</> : <><Icon as={Hash} size="sm" strokeWidth={1.5} /> PIN</>}</span>
           </div>
         ))}
       </div>
+      {/* Dialog pendaftaran wajah pegawai */}
+      {enrollEmp && (
+        <FaceCaptureDialog
+          open
+          onOpenChange={o => { if (!o) setEnrollEmp(null) }}
+          title={`Daftar wajah — ${enrollEmp.name}`}
+          description="Ambil foto wajah pegawai dari depan, seluruh wajah terlihat jelas dan cukup cahaya. Hanya deskriptor wajah yang disimpan, bukan fotonya."
+          cekWajah={cekWajahDaftar}
+          onSubmit={simpanWajah}
+        />
+      )}
     </div>
   )
 }

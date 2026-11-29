@@ -1,25 +1,42 @@
 // Halaman login publik — dua kartu peran: ADMIN & KARYAWAN.
 // Gaya Penna: sapaan 'Anda', pesan spesifik, error bahasa awam + saran.
-import { useState } from 'react'
+//
+// KEAMANAN PIN (2026-11-28): login memakai hash SHA-256 (lihat session.js).
+// PIN default 1234 WAJIB diganti saat login pertama: login yang berhasil
+// dengan PIN default TIDAK membuat sesi — pengguna wajib mengisi form ganti
+// PIN di halaman ini dulu, baru bisa masuk.
+import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { loadDB } from '../lib/store.js'
-import { loginAdmin, loginPegawai, getSession } from '../lib/session.js'
+import { loginAdmin, loginPegawai, getSession, migrateLegacyPins, adminMustChangePin, changeAdminPin, changePegawaiPin } from '../lib/session.js'
+import { logAction } from '../lib/audit.js'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs.jsx'
 import { toast } from '@/components/ui/use-toast.jsx'
-import { ShieldCheck, Fingerprint, CircleAlert } from 'lucide-react'
+import { ShieldCheck, CircleAlert, KeyRound } from 'lucide-react'
 
 export default function Login() {
   const [adminPin, setAdminPin] = useState('')
   const [empForm, setEmpForm] = useState({ username: '', pin: '' })
   const [adminErr, setAdminErr] = useState('')
   const [empErr, setEmpErr] = useState('')
+  // Form ganti PIN wajib (dipakai bila login berhasil tapi PIN masih default).
+  // { role:'admin', oldPin } atau { role:'pegawai', emp, oldPin }.
+  const [forceChange, setForceChange] = useState(null)
+  const [pinBaru, setPinBaru] = useState('')
+  const [pinKonfirmasi, setPinKonfirmasi] = useState('')
+  const [pinErr, setPinErr] = useState('')
+  const [busy, setBusy] = useState(false)
   const nav = useNavigate()
   const loc = useLocation()
   const db = loadDB()
+  const pinAdminMasihDefault = adminMustChangePin(db)
+
+  // Migrasi sekali jalan: PIN plaintext lama diubah jadi hash (tanpa login).
+  useEffect(() => { migrateLegacyPins(db).catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const arahkan = peran => {
     const ada = getSession(db)
@@ -28,31 +45,84 @@ export default function Login() {
     else nav(dari && dari.startsWith('/karyawan') ? dari : '/karyawan/absen', { replace: true })
   }
 
-  const doAdmin = e => {
+  const doAdmin = async e => {
     e.preventDefault()
     if (!adminPin.trim()) { setAdminErr('PIN masih kosong. Isi PIN admin terlebih dahulu.'); return }
-    if (!loginAdmin(adminPin, db)) {
-      setAdminErr('PIN admin salah. Periksa kembali PIN Anda, atau ubah PIN di Pengaturan bila lupa.')
-      return
-    }
-    setAdminErr('')
-    toast({ title: 'Selamat datang kembali, Admin!' })
-    arahkan('admin')
+    setBusy(true)
+    try {
+      const hasil = await loginAdmin(adminPin, db)
+      if (!hasil.ok) {
+        setAdminErr(hasil.locked
+          ? 'Terlalu banyak PIN salah. Coba lagi dalam 5 menit.'
+          : 'PIN admin salah. Periksa kembali PIN Anda, atau ubah PIN di Pengaturan bila lupa.')
+        return
+      }
+      setAdminErr('')
+      if (hasil.mustChangePin) {
+        setForceChange({ role: 'admin', oldPin: adminPin })
+        return
+      }
+      toast({ title: 'Selamat datang kembali, Admin!' })
+      logAction({ action: 'login', entity: 'sesi', entityId: 'admin', detail: 'Admin masuk ke aplikasi', before: null, after: { peran: 'admin' } })
+      arahkan('admin')
+    } catch (err) {
+      setAdminErr(err.message)
+    } finally { setBusy(false) }
   }
 
-  const doPegawai = e => {
+  const doPegawai = async e => {
     e.preventDefault()
     if (!empForm.username.trim() || !empForm.pin.trim()) {
       setEmpErr('Username dan PIN harus diisi keduanya.'); return
     }
-    const emp = loginPegawai(empForm.username, empForm.pin, db)
-    if (!emp) {
-      setEmpErr('Username atau PIN tidak cocok dengan data pegawai. Coba lagi, atau minta admin mengatur akses login di menu Pegawai.')
-      return
-    }
-    setEmpErr('')
-    toast({ title: `Selamat datang, ${emp.name.split(' ')[0]}!` })
-    arahkan('pegawai')
+    setBusy(true)
+    try {
+      const hasil = await loginPegawai(empForm.username, empForm.pin, db)
+      if (!hasil || !hasil.ok) {
+        setEmpErr(hasil?.locked
+          ? 'Terlalu banyak PIN salah untuk username ini. Coba lagi dalam 5 menit.'
+          : 'Username atau PIN tidak cocok dengan data pegawai. Coba lagi, atau minta admin mengatur akses login di menu Pegawai.')
+        return
+      }
+      setEmpErr('')
+      if (hasil.mustChangePin) {
+        setForceChange({ role: 'pegawai', emp: hasil.emp, oldPin: empForm.pin })
+        return
+      }
+      toast({ title: `Selamat datang, ${hasil.emp.name.split(' ')[0]}!` })
+      logAction({ action: 'login', entity: 'sesi', entityId: hasil.emp.id, detail: `${hasil.emp.name} (${hasil.emp.role || 'pegawai'}) masuk ke aplikasi`, before: null, after: { pegawai: hasil.emp.name, peran: hasil.emp.role || 'pegawai' } })
+      arahkan('pegawai')
+    } catch (err) {
+      setEmpErr(err.message)
+    } finally { setBusy(false) }
+  }
+
+  // Simpan PIN baru (wajib), lalu login ulang dengan PIN baru itu.
+  const doGantiPinWajib = async e => {
+    e.preventDefault()
+    if (!pinBaru.trim() || !pinKonfirmasi.trim()) { setPinErr('Isi PIN baru dan konfirmasinya.'); return }
+    if (pinBaru !== pinKonfirmasi) { setPinErr('Konfirmasi PIN baru tidak cocok.'); return }
+    setBusy(true)
+    try {
+      const hasil = forceChange.role === 'admin'
+        ? await changeAdminPin(db, forceChange.oldPin, pinBaru)
+        : await changePegawaiPin(db, forceChange.emp.id, forceChange.oldPin, pinBaru)
+      if (!hasil.ok) { setPinErr(hasil.error); return }
+      setPinErr('')
+      if (forceChange.role === 'admin') {
+        await loginAdmin(pinBaru, db)
+        logAction({ action: 'login', entity: 'sesi', entityId: 'admin', detail: 'Admin masuk ke aplikasi (setelah ganti PIN default)', before: { pin: 'default' }, after: { pin: 'diganti' } })
+        toast({ title: 'PIN admin berhasil diganti. Selamat datang kembali, Admin!' })
+        arahkan('admin')
+      } else {
+        const masuk = await loginPegawai(forceChange.emp.username, pinBaru, db)
+        logAction({ action: 'login', entity: 'sesi', entityId: forceChange.emp.id, detail: `${forceChange.emp.name} masuk ke aplikasi (setelah ganti PIN default)`, before: { pin: 'default' }, after: { pin: 'diganti' } })
+        toast({ title: `PIN berhasil diganti. Selamat datang, ${masuk.emp.name.split(' ')[0]}!` })
+        arahkan('pegawai')
+      }
+    } catch (err) {
+      setPinErr(err.message)
+    } finally { setBusy(false) }
   }
 
   return (
@@ -64,23 +134,46 @@ export default function Login() {
       </div>
 
       <div className="w-full max-w-md">
+      {forceChange ? (
+        <form onSubmit={doGantiPinWajib} className="bg-white rounded-2xl border border-amber-300 p-6 shadow-sm">
+          <h2 className="font-disp font-bold text-[15px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-amber-600" /> Ganti PIN default Anda</h2>
+          <p className="text-[12.5px] text-slate-500 mb-4">
+            {forceChange.role === 'admin'
+              ? 'PIN admin Anda masih PIN default 1234. Demi keamanan toko, Anda wajib menggantinya sebelum bisa masuk.'
+              : `PIN Anda (${forceChange.emp.name}) masih PIN default 1234. Demi keamanan, Anda wajib menggantinya sebelum bisa masuk.`}
+          </p>
+          {pinErr && <p className="text-[12.5px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label className="text-slate-700">PIN baru (4–6 angka, bukan 1234)</Label>
+              <Input type="password" inputMode="numeric" value={pinBaru} onChange={e => { setPinBaru(e.target.value); setPinErr('') }} placeholder="PIN baru" autoFocus autoComplete="new-password"/>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-slate-700">Konfirmasi PIN baru</Label>
+              <Input type="password" inputMode="numeric" value={pinKonfirmasi} onChange={e => { setPinKonfirmasi(e.target.value); setPinErr('') }} placeholder="Ulangi PIN baru" autoComplete="new-password"/>
+            </div>
+            <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Simpan PIN baru &amp; masuk</Button>
+          </div>
+        </form>
+      ) : (
       <Tabs defaultValue="admin">
         <TabsList className="w-full grid grid-cols-2 mb-1">
           <TabsTrigger value="admin" className="gap-1.5"><Icon as={ShieldCheck} size="sm"/> Admin</TabsTrigger>
-          <TabsTrigger value="karyawan" className="gap-1.5"><Icon as={Fingerprint} size="sm"/> Karyawan</TabsTrigger>
+          <TabsTrigger value="karyawan" className="gap-1.5"><Icon as={KeyRound} size="sm"/> Karyawan</TabsTrigger>
         </TabsList>
 
         <TabsContent value="admin">
           <form onSubmit={doAdmin} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
             <h2 className="font-disp font-bold text-[15px] mb-1 text-slate-900">Masuk sebagai Admin</h2>
             <p className="text-[12.5px] text-slate-500 mb-4">Akses penuh: kasir, inventori, laporan, pegawai, dan pengaturan toko.</p>
+            {pinAdminMasihDefault && <p className="text-[12.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold mb-3">PIN admin masih PIN default 1234. Setelah masuk Anda akan diminta menggantinya.</p>}
             {adminErr && <p className="text-[12.5px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{adminErr}</p>}
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-slate-700">PIN Admin</Label>
                 <Input type="password" inputMode="numeric" value={adminPin} onChange={e => { setAdminPin(e.target.value); setAdminErr('') }} placeholder="PIN admin" autoFocus autoComplete="current-password"/>
               </div>
-              <Button type="submit" className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={ShieldCheck} size="md"/> Masuk ke aplikasi</Button>
+              <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={ShieldCheck} size="md"/> Masuk ke aplikasi</Button>
             </div>
           </form>
         </TabsContent>
@@ -99,12 +192,13 @@ export default function Login() {
                 <Label className="text-slate-700">PIN</Label>
                 <Input type="password" inputMode="numeric" value={empForm.pin} onChange={e => { setEmpForm({ ...empForm, pin: e.target.value }); setEmpErr('') }} placeholder="PIN 4–6 angka" autoComplete="current-password"/>
               </div>
-              <Button type="submit" className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={Fingerprint} size="md"/> Masuk untuk absen</Button>
+              <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Masuk untuk absen</Button>
             </div>
             <p className="text-[11.5px] text-slate-400 mt-3">Belum punya akses login? Minta admin mengaturnya di menu Pegawai.</p>
           </form>
         </TabsContent>
       </Tabs>
+      )}
       </div>
     </div>
   )

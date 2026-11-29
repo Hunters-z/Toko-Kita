@@ -60,3 +60,160 @@ export function rpShort(n) {
   if (abs >= 1e3) return 'Rp ' + (n / 1e3).toLocaleString('id-ID', { maximumFractionDigits: 0 }) + 'rb'
   return 'Rp ' + n.toLocaleString('id-ID')
 }
+
+// ---------------------------------------------------------------------------
+// Filter tanggal + ekspor CSV (tambahan; fungsi lama di atas tidak diubah).
+// Semua fungsi di bawah menerima startDate/endDate berupa 'YYYY-MM-DD'
+// (nilai kosong = tanpa batas). Tanggal dibaca dari field tanggal baris.
+// ---------------------------------------------------------------------------
+
+// 'YYYY-MM-DD' -> Date jam 00:00 lokal, atau null bila kosong/tidak valid.
+export function parseDateInput(value) {
+  if (!value) return null
+  const d = new Date(value + 'T00:00:00')
+  return isNaN(d) ? null : d
+}
+
+export function endOfDateInput(value) {
+  const d = parseDateInput(value)
+  if (!d) return null
+  d.setHours(23, 59, 59, 999)
+  return d
+}
+
+// Saring baris berdasarkan rentang tanggal (inklusif). dateField default 'date';
+// baris tanpa tanggal valid ikut lolos hanya bila tidak ada batas yang diisi.
+export function filterByDateRange(rows = [], startDate = '', endDate = '', dateField = 'date') {
+  const from = parseDateInput(startDate)
+  const to = endOfDateInput(endDate)
+  if (!from && !to) return rows
+  return rows.filter(r => {
+    const d = new Date(r?.[dateField] ?? r?.at ?? r?.createdAt)
+    if (isNaN(d)) return false
+    if (from && d < from) return false
+    if (to && d > to) return false
+    return true
+  })
+}
+
+// Ringkasan omzet/laba pada rentang tanggal (bentuk hasil sama seperti summarize,
+// tanpa delta vs kemarin karena rentang bebas tidak punya "kemarin" yang pasti).
+export function summarizeRange(transactions = [], expenses = [], startDate = '', endDate = '') {
+  const txs = filterByDateRange(transactions, startDate, endDate, 'date')
+  const exps = filterByDateRange(expenses, startDate, endDate, 'at')
+  const omzet = txs.reduce((s, t) => s + (t.total || 0), 0)
+  const labaKotor = txs.reduce((s, t) => s + (t.items || []).reduce((a, i) => a + ((i.price - (i.cost || 0)) * i.qty), 0), 0)
+  const itemTerjual = txs.reduce((s, t) => s + (t.items || []).reduce((a, i) => a + i.qty, 0), 0)
+  const pengeluaran = exps.reduce((s, x) => s + (x.amount || 0), 0)
+  return {
+    omzet, labaKotor, pengeluaran,
+    labaBersih: labaKotor - pengeluaran,
+    jumlahTransaksi: txs.length,
+    itemTerjual,
+  }
+}
+
+// Produk terlaris pada rentang tanggal: [{ name, qty, omzet }], urut qty terbesar.
+export function salesByProduct(transactions = [], startDate = '', endDate = '') {
+  const map = {}
+  filterByDateRange(transactions, startDate, endDate, 'date').forEach(t => {
+    (t.items || []).forEach(i => {
+      const key = i.name || 'Tanpa nama'
+      if (!map[key]) map[key] = { name: key, qty: 0, omzet: 0 }
+      map[key].qty += i.qty || 0
+      map[key].omzet += (i.price || 0) * (i.qty || 0)
+    })
+  })
+  return Object.values(map).sort((a, b) => b.qty - a.qty)
+}
+
+// Omzet per hari pada rentang tanggal: [{ date: 'YYYY-MM-DD', omzet, jumlahTransaksi }].
+export function salesByDay(transactions = [], startDate = '', endDate = '') {
+  const map = {}
+  filterByDateRange(transactions, startDate, endDate, 'date').forEach(t => {
+    const d = new Date(t.date)
+    if (isNaN(d)) return
+    const key = d.toISOString().slice(0, 10)
+    if (!map[key]) map[key] = { date: key, omzet: 0, jumlahTransaksi: 0 }
+    map[key].omzet += t.total || 0
+    map[key].jumlahTransaksi += 1
+  })
+  return Object.values(map).sort((a, b) => a.date.localeCompare(b.date))
+}
+
+// Laporan piutang pada rentang tanggal (berdasarkan tanggal invoice).
+export function receivablesReport(invoices = [], startDate = '', endDate = '') {
+  const list = filterByDateRange(invoices, startDate, endDate, 'date')
+  const unpaid = list.filter(i => i.status !== 'Dibayar')
+  const paid = list.filter(i => i.status === 'Dibayar')
+  return {
+    list,
+    unpaid,
+    paid,
+    totalPiutang: unpaid.reduce((s, i) => s + (i.total || 0), 0),
+    totalLunas: paid.reduce((s, i) => s + (i.total || 0), 0),
+  }
+}
+
+// Kehadiran per pegawai pada rentang tanggal: [{ empId, name, hadir }].
+// attendance memakai field `in` (ISO) seperti di DB utama.
+export function attendanceInRange(attendance = [], employees = [], startDate = '', endDate = '') {
+  const from = parseDateInput(startDate)
+  const to = endOfDateInput(endDate)
+  const counts = {}
+  attendance.forEach(a => {
+    if (!a?.in) return
+    const d = new Date(a.in)
+    if (isNaN(d)) return
+    if (from && d < from) return
+    if (to && d > to) return
+    counts[a.empId] = (counts[a.empId] || 0) + 1
+  })
+  return employees.map(e => ({ empId: e.id, name: e.name || '', hadir: counts[e.id] || 0 }))
+}
+
+// --- Ekspor CSV ------------------------------------------------------------
+// columns: ['nama', 'qty'] atau [{ key: 'nama', header: 'Nama' }].
+// Nilai yang mengandung koma / petik / baris baru otomatis dikutip (RFC 4180).
+//
+// KEAMANAN (diperbaiki 2026-11-28): sel yang diawali =, +, -, @, |, atau %
+// (setelah spasi/tab awal) diawali tanda petik tunggal (') supaya spreadsheet
+// (Excel/LibreOffice) tidak mengeksekusinya sebagai formula — nama produk /
+// pelanggan / referensi adalah input yang bisa dikendalikan pihak lain.
+// Angka murni (number, atau string numerik) tidak disentuh supaya nilai
+// negatif tetap tampil sebagai angka, bukan teks.
+function sanitizeCsvCell(v) {
+  if (v === null || v === undefined) return ''
+  if (typeof v === 'number') return String(v)
+  const s = String(v)
+  if (/^-?\d+(\.\d+)?$/.test(s.trim())) return s
+  return /^[ \t]*[=+\-@|%]/.test(s) ? "'" + s : s
+}
+
+export function toCSV(rows = [], columns = []) {
+  const cols = columns.map(c => typeof c === 'string' ? { key: c, header: c } : c)
+  const esc = v => {
+    const s = sanitizeCsvCell(v)
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+  }
+  const lines = [cols.map(c => esc(c.header)).join(',')]
+  rows.forEach(r => lines.push(cols.map(c => esc(r?.[c.key])).join(',')))
+  return '\uFEFF' + lines.join('\r\n')
+}
+
+// Unduh string CSV sebagai file (dipakai tombol ekspor di halaman Laporan).
+export function downloadCSV(filename, csvText) {
+  const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function csvFilename(base) {
+  return `${base}-${new Date().toISOString().slice(0, 10)}.csv`
+}

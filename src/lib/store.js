@@ -1,4 +1,16 @@
 // Data layer Toko Kita: localStorage (ringan, tanpa setup), adapter GAS/Supabase opsional.
+//
+// DATA LAYER BARU (2026-11-28, src/lib/db.js): localStorage tetap sumber
+// kebenaran lokal & satu-satunya yang dipakai loadDB/saveDB secara sinkron.
+
+// db.js menambahkan lapisan sinkronisasi ke backend jarak jauh (Supabase /
+// MySQL via API tipis) di atas penyimpanan ini: konfigurasi backend di
+// localStorage 'tk_db_backend', status sinkron di 'tk_db_sync_status'.
+// saveDB() di bawah memicu schedulePush() (debounce 3 detik, lewat dynamic
+// import agar tidak ada siklus impor dengan db.js) — perubahan lokal akhirnya
+// terdorong ke remote tanpa pernah memblokir UI. Sinkron penuh (pull+merge+
+// push) dijalankan initSync() dari main.jsx. Adapter GAS lama
+// (gas-adapter.js, data per sheet) TIDAK diganti oleh lapisan ini.
 const KEY = 'toko_kita_db_v1'
 const seed = {
   products: [
@@ -15,8 +27,8 @@ const seed = {
     { id:'c3', name:'Toko Sinar', phone:'0813-3333-4444', note:'' },
   ],
   invoices: [], txs: [], employees: [
-    { id:'e1', name:'Rina Kasir', role:'Kasir', pin:'1234', credId:null },
-    { id:'e2', name:'Doni Gudang', role:'Gudang', pin:'2345', credId:null },
+    { id:'e1', name:'Rina Kasir', role:'Kasir', pin:'1234', faceDescriptor: null },
+    { id:'e2', name:'Doni Gudang', role:'Gudang', pin:'2345', faceDescriptor: null },
   ],
   attendance: [], suppliers: [], expenses: [],
   purchases: [], bundles: [], payments: [],
@@ -52,7 +64,20 @@ function migrate(db) {
   return db
 }
 
-export function saveDB(db) { localStorage.setItem(KEY, JSON.stringify(db)) }
+export function saveDB(db) {
+  localStorage.setItem(KEY, JSON.stringify(db))
+  // TIDAK ada lagi logAudit generik di sini (2026-11-29): setiap saveDB
+  // menulis satu entri identik "Perubahan data disimpan" tanpa aktor —
+  // log dibanjiri entri tak berguna. Aksi utama kini mencatat sendiri
+  // lewat logAction() (audit.js) dengan aktor + sebelum/sesudah.
+  // Hook sinkron remote (db.js): dorong perubahan ke backend aktif setelah
+  // jeda (debounce 3 detik, no-op bila adapter lokal). Dynamic import agar
+  // tidak ada siklus impor store.js <-> db.js, dan dibungkus aman —
+  // saveDB tidak boleh gagal gara-gara sinkron.
+  try {
+    import('./db.js').then(m => m.schedulePush && m.schedulePush()).catch(() => {})
+  } catch { /* abaikan: sinkron gagal diam-diam, data lokal sudah tersimpan */ }
+}
 export function resetDB() { localStorage.removeItem(KEY) }
 export const rp = n => 'Rp ' + Math.round(n ?? 0).toLocaleString('id-ID')
 export const effPrice = p => Math.round(p.price * (1 - (p.discount||0)/100))

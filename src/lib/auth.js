@@ -1,37 +1,20 @@
-// Autentikasi absen: fingerprint (WebAuthn platform authenticator) + fallback PIN.
-// WebAuthn: register kredensial per pegawai, verifikasi saat absen.
+// Autentikasi: PIN pegawai (login) + verifikasi wajah saat absen (lihat lib/face.js).
+// Sidik jari DIHAPUS dari alur absen atas aturan toko: absensi
+// pegawai memakai WAJAH + LOKASI. PIN hanya untuk login pegawai, bukan
+// untuk verifikasi absen.
+import { hashPin, isHashedPin } from './session.js'
 
-export async function registerFingerprint(employee) {
-  if (!window.PublicKeyCredential) throw new Error('Perangkat tidak mendukung biometrik/WebAuthn')
-  const cred = await navigator.credentials.create({
-    publicKey: {
-      challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { name: 'Toko Kita' },
-      user: {
-        id: new TextEncoder().encode(employee.id),
-        name: employee.name,
-        displayName: employee.name,
-      },
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
-      timeout: 60000,
-    },
-  })
-  return cred.id // simpan credId di employee
-}
-
-export async function verifyFingerprint() {
-  if (!window.PublicKeyCredential) throw new Error('Perangkat tidak mendukung biometrik/WebAuthn')
-  await navigator.credentials.get({
-    publicKey: {
-      challenge: crypto.getRandomValues(new Uint8Array(32)),
-      userVerification: 'required',
-      timeout: 60000,
-    },
-  })
-  return true // platform authenticator: verifikasi lokal perangkat sukses
-}
-
-export function verifyPin(employee, pin) {
-  return String(employee.pin) === String(pin)
+// Verifikasi PIN pegawai (async karena PIN tersimpan sebagai hash SHA-256).
+// `salt` = db.settings.pinSalt. PIN plaintext lama tetap diterima (kompatibel
+// migrasi di session.js). Bila PIN tersimpan sudah hash tapi salt tidak
+// diberikan, verifikasi gagal secara aman (return false).
+export async function verifyPin(employee, pin, salt) {
+  const clean = String(pin ?? '').trim()
+  const stored = employee?.pin
+  if (!clean || stored == null || stored === '') return false
+  if (isHashedPin(stored)) {
+    if (!salt) return false
+    return (await hashPin(clean, salt)) === stored
+  }
+  return String(stored) === clean
 }

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
 import { ScanBarcode, Camera, X, RefreshCw, AlertCircle } from 'lucide-react'
+import { Input } from '@/components/ui/input.jsx'
 
 export function BarcodeScannerModal({ onScan, onClose }) {
   const videoRef = useRef(null)
@@ -100,9 +101,9 @@ export function BarcodeScannerModal({ onScan, onClose }) {
           <h3 className="font-disp font-bold text-sm flex items-center gap-2 text-ink">
             <Icon as={ScanBarcode} size="md" className="text-hero"/> Scan Barcode Kamera
           </h3>
-          <button onClick={() => { stopCamera(); onClose() }} className="p-1 rounded-full hover:bg-card2 text-inksoft hover:text-ink">
+          <Button variant="ghost" size="icon" onClick={() => { stopCamera(); onClose() }} className="h-8 w-8 rounded-full text-inksoft">
             <Icon as={X} size="sm"/>
-          </button>
+          </Button>
         </div>
 
         {/* Camera Preview Area */}
@@ -125,13 +126,13 @@ export function BarcodeScannerModal({ onScan, onClose }) {
                 <div className="w-full h-0.5 bg-hero/80 animate-pulse shadow-glow"/>
                 <span className="text-[9px] text-slate-300">Auto Scan Aktif</span>
               </div>
-              <button 
-                onClick={flipCamera} 
-                className="absolute top-2 right-2 p-2 bg-black/50 hover:bg-black/80 rounded-full text-white backdrop-blur-md"
+              <Button variant="ghost" size="icon"
+                onClick={flipCamera}
+                className="absolute top-2 right-2 h-8 w-8 bg-black/50 hover:bg-black/80 rounded-full text-white backdrop-blur-md"
                 title="Ganti Kamera"
               >
                 <Icon as={RefreshCw} size="xs"/>
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -139,12 +140,12 @@ export function BarcodeScannerModal({ onScan, onClose }) {
         {/* Manual Input Fallback */}
         <form onSubmit={handleManualSubmit} className="space-y-2">
           <div className="flex gap-2">
-            <input 
-              type="text" 
-              placeholder="Atau ketik/scan manual..." 
+            <Input
+              type="text"
+              placeholder="Atau ketik/scan manual..."
               value={manual}
               onChange={e => setManual(e.target.value)}
-              className="flex-1 px-3 py-2 border border-line rounded-xl text-xs bg-card2 focus:outline-none focus:border-hero"
+              className="flex-1 text-xs bg-card2"
               autoFocus
             />
             <Button type="submit" size="sm" className="rounded-xl text-xs px-3">OK</Button>

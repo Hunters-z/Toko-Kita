@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { loadDB, saveDB, resetDB } from '../lib/store.js'
+import { logAction } from '../lib/audit.js'
+import { changeAdminPin, adminMustChangePin } from '../lib/session.js'
+import { getSyncStatus, syncGas, testGasConnection, loginGas, getGasSessionInfo, clearGasToken } from '../lib/gas-adapter.js'
+import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend } from '../lib/db.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
-import { Settings as SettingsIcon, Download, Upload, MapPin, Database, RefreshCw, CheckCircle2 } from 'lucide-react'
+import { Settings as SettingsIcon, Download, Upload, MapPin, Database, RefreshCw, CheckCircle2, KeyRound, ShieldAlert } from 'lucide-react'
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '../components/ui/alert-dialog.jsx'
 import { Button } from '../components/ui/button.jsx'
 import { Input } from '../components/ui/input.jsx'
@@ -14,18 +18,156 @@ export default function Settings() {
   const [db, setDb] = useState(loadDB())
   const [msg, setMsg] = useState('')
   const [geoMsg, setGeoMsg] = useState('')
-  const set = (k,v) => { const s={...db.settings,[k]:v}; const d={...db,settings:s}; saveDB(d); setDb(d) }
+  // Form ganti PIN admin (PIN disimpan sebagai hash SHA-256, lihat session.js).
+  const [pinLama, setPinLama] = useState('')
+  const [pinBaru, setPinBaru] = useState('')
+  const [pinKonfirmasi, setPinKonfirmasi] = useState('')
+  const [pinMsg, setPinMsg] = useState('')
+  const [pinBusy, setPinBusy] = useState(false)
+  // Status sinkron Google Sheets yang nyata (tanggal + jumlah baris terakhir).
+  const [syncStatus, setSyncStatus] = useState(getSyncStatus())
+  const [syncBusy, setSyncBusy] = useState(false)
+  const [syncMsg, setSyncMsg] = useState('')
+  // Sesi GAS (N1, 2026-11-29): sinkron butuh token sesi admin Web App GAS
+  // (12 jam). PIN hanya dipakai sekali saat "Hubungkan" — tokennya yang
+  // disimpan (localStorage tk_gas_token), PIN tidak pernah disimpan.
+  const [gasPin, setGasPin] = useState('')
+  const [gasLoginBusy, setGasLoginBusy] = useState(false)
+  const [gasLoginMsg, setGasLoginMsg] = useState('')
+  const [gasSession, setGasSession] = useState(getGasSessionInfo())
+  // Backend data (localStorage key tk_db_backend, bukan db.settings — lihat lib/db.js).
+  const [backendCfg, setBackendCfg] = useState(getBackendConfig())
+  const [dbSyncStatus, setDbSyncStatus] = useState(getDbSyncStatus())
+  const [dbTestBusy, setDbTestBusy] = useState(false)
+  const [dbTestMsg, setDbTestMsg] = useState('')
+  const [dbSyncBusy, setDbSyncBusy] = useState(false)
+  const [dbSyncMsg, setDbSyncMsg] = useState('')
+  // Input file restore (2026-11-29): exportJson/importJson sudah ada tapi
+  // tidak pernah terpasang di UI — tombol backup/pulihkan tidak ada di
+  // halaman ini, jadi restore tidak bisa dipakai sama sekali. Dipasang di
+  // kartu "Backup Data" di bawah (tanpa mengubah perilaku restore).
+  const fileRef = useRef(null)
+  const gantiBackend = adapter => {
+    const cfg = { ...backendCfg, adapter }
+    setBackendCfg(cfg); setBackendConfig(cfg)
+    setDbTestMsg(''); setDbSyncMsg('')
+    if (backendCfg.adapter !== adapter) {
+      logAction({
+        action: 'ubah', entity: 'pengaturan', entityId: 'backend',
+        detail: `Backend data diubah: ${backendCfg.adapter || 'lokal'} → ${adapter}`,
+        before: { backend: backendCfg.adapter || 'lokal' }, after: { backend: adapter },
+      })
+    }
+  }
+  const gantiKredensial = (kelompok, kunci, nilai) => {
+    const cfg = { ...backendCfg, [kelompok]: { ...(backendCfg[kelompok] || {}), [kunci]: nilai } }
+    setBackendCfg(cfg); setBackendConfig(cfg)
+    // Nilai kredensial TIDAK PERNAH masuk log — hanya dicatat field-nya.
+    queueSettingLog(`backend:${kelompok}.${kunci}`, '(diisi sebelumnya)', '(diperbarui)', `Kredensial backend ${kelompok} (${kunci}) diperbarui — nilai disembunyikan`)
+  }
+  const jumlahBaris = v => typeof v === 'number' ? v : Object.values(v || {}).reduce((s, n) => s + (n || 0), 0)
+  const pinMasihDefault = adminMustChangePin(db)
+  // Jejak audit pengaturan (2026-11-29): perubahan setting dicatat dengan
+  // field yang berubah. Input teks memanggil set() per ketikan — log-nya
+  // di-debounce 1,2 detik dan digabung (sebelum pertama → sesudah terakhir)
+  // supaya satu kali mengetik tidak membanjiri log. Nilai rahasia
+  // (URL GAS, PIN/hash/kunci) tidak pernah ditulis nilainya.
+  const settingLogTimers = useRef({})
+  const isSecretSetting = k => /pin|hash|salt|key|token|secret|password|gasurl|url/i.test(k)
+  const queueSettingLog = (field, before, after, detail) => {
+    const timers = settingLogTimers.current
+    if (timers[field]) clearTimeout(timers[field].timer)
+    const firstBefore = timers[field]?.before ?? before
+    const show = v => (isSecretSetting(field) ? '(disembunyikan)' : v)
+    timers[field] = {
+      before: firstBefore,
+      timer: setTimeout(() => {
+        delete timers[field]
+        logAction({
+          action: 'ubah', entity: 'pengaturan', entityId: field,
+          detail: detail || `Pengaturan ${field} diubah`,
+          before: { [field]: show(firstBefore) }, after: { [field]: show(after) },
+        })
+      }, 1200),
+    }
+  }
+  // Selisih stok sebelum → sesudah sinkron/impor: perubahan stok yang masuk
+  // lewat sinkronisasi tetap berjejak per produk (aksi 'sinkron').
+  const logStockDiffs = (beforeDb, afterDb, sumber) => {
+    ;(afterDb.products || []).forEach(p => {
+      const old = (beforeDb.products || []).find(x => x.id === p.id)
+      const oldStock = Number(old?.stock) || 0
+      const newStock = Number(p.stock) || 0
+      if (!old || oldStock === newStock) return
+      logAction({
+        action: 'sinkron', entity: 'produk', entityId: p.id,
+        detail: `Sinkron ${sumber}: stok ${p.name} berubah ${oldStock} → ${newStock}`,
+        before: { produk: p.name, stok: oldStock }, after: { produk: p.name, stok: newStock },
+      })
+    })
+  }
+  const set = (k,v) => {
+    const before = db.settings?.[k]
+    if (before === v) return
+    // Baca DB segar dari localStorage, bukan state `db` di closure: dua
+    // set() berurutan (mis. ambilLokasiToko menulis officeLat lalu
+    // officeLng) akan saling menimpa bila memakai snapshot state lama.
+    const cur = loadDB()
+    const s={...cur.settings,[k]:v}; const d={...cur,settings:s}; saveDB(d); setDb(d)
+    queueSettingLog(k, before, v)
+  }
   const flash = t => { setMsg(t); setTimeout(()=>setMsg(''),2000) }
-  const doReset = () => { resetDB(); location.reload() }
+  const doReset = () => {
+    logAction({
+      action: 'reset', entity: 'pengaturan', entityId: 'reset-data',
+      detail: `Seluruh data toko direset ke awal (${db.products?.length || 0} produk, ${db.customers?.length || 0} pelanggan)`,
+      before: { produk: db.products?.length || 0, pelanggan: db.customers?.length || 0, pemasok: db.suppliers?.length || 0 },
+      after: null,
+    })
+    resetDB(); location.reload()
+  }
   const exportJson = () => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}))
     a.download = 'toko-kita-backup.json'; a.click(); flash('Backup terunduh')
   }
+  // Validasi file backup SEBELUM saveDB (2026-11-29, N4): dulu file JSON
+  // apa pun langsung disimpan mentah — file korup / bukan backup membuat
+  // loadDB() gagal lalu jatuh ke seed, data tampak hilang. Kembalikan null
+  // bila valid, atau pesan kesalahan yang jelas bila tidak.
+  const BACKUP_ARRAYS = ['products', 'customers', 'employees', 'invoices', 'txs', 'suppliers', 'expenses', 'purchases', 'bundles', 'payments', 'opname']
+  const validateBackup = d => {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return 'File bukan backup Toko Kita: isi file harus berupa objek data toko.'
+    for (const k of ['products', 'customers', 'employees', 'settings']) {
+      if (d[k] === undefined) return `File backup tidak valid: bagian "${k}" tidak ada.`
+    }
+    if (typeof d.settings !== 'object' || d.settings === null || Array.isArray(d.settings)) return 'File backup tidak valid: "settings" harus berupa objek.'
+    for (const k of BACKUP_ARRAYS) {
+      if (d[k] !== undefined && !Array.isArray(d[k])) return `File backup tidak valid: "${k}" harus berupa daftar.`
+    }
+    for (const k of ['products', 'customers', 'employees']) {
+      if (d[k].some(x => !x || typeof x !== 'object' || Array.isArray(x))) return `File backup tidak valid: ada baris "${k}" yang rusak.`
+    }
+    return null
+  }
   const importJson = e => {
     const f = e.target.files[0]; if (!f) return
     const r = new FileReader()
-    r.onload = () => { try { const d = JSON.parse(r.result); saveDB(d); setDb(d); flash('Data dipulihkan') } catch { flash('File tidak valid') } }
+    r.onload = () => {
+      let d
+      try { d = JSON.parse(r.result) } catch { flash('File tidak valid: bukan JSON.'); e.target.value = ''; return }
+      const err = validateBackup(d)
+      if (err) { flash(err); e.target.value = ''; return }
+      const beforeDb = db; saveDB(d); setDb(d); flash('Data dipulihkan')
+      logAction({
+        action: 'pulihkan', entity: 'pengaturan', entityId: 'impor-data',
+        detail: 'Data toko dipulihkan dari file backup',
+        before: { produk: beforeDb.products?.length || 0, pelanggan: beforeDb.customers?.length || 0 },
+        after: { produk: d.products?.length || 0, pelanggan: d.customers?.length || 0, pemasok: d.suppliers?.length || 0 },
+      })
+      logStockDiffs(beforeDb, d, 'impor backup')
+      e.target.value = ''
+    }
     r.readAsText(f)
   }
   const ambilLokasiToko = async () => {
@@ -61,6 +203,16 @@ export default function Settings() {
           </div>
         </div>
       </Card>
+      <Card title="Backup Data">
+        <div className="space-y-3">
+          <p className="text-[12.5px] text-inksoft">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="gap-2" onClick={exportJson}><Icon as={Download} size="md" strokeWidth={1.5} /> Unduh Backup (JSON)</Button>
+            <Button variant="outline" className="gap-2" onClick={() => fileRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> Pulihkan dari File</Button>
+            <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={importJson} />
+          </div>
+        </div>
+      </Card>
       <Card title="Lokasi absensi">
         <div className="space-y-3">
           <p className="text-[12.5px] text-inksoft">Pegawai hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
@@ -80,9 +232,184 @@ export default function Settings() {
         </div>
       </Card>
       <Card className="card">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-hero"/> Keamanan — PIN Admin</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          {pinMasihDefault && (
+            <p className="text-[12.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
+              <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/> PIN admin masih PIN default 1234. Segera ganti dengan PIN Anda sendiri. PIN default wajib diganti demi keamanan toko.
+            </p>
+          )}
+          <p className="text-[12.5px] text-muted">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh 1234.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className="text-[11px] text-muted font-semibold block mb-1">PIN lama</label>
+              <Input type="password" inputMode="numeric" value={pinLama} onChange={e => { setPinLama(e.target.value); setPinMsg('') }} placeholder="PIN saat ini" autoComplete="current-password"/>
+            </div>
+            <div>
+              <label className="text-[11px] text-muted font-semibold block mb-1">PIN baru</label>
+              <Input type="password" inputMode="numeric" value={pinBaru} onChange={e => { setPinBaru(e.target.value); setPinMsg('') }} placeholder="4–6 angka" autoComplete="new-password"/>
+            </div>
+            <div>
+              <label className="text-[11px] text-muted font-semibold block mb-1">Konfirmasi PIN baru</label>
+              <Input type="password" inputMode="numeric" value={pinKonfirmasi} onChange={e => { setPinKonfirmasi(e.target.value); setPinMsg('') }} placeholder="Ulangi PIN baru" autoComplete="new-password"/>
+            </div>
+          </div>
+          {pinMsg && <p className="text-[12.5px] font-semibold">{pinMsg}</p>}
+          <Button disabled={pinBusy} onClick={async () => {
+            if (!pinLama || !pinBaru || !pinKonfirmasi) { setPinMsg('Isi ketiga kolom PIN.'); return }
+            if (pinBaru !== pinKonfirmasi) { setPinMsg('Konfirmasi PIN baru tidak cocok.'); return }
+            setPinBusy(true)
+            try {
+              const hasil = await changeAdminPin(db, pinLama, pinBaru)
+              if (!hasil.ok) { setPinMsg(hasil.error); return }
+              setPinLama(''); setPinBaru(''); setPinKonfirmasi('')
+              setDb(loadDB())
+              setPinMsg('PIN admin berhasil diganti.')
+              // Nilai PIN tidak pernah masuk log — hanya dicatat bahwa PIN diganti.
+              logAction({
+                action: 'ubah', entity: 'pengaturan', entityId: 'pin-admin',
+                detail: 'PIN admin diganti',
+                before: { pin: 'terpasang' }, after: { pin: 'diperbarui' },
+              })
+              toast({ title: 'PIN admin berhasil diganti.' })
+            } catch (e) { setPinMsg(e.message) } finally { setPinBusy(false) }
+          }}>{pinBusy ? 'Menyimpan…' : 'Ganti PIN Admin'}</Button>
+        </CardContent>
+      </Card>
+      <Card className="card">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Database} size="md" className="text-hero"/> Backend Data</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-[12.5px] text-muted">Pilih tempat data toko disimpan dan disinkronkan. Pengaturan ini tersimpan di browser ini saja dan tetap berlaku walau backend diganti.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {[
+              { id: 'local', nama: 'Lokal', ket: 'Data hanya di browser ini (bawaan).' },
+              { id: 'supabase', nama: 'Supabase', ket: 'Sinkron ke database cloud Supabase.' },
+              { id: 'mysql', nama: 'MySQL (server sendiri)', ket: 'Sinkron ke server MySQL sendiri via API tipis.' },
+            ].map(p => (
+              <button key={p.id} type="button" onClick={() => gantiBackend(p.id)}
+                className={'text-left rounded-lg border px-3 py-2.5 ' + (backendCfg.adapter === p.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/50')}>
+                <div className="text-[13px] font-bold">{p.nama}</div>
+                <div className="text-[11.5px] text-muted">{p.ket}</div>
+              </button>
+            ))}
+          </div>
+          {backendCfg.adapter === 'supabase' && (
+            <div className="space-y-2.5">
+              <div>
+                <label className="text-[11px] text-muted font-semibold block mb-1">URL Proyek Supabase</label>
+                <Input placeholder="https://xxxx.supabase.co" value={backendCfg.supabase?.url || ''} onChange={e => gantiKredensial('supabase', 'url', e.target.value)} />
+              </div>
+              <div>
+                <label className="text-[11px] text-muted font-semibold block mb-1">Anon Key</label>
+                <Input type="password" placeholder="Anon key proyek Supabase" value={backendCfg.supabase?.anonKey || ''} onChange={e => gantiKredensial('supabase', 'anonKey', e.target.value)} autoComplete="off" />
+              </div>
+            </div>
+          )}
+          {backendCfg.adapter === 'mysql' && (
+            <div className="space-y-2.5">
+              <div>
+                <label className="text-[11px] text-muted font-semibold block mb-1">URL API</label>
+                <Input placeholder="https://server-anda.com/api" value={backendCfg.mysql?.apiUrl || ''} onChange={e => gantiKredensial('mysql', 'apiUrl', e.target.value)} />
+              </div>
+              <div>
+                <label className="text-[11px] text-muted font-semibold block mb-1">API Key</label>
+                <Input type="password" placeholder="API key server MySQL Anda" value={backendCfg.mysql?.apiKey || ''} onChange={e => gantiKredensial('mysql', 'apiKey', e.target.value)} autoComplete="off" />
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={backendCfg.adapter === 'local' || dbTestBusy} onClick={async () => {
+              setDbTestBusy(true); setDbTestMsg('')
+              try {
+                const hasil = await testBackend(backendCfg)
+                setDbTestMsg(hasil)
+                toast({ title: hasil })
+              } catch (e) {
+                setDbTestMsg('Uji koneksi gagal: ' + e.message)
+                toast({ title: 'Uji koneksi gagal: ' + e.message })
+              } finally { setDbTestBusy(false) }
+            }}>{dbTestBusy ? 'Menguji…' : 'Uji Koneksi'}</Button>
+            <Button variant="outline" className="gap-2" disabled={backendCfg.adapter === 'local' || dbSyncBusy} onClick={async () => {
+              setDbSyncBusy(true); setDbSyncMsg('')
+              try {
+                const hasil = await syncNow()
+                setDbSyncStatus(hasil.status)
+                const dbSesudah = loadDB()
+                setDb(dbSesudah)
+                const ringkas = `Sinkron selesai: ${jumlahBaris(hasil.status?.pulledRows)} baris ditarik, ${jumlahBaris(hasil.status?.pushedRows)} baris didorong.`
+                setDbSyncMsg(ringkas)
+                logAction({
+                  action: 'sinkron', entity: 'pengaturan', entityId: 'backend',
+                  detail: `Sinkron backend (${backendCfg.adapter}): ${ringkas}`,
+                  before: null,
+                  after: { backend: backendCfg.adapter, ditarik: jumlahBaris(hasil.status?.pulledRows), didorong: jumlahBaris(hasil.status?.pushedRows) },
+                })
+                logStockDiffs(db, dbSesudah, 'sinkron backend')
+                toast({ title: 'Sinkronisasi backend selesai.' })
+              } catch (e) {
+                setDbSyncStatus(getDbSyncStatus())
+                setDbSyncMsg('Sinkron gagal: ' + e.message)
+              } finally { setDbSyncBusy(false) }
+            }}><Icon as={RefreshCw} size="sm" /> {dbSyncBusy ? 'Menyinkronkan…' : 'Sinkron Sekarang'}</Button>
+          </div>
+          {dbTestMsg && <p className="text-[12.5px] font-semibold">{dbTestMsg}</p>}
+          <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12.5px] space-y-1">
+            <div className="font-semibold">Status sinkronisasi backend</div>
+            {dbSyncStatus ? (
+              <>
+                <div>Backend aktif: <b>{dbSyncStatus.adapter === 'supabase' ? 'Supabase' : dbSyncStatus.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
+                <div>Terakhir sinkron: <b>{dbSyncStatus.lastSyncAt ? new Date(dbSyncStatus.lastSyncAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}</b></div>
+                <div>{jumlahBaris(dbSyncStatus.pulledRows)} baris ditarik · {jumlahBaris(dbSyncStatus.pushedRows)} baris didorong</div>
+                {dbSyncStatus.error
+                  ? <div className="text-red-600 font-semibold">Sinkron terakhir bermasalah: {dbSyncStatus.error}</div>
+                  : <div className="text-emerald-700 font-semibold flex items-center gap-1.5"><Icon as={CheckCircle2} size="sm" /> Sinkron terakhir berhasil.</div>}
+              </>
+            ) : (
+              <div className="text-muted-foreground">Belum pernah sinkron.</div>
+            )}
+            {dbSyncMsg && <div className="font-semibold">{dbSyncMsg}</div>}
+          </div>
+          <p className="text-[12.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
+            <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/>
+            <span>Perhatian: data yang tersinkron mencakup SELURUH data toko, termasuk hash PIN pegawai. Hanya pakai backend yang kamu percaya. Kredensial tersimpan di browser ini saja dan terlihat oleh siapa pun yang bisa membuka DevTools di perangkat ini.</span>
+          </p>
+        </CardContent>
+      </Card>
+      <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Database} size="md" className="text-hero"/> Koneksi Google Sheets (Opsional)</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-[12.5px] text-muted">Hubungkan aplikasi Vercel ini ke Google Apps Script / Google Sheets Anda agar data aman dari kehilangan lokal.</p>
+          <p className="text-[12.5px] text-muted">Hubungkan aplikasi Vercel ini ke Google Apps Script / Google Sheets Anda agar data aman dari kehilangan lokal. Sinkronisasi menggabungkan data per ID (baris yang sama dimenangkan data Sheets) lalu mendorong hasilnya kembali.</p>
+          <p className="text-[12.5px] text-muted">Sejak perbaikan keamanan 29 Nov 2026, sinkron butuh login: masukkan PIN admin Web App GAS (PIN yang sama dipakai login di halaman Web App — bisa berbeda dengan PIN admin aplikasi ini) lalu tekan "Hubungkan". Sesi berlaku 12 jam; bila kedaluwarsa, sinkron menolak dengan pesan yang jelas dan data lokal tetap utuh — hubungkan ulang, jangan ulangi sinkron.</p>
+          <div>
+            <label className="text-[11px] text-muted font-semibold block mb-1">PIN admin Google Sheets</label>
+            <div className="flex gap-2">
+              <Input type="password" inputMode="numeric" placeholder="PIN admin Web App GAS" value={gasPin} onChange={e => { setGasPin(e.target.value); setGasLoginMsg('') }} autoComplete="off" />
+              {gasSession.loggedIn ? (
+                <Button variant="outline" onClick={() => {
+                  clearGasToken(); setGasSession(getGasSessionInfo()); setGasPin('')
+                  setGasLoginMsg('Terputus dari Google Sheets. Sinkron tidak bisa jalan sampai dihubungkan lagi.')
+                }}>Putuskan</Button>
+              ) : (
+                <Button variant="outline" disabled={gasLoginBusy || !db.settings?.gasUrl} onClick={async () => {
+                  if (!db.settings?.gasUrl) { setGasLoginMsg('Masukkan URL Web App terlebih dahulu.'); return }
+                  if (!gasPin) { setGasLoginMsg('Masukkan PIN admin Google Sheets.'); return }
+                  setGasLoginBusy(true); setGasLoginMsg('')
+                  try {
+                    const hasil = await loginGas(db.settings.gasUrl, gasPin)
+                    setGasPin(''); setGasSession(getGasSessionInfo())
+                    setGasLoginMsg('Terhubung ke Google Sheets sebagai admin' + (hasil.expiresAt ? ' (sesi sampai ' + new Date(hasil.expiresAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ').' : '.'))
+                    toast({ title: 'Terhubung ke Google Sheets.' })
+                  } catch (e) {
+                    setGasLoginMsg(e.message)
+                  } finally { setGasLoginBusy(false) }
+                }}>{gasLoginBusy ? 'Menghubungkan…' : 'Hubungkan'}</Button>
+              )}
+            </div>
+            {gasSession.loggedIn
+              ? <p className="text-[12px] font-semibold text-emerald-700 mt-1.5">Terhubung sebagai admin{gasSession.expiresAt ? ' · sesi sampai ' + new Date(gasSession.expiresAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}.</p>
+              : <p className="text-[12px] text-muted mt-1.5">Belum terhubung — sinkron tidak bisa jalan sampai dihubungkan. PIN tidak disimpan di mana pun.</p>}
+            {gasLoginMsg && <p className="text-[12.5px] font-semibold mt-1.5">{gasLoginMsg}</p>}
+          </div>
           <div>
             <label className="text-[11px] text-muted font-semibold block mb-1">URL Web App Google Apps Script</label>
             <div className="flex gap-2">
@@ -90,19 +417,57 @@ export default function Settings() {
               <Button variant="outline" onClick={async () => {
                 if (!db.settings?.gasUrl) { toast({ title: 'Masukkan URL Web App terlebih dahulu' }); return; }
                 try {
-                  const res = await fetch(db.settings.gasUrl + '?action=all');
-                  const data = await res.json();
-                  if (data && data.produk) {
-                    toast({ title: 'Koneksi berhasil! Data terbaca dari Google Sheets.' });
-                  } else {
-                    toast({ title: 'Gagal membaca format data dari URL tersebut.' });
-                  }
+                  await testGasConnection(db.settings.gasUrl);
+                  toast({ title: 'Terhubung ke Web App Toko Kita.' });
                 } catch (e) {
                   toast({ title: 'Gagal terhubung: ' + e.message });
                 }
               }}>Uji Koneksi</Button>
             </div>
           </div>
+          <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12.5px] space-y-1">
+            <div className="font-semibold">Status sinkronisasi</div>
+            {syncStatus ? (
+              <>
+                <div>Terakhir sinkron: <b>{new Date(syncStatus.lastSyncAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</b></div>
+                <div>
+                  {Object.values(syncStatus.pulled || {}).reduce((s, n) => s + (n || 0), 0)} baris ditarik dari Sheets · {Object.values(syncStatus.pushed || {}).reduce((s, n) => s + (n || 0), 0)} baris didorong ke Sheets
+                </div>
+                {syncStatus.error
+                  ? <div className="text-red-600 font-semibold">Sinkron terakhir bermasalah: {syncStatus.error}</div>
+                  : <div className="text-emerald-700 font-semibold flex items-center gap-1.5"><Icon as={CheckCircle2} size="sm" /> Sinkron terakhir berhasil.</div>}
+              </>
+            ) : (
+              <div className="text-muted-foreground">Belum pernah sinkron. Tekan "Sinkronkan Sekarang" untuk menarik data dari Sheets dan mendorong data lokal.</div>
+            )}
+            {syncMsg && <div className="font-semibold">{syncMsg}</div>}
+          </div>
+          <Button variant="outline" className="gap-2" disabled={syncBusy || !db.settings?.gasUrl || !gasSession.loggedIn} onClick={async () => {
+            if (!db.settings?.gasUrl) { toast({ title: 'Masukkan URL Web App terlebih dahulu' }); return; }
+            if (!gasSession.loggedIn) { setSyncMsg('Belum terhubung ke Google Sheets. Hubungkan dulu dengan PIN admin di atas.'); return; }
+            setSyncBusy(true); setSyncMsg('')
+            try {
+              const { db: dbBaru, status } = await syncGas(db.settings.gasUrl)
+              const dbSebelum = db
+              setDb(dbBaru); setSyncStatus(status)
+              const ditarik = Object.values(status.pulled).reduce((s, n) => s + (n || 0), 0)
+              const didorong = Object.values(status.pushed).reduce((s, n) => s + (n || 0), 0)
+              setSyncMsg(`Sinkron selesai: ${ditarik} baris ditarik, ${didorong} baris didorong.`)
+              logAction({
+                action: 'sinkron', entity: 'pengaturan', entityId: 'google-sheets',
+                detail: `Sinkron Google Sheets selesai: ${ditarik} baris ditarik, ${didorong} baris didorong`,
+                before: null,
+                after: { ditarik, didorong },
+              })
+              logStockDiffs(dbSebelum, dbBaru, 'sinkron Google Sheets')
+              toast({ title: 'Sinkronisasi selesai.' })
+            } catch (e) {
+              setSyncStatus(getSyncStatus())
+              setGasSession(getGasSessionInfo())
+              setSyncMsg('Sinkron gagal: ' + e.message)
+            } finally { setSyncBusy(false) }
+          }}><Icon as={RefreshCw} size="sm" /> {syncBusy ? 'Menyinkronkan…' : 'Sinkronkan Sekarang'}</Button>
+          {!gasSession.loggedIn && db.settings?.gasUrl && <p className="text-[12px] text-muted">Tombol sinkron aktif setelah "Hubungkan" berhasil.</p>}
         </CardContent>
       </Card>
     </div>

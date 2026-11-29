@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { loadDB } from '../lib/store.js'
 import { Icon } from './ui/icon.jsx'
+import { Button } from '@/components/ui/button.jsx'
 
 const nav = [
   { to: '/', icon: LayoutDashboard, name: 'Dasbor' },
@@ -44,9 +45,9 @@ export default function Layout() {
       {/* Header pill */}
       <header className="sticky top-0 z-40 px-3 md:px-5 pt-3">
         <div className="flex items-center gap-2 bg-white rounded-full shadow-soft pl-4 pr-2 h-14 border border-line max-w-6xl mx-auto">
-          <button className="md:hidden text-ink" onClick={()=>setOpen(true)} aria-label="Buka menu" title="Buka menu">
+          <Button variant="ghost" size="icon" className="md:hidden h-9 w-9" onClick={()=>setOpen(true)} aria-label="Buka menu" title="Buka menu">
             <Icon as={Menu} size="md" />
-          </button>
+          </Button>
           <div className="font-disp font-extrabold flex items-center gap-2 text-ink">
             <span className="w-8 h-8 rounded-full bg-hero grid place-items-center text-sm text-white">T</span>
             <span className="hidden sm:inline">Toko<span className="text-hero">Kita</span></span>
@@ -60,13 +61,13 @@ export default function Layout() {
             ))}
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <button className="hidden md:grid w-10 h-10 place-items-center rounded-full bg-card2 text-inksoft hover:text-ink" aria-label="Cari" title="Cari">
+            <Button variant="secondary" size="icon" className="hidden md:inline-flex h-10 w-10 rounded-full" aria-label="Cari" title="Cari">
               <Icon as={Search} size="md" />
-            </button>
-            <button className="hidden md:grid relative w-10 h-10 place-items-center rounded-full bg-card2 text-inksoft hover:text-ink" aria-label="Notifikasi" title="Notifikasi">
+            </Button>
+            <Button variant="secondary" size="icon" className="hidden md:inline-flex relative h-10 w-10 rounded-full" aria-label="Notifikasi" title="Notifikasi">
               <Icon as={Bell} size="md" />
               {lowStock>0 && <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-coral"/>}
-            </button>
+            </Button>
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-hero to-gold grid place-items-center text-white font-bold text-sm">A</div>
           </div>
         </div>
@@ -85,9 +86,9 @@ export default function Layout() {
           <aside className="fixed left-0 top-0 bottom-0 z-50 bg-white w-64 p-3.5 md:hidden flex flex-col rounded-r-2xl">
             <div className="font-disp font-extrabold text-ink flex items-center gap-2 px-2 mb-4">
               <span className="w-8 h-8 rounded-full bg-hero grid place-items-center text-sm text-white">T</span> Toko<span className="-ml-2 text-hero">Kita</span>
-              <button className="ml-auto text-inksoft" onClick={()=>setOpen(false)} aria-label="Tutup" title="Tutup">
+              <Button variant="ghost" size="icon" className="ml-auto h-8 w-8 text-inksoft" onClick={()=>setOpen(false)} aria-label="Tutup" title="Tutup">
                 <Icon as={X} size="md" />
-              </button>
+              </Button>
             </div>
             <NavLinks onClick={()=>setOpen(false)}/>
             <NavLink to="/absen" onClick={()=>setOpen(false)} className="flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[14px] font-medium text-inksoft hover:bg-card2 mt-2">

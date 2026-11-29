@@ -1,14 +1,26 @@
-// Slip Gaji — dihitung otomatis dari absensi (hadir/terlambat/izin) × gaji harian per jabatan.
-// Data: localStorage 'tk_salaries' opsional override; default rate per role.
+// Slip Gaji — dihitung dari absensi + kontrak aktif pegawai + aturan lembur.
+// SUMBER GAJI (satu kebenaran): kontrak aktif di tk_contracts (gaji pokok +
+// tunjangan bulanan) bila ada; bila tidak ada kontrak, fallback ke tarif harian
+// per jabatan (tk_salaries, bisa diubah admin) seperti sebelumnya.
+//   total = gaji pokok + tunjangan + upah lembur + bonus − potongan − denda telat
+// Lembur: jam kerja (check-in → check-out) di atas jam normal — durasi shift
+// pegawai hari itu bila ada, jika tidak aturan tk_overtime_rules.
+// Denda telat dan tarif lembur mengikuti tk_overtime_rules (bukan hardcode).
 import { useState, useMemo } from 'react'
 import { loadDB, rp } from '../lib/store.js'
 import { getAdminSession, getPegawaiSession } from '../lib/session.js'
+import {
+  loadContracts, effectivePay, loadOvertimeRules, saveOvertimeRules,
+  loadSchedules, shiftForEmployeeOn, overtimeHoursForRecord, overtimeHourlyRate,
+  HOURS_PER_MONTH,
+} from '../lib/hr.js'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
+import { Label } from '@/components/ui/label.jsx'
 import { toast } from '@/components/ui/use-toast.jsx'
-import { Banknote, CalendarCheck, Clock, Plane, Download } from 'lucide-react'
+import { Banknote, CalendarCheck, Clock, Plane, Download, Timer } from 'lucide-react'
 
 const KEY = 'tk_salaries'
 const loadRates = () => {
@@ -16,11 +28,11 @@ const loadRates = () => {
 }
 const saveRates = r => localStorage.setItem(KEY, JSON.stringify(r))
 
-// gaji harian default per jabatan (rupiah)
+// gaji harian default per jabatan (rupiah) — hanya dipakai bila pegawai TANPA kontrak
 const DEFAULT_RATE = { Kasir: 120000, Gudang: 110000, Manager: 220000 }
 const rateOf = (emp, rates) => Number(rates[emp.role] ?? DEFAULT_RATE[emp.role] ?? 100000)
 
-const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember']
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const now = new Date()
 const CUR = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 
@@ -31,30 +43,50 @@ export default function SlipGaji() {
   const me = admin ? null : db.employees.find(e => e.id === pegawai?.employeeId)
 
   const [rates, setRates] = useState(loadRates)
+  const [rules, setRules] = useState(loadOvertimeRules)
   const [month, setMonth] = useState(CUR)
   const [edits, setEdits] = useState({}) // {empId: {bonus, potongan}}
 
   const att = useMemo(() => {
     try { return JSON.parse(localStorage.getItem('tk_attendance')) || [] } catch { return [] }
   }, [month])
+  const contracts = useMemo(loadContracts, [])
+  const schedules = useMemo(loadSchedules, [])
 
-  const employees = admin ? db.employees : (me ? [me] : [])
+  const employees = admin ? db.employees.filter(e => e.active !== false) : (me ? [me] : [])
 
   const calc = emp => {
     const monthAtt = att.filter(a => a.employeeId === emp.id && (a.date || '').startsWith(month))
     const hadir = monthAtt.filter(a => a.status === 'hadir' || a.status === 'terlambat').length
     const telat = monthAtt.filter(a => a.status === 'terlambat').length
     const izin = monthAtt.filter(a => a.status === 'izin').length
-    const rate = rateOf(emp, rates)
+    const pay = effectivePay(emp, contracts)
+    const hasContract = pay.source === 'kontrak'
+    // Jam lembur bulan ini (per rekaman absensi, vs shift / aturan).
+    const otHours = monthAtt.reduce((s, a) => {
+      const shift = shiftForEmployeeOn(emp.id, a.date, schedules)
+      return s + overtimeHoursForRecord(a, shift, rules)
+    }, 0)
+    const otRate = overtimeHourlyRate(pay.baseSalary, rules)
+    const otPay = Math.round(otHours * otRate)
+    const dailyRate = rateOf(emp, rates)
+    const base = hasContract ? pay.baseSalary : hadir * dailyRate
+    const allowance = hasContract ? pay.allowance : 0
     const bonus = Number(edits[emp.id]?.bonus || 0)
-    const potongan = Number(edits[emp.id]?.potongan || 0) + telat * 10000 // denda telat Rp10rb
-    const total = hadir * rate + bonus - potongan
-    return { hadir, telat, izin, rate, bonus, potongan, total }
+    const potonganLain = Number(edits[emp.id]?.potongan || 0)
+    const dendaTelat = telat * Number(rules.lateFine || 0)
+    const potongan = potonganLain + dendaTelat
+    const total = base + allowance + otPay + bonus - potongan
+    return { hadir, telat, izin, rate: dailyRate, hasContract, pay, base, allowance, otHours, otRate, otPay, bonus, potonganLain, dendaTelat, potongan, total }
   }
 
   const setRate = (role, val) => {
     const next = { ...rates, [role]: Number(val || 0) }
     setRates(next); saveRates(next)
+  }
+  const setRule = patch => {
+    const next = { ...rules, ...patch }
+    setRules(next); saveOvertimeRules(next)
   }
 
   const downloadSlip = emp => {
@@ -63,12 +95,17 @@ export default function SlipGaji() {
       `SLIP GAJI — ${db.settings?.shopName || 'Toko Kita'}`,
       `Periode: ${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`,
       `Karyawan: ${emp.name} (${emp.role})`,
+      c.hasContract ? `Kontrak: ${c.pay.type} aktif` : 'Tanpa kontrak aktif (tarif harian)',
       '',
-      `Hadir: ${c.hadir} hari × ${rp(c.rate)} = ${rp(c.hadir * c.rate)}`,
-      `Terlambat: ${c.telat} kali (denda ${rp(c.telat * 10000)})`,
+      c.hasContract
+        ? `Gaji pokok: ${rp(c.base)}`
+        : `Hadir: ${c.hadir} hari × ${rp(c.rate)} = ${rp(c.base)}`,
+      `Tunjangan: ${rp(c.allowance)}`,
+      `Lembur: ${c.otHours} jam × ${rp(c.otRate)} = ${rp(c.otPay)}`,
+      `Terlambat: ${c.telat} kali (denda ${rp(c.dendaTelat)})`,
       `Izin: ${c.izin} hari (unpaid)`,
       `Bonus: ${rp(c.bonus)}`,
-      `Potongan lain: ${rp(Number(edits[emp.id]?.potongan || 0))}`,
+      `Potongan lain: ${rp(c.potonganLain)}`,
       '',
       `TOTAL GAJI: ${rp(c.total)}`,
     ].join('\n')
@@ -95,13 +132,45 @@ export default function SlipGaji() {
         </div>
       </div>
       <p className="text-[12.5px] text-slate-500 -mt-3">
-        Gaji dihitung otomatis dari data absensi bulan <b className="text-slate-700">{monthLabel}</b> · denda keterlambatan Rp10.000/kali · izin tidak dibayar.
+        Gaji bulan <b className="text-slate-700">{monthLabel}</b> · gaji pokok + tunjangan mengikuti <b className="text-slate-700">kontrak aktif</b> pegawai (menu Kontrak); tanpa kontrak memakai tarif harian per jabatan · denda keterlambatan {rp(rules.lateFine)}/kali · izin tidak dibayar.
       </p>
 
-      {/* Rate per jabatan — admin saja */}
+      {/* Aturan lembur — admin saja */}
       {admin && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 className="font-disp font-bold text-[14.5px] mb-3 text-slate-900">Gaji Harian per Jabatan</h3>
+          <h3 className="font-disp font-bold text-[14.5px] mb-1 text-slate-900 flex items-center gap-2">
+            <Icon as={Timer} size="md" className="text-blue-600" /> Aturan Lembur
+          </h3>
+          <p className="text-[11.5px] text-slate-500 mb-3">
+            Jam lembur = durasi kerja (check-in → check-out) di atas jam normal. Durasi shift pegawai hari itu bila ada, jika tidak jam normal di bawah ini.
+            Tarif lembur per jam = pengali × (gaji pokok bulanan / {HOURS_PER_MONTH}). Atau isi tarif tetap di bawah.
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-slate-700">Jam normal / hari</Label>
+              <Input type="number" min="1" max="24" value={rules.normalHoursPerDay} onChange={e => setRule({ normalHoursPerDay: Number(e.target.value || 0) })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-slate-700">Pengali tarif lembur</Label>
+              <Input type="number" min="1" step="0.25" value={rules.multiplier} onChange={e => setRule({ multiplier: Number(e.target.value || 0) })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-slate-700">Tarif lembur tetap (Rp/jam, opsional)</Label>
+              <Input type="number" min="0" value={rules.ratePerHour ?? ''} placeholder="otomatis dari gaji" onChange={e => setRule({ ratePerHour: e.target.value === '' ? null : Number(e.target.value) })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-slate-700">Denda telat (Rp/kali)</Label>
+              <Input type="number" min="0" value={rules.lateFine} onChange={e => setRule({ lateFine: Number(e.target.value || 0) })} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rate per jabatan — admin saja, hanya untuk pegawai tanpa kontrak */}
+      {admin && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 className="font-disp font-bold text-[14.5px] mb-1 text-slate-900">Gaji Harian per Jabatan</h3>
+          <p className="text-[11.5px] text-slate-500 mb-3">Hanya dipakai untuk pegawai yang <b>belum punya kontrak aktif</b>. Pegawai berkontrak memakai gaji pokok + tunjangan dari kontraknya.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[...new Set([...db.employees.map(e => e.role), ...Object.keys(DEFAULT_RATE)])].filter(Boolean).map(role => (
               <div key={role} className="space-y-1.5">
@@ -123,7 +192,10 @@ export default function SlipGaji() {
               <span className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-bold text-xs">{emp.name.slice(0, 2).toUpperCase()}</span>
               <div>
                 <b className="text-[14px] text-slate-900 block">{emp.name}</b>
-                <span className="text-[12px] text-slate-500">{emp.role} · {rp(c.rate)}/hari</span>
+                <span className="text-[12px] text-slate-500">
+                  {emp.role} · {c.hasContract ? `kontrak ${c.pay.type} · ${rp(c.base)}/bulan` : `${rp(c.rate)}/hari`}
+                </span>
+                {c.hasContract && <Badge variant="success" className="ml-2">Kontrak aktif</Badge>}
               </div>
               <div className="ml-auto flex items-center gap-2">
                 <span className="font-disp font-extrabold text-lg text-blue-600">{rp(c.total)}</span>
@@ -133,7 +205,7 @@ export default function SlipGaji() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 mb-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
               <div className="rounded-xl bg-slate-50 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Icon as={CalendarCheck} size="sm" /> Hadir</div>
                 <div className="text-lg font-extrabold text-slate-900 mt-0.5">{c.hadir} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
@@ -143,8 +215,44 @@ export default function SlipGaji() {
                 <div className="text-lg font-extrabold text-gold mt-0.5">{c.telat} <span className="text-[11px] font-medium text-slate-400">kali</span></div>
               </div>
               <div className="rounded-xl bg-slate-50 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Icon as={Timer} size="sm" /> Lembur</div>
+                <div className="text-lg font-extrabold text-blue-600 mt-0.5">{c.otHours} <span className="text-[11px] font-medium text-slate-400">jam</span></div>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Icon as={Plane} size="sm" /> Izin</div>
                 <div className="text-lg font-extrabold text-slate-500 mt-0.5">{c.izin} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
+              </div>
+            </div>
+
+            {/* Rincian perhitungan */}
+            <div className="rounded-xl border border-slate-100 divide-y divide-slate-100 text-[13px] mb-3">
+              <div className="flex justify-between py-1.5 px-3">
+                <span className="text-slate-600">Gaji pokok {c.hasContract ? '(kontrak, bulanan)' : `(${c.hadir} hari × ${rp(c.rate)})`}</span>
+                <b className="text-slate-900">{rp(c.base)}</b>
+              </div>
+              <div className="flex justify-between py-1.5 px-3">
+                <span className="text-slate-600">Tunjangan</span>
+                <b className="text-slate-900">{rp(c.allowance)}</b>
+              </div>
+              <div className="flex justify-between py-1.5 px-3">
+                <span className="text-slate-600">Upah lembur ({c.otHours} jam × {rp(c.otRate)})</span>
+                <b className="text-blue-600">{rp(c.otPay)}</b>
+              </div>
+              <div className="flex justify-between py-1.5 px-3">
+                <span className="text-slate-600">Bonus</span>
+                <b className="text-slate-900">{rp(c.bonus)}</b>
+              </div>
+              <div className="flex justify-between py-1.5 px-3">
+                <span className="text-slate-600">Potongan lain</span>
+                <b className="text-red-600">−{rp(c.potonganLain)}</b>
+              </div>
+              <div className="flex justify-between py-1.5 px-3">
+                <span className="text-slate-600">Denda telat ({c.telat} × {rp(rules.lateFine)})</span>
+                <b className="text-red-600">−{rp(c.dendaTelat)}</b>
+              </div>
+              <div className="flex justify-between py-2 px-3 bg-slate-50 rounded-b-xl">
+                <b className="text-slate-900">Total diterima</b>
+                <b className="text-blue-600">{rp(c.total)}</b>
               </div>
             </div>
 

@@ -1,6 +1,13 @@
 import { loadDB, rp } from '../lib/store.js'
-import { useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
+import {
+  summarizeRange, salesByProduct, receivablesReport, attendanceInRange,
+  filterByDateRange, toCSV, downloadCSV, csvFilename,
+} from '../lib/report.js'
+import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table.jsx'
 
 function ErrorBoundary({ children, fallback }) {
   const [hasError, setHasError] = useState(false)
@@ -9,69 +16,238 @@ function ErrorBoundary({ children, fallback }) {
   return children
 }
 
-export default function Reports() {
-  let db = null;
-  try { db = loadDB(); } catch(e) { return (
-    <div className="p-4 md:p-7 max-w-6xl mx-auto">
-      <h1 className="font-display text-lg md:text-xl font-extrabold mb-5">Laporan</h1>
-      <div className="card p-6 text-center text-muted-foreground">{e.message}</div>
-    </div>
-  )}
+const toISODate = d => d.toISOString().slice(0, 10)
+const daysAgoISO = n => {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return toISODate(d)
+}
+const fmtDate = iso => {
+  const d = new Date(iso)
+  return isNaN(d) ? '-' : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+}
 
-  try {
+export default function Reports() {
+  const [dbError, setDbError] = useState('')
+  const [db] = useState(() => {
+    try { return loadDB() } catch (e) { setDbError(e.message); return null }
+  })
+  const [startDate, setStartDate] = useState(() => daysAgoISO(30))
+  const [endDate, setEndDate] = useState(() => toISODate(new Date()))
+
+  const data = useMemo(() => {
+    if (!db) return null
     const txs = db?.txs || []
     const expenses = db?.expenses || []
     const invoices = db?.invoices || []
     const employees = db?.employees || []
     const attendance = db?.attendance || []
-    
-    const income = txs.reduce((s,t)=>s+(t.total||0),0)
-    const expense = expenses.reduce((s,x)=>s+(x.amount||0),0)
-    const unpaid = invoices.filter(i=>i.status!=='Dibayar').reduce((s,i)=>s+(i.total||0),0)
-    // produk terjual
-    const sold = {}
-    txs.forEach(t=>(t.items||[]).forEach(i=>{ sold[i.name]=(sold[i.name]||0)+(i.qty||0) }))
-    const best = Object.entries(sold).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,qty])=>({name:name.split(' ')[0], qty}))
-    // hadir hari ini
-    const today = new Date().toDateString()
-    const present = attendance.filter(a=>a.in && new Date(a.in).toDateString()===today).length
+    return {
+      summary: summarizeRange(txs, expenses, startDate, endDate),
+      best: salesByProduct(txs, startDate, endDate).slice(0, 6),
+      txsFiltered: filterByDateRange(txs, startDate, endDate, 'date'),
+      piutang: receivablesReport(invoices, startDate, endDate),
+      hadir: attendanceInRange(attendance, employees, startDate, endDate),
+      employeeCount: employees.length,
+    }
+  }, [db, startDate, endDate])
+
+  if (dbError || !db || !data) {
     return (
       <div className="p-4 md:p-7 max-w-6xl mx-auto">
-        <h1 className="font-disp text-lg md:text-xl font-extrabold mb-5">Laporan</h1>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-          <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Pendapatan</div><div className="font-disp font-extrabold text-emerald-600 text-lg mt-1">{rp(income)}</div></div>
-          <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Pengeluaran</div><div className="font-disp font-extrabold text-red-600 text-lg mt-1">{rp(expense)}</div></div>
-          <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Laba kas</div><div className="font-disp font-extrabold text-lg mt-1">{rp(income-expense)}</div></div>
-          <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Piutang</div><div className="font-disp font-extrabold text-amber-600 text-lg mt-1">{rp(unpaid)}</div></div>
-        </div>
-        <div className="grid lg:grid-cols-[1.4fr_1fr] gap-3.5">
-          <div className="card p-5">
-            <h3 className="font-disp font-bold text-[14.5px] mb-3">Produk terlaris</h3>
-            {best.length===0 ? <p className="text-muted-foreground text-[13px]">Belum ada penjualan.</p> :
-            <ErrorBoundary fallback={<div className="h-[210px] grid place-items-center text-muted-foreground text-[12px]">Grafik tidak tersedia</div>}>\
-              <ResponsiveContainer width="100%" height={210}>
-                <BarChart data={best}><CartesianGrid strokeDasharray="3 3" stroke="#E3EAF3"/><XAxis dataKey="name" fontSize={11} stroke="#94A3B8"/><Tooltip/><Bar dataKey="qty" fill="#0891C2" radius={[6,6,0,0]}/></BarChart>
-              </ResponsiveContainer>
-            </ErrorBoundary>}
-          </div>
-          <div className="card p-5">
-            <h3 className="font-disp font-bold text-[14.5px] mb-3">Kehadiran hari ini</h3>
-            <div className="font-disp font-extrabold text-3xl">{present}<span className="text-muted-foreground text-base font-semibold"> / {employees.length} pegawai</span></div>
-            <div className="mt-3">
-              {employees.map(e=>{
-                const a = attendance.find(x=>x.empId===e.id && x.in && new Date(x.in).toDateString()===today)
-                return <div key={e.id} className="flex items-center gap-2.5 py-1.5 text-[13px]">
-                  <span className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 grid place-items-center text-[10px] font-bold">{(e.name||'').slice(0,2).toUpperCase()}</span>
-                  {e.name}{a ? <span className="ml-auto pill bg-green-100 text-green-700">Hadir</span> : <span className="ml-auto pill bg-yellow-100 text-yellow-700">Absen</span>}
-                </div>
-              })}
-            </div>
-          </div>
-        </div>
+        <h1 className="font-display text-lg md:text-xl font-extrabold mb-5">Laporan</h1>
+        <div className="card p-6 text-center text-muted-foreground">{dbError || 'Data tidak dapat dimuat.'}</div>
       </div>
     )
-  } catch(err) {
-    console.error('Reports error:', err)
-    return <div className="p-4 md:p-7 max-w-6xl mx-auto"><div className="card p-6 text-center text-muted-foreground">Terjadi kesalahan saat memuat data laporan: {err.message}</div></div>
   }
+
+  const { summary, best, txsFiltered, piutang, hadir } = data
+  const rangeLabel = startDate || endDate
+    ? `${startDate ? fmtDate(startDate) : 'awal'} — ${endDate ? fmtDate(endDate) : 'sekarang'}`
+    : 'Semua waktu'
+
+  const setPreset = days => {
+    if (days === null) { setStartDate(''); setEndDate('') }
+    else if (days === 0) { setStartDate(toISODate(new Date())); setEndDate(toISODate(new Date())) }
+    else { setStartDate(daysAgoISO(days)); setEndDate(toISODate(new Date())) }
+  }
+
+  const exportRingkasan = () => {
+    const rows = [
+      { uraian: 'Periode', nilai: rangeLabel },
+      { uraian: 'Omzet', nilai: summary.omzet },
+      { uraian: 'Laba kotor', nilai: summary.labaKotor },
+      { uraian: 'Pengeluaran', nilai: summary.pengeluaran },
+      { uraian: 'Laba bersih (laba kotor - pengeluaran)', nilai: summary.labaBersih },
+      { uraian: 'Jumlah transaksi', nilai: summary.jumlahTransaksi },
+      { uraian: 'Item terjual', nilai: summary.itemTerjual },
+      { uraian: 'Total piutang (belum dibayar)', nilai: piutang.totalPiutang },
+      { uraian: 'Invoice lunas', nilai: piutang.totalLunas },
+    ]
+    downloadCSV(csvFilename('ringkasan-laporan'), toCSV(rows, [
+      { key: 'uraian', header: 'Uraian' }, { key: 'nilai', header: 'Nilai (Rp / jumlah)' },
+    ]))
+  }
+  const exportProduk = () => downloadCSV(csvFilename('produk-terlaris'), toCSV(
+    salesByProduct(db.txs || [], startDate, endDate),
+    [{ key: 'name', header: 'Produk' }, { key: 'qty', header: 'Qty terjual' }, { key: 'omzet', header: 'Omzet (Rp)' }],
+  ))
+  const exportTransaksi = () => downloadCSV(csvFilename('transaksi'), toCSV(
+    txsFiltered.map(t => ({
+      tanggal: t.date ? new Date(t.date).toLocaleString('id-ID') : '-',
+      id: t.id || '', pelanggan: t.customer || '-',
+      jumlahItem: (t.items || []).reduce((s, i) => s + (i.qty || 0), 0),
+      total: t.total || 0, metode: t.method || '-',
+    })),
+    [
+      { key: 'tanggal', header: 'Tanggal' }, { key: 'id', header: 'ID Transaksi' },
+      { key: 'pelanggan', header: 'Pelanggan' }, { key: 'jumlahItem', header: 'Jumlah item' },
+      { key: 'total', header: 'Total (Rp)' }, { key: 'metode', header: 'Metode bayar' },
+    ],
+  ))
+  const exportPiutang = () => downloadCSV(csvFilename('piutang'), toCSV(
+    piutang.list.map(i => ({
+      tanggal: i.date ? fmtDate(i.date) : '-', pelanggan: i.customer || '-',
+      total: i.total || 0, status: i.status || '-',
+    })),
+    [
+      { key: 'tanggal', header: 'Tanggal' }, { key: 'pelanggan', header: 'Pelanggan' },
+      { key: 'total', header: 'Total (Rp)' }, { key: 'status', header: 'Status' },
+    ],
+  ))
+  const exportKehadiran = () => downloadCSV(csvFilename('kehadiran'), toCSV(
+    hadir,
+    [{ key: 'name', header: 'Pegawai' }, { key: 'hadir', header: 'Hari hadir' }],
+  ))
+
+  return (
+    <div className="p-4 md:p-7 max-w-6xl mx-auto">
+      <h1 className="font-display text-lg md:text-xl font-extrabold mb-1">Laporan</h1>
+      <p className="text-muted-foreground text-[13px] mb-5">
+        Semua angka dihitung dari transaksi, pengeluaran, invoice, dan absensi nyata pada periode {rangeLabel}.
+      </p>
+
+      {/* Filter tanggal */}
+      <div className="card p-4 mb-5 flex flex-wrap items-end gap-3">
+        <div>
+          <label className="text-xs font-semibold text-muted-foreground uppercase">Dari tanggal</label>
+          <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="inp mt-1" />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-muted-foreground uppercase">Sampai tanggal</label>
+          <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="inp mt-1" />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => setPreset(0)}>Hari ini</Button>
+          <Button size="sm" variant="outline" onClick={() => setPreset(7)}>7 hari</Button>
+          <Button size="sm" variant="outline" onClick={() => setPreset(30)}>30 hari</Button>
+          <Button size="sm" variant="outline" onClick={() => setPreset(null)}>Semua</Button>
+        </div>
+        <Button size="sm" className="btn-primary ml-auto" onClick={exportRingkasan}>Ekspor ringkasan (CSV)</Button>
+      </div>
+
+      {/* Ringkasan */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+        <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Pendapatan</div><div className="font-display font-extrabold text-emerald-600 text-lg mt-1">{rp(summary.omzet)}</div><div className="text-xs text-muted-foreground mt-1">{summary.jumlahTransaksi} transaksi · {summary.itemTerjual} item</div></div>
+        <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Pengeluaran</div><div className="font-display font-extrabold text-red-600 text-lg mt-1">{rp(summary.pengeluaran)}</div></div>
+        <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Laba kas</div><div className="font-display font-extrabold text-lg mt-1">{rp(summary.omzet - summary.pengeluaran)}</div><div className="text-xs text-muted-foreground mt-1">Laba kotor {rp(summary.labaKotor)} · bersih {rp(summary.labaBersih)}</div></div>
+        <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Piutang</div><div className="font-display font-extrabold text-amber-600 text-lg mt-1">{rp(piutang.totalPiutang)}</div><div className="text-xs text-muted-foreground mt-1">{piutang.unpaid.length} invoice belum dibayar</div></div>
+      </div>
+
+      <div className="grid lg:grid-cols-[1.4fr_1fr] gap-3.5 mb-5">
+        <div className="card p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-display font-bold text-[14.5px]">Produk terlaris</h3>
+            <Button size="sm" variant="outline" onClick={exportProduk}>Ekspor CSV</Button>
+          </div>
+          {best.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada penjualan pada periode ini.</p> :
+          <ErrorBoundary fallback={<div className="h-[210px] grid place-items-center text-muted-foreground text-[12px]">Grafik tidak tersedia</div>}>
+            <ResponsiveContainer width="100%" height={210}>
+              <BarChart data={best}><CartesianGrid strokeDasharray="3 3" stroke="#E3EAF3" /><XAxis dataKey="name" fontSize={11} stroke="#94A3B8" /><Tooltip formatter={v => [v, 'Qty']} /><Bar dataKey="qty" fill="#0891C2" radius={[6, 6, 0, 0]} /></BarChart>
+            </ResponsiveContainer>
+          </ErrorBoundary>}
+          {best.length > 0 && (
+            <div className="mt-3 space-y-1">
+              {best.map(b => (
+                <div key={b.name} className="flex justify-between text-[13px]">
+                  <span>{b.name}</span><span className="font-semibold">{b.qty} terjual · {rp(b.omzet)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="card p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-display font-bold text-[14.5px]">Kehadiran ({rangeLabel})</h3>
+            <Button size="sm" variant="outline" onClick={exportKehadiran}>Ekspor CSV</Button>
+          </div>
+          {hadir.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada data pegawai.</p> :
+          <div>
+            {hadir.map(e => (
+              <div key={e.empId} className="flex items-center gap-2.5 py-1.5 text-[13px]">
+                <span className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 grid place-items-center text-[10px] font-bold">{(e.name || '').slice(0, 2).toUpperCase()}</span>
+                {e.name}<span className="ml-auto font-semibold">{e.hadir} hari hadir</span>
+              </div>
+            ))}
+          </div>}
+        </div>
+      </div>
+
+      {/* Daftar transaksi */}
+      <div className="card p-5 mb-5">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-display font-bold text-[14.5px]">Transaksi ({txsFiltered.length})</h3>
+          <Button size="sm" variant="outline" onClick={exportTransaksi}>Ekspor CSV</Button>
+        </div>
+        {txsFiltered.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada transaksi pada periode ini.</p> :
+        <div className="overflow-x-auto">
+          <Table className="w-full text-[13px]">
+            <TableHeader><TableRow className="text-left text-muted-foreground border-b">
+              <TableHead className="py-2 pr-2 font-semibold">Tanggal</TableHead><TableHead className="py-2 pr-2 font-semibold">Pelanggan</TableHead>
+              <TableHead className="py-2 pr-2 font-semibold text-right">Item</TableHead><TableHead className="py-2 font-semibold text-right">Total</TableHead>
+            </TableRow></TableHeader>
+            <TableBody>
+              {txsFiltered.slice(0, 50).map(t => (
+                <TableRow key={t.id} className="border-b last:border-0">
+                  <TableCell className="py-2 pr-2">{t.date ? new Date(t.date).toLocaleString('id-ID') : '-'}</TableCell>
+                  <TableCell className="py-2 pr-2">{t.customer || '-'}</TableCell>
+                  <TableCell className="py-2 pr-2 text-right">{(t.items || []).reduce((s, i) => s + (i.qty || 0), 0)}</TableCell>
+                  <TableCell className="py-2 text-right font-semibold">{rp(t.total || 0)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {txsFiltered.length > 50 && <p className="text-xs text-muted-foreground mt-2">Menampilkan 50 transaksi pertama. Unduh CSV untuk melihat semuanya ({txsFiltered.length} transaksi).</p>}
+        </div>}
+      </div>
+
+      {/* Piutang */}
+      <div className="card p-5">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-display font-bold text-[14.5px]">Piutang / Invoice ({piutang.list.length})</h3>
+          <Button size="sm" variant="outline" onClick={exportPiutang}>Ekspor CSV</Button>
+        </div>
+        {piutang.list.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada invoice pada periode ini.</p> :
+        <div className="overflow-x-auto">
+          <Table className="w-full text-[13px]">
+            <TableHeader><TableRow className="text-left text-muted-foreground border-b">
+              <TableHead className="py-2 pr-2 font-semibold">Tanggal</TableHead><TableHead className="py-2 pr-2 font-semibold">Pelanggan</TableHead>
+              <TableHead className="py-2 pr-2 font-semibold">Status</TableHead><TableHead className="py-2 font-semibold text-right">Total</TableHead>
+            </TableRow></TableHeader>
+            <TableBody>
+              {piutang.list.map(i => (
+                <TableRow key={i.id} className="border-b last:border-0">
+                  <TableCell className="py-2 pr-2">{i.date ? fmtDate(i.date) : '-'}</TableCell>
+                  <TableCell className="py-2 pr-2">{i.customer || '-'}</TableCell>
+                  <TableCell className="py-2 pr-2"><span className={`pill ${i.status === 'Dibayar' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>{i.status || '-'}</span></TableCell>
+                  <TableCell className="py-2 text-right font-semibold">{rp(i.total || 0)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>}
+        <p className="text-xs text-muted-foreground mt-3">Total piutang (belum dibayar): {rp(piutang.totalPiutang)} · Sudah lunas: {rp(piutang.totalLunas)}</p>
+      </div>
+    </div>
+  )
 }

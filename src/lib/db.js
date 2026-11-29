@@ -1,0 +1,519 @@
+// Toko Kita — Data layer: backend database (local / Supabase / MySQL).
+//
+// ARSITEKTUR (2026-11-28, pekerja A — inti data layer):
+//   Seluruh data toko adalah SATU objek JSON di DB utama (lihat store.js:
+//   loadDB()/saveDB() sinkron ke localStorage 'toko_kita_db_v1', dan
+//   erpModulesStore.js mem-proxy modul tk_* ke dalam objek DB yang sama).
+//   File ini TIDAK mengganti penyimpanan lokal itu — localStorage tetap
+//   sumber kebenaran lokal & satu-satunya yang dipakai loadDB/saveDB secara
+//   sinkron. Yang ditambahkan di sini adalah lapisan sinkronisasi ke backend
+//   jarak jauh (Supabase / MySQL via API tipis), dengan pola yang sama seperti
+//   gas-adapter.js (gabung per id, remote menang) tapi untuk objek DB utuh.
+//
+// ALUR:
+//   - saveDB() (store.js) tetap sinkron ke localStorage, lalu memicu
+//     schedulePush() lewat dynamic import (debounce 3 detik, no-op bila
+//     adapter lokal) — jadi tiap perubahan lokal akhirnya terdorong ke
+//     remote tanpa pernah memblokir UI atau membuat saveDB gagal.
+//   - initSync() (dipanggil sekali dari main.jsx) menarik + menggabung data
+//     remote sekali di latar belakang, lalu mengulang tiap 5 menit.
+//   - syncNow() selalu re-base dari loadDB() segar — JANGAN pernah memakai
+//     snapshot DB basi (mis. objek db yang dipegang halaman sejak lama),
+//     karena snapshot basi akan menimpa perubahan modul lain (pelajaran dari
+//     perbaikan 2026-11-28 di audit.js / halaman-halaman).
+//
+// ADAPTER (kontrak untuk pekerja lain):
+//   Tiap adapter di src/lib/adapters/<nama>.js mengekspor
+//     { id, label, pull(cfg), push(cfg, db), test(cfg) }
+//     pull(cfg) -> Promise<object|null>  objek DB utuh, atau null bila remote kosong
+//     push(cfg, db) -> Promise<void>     ganti DB remote utuh
+//     test(cfg) -> Promise<string>       throw Error berbahasa Indonesia bila
+//                                        gagal, kembalikan pesan sukses singkat
+//                                        bila berhasil.
+//   Adapter 'local' ditulis inline di sini sebagai no-op. Adapter remote
+//   dimuat LAZY lewat dynamic import agar aplikasi tetap jalan (dan bundle
+//   tetap lolos) sebelum file adapter itu dibuat pekerja lain; bila file-nya
+//   belum ada, resolveAdapter() melempar Error berbahasa Indonesia yang jelas.
+//   JANGAN ubah kontrak ini tanpa koordinasi dengan pekerja adapter &
+//   pekerja Settings (UI pengaturan backend).
+//
+// KONFIGURASI (localStorage 'tk_db_backend', SATU objek JSON):
+//   { adapter: 'local'|'supabase'|'mysql',
+//     supabase: { url, anonKey }, mysql: { apiUrl, apiKey } }
+//   Default diambil dari env Vite bila ada (VITE_DB_ADAPTER,
+//   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_MYSQL_API_URL).
+//   Nilai yang tersimpan di localStorage menang atas default env.
+//
+// STATUS SINKRON (localStorage 'tk_db_sync_status'):
+//   { adapter, lastSyncAt, lastPullAt, lastPushAt, pulledRows, pushedRows, error }
+//
+// CATATAN KEAMANAN: anonKey Supabase & apiKey MySQL tersimpan di localStorage
+//   (sama seperti gasUrl di db.settings). Jangan pernah menulis kunci itu ke
+//   log, dan jangan kirim ke pihak lain selain backend yang dikonfigurasi.
+import { loadDB, saveDB } from './store.js'
+
+export const BACKEND_CONFIG_KEY = 'tk_db_backend'
+export const SYNC_STATUS_KEY = 'tk_db_sync_status'
+
+const ADAPTER_IDS = ['local', 'supabase', 'mysql']
+export const ADAPTER_LABELS = {
+  local: 'Lokal (localStorage)',
+  supabase: 'Supabase',
+  mysql: 'MySQL (via API)',
+}
+
+const PUSH_DEBOUNCE_MS = 3000
+const SYNC_COOLDOWN_MS = 5000
+const SYNC_INTERVAL_MS = 5 * 60 * 1000
+
+// ---------------------------------------------------------------------------
+// Konfigurasi backend
+// ---------------------------------------------------------------------------
+
+function readEnv(name) {
+  try {
+    // import.meta.env hanya ada di bawah Vite; di luar itu kembalikan undefined.
+    return import.meta?.env?.[name]
+  } catch {
+    return undefined
+  }
+}
+
+function defaultBackendConfig() {
+  const adapter = readEnv('VITE_DB_ADAPTER')
+  return {
+    adapter: ADAPTER_IDS.includes(adapter) ? adapter : 'local',
+    supabase: {
+      url: readEnv('VITE_SUPABASE_URL') || '',
+      anonKey: readEnv('VITE_SUPABASE_ANON_KEY') || '',
+    },
+    mysql: {
+      apiUrl: readEnv('VITE_MYSQL_API_URL') || '',
+      apiKey: '',
+    },
+  }
+}
+
+function normalizeConfig(cfg) {
+  const def = defaultBackendConfig()
+  const out = {
+    adapter: ADAPTER_IDS.includes(cfg?.adapter) ? cfg.adapter : def.adapter,
+    supabase: {
+      url: cfg?.supabase?.url ?? def.supabase.url,
+      anonKey: cfg?.supabase?.anonKey ?? def.supabase.anonKey,
+    },
+    mysql: {
+      apiUrl: cfg?.mysql?.apiUrl ?? def.mysql.apiUrl,
+      apiKey: cfg?.mysql?.apiKey ?? def.mysql.apiKey,
+    },
+  }
+  return out
+}
+
+export function getBackendConfig() {
+  try {
+    const raw = localStorage.getItem(BACKEND_CONFIG_KEY)
+    if (!raw) return defaultBackendConfig()
+    return normalizeConfig(JSON.parse(raw))
+  } catch {
+    return defaultBackendConfig()
+  }
+}
+
+export function setBackendConfig(cfg) {
+  const normalized = normalizeConfig(cfg)
+  try {
+    localStorage.setItem(BACKEND_CONFIG_KEY, JSON.stringify(normalized))
+  } catch {
+    // Penyimpanan penuh / tidak tersedia: konfigurasi tetap dipakai di memori
+    // untuk sesi ini, tapi tidak tersimpan. Jangan throw ke pemanggil UI.
+  }
+  return normalized
+}
+
+export function getActiveAdapter() {
+  return getBackendConfig().adapter
+}
+
+// ---------------------------------------------------------------------------
+// Registry adapter
+// ---------------------------------------------------------------------------
+
+// Adapter 'local': no-op. pull -> null (tidak ada remote, jadi syncNow tidak
+// pernah sampai ke cabang remote), push -> diam, test -> pesan sukses.
+const localAdapter = {
+  id: 'local',
+  label: ADAPTER_LABELS.local,
+  pull: async () => null,
+  push: async () => {},
+  test: async () => 'Mode lokal aktif',
+}
+
+// Adapter remote dimuat lazy dari src/lib/adapters/<nama>.js lewat peta
+// import STATIS per adapter (bukan import dinamis ber-variabel):
+//   - import('./adapters/' + id + '.js') TANPA @vite-ignore dibiarkan Vite
+//     sebagai import mentah, dan browser me-resolve-nya relatif ke chunk
+//     /assets/index-*.js -> /assets/adapters/... (404, diuji 28 Nov 2026);
+//   - DENGAN @vite-ignore pun sama: 404 di build produksi.
+//   - Peta statis ini membuat Vite mem-bundle tiap adapter jadi chunk lazy
+//     sendiri dengan URL hash yang benar, dan tetap lazy (chunk hanya
+//     diunduh saat adapter itu dipakai). Menambah adapter baru = tambah satu
+//     baris di peta ini + id di ADAPTER_IDS.
+const ADAPTER_MODULES = {
+  supabase: () => import('./adapters/supabase.js'),
+  mysql: () => import('./adapters/mysql.js'),
+}
+
+async function resolveAdapter(id) {
+  if (id === 'local') return localAdapter
+  if (!ADAPTER_IDS.includes(id)) {
+    throw new Error(`Adapter database '${id}' tidak dikenal.`)
+  }
+  const loader = ADAPTER_MODULES[id]
+  if (typeof loader !== 'function') {
+    throw new Error(
+      `Adapter '${ADAPTER_LABELS[id] || id}' belum tersedia. ` +
+        `File src/lib/adapters/${id}.js belum dibuat.`,
+    )
+  }
+  let mod
+  try {
+    mod = await loader()
+  } catch {
+    throw new Error(
+      `Adapter '${ADAPTER_LABELS[id] || id}' belum tersedia. ` +
+        `File src/lib/adapters/${id}.js belum dibuat.`,
+    )
+  }
+  const adapter = mod?.default ?? mod
+  if (
+    !adapter ||
+    typeof adapter.pull !== 'function' ||
+    typeof adapter.push !== 'function' ||
+    typeof adapter.test !== 'function'
+  ) {
+    throw new Error(
+      `Adapter '${ADAPTER_LABELS[id] || id}' tidak lengkap: ` +
+        `harus mengekspor { id, label, pull, push, test }.`,
+    )
+  }
+  return adapter
+}
+
+// ---------------------------------------------------------------------------
+// Status sinkron
+// ---------------------------------------------------------------------------
+
+function defaultSyncStatus() {
+  return {
+    adapter: getActiveAdapter(),
+    lastSyncAt: null,
+    lastPullAt: null,
+    lastPushAt: null,
+    pulledRows: 0,
+    pushedRows: 0,
+    error: null,
+  }
+}
+
+export function getSyncStatus() {
+  try {
+    const raw = localStorage.getItem(SYNC_STATUS_KEY)
+    if (!raw) return defaultSyncStatus()
+    return { ...defaultSyncStatus(), ...JSON.parse(raw) }
+  } catch {
+    return defaultSyncStatus()
+  }
+}
+
+function writeSyncStatus(patch) {
+  try {
+    const next = { ...getSyncStatus(), ...patch }
+    localStorage.setItem(SYNC_STATUS_KEY, JSON.stringify(next))
+    return next
+  } catch {
+    return { ...getSyncStatus(), ...patch }
+  }
+}
+
+const nowISO = () => new Date().toISOString()
+
+// ---------------------------------------------------------------------------
+// Merge dua objek DB utuh
+// ---------------------------------------------------------------------------
+
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+}
+
+function clone(v) {
+  if (v === undefined) return undefined
+  return JSON.parse(JSON.stringify(v))
+}
+
+// Gabung dua daftar baris berdasarkan id — pola yang sama dengan mergeById
+// di gas-adapter.js: baris remote menang bila id sama, baris yang hanya ada
+// di satu sisi dipertahankan, baris tanpa id dibuang.
+function mergeById(localRows, remoteRows) {
+  const byId = new Map()
+  for (const r of localRows || []) if (r?.id != null) byId.set(String(r.id), r)
+  for (const r of remoteRows || []) if (r?.id != null) byId.set(String(r.id), r)
+  return [...byId.values()]
+}
+
+function isRowList(rows) {
+  // Array dianggap "daftar baris" bila semua elemennya objek polos.
+  // Baris ber-id digabung per id (remote menang); baris tanpa id dibuang
+  // oleh mergeById — sama seperti gas-adapter.js. Syaratnya sengaja
+  // "semua elemen objek", BUKAN "semua elemen ber-id": satu baris liar
+  // tanpa id di tengah daftar ber-id harus dibuang, bukan membuat seluruh
+  // daftar jatuh ke "remote menang utuh" (yang akan menghapus baris yang
+  // hanya ada di lokal). Bila ada elemen bukan objek (string/angka/dll,
+  // mis. daftar tag), baris itu tidak punya identitas untuk digabung, jadi
+  // remote menang utuh (cabang else di mergeDatabases).
+  return (rows || []).every((r) => isPlainObject(r))
+}
+
+// CARA HITUNG BARIS (dipakai syncNow untuk pulledRows / pushedRows):
+//   pulledRows / pushedRows = total baris SEMUA field array pada objek DB
+//   hasil merge (jumlah elemen tiap field yang nilainya array). Ini angka
+//   sederhana "berapa baris data yang ikut sinkron", BUKAN jumlah baris yang
+//   berubah atau yang benar-benar berasal dari remote — karena hasil merge
+//   sudah tercampur lokal + remote, asal tiap baris tidak lagi bisa
+//   dibedakan. Field non-array (mis. settings, tk_website) tidak dihitung.
+export function countRows(db) {
+  if (!isPlainObject(db)) return 0
+  let n = 0
+  for (const v of Object.values(db)) {
+    if (Array.isArray(v)) n += v.length
+  }
+  return n
+}
+
+export function mergeDatabases(localDb, remoteDb) {
+  const local = isPlainObject(localDb) ? localDb : {}
+  const remote = isPlainObject(remoteDb) ? remoteDb : {}
+  const out = {}
+  const keys = new Set([...Object.keys(local), ...Object.keys(remote)])
+  for (const key of keys) {
+    const l = local[key]
+    const r = remote[key]
+    if (l === undefined) {
+      // Hanya ada di remote.
+      out[key] = clone(r)
+    } else if (r === undefined) {
+      // Hanya ada di lokal.
+      out[key] = clone(l)
+    } else if (Array.isArray(l) && Array.isArray(r)) {
+      if (isRowList(l) && isRowList(r)) {
+        // Keduanya daftar baris (array objek) -> gabung per id, remote
+        // menang, baris tanpa id dibuang.
+        out[key] = mergeById(l, r)
+      } else {
+        // Array biasa (elemen bukan objek, mis. daftar string) -> remote
+        // menang utuh.
+        out[key] = clone(r)
+      }
+    } else if (isPlainObject(l) && isPlainObject(r)) {
+      // Keduanya objek polos -> gabung dangkal, remote menang per key.
+      out[key] = { ...clone(l), ...clone(r) }
+    } else {
+      // Selain itu remote menang (sudah pasti terdefinisi di sini).
+      out[key] = clone(r)
+    }
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------
+// Sinkronisasi
+// ---------------------------------------------------------------------------
+
+let syncPromise = null
+let syncStarted = false
+let syncIntervalId = null
+// Waktu (ms epoch) syncNow terakhir SELESAI — dipakai schedulePush sebagai
+// cooldown supaya saveDB yang dipicu syncNow tidak memicu push lagi.
+let lastSyncEndMs = 0
+let pushTimer = null
+
+export async function syncNow() {
+  // Bila sudah ada sync yang berjalan, ikut promise yang sama supaya tidak
+  // ada dua pull/push yang saling menimpa.
+  if (syncPromise) return syncPromise
+  syncPromise = (async () => {
+    const cfg = getBackendConfig()
+    const adapterId = cfg.adapter
+
+    // Adapter lokal: tidak ada jaringan, tidak ada yang perlu disinkronkan.
+    if (adapterId === 'local') {
+      return { db: loadDB(), status: getSyncStatus() }
+    }
+
+    let adapter
+    try {
+      adapter = await resolveAdapter(adapterId)
+    } catch (e) {
+      const status = writeSyncStatus({
+        adapter: adapterId,
+        lastSyncAt: nowISO(),
+        error: e.message,
+      })
+      lastSyncEndMs = Date.now()
+      throw e instanceof Error ? e : new Error(String(e))
+    }
+
+    // 1. TARIK — gagal total di sini berarti tidak ada yang boleh diubah.
+    let remote
+    try {
+      remote = await adapter.pull(cfg)
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      const status = writeSyncStatus({
+        adapter: adapterId,
+        lastSyncAt: nowISO(),
+        error: 'Gagal menarik data dari ' + (ADAPTER_LABELS[adapterId] || adapterId) + ': ' + msg,
+      })
+      lastSyncEndMs = Date.now()
+      throw new Error(status.error)
+    }
+
+    const pulledAt = nowISO()
+
+    // Remote kosong -> seed: dorong DB lokal apa adanya, tanpa merge.
+    if (remote == null) {
+      const db = loadDB()
+      try {
+        await adapter.push(cfg, db)
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e)
+        const status = writeSyncStatus({
+          adapter: adapterId,
+          lastSyncAt: nowISO(),
+          lastPullAt: pulledAt,
+          pushedRows: 0,
+          error: 'Gagal mendorong data awal ke ' + (ADAPTER_LABELS[adapterId] || adapterId) + ': ' + msg,
+        })
+        lastSyncEndMs = Date.now()
+        // Data lokal aman (tidak diubah); kembalikan db + status.error.
+        return { db, status }
+      }
+      const status = writeSyncStatus({
+        adapter: adapterId,
+        lastSyncAt: nowISO(),
+        lastPullAt: pulledAt,
+        lastPushAt: nowISO(),
+        pulledRows: 0,
+        pushedRows: countRows(db),
+        error: null,
+      })
+      lastSyncEndMs = Date.now()
+      return { db, status }
+    }
+
+    // 2. GABUNG — WAJIB re-base dari loadDB() segar di titik ini, jangan
+    //    pakai snapshot DB yang dipegang dari sebelum pull (snapshot basi
+    //    akan menimpa perubahan yang terjadi selama pull berjalan).
+    const merged = mergeDatabases(loadDB(), remote)
+    saveDB(merged)
+
+    // 3. DORONG hasil gabungan. Gagal di sini TIDAK boleh menghapus data
+    //    lokal yang baru saja tersimpan: catat error, kembalikan db.
+    try {
+      await adapter.push(cfg, merged)
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      const status = writeSyncStatus({
+        adapter: adapterId,
+        lastSyncAt: nowISO(),
+        lastPullAt: pulledAt,
+        pulledRows: countRows(merged),
+        pushedRows: 0,
+        error: 'Gagal mendorong data ke ' + (ADAPTER_LABELS[adapterId] || adapterId) + ': ' + msg,
+      })
+      lastSyncEndMs = Date.now()
+      return { db: merged, status }
+    }
+
+    const status = writeSyncStatus({
+      adapter: adapterId,
+      lastSyncAt: nowISO(),
+      lastPullAt: pulledAt,
+      lastPushAt: nowISO(),
+      pulledRows: countRows(merged),
+      pushedRows: countRows(merged),
+      error: null,
+    })
+    lastSyncEndMs = Date.now()
+    return { db: merged, status }
+  })()
+  try {
+    return await syncPromise
+  } finally {
+    syncPromise = null
+  }
+}
+
+// Dorong DB lokal ke remote setelah jeda (debounce). Dipanggil dari saveDB()
+// lewat dynamic import — jadi perubahan lokal yang beruntun hanya memicu
+// satu push. No-op bila adapter lokal, bila sedang sync, atau bila belum
+// 5 detik sejak sync terakhir (mencegah saveDB hasil syncNow memicu push
+// lagi). Gagal push hanya dicatat ke status, tidak pernah throw.
+export function schedulePush() {
+  if (getActiveAdapter() === 'local') return
+  if (pushTimer) clearTimeout(pushTimer)
+  pushTimer = setTimeout(async () => {
+    pushTimer = null
+    try {
+      if (getActiveAdapter() === 'local') return
+      if (syncPromise) return
+      const lastSyncAt = getSyncStatus().lastSyncAt
+      const lastSyncMs = Math.max(
+        lastSyncEndMs,
+        lastSyncAt ? Date.parse(lastSyncAt) || 0 : 0,
+      )
+      if (Date.now() - lastSyncMs < SYNC_COOLDOWN_MS) return
+      const cfg = getBackendConfig()
+      const adapter = await resolveAdapter(cfg.adapter)
+      // Re-base segar: jangan dorong snapshot basi.
+      const db = loadDB()
+      await adapter.push(cfg, db)
+      writeSyncStatus({
+        adapter: cfg.adapter,
+        lastPushAt: nowISO(),
+        pushedRows: countRows(db),
+        error: null,
+      })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      writeSyncStatus({
+        adapter: getActiveAdapter(),
+        error: 'Gagal mendorong data: ' + msg,
+      })
+    }
+  }, PUSH_DEBOUNCE_MS)
+}
+
+// Jalankan satu sync di latar belakang, lalu ulang tiap 5 menit. Tidak pernah
+// throw dan tidak memblokir render — aman dipanggil sekali saat startup.
+export function initSync() {
+  if (syncStarted) return
+  syncStarted = true
+  syncNow().catch(() => {})
+  syncIntervalId = setInterval(() => {
+    syncNow().catch(() => {})
+  }, SYNC_INTERVAL_MS)
+  // Mencegah interval menahan proses Node (mis. saat tes) tetap hidup.
+  if (typeof syncIntervalId === 'object' && syncIntervalId !== null && typeof syncIntervalId.unref === 'function') {
+    syncIntervalId.unref()
+  }
+}
+
+// Uji koneksi backend sesuai konfigurasi yang diberikan (bila cfg kosong,
+// pakai konfigurasi aktif). 'local' selalu mengembalikan 'Mode lokal aktif'.
+export async function testBackend(cfg) {
+  const config = cfg ? normalizeConfig(cfg) : getBackendConfig()
+  if (config.adapter === 'local') return 'Mode lokal aktif'
+  const adapter = await resolveAdapter(config.adapter)
+  return adapter.test(config)
+}

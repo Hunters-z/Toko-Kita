@@ -1,9 +1,311 @@
 // Toko Kita — Database Adapter: localStorage <-> Google Apps Script (Sheets)
-// -----------------------------------------------------------------------
-// 1. Konfigurasi di halaman Pengaturan → aktifkan "Hubungkan ke Google Sheets".
-// 2. Deploy ulang Google Apps Script Anda, lalu salin URL Web App-nya ke kolom URL.
-// 3. Pilih cara sinkronisasi (manual atau otomatis saat aplikasi dibuka).
 //
-// CATATAN KEAMANAN & KEPERCAYAAN DATA:
-// - Data yang di-push ke Google Sheets akan ditimpa oleh pull jika pull dilakukan lebih dari satu perangkat.
-// - Disarankan untuk selalu melakukan backup lokal sebelum mengaktifkan fitur ini.
+// SINKRON DUA ARAH YANG BENAR (diimplementasi 2026-11-28; sebelumnya file ini
+// hanya berisi komentar/stub dan Settings hanya bisa "Uji Koneksi").
+//
+// KONTRAK DENGAN google-apps-script/Code.gs (N1, 2026-11-29 — auth HTTP):
+//   GET  ?action=ping                  -> { ok:true, app, time }  (TERBUKA, uji koneksi)
+//   POST { action:'login', pin }       -> { ok, token, role:'admin', expiresAt }
+//        (login admin HTTP; throttle 5x -> 5 menit berlaku di server;
+//        PIN 1234 -> { ok:false, mustChangePin:true } — ganti dulu di Web App)
+//   GET  ?action=all&token=...         -> { produk:[...], ... } (WAJIB token admin)
+//   GET  ?action=<sheet>&token=...     -> { <sheet>:[...] } (WAJIB token admin)
+//   POST { table, row, token }         -> tambah 1 baris (WAJIB token admin)
+//   POST { action:'replace', table, rows, token } -> GANTI isi sheet (WAJIB token admin)
+//   Web App GAS SELALU menjawab HTTP 200: penolakan auth dibaca dari
+//   `data.code` ('UNAUTHORIZED' = token hilang/kedaluwarsa,
+//   'FORBIDDEN' = peran bukan admin), BUKAN dari status HTTP.
+//   Token sesi (12 jam) disimpan di localStorage key tk_gas_token —
+//   per browser, seperti kredensial backend lain (lib/db.js); token
+//   TIDAK PERNAH ditulis ke log audit maupun ditampilkan di UI.
+//
+// CARA KERJA syncGas(url):
+//   1. TARIK: baca semua sheet (?action=all), normalisasi tipe (angka & items
+//      JSON), lalu GABUNG per ID dengan data lokal — baris yang ID-nya sama
+//      dimenangkan data Sheets, baris yang hanya ada di satu sisi dipertahankan.
+//   2. DORONG: kirim hasil gabungan tiap tabel ke Sheets via 'replace'.
+//   Hasil + waktu sinkron dicatat di localStorage (tk_gas_sync_status) dan
+//   ditampilkan apa adanya di Pengaturan (tanggal terakhir, jumlah baris).
+//
+// BATAS YANG JUJUR (baca sebelum mengandalkan fitur ini):
+//   - Gabung per ID, konflik dimenangkan Sheets — karena baris tidak punya
+//     penanda "terakhir diubah", sinkron tidak bisa tahu sisi mana yang lebih
+//     baru. Jangan edit baris yang sama di dua tempat sebelum sinkron.
+//   - Hanya tabel yang ada di DB utama yang disinkronkan (produk, transaksi,
+//     pelanggan, invoice, pegawai, absen, pemasok, pengeluaran, pembelian,
+//     opname). Izin/cuti & gaji (key localStorage terpisah tk_leaves /
+//     tk_salaries) dan konfigurasi website tidak ikut.
+//   - PIN pegawai yang terdorong ke Sheets adalah HASH SHA-256, bukan plaintext.
+//   - URL Web App dengan akses "Anyone" bisa dibaca siapa pun yang punya URL
+//     (peringatan lama di README tetap berlaku).
+//   - Sejak N1 (2026-11-29) URL saja TIDAK CUKUP: baca/tulis butuh token sesi
+//     admin GAS (login dengan PIN admin di Pengaturan). Tanpa token, server
+//     menolak dan data lokal TIDAK PERNAH ditimpa respons gagal — syncGas
+//     hanya menyimpan DB lokal setelah tarik berhasil (lihat di bawah).
+//   - Gagal di satu tabel tidak membatalkan tabel lain; kegagalan dicatat di
+//     status sinkron, bukan disembunyikan.
+import { loadDB, saveDB } from './store.js'
+
+const SYNC_STATUS_KEY = 'tk_gas_sync_status'
+const GAS_TOKEN_KEY = 'tk_gas_token'
+
+// --- Token sesi GAS (N1) -------------------------------------------------
+// Disimpan sebagai { token, expiresAt } di localStorage browser ini saja.
+// Bukan bagian dari DB toko (tidak ikut backup JSON / sinkron backend lain).
+
+function readGasTokenRecord() {
+  try { return JSON.parse(localStorage.getItem(GAS_TOKEN_KEY)) } catch { return null }
+}
+
+function writeGasTokenRecord(rec) {
+  try {
+    if (rec) localStorage.setItem(GAS_TOKEN_KEY, JSON.stringify(rec))
+    else localStorage.removeItem(GAS_TOKEN_KEY)
+  } catch { /* abaikan */ }
+}
+
+// Token tersimpan yang belum kedaluwarsa, atau null. Tidak pernah melempar.
+export function getGasToken() {
+  const rec = readGasTokenRecord()
+  if (!rec?.token) return null
+  if (rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now()) {
+    writeGasTokenRecord(null)
+    return null
+  }
+  return rec.token
+}
+
+// Info sesi untuk UI Pengaturan (tanpa pernah mengembalikan nilai token).
+// Bentuk: { loggedIn, expiresAt } — expiresAt null bila tidak ada sesi.
+export function getGasSessionInfo() {
+  const rec = readGasTokenRecord()
+  if (!rec?.token) return { loggedIn: false, expiresAt: null }
+  if (rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now()) {
+    writeGasTokenRecord(null)
+    return { loggedIn: false, expiresAt: null }
+  }
+  return { loggedIn: true, expiresAt: rec.expiresAt || null }
+}
+
+export function clearGasToken() {
+  writeGasTokenRecord(null)
+}
+
+// Login admin ke Web App GAS lewat HTTP dan simpan token sesinya.
+// Melempar Error dengan pesan yang bisa ditampilkan apa adanya di UI.
+// PIN 1234 / wajib ganti -> pesan mengarahkan ganti PIN dulu di Web App GAS.
+export async function loginGas(url, pin) {
+  if (!url) throw new Error('URL Web App Google Apps Script belum diisi.')
+  if (!pin) throw new Error('Masukkan PIN admin Google Sheets.')
+  let res
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'login', pin: String(pin) }),
+    })
+  } catch (e) {
+    throw new Error('Tidak bisa terhubung ke URL tersebut: ' + e.message)
+  }
+  const data = await res.json().catch(() => null)
+  if (!data || data.ok !== true || !data.token) {
+    if (data?.mustChangePin) {
+      throw new Error('PIN admin masih default / wajib diganti. Ganti PIN dulu di Web App GAS (menu Login), lalu hubungkan lagi.')
+    }
+    throw new Error(data?.error || ('Server merespons HTTP ' + res.status + '. Periksa URL Web App-nya.'))
+  }
+  writeGasTokenRecord({ token: data.token, expiresAt: data.expiresAt || null })
+  return { role: data.role || 'admin', expiresAt: data.expiresAt || null }
+}
+
+// Kenali penolakan auth dari server GAS (HTTP 200 + { code } ATAU status
+// HTTP 401/403 dari proksi/mock). Kembalikan pesan yang jelas untuk UI,
+// atau null bila bukan error auth. Token yang ditolak LANGSUNG dihapus
+// supaya sync berikutnya memaksa login ulang, bukan mengulang token mati.
+export function isGasAuthError(data, res) {
+  if (res && (res.status === 401 || res.status === 403)) return true
+  return !!data && (data.code === 'UNAUTHORIZED' || data.code === 'FORBIDDEN')
+}
+
+function gasAuthErrorMessage() {
+  clearGasToken()
+  return 'Sesi Google Sheets tidak valid atau sudah kedaluwarsa (atau peran bukan admin). Hubungkan ulang dengan PIN admin di Pengaturan, lalu coba sinkron lagi. Data lokal tidak berubah.'
+}
+
+// Nama sheet GAS -> field di DB utama.
+export const SHEET_TO_DB = {
+  produk: 'products',
+  transaksi: 'txs',
+  pelanggan: 'customers',
+  invoice: 'invoices',
+  pegawai: 'employees',
+  absen: 'attendance',
+  pemasok: 'suppliers',
+  pengeluaran: 'expenses',
+  pembelian: 'purchases',
+  opname: 'opname',
+}
+
+// Kolom angka per sheet (nilai dari Sheets bisa berupa string).
+const NUMERIC_FIELDS = {
+  produk: ['price', 'stock', 'minStock', 'discount'],
+  transaksi: ['sub', 'disc', 'tax', 'total'],
+  invoice: ['total'],
+  absen: ['latIn', 'lngIn', 'distIn'],
+  pengeluaran: ['amount'],
+  pembelian: ['total'],
+  opname: ['systemStock', 'physicalStock', 'diff'],
+}
+
+// Kolom berisi array/objek yang di Sheets tersimpan sebagai string JSON.
+const JSON_FIELDS = {
+  transaksi: ['items'],
+  pembelian: ['items'],
+}
+
+function normalizeRow(sheet, row) {
+  const out = { ...row }
+  for (const f of NUMERIC_FIELDS[sheet] || []) {
+    if (out[f] !== undefined && out[f] !== '' && out[f] !== null) {
+      const n = Number(out[f])
+      if (!Number.isNaN(n)) out[f] = n
+    }
+  }
+  for (const f of JSON_FIELDS[sheet] || []) {
+    if (typeof out[f] === 'string' && out[f] !== '') {
+      try { out[f] = JSON.parse(out[f]) } catch { /* biarkan apa adanya */ }
+    }
+  }
+  return out
+}
+
+// Gabung dua daftar baris berdasarkan id. Baris remote menang bila id sama;
+// baris yang hanya ada di satu sisi dipertahankan.
+function mergeById(localRows, remoteRows) {
+  const byId = new Map()
+  for (const r of localRows || []) if (r?.id != null) byId.set(String(r.id), r)
+  for (const r of remoteRows || []) if (r?.id != null) byId.set(String(r.id), r)
+  return [...byId.values()]
+}
+
+function readSyncStatus() {
+  try { return JSON.parse(localStorage.getItem(SYNC_STATUS_KEY)) } catch { return null }
+}
+
+function writeSyncStatus(status) {
+  try { localStorage.setItem(SYNC_STATUS_KEY, JSON.stringify(status)) } catch { /* abaikan */ }
+}
+
+// Status sinkron terakhir (atau null bila belum pernah sinkron).
+// Bentuk: { lastSyncAt, pulled:{sheet:n}, pushed:{sheet:n}, error }
+export function getSyncStatus() {
+  return readSyncStatus()
+}
+
+// Uji koneksi baca ke Web App GAS. Mengembalikan true bila merespons {ok:true}.
+export async function testGasConnection(url) {
+  if (!url) throw new Error('URL Web App Google Apps Script belum diisi.')
+  let res
+  try {
+    res = await fetch(url + '?action=ping')
+  } catch (e) {
+    throw new Error('Tidak bisa terhubung ke URL tersebut: ' + e.message)
+  }
+  if (!res.ok) throw new Error('Server merespons HTTP ' + res.status + '. Periksa URL Web App-nya.')
+  const data = await res.json().catch(() => null)
+  if (!data || data.ok !== true) throw new Error('URL merespons, tapi bukan Web App Toko Kita (cek ?action=ping).')
+  return true
+}
+
+// Sinkron dua arah: tarik semua sheet -> gabung ke DB utama -> dorong hasil
+// gabungan kembali ke Sheets. Mengembalikan { db, status }.
+// - db: objek DB utama sesudah digabung (sudah tersimpan via saveDB).
+// - status: { lastSyncAt, pulled, pushed, error } — juga tersimpan dan bisa
+//   dibaca lewat getSyncStatus(). Bila gagal total (mis. URL mati), throw Error
+//   dan status error ikut tercatat.
+export async function syncGas(url) {
+  if (!url) throw new Error('URL Web App Google Apps Script belum diisi di Pengaturan.')
+  const token = getGasToken()
+  if (!token) {
+    throw new Error('Belum terhubung ke Google Sheets. Masukkan PIN admin di Pengaturan → Koneksi Google Sheets, tekan "Hubungkan", lalu sinkron lagi. Data lokal tidak berubah.')
+  }
+  const db = loadDB()
+  const status = { lastSyncAt: new Date().toISOString(), pulled: {}, pushed: {}, error: null }
+
+  // 1. TARIK — baca semua sheet (WAJIB token admin sejak N1).
+  //    Gagal di sini = throw SEBELUM saveDB — data lokal tidak pernah
+  //    ditimpa oleh respons gagal / respons penolakan auth.
+  let remote
+  try {
+    const res = await fetch(url + '?action=all&token=' + encodeURIComponent(token))
+    remote = await res.json().catch(() => null)
+    if (!res.ok || !remote || remote.ok === false) {
+      if (isGasAuthError(remote, res)) throw new Error(gasAuthErrorMessage())
+      throw new Error(remote?.error || ('Server merespons HTTP ' + res.status + '.'))
+    }
+  } catch (e) {
+    status.error = 'Gagal menarik data dari Sheets: ' + e.message
+    writeSyncStatus(status)
+    throw new Error(status.error)
+  }
+  if (!remote || typeof remote !== 'object' || Array.isArray(remote)) {
+    status.error = 'Data dari Sheets bukan format yang dikenal (harapkan ?action=all mengembalikan objek per sheet).'
+    writeSyncStatus(status)
+    throw new Error(status.error)
+  }
+  for (const [sheet, dbKey] of Object.entries(SHEET_TO_DB)) {
+    const rows = Array.isArray(remote[sheet]) ? remote[sheet].map(r => normalizeRow(sheet, r)) : []
+    status.pulled[sheet] = rows.length
+    // KEAMANAN (diperbaiki 2026-11-28): baris 'pegawai' dari Sheets TIDAK
+    // BOLEH menimpa kredensial login. Sebelumnya mergeById memakai baris
+    // remote apa adanya — editor sheet (yang bukan admin aplikasi, sheet
+    // bisa dibagikan / tautan "Anyone") bisa menulis pin='1234' (plaintext
+    // diterima verifyPin) untuk pegawai mana pun, atau menambah pegawai
+    // baru ber-PIN 1234, lalu login sebagai pegawai itu. Aturannya:
+    //   - pegawai yang sudah ada lokal: pin & credId SELALU dipertahankan
+    //     dari lokal, apa pun isi Sheets;
+    //   - pegawai baru dari Sheets: pin & credId DIBUANG — akun itu tidak
+    //     bisa login sampai admin mengatur PIN lewat menu Pegawai.
+    // Perubahan PIN tetap mengalir satu arah: lokal -> Sheets (push di
+    // bawah mengirim hasil gabungan), tidak pernah Sheets -> lokal.
+    if (sheet === 'pegawai') {
+      const lokal = new Map((db[dbKey] || []).filter(e => e?.id != null).map(e => [String(e.id), e]))
+      for (const r of rows) {
+        const lama = lokal.get(String(r?.id))
+        if (lama) { r.pin = lama.pin; r.credId = lama.credId }
+        else { delete r.pin; delete r.credId }
+      }
+    }
+    db[dbKey] = mergeById(db[dbKey] || [], rows)
+  }
+  saveDB(db)
+
+  // 2. DORONG — kirim hasil gabungan tiap tabel (ganti isi sheet).
+  //    Token admin dikirim di tiap POST (N1). Penolakan auth dicatat
+  //    seperti kegagalan tabel lain: tabel itu tidak terdorong (pushed 0),
+  //    data lokal sudah tersimpan & tercatat — tidak ada yang ditimpa.
+  for (const [sheet, dbKey] of Object.entries(SHEET_TO_DB)) {
+    const rows = db[dbKey] || []
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'replace', table: sheet, rows, token }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data || data.ok !== true) {
+        if (isGasAuthError(data, res)) throw new Error(gasAuthErrorMessage())
+        throw new Error(data?.error || ('HTTP ' + res.status))
+      }
+      status.pushed[sheet] = rows.length
+    } catch (e) {
+      const msg = `Gagal mendorong tabel "${sheet}": ${e.message}`
+      status.error = status.error ? status.error + ' | ' + msg : msg
+      status.pushed[sheet] = 0
+      // lanjut ke tabel berikutnya; data lokal sudah tersimpan & tercatat.
+    }
+  }
+  writeSyncStatus(status)
+  if (status.error) throw new Error(status.error)
+  return { db, status }
+}

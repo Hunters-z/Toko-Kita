@@ -27,6 +27,30 @@
     --ring: 217 91% 60%;
     --radius: 0.5rem;
   }
+
+  /* Mode gelap — nilai yang sama dipakai komponen shadcn (bg-background,
+     bg-card, border-border, text-foreground, dsb.) sehingga ikut gelap. */
+  .dark {
+    --background: 222 47% 9%;
+    --foreground: 210 40% 96%;
+    --card: 222 47% 13%;
+    --card-foreground: 210 40% 96%;
+    --popover: 222 47% 13%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 217 91% 60%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 96%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217 33% 22%;
+    --input: 217 33% 22%;
+    --ring: 217 91% 60%;
+  }
 }
 
 @layer base {
@@ -50,3 +74,47 @@ td { padding:10px 12px; font-size:13.5px; border-bottom:1px solid var(--border);
 .sw.on { background:var(--primary) }
 .sw i { position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left 0.2s;box-shadow:0 1px 3px rgba(0,0,0,.18) }
 .sw.on i { left:21px }
+
+/* ---- Mode gelap: permukaan umum hardcoded di halaman admin ----
+   Hanya di dalam shell admin (.admin-shell) — halaman login/karyawan
+   tidak ikut. Menjangkau permukaan yang ditulis dengan utilitas Tailwind
+   polos (bg-white, bg-slate-*, text-slate-*, border-slate-*). Permukaan
+   dengan warna lain (mis. bg-amber-100, bg-[#...] arbitrer, grafik
+   canvas) tetap terang — batas yang diketahui. */
+.dark .admin-shell .bg-white { background-color: hsl(222 47% 13%); }
+.dark .admin-shell .bg-slate-50 { background-color: hsl(217 33% 16%); }
+.dark .admin-shell .bg-slate-100 { background-color: hsl(217 33% 20%); }
+.dark .admin-shell .bg-slate-200 { background-color: hsl(217 33% 24%); }
+.dark .admin-shell .text-slate-900 { color: hsl(210 40% 96%); }
+.dark .admin-shell .text-slate-800 { color: hsl(210 40% 93%); }
+.dark .admin-shell .text-slate-700 { color: hsl(215 20% 82%); }
+.dark .admin-shell .text-slate-600 { color: hsl(215 20% 72%); }
+.dark .admin-shell .text-slate-500 { color: hsl(215 20% 62%); }
+.dark .admin-shell .text-slate-400 { color: hsl(215 16% 55%); }
+.dark .admin-shell .border-slate-200 { border-color: hsl(217 33% 22%); }
+.dark .admin-shell .border-slate-100 { border-color: hsl(217 33% 18%); }
+.dark .admin-shell .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: hsl(217 33% 22%); }
+.dark .admin-shell .hover\:bg-slate-50:hover { background-color: hsl(217 33% 20%); }
+.dark .admin-shell .hover\:bg-slate-100:hover { background-color: hsl(217 33% 24%); }
+.dark .admin-shell .bg-blue-50 { background-color: hsl(217 91% 22%); }
+.dark .admin-shell .text-blue-600 { color: hsl(213 94% 72%); }
+.dark .admin-shell .text-blue-700 { color: hsl(213 94% 78%); }
+.dark .admin-shell .bg-amber-50 { background-color: hsl(43 96% 20%); }
+.dark .admin-shell .bg-emerald-50 { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-green-50 { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-red-50 { background-color: hsl(0 72% 20%); }
+.dark .admin-shell .bg-orange-50 { background-color: hsl(24 94% 20%); }
+.dark .admin-shell .bg-purple-50 { background-color: hsl(270 70% 22%); }
+.dark .admin-shell .bg-cyan-50 { background-color: hsl(192 70% 18%); }
+.dark .admin-shell .text-emerald-600 { color: hsl(152 60% 60%); }
+.dark .admin-shell .text-green-600 { color: hsl(152 60% 60%); }
+.dark .admin-shell .text-red-600 { color: hsl(0 84% 70%); }
+.dark .admin-shell .text-amber-600 { color: hsl(43 96% 62%); }
+.dark .admin-shell .text-orange-600 { color: hsl(24 94% 68%); }
+.dark .admin-shell .card { background: hsl(222 47% 13%); }
+.dark .admin-shell .inp { background: hsl(222 47% 13%); color: hsl(210 40% 96%); }
+
+/* Command palette + floating dock (pola prototipe referensi, 2026-11-29) */
+.nav-spring { transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), width 340ms cubic-bezier(0.22, 1, 0.36, 1), left 340ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, color 200ms ease; }
+.floating-dock { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: rgba(255, 255, 255, 0.92); box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(226, 232, 240, 0.9); }
+.dark .floating-dock { background: rgba(15, 23, 42, 0.92); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(51, 65, 85, 0.9); }

@@ -1,0 +1,331 @@
+// Logika POS: sesi kasir, retur, loyalitas, kupon, gift card, tahan order,
+// hutang pelanggan (bayar nanti), dan jurnal penjualan.
+// Semua data disimpan di localStorage via getStore/setStore (erpModulesStore).
+// TIDAK ada data contoh / angka hardcode sebagai data nyata — daftar kosong
+// berarti memang belum ada data; semua aturan angka di bawah adalah konstanta
+// bernama (aturan toko) yang bisa diubah di satu tempat ini.
+import { getStore, setStore } from './erpModulesStore.js'
+import { uid } from './store.js'
+
+export const POS_KEYS = {
+  sessions: 'tk_pos_sessions',
+  returns: 'tk_pos_returns',
+  coupons: 'tk_coupons',
+  loyalty: 'tk_loyalty',
+  held: 'tk_held_orders',
+  giftCards: 'tk_gift_cards',
+  journal: 'tk_journal',
+  receivables: 'tk_pos_receivables',
+}
+
+// --- Aturan loyalitas (aturan toko, bukan data transaksi) ---
+export const LOYALTY_EARN_PER = 10000 // Rp belanja per 1 poin
+export const LOYALTY_POINT_VALUE = 100 // 1 poin = Rp 100 saat ditukar
+
+// --- Kode akun standar (dipakai jurnal POS) ---
+export const ACCOUNTS = {
+  kas: { code: '1100', name: 'Kas' },
+  bank: { code: '1110', name: 'Bank' },
+  piutang: { code: '1200', name: 'Piutang Usaha' },
+  persediaan: { code: '1300', name: 'Persediaan' },
+  pendapatan: { code: '4100', name: 'Pendapatan Penjualan' },
+  ppn: { code: '2200', name: 'PPN Keluaran' },
+  hpp: { code: '5100', name: 'HPP' },
+  giftCard: { code: '2100', name: 'Utang Gift Card' },
+}
+
+const today = () => new Date().toISOString().slice(0, 10)
+const nowIso = () => new Date().toISOString()
+
+// ============================== SESI KASIR ==============================
+export const listSessions = () => getStore(POS_KEYS.sessions, [])
+export const getOpenSession = () => listSessions().find(s => s.status === 'open') || null
+
+export function openSession({ cashier, openingCash }) {
+  if (getOpenSession()) return { ok: false, message: 'Masih ada sesi kasir yang terbuka. Tutup dulu sebelum buka sesi baru.' }
+  const s = {
+    id: uid('SES-'), cashier: cashier || 'Kasir',
+    openedAt: nowIso(), closedAt: null,
+    openingCash: Number(openingCash) || 0,
+    cashSales: 0, nonCashSales: 0, totalSales: 0, txCount: 0,
+    cashReturns: 0, status: 'open',
+    closingCash: null, expectedCash: null, difference: null,
+  }
+  const all = listSessions()
+  setStore(POS_KEYS.sessions, [s, ...all])
+  return { ok: true, session: s }
+}
+
+// Catat penjualan ke sesi yang sedang terbuka (dipanggil saat checkout).
+// amount: { cash, nonCash, total } — cash = porsi tunai yang masuk laci.
+export function addSessionSale(sessionId, { cash = 0, nonCash = 0, total = 0 } = {}) {
+  const all = listSessions()
+  const s = all.find(x => x.id === sessionId)
+  if (!s || s.status !== 'open') return null
+  s.cashSales += Number(cash) || 0
+  s.nonCashSales += Number(nonCash) || 0
+  s.totalSales += Number(total) || 0
+  s.txCount += 1
+  setStore(POS_KEYS.sessions, all)
+  return s
+}
+
+// Catat retur tunai ke sesi terbuka (mengurangi kas yang seharusnya ada).
+export function addSessionCashReturn(sessionId, amount) {
+  const all = listSessions()
+  const s = all.find(x => x.id === sessionId)
+  if (!s || s.status !== 'open') return null
+  s.cashReturns += Number(amount) || 0
+  setStore(POS_KEYS.sessions, all)
+  return s
+}
+
+export function closeSession(sessionId, closingCash) {
+  const all = listSessions()
+  const s = all.find(x => x.id === sessionId)
+  if (!s) return { ok: false, message: 'Sesi tidak ditemukan.' }
+  if (s.status !== 'open') return { ok: false, message: 'Sesi ini sudah ditutup.' }
+  const expected = (s.openingCash || 0) + (s.cashSales || 0) - (s.cashReturns || 0)
+  s.closingCash = Number(closingCash) || 0
+  s.expectedCash = expected
+  s.difference = s.closingCash - expected
+  s.closedAt = nowIso()
+  s.status = 'closed'
+  setStore(POS_KEYS.sessions, all)
+  return { ok: true, session: s }
+}
+
+// ============================== RETUR / REFUND ==============================
+export const listReturns = () => getStore(POS_KEYS.returns, [])
+
+// items: [{ productId, name, qty, price }] — harga per item saat dijual.
+// total & hpp dihitung dari items; pemanggil yang mengembalikan stok.
+export function recordReturn({ txId, customerId = null, customerName = '', items, reason = '', cashier = '', method = 'cash', hpp = 0 }) {
+  const total = items.reduce((s, i) => s + (i.price || 0) * (i.qty || 0), 0)
+  const r = {
+    id: uid('RTN-'), txId, customerId, customerName,
+    items, total, hpp: Number(hpp) || 0,
+    reason, cashier, method, date: nowIso(),
+  }
+  setStore(POS_KEYS.returns, [r, ...listReturns()])
+  return r
+}
+
+// Jumlah item yang sudah diretur dari satu transaksi (per produk).
+export function returnedQtyByTx(txId) {
+  const map = {}
+  listReturns().filter(r => r.txId === txId).forEach(r => {
+    r.items.forEach(i => { map[i.productId] = (map[i.productId] || 0) + (i.qty || 0) })
+  })
+  return map
+}
+
+// ============================== LOYALITAS ==============================
+export const listLoyalty = () => getStore(POS_KEYS.loyalty, [])
+export const getLoyalty = customerId =>
+  listLoyalty().find(l => l.customerId === customerId) || null
+
+export function earnPoints(customerId, customerName, amount) {
+  if (!customerId || !amount || amount <= 0) return null
+  const points = Math.floor(amount / LOYALTY_EARN_PER)
+  if (points <= 0) return getLoyalty(customerId)
+  const all = listLoyalty()
+  const row = all.find(l => l.customerId === customerId)
+  if (row) { row.points += points; row.customerName = customerName || row.customerName; row.updatedAt = nowIso() }
+  else all.push({ customerId, customerName: customerName || '', points, updatedAt: nowIso() })
+  setStore(POS_KEYS.loyalty, all)
+  return { points, balance: (row ? row.points : points) }
+}
+
+// Kurangi poin (penukaran atau pembatalan poin dari retur). points bisa negatif
+// lewat adjustPoints; redeemPoints hanya untuk penukaran jadi diskon.
+export function adjustPoints(customerId, delta) {
+  const all = listLoyalty()
+  const row = all.find(l => l.customerId === customerId)
+  if (!row) return null
+  row.points = Math.max(0, row.points + delta)
+  row.updatedAt = nowIso()
+  setStore(POS_KEYS.loyalty, all)
+  return row
+}
+
+export function redeemPoints(customerId, points) {
+  const row = getLoyalty(customerId)
+  const available = row?.points || 0
+  const use = Math.min(Math.max(0, Math.floor(points) || 0), available)
+  if (use <= 0) return { ok: false, message: 'Poin tidak mencukupi atau belum ada poin.', discount: 0, pointsUsed: 0 }
+  adjustPoints(customerId, -use)
+  return { ok: true, discount: use * LOYALTY_POINT_VALUE, pointsUsed: use }
+}
+
+// ============================== KUPON ==============================
+// Bentuk kupon (dipakai bersama pekerja Website — key tk_coupons sama):
+// { id, code, type:'percent'|'fixed', value, minPurchase, expiresAt,
+//   usageLimit, usedCount, active }
+export const listCoupons = () => getStore(POS_KEYS.coupons, [])
+
+export function createCoupon({ code, type = 'percent', value, minPurchase = 0, expiresAt = '', usageLimit = null }) {
+  const clean = String(code || '').trim().toUpperCase()
+  if (!clean) return { ok: false, message: 'Kode kupon wajib diisi.' }
+  if (listCoupons().some(c => c.code === clean)) return { ok: false, message: `Kupon ${clean} sudah ada.` }
+  if (type === 'percent' && (Number(value) <= 0 || Number(value) > 100)) return { ok: false, message: 'Diskon persen harus 1–100.' }
+  if (type === 'fixed' && Number(value) <= 0) return { ok: false, message: 'Nominal diskon harus lebih dari 0.' }
+  const c = {
+    id: uid('CPN-'), code: clean, type,
+    value: Number(value), minPurchase: Number(minPurchase) || 0,
+    expiresAt: expiresAt || null,
+    usageLimit: usageLimit ? Number(usageLimit) : null,
+    usedCount: 0, active: true, createdAt: nowIso(),
+  }
+  setStore(POS_KEYS.coupons, [c, ...listCoupons()])
+  return { ok: true, coupon: c }
+}
+
+export function validateCoupon(code, subtotal) {
+  const clean = String(code || '').trim().toUpperCase()
+  const c = listCoupons().find(x => x.code === clean)
+  if (!c) return { ok: false, message: 'Kupon tidak ditemukan.' }
+  if (!c.active) return { ok: false, message: 'Kupon sudah tidak aktif.' }
+  if (c.expiresAt && today() > c.expiresAt) return { ok: false, message: 'Kupon sudah kedaluwarsa.' }
+  if (c.usageLimit != null && (c.usedCount || 0) >= c.usageLimit) return { ok: false, message: 'Batas pakai kupon sudah habis.' }
+  if ((subtotal || 0) < (c.minPurchase || 0)) return { ok: false, message: `Minimal belanja ${c.minPurchase.toLocaleString('id-ID')} untuk kupon ini.` }
+  const discount = c.type === 'percent'
+    ? Math.round((subtotal || 0) * c.value / 100)
+    : Math.min(c.value, subtotal || 0)
+  return { ok: true, coupon: c, discount }
+}
+
+export function markCouponUsed(couponId) {
+  const all = listCoupons()
+  const c = all.find(x => x.id === couponId)
+  if (!c) return
+  c.usedCount = (c.usedCount || 0) + 1
+  setStore(POS_KEYS.coupons, all)
+}
+
+export function setCouponActive(couponId, active) {
+  const all = listCoupons()
+  const c = all.find(x => x.id === couponId)
+  if (!c) return
+  c.active = !!active
+  setStore(POS_KEYS.coupons, all)
+}
+
+// ============================== GIFT CARD ==============================
+export const listGiftCards = () => getStore(POS_KEYS.giftCards, [])
+export const getGiftCardByCode = code =>
+  listGiftCards().find(g => g.code === String(code || '').trim().toUpperCase()) || null
+
+export function createGiftCard({ code, balance }) {
+  const clean = String(code || '').trim().toUpperCase()
+  if (!clean) return { ok: false, message: 'Kode gift card wajib diisi.' }
+  if (getGiftCardByCode(clean)) return { ok: false, message: `Gift card ${clean} sudah ada.` }
+  if (Number(balance) <= 0) return { ok: false, message: 'Saldo awal harus lebih dari 0.' }
+  const g = { id: uid('GC-'), code: clean, balance: Number(balance), createdAt: nowIso() }
+  setStore(POS_KEYS.giftCards, [g, ...listGiftCards()])
+  return { ok: true, giftCard: g }
+}
+
+// Pakai sebagian / seluruh saldo. Mengembalikan jumlah yang benar-benar terpakai.
+export function useGiftCard(code, amount) {
+  const g = getGiftCardByCode(code)
+  if (!g) return { ok: false, message: 'Gift card tidak ditemukan.', used: 0 }
+  const used = Math.min(g.balance, Math.max(0, Number(amount) || 0))
+  if (used <= 0) return { ok: false, message: 'Saldo gift card sudah habis.', used: 0 }
+  const all = listGiftCards()
+  const row = all.find(x => x.id === g.id)
+  row.balance -= used
+  setStore(POS_KEYS.giftCards, all)
+  return { ok: true, used, remaining: row.balance }
+}
+
+// ============================== TAHAN ORDER ==============================
+export const listHeld = () => getStore(POS_KEYS.held, [])
+
+// cart: [{ productId, qty, isBundle }] — produk diambil ulang dari db saat dipanggil.
+export function holdOrder({ cart, customerId = null, customerName = '', note = '' }) {
+  if (!cart?.length) return { ok: false, message: 'Keranjang masih kosong.' }
+  const h = {
+    id: uid('HLD-'), items: cart?.map(l => ({ productId: l.p.id, qty: l.qty, isBundle: !!l.p.isBundle })),
+    customerId, customerName, note, createdAt: nowIso(),
+  }
+  setStore(POS_KEYS.held, [h, ...listHeld()])
+  return { ok: true, held: h }
+}
+
+export function removeHeld(id) {
+  setStore(POS_KEYS.held, listHeld().filter(h => h.id !== id))
+}
+
+// ============================== HUTANG PELANGGAN (BAYAR NANTI) ==============================
+export const listReceivables = () => getStore(POS_KEYS.receivables, [])
+
+export function recordReceivable({ txId, customerId, customerName, total, cashier = '' }) {
+  const r = {
+    id: uid('AR-'), txId, customerId, customerName,
+    total: Number(total) || 0, paid: 0, status: 'Belum lunas',
+    cashier, createdAt: nowIso(), paidAt: null,
+  }
+  setStore(POS_KEYS.receivables, [r, ...listReceivables()])
+  return r
+}
+
+export function markReceivablePaid(id) {
+  const all = listReceivables()
+  const r = all.find(x => x.id === id)
+  if (!r || r.status === 'Lunas') return null
+  r.paid = r.total
+  r.status = 'Lunas'
+  r.paidAt = nowIso()
+  setStore(POS_KEYS.receivables, all)
+  return r
+}
+
+// ============================== JURNAL (tk_journal) ==============================
+export const listJournal = () => getStore(POS_KEYS.journal, [])
+
+export function appendJournal(entry) {
+  const e = { id: uid('JRN-'), date: nowIso(), source: 'pos', ...entry }
+  setStore(POS_KEYS.journal, [e, ...listJournal()])
+  return e
+}
+
+// Bentuk entri: { id, date, memo, ref, source:'pos',
+//   lines:[{ account, accountName, debit, credit }] }
+// pays: [{ method, paid }] — method: cash|qris|transfer|debit|giftcard|later
+// hpp: total harga pokok penjualan (0 = baris HPP dilewati, jurnal tetap seimbang).
+export function buildSaleJournal({ tx, pays = [], hpp = 0 }) {
+  const revenue = Math.max(0, (tx.sub || 0) - (tx.couponDiscount || 0) - (tx.loyaltyDiscount || 0))
+  const lines = []
+  pays.forEach(p => {
+    const amt = Number(p.paid) || 0
+    if (amt <= 0) return
+    if (p.method === 'cash') lines.push({ account: ACCOUNTS.kas.code, accountName: ACCOUNTS.kas.name, debit: amt, credit: 0 })
+    else if (p.method === 'giftcard') lines.push({ account: ACCOUNTS.giftCard.code, accountName: ACCOUNTS.giftCard.name, debit: amt, credit: 0 })
+    else if (p.method === 'later') lines.push({ account: ACCOUNTS.piutang.code, accountName: ACCOUNTS.piutang.name, debit: amt, credit: 0 })
+    else lines.push({ account: ACCOUNTS.bank.code, accountName: ACCOUNTS.bank.name, debit: amt, credit: 0 })
+  })
+  if (revenue > 0) lines.push({ account: ACCOUNTS.pendapatan.code, accountName: ACCOUNTS.pendapatan.name, debit: 0, credit: revenue })
+  if ((tx.tax || 0) > 0) lines.push({ account: ACCOUNTS.ppn.code, accountName: ACCOUNTS.ppn.name, debit: 0, credit: tx.tax })
+  const hppTotal = Math.round(Number(hpp) || 0)
+  if (hppTotal > 0) {
+    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: hppTotal, credit: 0 })
+    lines.push({ account: ACCOUNTS.persediaan.code, accountName: ACCOUNTS.persediaan.name, debit: 0, credit: hppTotal })
+  }
+  return { memo: `Penjualan POS ${tx.id} — ${tx.customerName || 'Umum'}`, ref: tx.id, source: 'pos', lines }
+}
+
+export function buildReturnJournal({ ret, hpp = 0 }) {
+  const lines = []
+  const taxPortion = 0 // PPN retur dicatat pekerja Keuangan bila diperlukan; di sini pokok saja
+  void taxPortion
+  if ((ret.total || 0) > 0) lines.push({ account: ACCOUNTS.pendapatan.code, accountName: ACCOUNTS.pendapatan.name, debit: ret.total, credit: 0 })
+  const acct = ret.method === 'cash' ? ACCOUNTS.kas : ACCOUNTS.bank
+  if ((ret.total || 0) > 0) lines.push({ account: acct.code, accountName: acct.name, debit: 0, credit: ret.total })
+  const hppTotal = Math.round(Number(hpp) || 0)
+  if (hppTotal > 0) {
+    lines.push({ account: ACCOUNTS.persediaan.code, accountName: ACCOUNTS.persediaan.name, debit: hppTotal, credit: 0 })
+    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: 0, credit: hppTotal })
+  }
+  return { memo: `Retur POS ${ret.id} (transaksi ${ret.txId})`, ref: ret.id, source: 'pos', lines }
+}

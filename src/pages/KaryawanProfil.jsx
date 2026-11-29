@@ -18,7 +18,7 @@ export default function KaryawanProfil() {
   const handleUpdate = e => {
     e.preventDefault()
     if (pinBaru && String(emp.pin || '') !== String(pinLama)) {
-      toast({ title: 'PIN Lama salah', description: 'Masukkan PIN lama dengan benar untuk mengganti PIN.', variant: 'destructive' })
+      toast({ title: 'PIN Lama salah', variant: 'destructive' })
       return
     }
     const idx = db.employees.findIndex(x => x.id === emp.id)
@@ -26,7 +26,7 @@ export default function KaryawanProfil() {
       if (pinBaru) emp.pin = pinBaru
       db.employees[idx] = emp
       saveDB(db)
-      toast({ title: 'Profil diperbarui', description: 'Data Anda berhasil disimpan.' })
+      toast({ title: 'Profil diperbarui' })
       setPinLama('')
       setPinBaru('')
     }

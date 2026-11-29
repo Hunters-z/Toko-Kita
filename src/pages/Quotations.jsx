@@ -1,0 +1,155 @@
+import { useState, useMemo } from 'react'
+import { loadDB, rp } from '../lib/store.js'
+import { Card } from './Dashboard.jsx'
+import { Button } from '@/components/ui/button.jsx'
+import { Badge } from '@/components/ui/badge.jsx'
+import { Input } from './Inventory.jsx'
+import { toast } from '../components/ui/use-toast.jsx'
+import {
+  getQuotations, getPricelists, createQuotation, setQuotationStatus,
+  convertQuotationToSO, priceForProduct, calcTotals, todayISO, addDaysISO,
+} from '../lib/crm.js'
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
+import { Input as ShadInput } from '@/components/ui/input.jsx'
+
+export default function Quotations() {
+  const [db] = useState(loadDB())
+  const [quotes, setQuotes] = useState(getQuotations())
+  const pricelists = getPricelists()
+  const [customerId, setCustomerId] = useState('')
+  const [pricelistId, setPricelistId] = useState(pricelists[0]?.id || '')
+  const [validUntil, setValidUntil] = useState(addDaysISO(todayISO(), 14))
+  const [taxOn, setTaxOn] = useState(db.settings?.ppnOn || false)
+  const [lines, setLines] = useState([])
+  const [pickProduct, setPickProduct] = useState('')
+  const [pickQty, setPickQty] = useState(1)
+
+  const pricelist = pricelists.find(p => p.id === pricelistId) || pricelists[0]
+  const customer = db.customers.find(c => c.id === customerId)
+
+  const totals = useMemo(() => calcTotals(lines, taxOn), [lines, taxOn])
+
+  const addLine = () => {
+    const p = db.products.find(x => x.id === pickProduct)
+    if (!p) { toast({ title: 'Pilih produk dulu', variant: 'destructive' }); return }
+    const price = priceForProduct(p, pricelist)
+    const existing = lines.find(l => l.productId === p.id)
+    if (existing) {
+      setLines(lines.map(l => l.productId === p.id ? { ...l, qty: l.qty + Number(pickQty) } : l))
+    } else {
+      setLines([...lines, { productId: p.id, name: p.name, qty: Number(pickQty) || 1, price, discount: 0 }])
+    }
+  }
+
+  const submit = e => {
+    e.preventDefault()
+    if (!customer) { toast({ title: 'Pilih pelanggan dulu', variant: 'destructive' }); return }
+    if (!lines.length) { toast({ title: 'Tambahkan minimal 1 produk', variant: 'destructive' }); return }
+    const q = createQuotation({
+      customerId: customer.id, customerName: customer.name,
+      pricelistId: pricelist?.id, validUntil, taxOn, lines,
+    })
+    setQuotes(getQuotations())
+    setLines([]); setCustomerId('')
+    toast({ title: `Quotation ${q.number} dibuat`, description: `${customer.name} · ${rp(q.total)}` })
+  }
+
+  const toSO = q => {
+    const so = convertQuotationToSO(q.id)
+    if (so) { setQuotes(getQuotations()); toast({ title: `Jadi Sales Order ${so.number}`, description: rp(so.total) }) }
+    else toast({ title: 'Quotation sudah pernah dikonversi', variant: 'destructive' })
+  }
+
+  return (
+    <div className="p-6 max-w-6xl mx-auto">
+      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Quotation (Penawaran)</h1>
+      <p className="text-inksoft text-[13px] mb-6">Buat penawaran dari produk nyata. Harga mengikuti pricelist pelanggan, dan penawaran bisa langsung jadi Sales Order.</p>
+
+      <Card title="Buat quotation baru">
+        <form onSubmit={submit} className="space-y-3">
+          <div className="flex flex-wrap gap-2.5 items-end">
+            <label className="flex flex-col gap-1 text-[13px]">Pelanggan
+              <Select value={(customerId) || '__all__'} onValueChange={v => setCustomerId((v === '__all__' ? '' : v))}>
+                <SelectTrigger className="h-9 w-52 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="— Pilih pelanggan —" /></SelectTrigger>
+                <SelectContent>
+                <SelectItem value="__all__">— Pilih pelanggan —</SelectItem>
+                  {db.customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name} ({c.phone || 'tanpa HP'})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="flex flex-col gap-1 text-[13px]">Pricelist
+              <Select value={pricelistId} onValueChange={v => setPricelistId(v)}>
+                <SelectTrigger className="h-9 w-44 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                <SelectContent>
+                {pricelists.map(p => <SelectItem key={p.id} value={p.id}>{p.name}{p.adjustment ? ` (${p.adjustment}%)` : ''}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </label>
+            <Input label="Berlaku sampai" type="date" value={validUntil} onChange={e => setValidUntil(e.target.value)} />
+            <label className="flex items-center gap-2 text-[13px] h-9">
+              <input type="checkbox" checked={taxOn} onChange={e => setTaxOn(e.target.checked)} /> PPN 11%
+            </label>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5 items-end">
+            <label className="flex flex-col gap-1 text-[13px]">Produk
+              <Select value={(pickProduct) || '__all__'} onValueChange={v => setPickProduct((v === '__all__' ? '' : v))}>
+                <SelectTrigger className="h-9 w-64 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
+                <SelectContent>
+                <SelectItem value="__all__">— Pilih produk —</SelectItem>
+                  {db.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name} — {rp(priceForProduct(p, pricelist))} (stok {p.stock})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </label>
+            <Input label="Qty" type="number" min="1" value={pickQty} onChange={e => setPickQty(e.target.value)} />
+            <Button size="sm" type="button" onClick={addLine}>Tambah Produk</Button>
+          </div>
+
+          {lines.length > 0 && (
+            <div className="border border-line rounded-2xl p-3 space-y-2 text-[13px]">
+              {lines.map((l, i) => (
+                <div key={l.productId} className="flex flex-wrap items-center gap-2">
+                  <b className="flex-1">{l.name}</b>
+                  <span>{rp(l.price)} ×</span>
+                  <ShadInput type="number" min="1" className="w-16 h-8 rounded-lg border border-line px-2 text-[13px]" value={l.qty} onChange={e => setLines(lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) || 0 } : x))} />
+                  <span>diskon</span>
+                  <ShadInput type="number" min="0" className="w-24 h-8 rounded-lg border border-line px-2 text-[13px]" placeholder="Rp" value={l.discount || ''} onChange={e => setLines(lines.map((x, j) => j === i ? { ...x, discount: Number(e.target.value) || 0 } : x))} />
+                  <b>{rp(l.price * l.qty - (l.discount || 0))}</b>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="h-7 rounded-full bg-coral-soft text-coral">Hapus</Button>
+                </div>
+              ))}
+              <div className="flex justify-end gap-4 pt-2 border-t border-line">
+                <span>Subtotal {rp(totals.subtotal)}</span>
+                {taxOn && <span>PPN {rp(totals.tax)}</span>}
+                <b>Total {rp(totals.total)}</b>
+              </div>
+            </div>
+          )}
+          <Button size="sm" type="submit">Simpan Quotation</Button>
+        </form>
+      </Card>
+
+      <div className="mt-4 bg-white border border-line rounded-2xl p-5">
+        {quotes.length === 0 && <p className="text-inksoft text-[13px]">Belum ada quotation. Buat yang pertama di atas.</p>}
+        {quotes.map(q => (
+          <div key={q.id} className="py-3 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+            <div className="flex flex-wrap items-center gap-3">
+              <b className="font-disp">{q.number}</b>
+              <span>{q.customerName}</span>
+              <Badge variant={q.status === 'Converted' ? 'default' : q.status === 'Sent' ? 'secondary' : 'outline'}>{q.status}</Badge>
+              <span className="text-inksoft">berlaku s.d. {q.validUntil}{q.validUntil < todayISO() && q.status !== 'Converted' ? ' (kedaluwarsa)' : ''}</span>
+              <b className="ml-auto">{rp(q.total)}</b>
+              {q.status === 'Draft' && <Button size="sm" variant="outline" onClick={() => { setQuotationStatus(q.id, 'Sent'); setQuotes(getQuotations()) }}>Kirim</Button>}
+              {q.status === 'Sent' && <Button size="sm" variant="outline" onClick={() => { setQuotationStatus(q.id, 'Draft'); setQuotes(getQuotations()) }}>Tarik Kembali</Button>}
+              {(q.status === 'Draft' || q.status === 'Sent') && <Button size="sm" onClick={() => toSO(q)}>Jadi Sales Order</Button>}
+              {q.salesOrderId && <span className="text-inksoft text-[12px]">→ SO dibuat</span>}
+            </div>
+            <div className="text-inksoft text-[12px] mt-1">
+              {q.lines.map(l => `${l.name} ×${l.qty}`).join(', ')}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
