@@ -12,7 +12,7 @@ export default function StockMoves() {
         <Icon as={ArrowLeftRight} size="lg" className="text-hero" />
         <div>
           <h1 className="font-disp text-lg md:text-xl font-extrabold">Jejak Pergerakan Stok</h1>
-          <p className="text-[12px] text-muted">Setiap stok masuk & keluar tercatat: barang, jumlah, stok lama → baru, dokumen, dan pelakunya.</p>
+          <p className="text-[12px] text-muted-foreground">Setiap stok masuk & keluar tercatat: barang, jumlah, stok lama → baru, dokumen, dan pelakunya.</p>
         </div>
       </div>
       <StockMovesList />

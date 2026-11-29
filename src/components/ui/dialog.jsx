@@ -32,7 +32,7 @@ const DialogContent = React.forwardRef(({ className, children, ...props }, ref) 
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-full p-1 text-inksoft opacity-70 transition-opacity hover:opacity-100 focus:outline-none">
+      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-full p-1 text-muted-foreground opacity-70 transition-opacity hover:opacity-100 focus:outline-none">
         <X className="h-4 w-4" />
         <span className="sr-only">Tutup</span>
       </DialogPrimitive.Close>
@@ -52,7 +52,7 @@ const DialogFooter = ({ className, ...props }) => (
 DialogFooter.displayName = "DialogFooter"
 
 const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={cn("font-disp text-lg font-extrabold text-ink", className)} {...props} />
+  <DialogPrimitive.Title ref={ref} className={cn("font-disp text-lg font-extrabold text-foreground", className)} {...props} />
 ))
 DialogTitle.displayName = DialogPrimitive.Title.displayName
 

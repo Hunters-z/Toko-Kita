@@ -10,12 +10,17 @@ import {
 } from '../lib/crm.js'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Input as ShadInput } from '@/components/ui/input.jsx'
+import { ScanBarcode } from 'lucide-react'
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
 
 const SOURCE_LABEL = { pos: 'POS', manual: 'Manual', online: 'Online', quotation: 'Quotation' }
 
 export default function SalesOrders() {
   const [orders, setOrders] = useState(getSalesOrders())
   const [filter, setFilter] = useState('Semua')
+  const [q, setQ] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const handleScan = (code) => { setQ(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
   const [expanded, setExpanded] = useState(null)
   const [delQty, setDelQty] = useState({})
   const [dp, setDp] = useState({})
@@ -23,6 +28,12 @@ export default function SalesOrders() {
   const refresh = () => setOrders(getSalesOrders())
 
   const shown = filter === 'Semua' ? orders : orders.filter(o => o.source === filter)
+  const filtered = shown.filter(o => {
+    const v = q.toLowerCase().trim()
+    if (!v) return true
+    return [o.number, o.customerName, ...(o.lines || []).map(l => l.name)]
+      .some(x => (x || '').toLowerCase().includes(v))
+  })
 
   const doDelivery = so => {
     const lines = so.lines.map(l => ({
@@ -51,7 +62,7 @@ export default function SalesOrders() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Sales Order</h1>
-      <p className="text-inksoft text-[13px] mb-6">Semua pesanan dari Quotation, POS, dan Online, lengkap dengan rincian produk, pengiriman sebagian, dropship, dan invoice.</p>
+      <p className="text-muted-foreground text-[13px] mb-6">Semua pesanan dari Quotation, POS, dan Online, lengkap dengan rincian produk, pengiriman sebagian, dropship, dan invoice.</p>
 
       <div className="flex flex-wrap gap-2 mb-4">
         {['Semua', 'quotation', 'pos', 'online', 'manual'].map(f => (
@@ -61,9 +72,17 @@ export default function SalesOrders() {
         ))}
       </div>
 
+      <div className="relative mb-4 max-w-md">
+        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nomor SO / pelanggan / produk…" className="h-9 text-[13px] pr-10" />
+        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
+          <ScanBarcode className="w-4 h-4" />
+        </Button>
+      </div>
+      {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
+
       <div className="bg-white border border-line rounded-2xl p-5">
-        {shown.length === 0 && <p className="text-inksoft text-[13px]">Belum ada Sales Order. Buat dari Quotation, atau dari POS (otomatis tercatat saat checkout).</p>}
-        {shown.map(so => {
+        {filtered.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada Sales Order yang cocok dengan pencarian.' : 'Belum ada Sales Order. Buat dari Quotation, atau dari POS (otomatis tercatat saat checkout).'}</p>}
+        {filtered.map(so => {
           const remaining = so.lines.map(l => ({ ...l, remaining: l.qty - (so.deliveredQty?.[l.productId] || 0) }))
           const canDeliver = remaining.some(l => l.remaining > 0) && so.status !== 'Cancelled' && so.status !== 'Quotation'
           return (
@@ -75,7 +94,7 @@ export default function SalesOrders() {
                 <span>{so.customerName}</span>
                 <Badge variant="outline">{SOURCE_LABEL[so.source] || so.source}</Badge>
                 <Badge variant={so.status === 'Done' ? 'default' : so.status === 'Cancelled' ? 'destructive' : 'secondary'}>{so.status}</Badge>
-                <span className="text-inksoft">{so.date} · Kirim: {so.deliveryStatus}{so.dropship ? ' (Dropship)' : ''}</span>
+                <span className="text-muted-foreground">{so.date} · Kirim: {so.deliveryStatus}{so.dropship ? ' (Dropship)' : ''}</span>
                 <b className="ml-auto">{rp(so.total)}</b>
               </div>
 
@@ -87,8 +106,8 @@ export default function SalesOrders() {
                       <div key={l.productId} className="flex gap-3 py-1 text-[12.5px]">
                         <span className="flex-1">{l.name}</span>
                         <span>{rp(l.price)} × {l.qty}</span>
-                        {l.discount > 0 && <span className="text-inksoft">diskon {rp(l.discount)}</span>}
-                        <span className="text-inksoft">terkirim {so.deliveredQty?.[l.productId] || 0}</span>
+                        {l.discount > 0 && <span className="text-muted-foreground">diskon {rp(l.discount)}</span>}
+                        <span className="text-muted-foreground">terkirim {so.deliveredQty?.[l.productId] || 0}</span>
                         <b>{rp(l.price * l.qty - (l.discount || 0))}</b>
                       </div>
                     ))}
@@ -132,10 +151,10 @@ export default function SalesOrders() {
                     <div className="border border-line rounded-xl p-3 flex flex-wrap items-end gap-2.5">
                       <Input label="DP / uang muka (Rp, boleh 0)" type="number" min="0" value={dp[so.id] ?? ''} onChange={e => setDp({ ...dp, [so.id]: e.target.value })} />
                       <Button size="sm" onClick={() => doInvoice(so)}>Buat Invoice</Button>
-                      <span className="text-inksoft text-[12px]">DP mengurangi sisa tagih invoice.</span>
+                      <span className="text-muted-foreground text-[12px]">DP mengurangi sisa tagih invoice.</span>
                     </div>
                   )}
-                  {so.invoiceId && <p className="text-inksoft text-[12.5px]">Invoice {so.invoiceId} sudah dibuat dari SO ini.</p>}
+                  {so.invoiceId && <p className="text-muted-foreground text-[12.5px]">Invoice {so.invoiceId} sudah dibuat dari SO ini.</p>}
                 </div>
               )}
             </div>

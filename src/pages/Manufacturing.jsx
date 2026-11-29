@@ -127,7 +127,7 @@ export default function Manufacturing() {
           <Card title={editBomId ? 'Buat versi baru BoM (versi lama tetap tersimpan)' : 'Buat Bill of Materials'}>
             <div className="flex flex-wrap gap-2.5 items-end mb-3">
               <div>
-                <label className="text-[11px] text-inksoft font-semibold block mb-1">Produk jadi</label>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Produk jadi</label>
                 <Select value={(bomProduct) || '__all__'} onValueChange={v => setBomProduct((v === '__all__' ? '' : v))}>
                   <SelectTrigger className="w-52"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
                   <SelectContent>
@@ -156,25 +156,25 @@ export default function Manufacturing() {
                 const c = componentUnitCost(db, l.productId)
                 const sub = getActiveBomForProduct(l.productId)
                 return (
-                  <span key={i} className="pill bg-card2 text-inksoft flex items-center gap-1.5">
+                  <span key={i} className="pill bg-card2 text-muted-foreground flex items-center gap-1.5">
                     {productName(db, l.productId)}{sub ? ' (sub-BoM)' : ''}
                     <ShadInput type="number" min="1" value={l.qty} onChange={e => setBomLines(bomLines.map((x, j) => j === i ? { ...x, qty: +e.target.value } : x))} className="w-12 bg-transparent text-center outline-none" />
-                    <span className="text-dim">× {c.hasCost ? rp(c.cost) : '—'}</span>
+                    <span className="text-muted-foreground">× {c.hasCost ? rp(c.cost) : '—'}</span>
                     <Button variant="ghost" size="icon" onClick={() => setBomLines(bomLines.filter((_, j) => j !== i))} aria-label="Hapus komponen" className="h-7 w-7 text-coral"><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
                   </span>
                 )
               })}
             </div>
             {bomLines.length > 0 && (
-              <p className="text-[12px] text-inksoft">
-                Perkiraan biaya bahan per unit: <b className="text-ink">{rp(bomLines.reduce((s, l) => s + (+l.qty || 0) * componentUnitCost(db, l.productId).cost, 0))}</b>
+              <p className="text-[12px] text-muted-foreground">
+                Perkiraan biaya bahan per unit: <b className="text-foreground">{rp(bomLines.reduce((s, l) => s + (+l.qty || 0) * componentUnitCost(db, l.productId).cost, 0))}</b>
                 {' '}· harga komponen memakai AVCO dari riwayat pembelian (komponen yang punya BoM sendiri dihitung dari sub-BoM-nya).
               </p>
             )}
           </Card>
 
           <Card title="Daftar BoM">
-            {!boms.length && <p className="text-inksoft text-[13px]">Belum ada BoM. Buat BoM dulu, atau buat paket di halaman Produksi & Paket (paket otomatis punya BoM).</p>}
+            {!boms.length && <p className="text-muted-foreground text-[13px]">Belum ada BoM. Buat BoM dulu, atau buat paket di halaman Produksi & Paket (paket otomatis punya BoM).</p>}
             <div className="space-y-3">
               {boms.slice().reverse().map(b => (
                 <div key={b.id} className="card2 p-4">
@@ -187,10 +187,10 @@ export default function Manufacturing() {
                       <Button size="sm" variant="outline" onClick={() => startEditBom(b)}>Ubah (versi baru)</Button>
                     )}
                   </div>
-                  <div className="text-[12px] text-inksoft mt-1.5">
+                  <div className="text-[12px] text-muted-foreground mt-1.5">
                     {b.lines.map(l => `${l.qty}× ${productName(db, l.productId)} (${rp(componentUnitCost(db, l.productId).cost)})`).join(' + ') || 'Tanpa komponen'}
                   </div>
-                  <div className="text-[11px] text-dim mt-1">Harga jual produk: {rp(productPrice(db, b.productId))} · dibuat {fmtDate(b.createdAt)}</div>
+                  <div className="text-[11px] text-muted-foreground mt-1">Harga jual produk: {rp(productPrice(db, b.productId))} · dibuat {fmtDate(b.createdAt)}</div>
                 </div>
               ))}
             </div>
@@ -203,7 +203,7 @@ export default function Manufacturing() {
           <Card title="Buat Manufacturing Order dari BoM">
             <div className="flex flex-wrap gap-2.5 items-end mb-3">
               <div>
-                <label className="text-[11px] text-inksoft font-semibold block mb-1">BoM (produk jadi)</label>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">BoM (produk jadi)</label>
                 <Select value={(moBom) || '__all__'} onValueChange={v => setMoBom((v === '__all__' ? '' : v))}>
                   <SelectTrigger className="w-56"><SelectValue placeholder="— Pilih BoM aktif —" /></SelectTrigger>
                   <SelectContent>
@@ -218,11 +218,11 @@ export default function Manufacturing() {
               <Input label="Overhead (Rp)" type="number" value={moOverhead} onChange={e => setMoOverhead(e.target.value)} />
               <Button size="sm" onClick={saveMo} disabled={!moBom} className="gap-1.5"><Icon as={ClipboardList} size="sm" strokeWidth={1.5} /> Buat MO</Button>
             </div>
-            <p className="text-[12px] text-inksoft">Alur: Draft → Dikonfirmasi (komponen dicadangkan, stok belum berkurang) → Berjalan (komponen keluar stok) → Selesai (produk jadi masuk stok).</p>
+            <p className="text-[12px] text-muted-foreground">Alur: Draft → Dikonfirmasi (komponen dicadangkan, stok belum berkurang) → Berjalan (komponen keluar stok) → Selesai (produk jadi masuk stok).</p>
           </Card>
 
           <Card title="Daftar Manufacturing Order">
-            {!mos.length && <p className="text-inksoft text-[13px]">Belum ada MO.</p>}
+            {!mos.length && <p className="text-muted-foreground text-[13px]">Belum ada MO.</p>}
             <div className="space-y-3">
               {mos.slice().reverse().map(mo => {
                 const shortages = moShortages(db, mo)
@@ -232,10 +232,10 @@ export default function Manufacturing() {
                     <div className="flex flex-wrap items-center gap-2">
                       <b className="text-[13.5px]">{mo.code} — {mo.productName}</b>
                       <Badge variant={statusVariant(mo.status)}>{mo.status}</Badge>
-                      <span className="text-[12px] text-inksoft">{fmtDate(mo.dateStart)} → {fmtDate(mo.dateEnd)} · rencana {mo.qtyPlanned} unit{mo.qtyProduced ? ` · hasil ${mo.qtyProduced} unit` : ''}</span>
+                      <span className="text-[12px] text-muted-foreground">{fmtDate(mo.dateStart)} → {fmtDate(mo.dateEnd)} · rencana {mo.qtyPlanned} unit{mo.qtyProduced ? ` · hasil ${mo.qtyProduced} unit` : ''}</span>
                       <span className="ml-auto text-[12.5px]">Biaya komponen: <b>{rp(compCost)}</b></span>
                     </div>
-                    <div className="text-[12px] text-inksoft mt-2">
+                    <div className="text-[12px] text-muted-foreground mt-2">
                       {mo.components.map(c => {
                         const avail = availableStock(db, c.productId, mo.id)
                         const short = mo.status !== 'Selesai' && mo.status !== 'Dibatalkan' && avail < c.qtyNeeded - c.qtyConsumed
@@ -262,7 +262,7 @@ export default function Manufacturing() {
                         <Button size="sm" variant="outline" onClick={() => doMo(cancelMo, mo.id)} className="gap-1.5"><Icon as={Ban} size="sm" strokeWidth={1.5} /> Batalkan</Button>
                       )}
                       {mo.status === 'Selesai' && mo.unitCost != null && (
-                        <span className="text-[12.5px] text-inksoft">HPP/unit: <b className="text-ink">{rp(mo.unitCost)}</b> · total biaya {rp(mo.totalCost || 0)}</span>
+                        <span className="text-[12.5px] text-muted-foreground">HPP/unit: <b className="text-foreground">{rp(mo.unitCost)}</b> · total biaya {rp(mo.totalCost || 0)}</span>
                       )}
                     </div>
                   </div>
@@ -277,7 +277,7 @@ export default function Manufacturing() {
           <Card title="Work Order — tahapan kerja per MO">
             <div className="flex flex-wrap gap-2.5 items-end mb-3">
               <div>
-                <label className="text-[11px] text-inksoft font-semibold block mb-1">Manufacturing Order</label>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Manufacturing Order</label>
                 <Select value={(woMo) || '__all__'} onValueChange={v => setWoMo((v === '__all__' ? '' : v))}>
                   <SelectTrigger className="w-56"><SelectValue placeholder="— Pilih MO —" /></SelectTrigger>
                   <SelectContent>
@@ -292,7 +292,7 @@ export default function Manufacturing() {
                 <div className="flex flex-wrap gap-2.5 items-end mb-3">
                   <Input label="Nama tahap (mis. potong)" value={woForm.name} onChange={e => setWoForm({ ...woForm, name: e.target.value })} />
                   <div>
-                    <label className="text-[11px] text-inksoft font-semibold block mb-1">Work center</label>
+                    <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Work center</label>
                     <Select value={(woForm.workCenterId) || '__all__'} onValueChange={v => setWoForm({ ...woForm, workCenterId: (v === '__all__' ? '' : v), hourlyRate: wcs.find(w => w.id === (v === '__all__' ? '' : v))?.hourlyRate ?? '' })}>
                       <SelectTrigger className="w-44"><SelectValue placeholder="— Pilih —" /></SelectTrigger>
                       <SelectContent>
@@ -302,7 +302,7 @@ export default function Manufacturing() {
                     </Select>
                   </div>
                   <div>
-                    <label className="text-[11px] text-inksoft font-semibold block mb-1">Penanggung jawab</label>
+                    <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Penanggung jawab</label>
                     <Select value={(woForm.assignee) || '__all__'} onValueChange={v => setWoForm({ ...woForm, assignee: (v === '__all__' ? '' : v) })}>
                       <SelectTrigger className="w-40"><SelectValue placeholder="— Pilih pegawai —" /></SelectTrigger>
                       <SelectContent>
@@ -319,7 +319,7 @@ export default function Manufacturing() {
                   {woForm.subcontract && (
                     <>
                       <div>
-                        <label className="text-[11px] text-inksoft font-semibold block mb-1">Pemasok subkontrak</label>
+                        <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pemasok subkontrak</label>
                         <Select value={(woForm.supplierId) || '__all__'} onValueChange={v => setWoForm({ ...woForm, supplierId: (v === '__all__' ? '' : v) })}>
                           <SelectTrigger className="w-44"><SelectValue placeholder="— Pilih pemasok —" /></SelectTrigger>
                           <SelectContent>
@@ -333,7 +333,7 @@ export default function Manufacturing() {
                   )}
                   <Button size="sm" onClick={saveWo} disabled={!woForm.name} className="gap-1.5"><Icon as={Hammer} size="sm" strokeWidth={1.5} /> Tambah tahap</Button>
                 </div>
-                {!woList.length && <p className="text-inksoft text-[13px]">Belum ada tahapan untuk MO ini. Contoh urutan: potong → rakit → kemas.</p>}
+                {!woList.length && <p className="text-muted-foreground text-[13px]">Belum ada tahapan untuk MO ini. Contoh urutan: potong → rakit → kemas.</p>}
                 <Table>
                   <TableHeader><TableRow>
                     <TableHead>Urutan</TableHead><TableHead>Tahap</TableHead><TableHead>Work Center</TableHead>
@@ -346,7 +346,7 @@ export default function Manufacturing() {
                       return (
                         <TableRow key={wo.id}>
                           <TableCell>{wo.sequence}</TableCell>
-                          <TableCell><b>{wo.name}</b>{wo.subcontract && <div className="text-[11px] text-inksoft flex items-center gap-1"><Icon as={Truck} size="sm" /> Subkontrak: {supplier?.name || '—'}</div>}</TableCell>
+                          <TableCell><b>{wo.name}</b>{wo.subcontract && <div className="text-[11px] text-muted-foreground flex items-center gap-1"><Icon as={Truck} size="sm" /> Subkontrak: {supplier?.name || '—'}</div>}</TableCell>
                           <TableCell>{wc?.name || '—'}</TableCell>
                           <TableCell>{wo.assignee || '—'}</TableCell>
                           <TableCell>rencana {wo.hoursPlanned}j{wo.hoursActual ? ` · aktual ${wo.hoursActual}j` : ''}</TableCell>
@@ -372,7 +372,7 @@ export default function Manufacturing() {
                     })}
                   </TableBody>
                 </Table>
-                <p className="text-[12px] text-inksoft mt-2">Subkontrak: barang yang dikirim ke pemasok dicatat sebagai penitipan (keluar lalu masuk kembali), bukan penjualan. Jejaknya ada di tab Costing & Jurnal.</p>
+                <p className="text-[12px] text-muted-foreground mt-2">Subkontrak: barang yang dikirim ke pemasok dicatat sebagai penitipan (keluar lalu masuk kembali), bukan penjualan. Jejaknya ada di tab Costing & Jurnal.</p>
               </>
             )}
           </Card>
@@ -390,13 +390,13 @@ export default function Manufacturing() {
             </form>
           </Card>
           <Card title="Daftar work center">
-            {!wcs.length && <p className="text-inksoft text-[13px]">Belum ada work center.</p>}
+            {!wcs.length && <p className="text-muted-foreground text-[13px]">Belum ada work center.</p>}
             <div className="grid md:grid-cols-3 gap-3">
               {wcs.map(w => (
                 <div key={w.id} className="card2 p-4">
                   <b className="text-[13.5px]">{w.name}</b>
-                  <div className="text-[12px] text-inksoft mt-1">Kapasitas: {w.capacity} · Tarif: {rp(w.hourlyRate)}/jam</div>
-                  {w.notes && <div className="text-[12px] text-dim mt-0.5">{w.notes}</div>}
+                  <div className="text-[12px] text-muted-foreground mt-1">Kapasitas: {w.capacity} · Tarif: {rp(w.hourlyRate)}/jam</div>
+                  {w.notes && <div className="text-[12px] text-muted-foreground mt-0.5">{w.notes}</div>}
                   <Button size="sm" variant="ghost" className="mt-2 text-coral" onClick={() => { deleteWorkCenter(w.id); reload() }}>Hapus</Button>
                 </div>
               ))}
@@ -409,7 +409,7 @@ export default function Manufacturing() {
           <Card title="Costing produksi per MO">
             <div className="flex flex-wrap gap-2.5 items-end mb-3">
               <div>
-                <label className="text-[11px] text-inksoft font-semibold block mb-1">Manufacturing Order</label>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Manufacturing Order</label>
                 <Select value={selectedCostMo?.id || ''} onValueChange={v => setCostMo(v)}>
                   <SelectTrigger className="w-64"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
@@ -418,7 +418,7 @@ export default function Manufacturing() {
                 </Select>
               </div>
             </div>
-            {!selectedCostMo && <p className="text-inksoft text-[13px]">Belum ada MO.</p>}
+            {!selectedCostMo && <p className="text-muted-foreground text-[13px]">Belum ada MO.</p>}
             {selectedCostMo && cost && (
               <div className="space-y-2 text-[13px]">
                 <div className="flex justify-between"><span>Biaya komponen (AVCO{selectedCostMo.components.some(c => !c.hasCost) ? ' — sebagian komponen belum pernah dibeli' : ''})</span><b>{rp(cost.componentCost)}</b></div>
@@ -433,7 +433,7 @@ export default function Manufacturing() {
                   <div className="pt-2">
                     <b className="text-[12.5px]">Rincian work order</b>
                     {cost.workOrders.map(w => (
-                      <div key={w.id} className="flex justify-between text-[12.5px] text-inksoft">
+                      <div key={w.id} className="flex justify-between text-[12.5px] text-muted-foreground">
                         <span>{w.name} ({w.status}{w.subcontract ? ' · subkontrak' : ''})</span><span>{rp(workOrderCost(w))}</span>
                       </div>
                     ))}
@@ -444,11 +444,11 @@ export default function Manufacturing() {
           </Card>
 
           <Card title="Jurnal produksi (akun 1300 Persediaan · 5100 HPP · 5200 Beban Operasional)">
-            {!journal.length && <p className="text-inksoft text-[13px]">Belum ada jurnal produksi. Jurnal dibuat otomatis saat MO dimulai, selesai, atau dibatalkan setelah berjalan.</p>}
+            {!journal.length && <p className="text-muted-foreground text-[13px]">Belum ada jurnal produksi. Jurnal dibuat otomatis saat MO dimulai, selesai, atau dibatalkan setelah berjalan.</p>}
             <div className="space-y-3">
               {journal.slice().reverse().map(j => (
                 <div key={j.id} className="card2 p-4">
-                  <div className="flex flex-wrap gap-2 text-[12.5px]"><b>{j.memo}</b><span className="text-dim ml-auto">{fmtDate(j.date)} · ref {j.ref}</span></div>
+                  <div className="flex flex-wrap gap-2 text-[12.5px]"><b>{j.memo}</b><span className="text-muted-foreground ml-auto">{fmtDate(j.date)} · ref {j.ref}</span></div>
                   <Table>
                     <TableHeader><TableRow><TableHead>Akun</TableHead><TableHead>Debit</TableHead><TableHead>Kredit</TableHead></TableRow></TableHeader>
                     <TableBody>
@@ -467,12 +467,12 @@ export default function Manufacturing() {
           </Card>
 
           <Card title="Jejak pergerakan stok produksi">
-            {!moves.length && <p className="text-inksoft text-[13px]">Belum ada pergerakan stok produksi.</p>}
+            {!moves.length && <p className="text-muted-foreground text-[13px]">Belum ada pergerakan stok produksi.</p>}
             {moves.slice().reverse().slice(0, 30).map(m => (
               <div key={m.id} className="flex items-center gap-3 py-2 border-b border-line last:border-0 text-[12.5px]">
                 <Badge variant={m.type === 'subcontract' ? 'secondary' : 'default'}>{m.type === 'subcontract' ? 'Penitipan' : 'Produksi'}</Badge>
                 <span><b>{productName(db, m.productId)}</b> · {m.qty > 0 ? `+${m.qty}` : m.qty} · {m.note}</span>
-                <span className="ml-auto text-dim">{fmtDate(m.date)} · {m.ref}</span>
+                <span className="ml-auto text-muted-foreground">{fmtDate(m.date)} · {m.ref}</span>
               </div>
             ))}
           </Card>

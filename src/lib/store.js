@@ -33,7 +33,9 @@ const seed = {
   attendance: [], suppliers: [], expenses: [],
   purchases: [], bundles: [], payments: [],
   opname: [],
-  settings: { ppn: 0, ppnOn: false, shopName: 'Toko Kita', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00' },
+  settings: { ppn: 0, ppnOn: false, shopName: 'Toko Kita', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00',
+    businessMode: 'retail', wholesaleMinQty: 10, printMinArea: 1, printMinSide: 0.5, printRoundStep: 0.5 },
+  tables: Array.from({ length: 10 }, (_, i) => ({ id: `meja-${i + 1}`, name: `Meja ${i + 1}`, seats: 4, active: true })),
 }
 
 export function loadDB() {
@@ -52,10 +54,11 @@ function migrate(db) {
   }
   if (!db.settings) db.settings = structuredClone(seed.settings)
   else {
-    for (const k of ['ppn','ppnOn','shopName','officeLat','officeLng','officeRadius','shiftStart','roles']) {
+    for (const k of ['ppn','ppnOn','shopName','officeLat','officeLng','officeRadius','shiftStart','roles','businessMode','wholesaleMinQty','printMinArea','printMinSide','printRoundStep']) {
       if (db.settings[k] === undefined) db.settings[k] = seed.settings[k]
     }
   }
+  if (!Array.isArray(db.tables)) db.tables = structuredClone(seed.tables)
   if (!Array.isArray(db.settings.roles)) db.settings.roles = ['Kasir','Gudang','Manager']
   db.products?.forEach(p => {
     if (p.discount == null) p.discount = 0

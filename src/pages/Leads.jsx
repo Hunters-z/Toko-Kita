@@ -62,7 +62,7 @@ export default function Leads() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Leads & Pipeline</h1>
-      <p className="text-inksoft text-[13px] mb-6">Pipeline lead dan opportunity ala kanban, dengan skor dan aktivitas terjadwal.</p>
+      <p className="text-muted-foreground text-[13px] mb-6">Pipeline lead dan opportunity ala kanban, dengan skor dan aktivitas terjadwal.</p>
 
       {overdue.length > 0 && (
         <div className="mb-4 bg-coral-soft border border-coral/30 rounded-2xl p-4 text-[13px]">
@@ -104,8 +104,8 @@ export default function Leads() {
                     <b>{l.name}</b>
                     <span className="pill bg-gold-soft text-gold font-bold shrink-0">Skor {leadScore(l)}</span>
                   </div>
-                  <div className="text-inksoft">{l.phone || '—'} · {l.source}</div>
-                  {l.budget > 0 && <div className="text-inksoft">{rp(l.budget)}</div>}
+                  <div className="text-muted-foreground">{l.phone || '—'} · {l.source}</div>
+                  {l.budget > 0 && <div className="text-muted-foreground">{rp(l.budget)}</div>}
                   <div className="flex flex-wrap gap-1 mt-2">
                     {stage !== 'Menang' && stage !== 'Kalah' && (
                       <Button variant="secondary" size="sm" className="h-7 rounded-full px-3 text-xs bg-ocean-soft text-ocean-ink hover:opacity-80" onClick={e => { e.stopPropagation(); moveLead(l.id, LEAD_STAGES[LEAD_STAGES.indexOf(stage) + 1]); refresh() }}>
@@ -124,7 +124,7 @@ export default function Leads() {
                   </div>
                 </div>
               ))}
-              {leads.filter(l => l.stage === stage).length === 0 && <p className="text-inksoft text-[12px]">Belum ada lead.</p>}
+              {leads.filter(l => l.stage === stage).length === 0 && <p className="text-muted-foreground text-[12px]">Belum ada lead.</p>}
             </div>
           </div>
         ))}
@@ -135,7 +135,7 @@ export default function Leads() {
           <div className="space-y-2 text-[13px]">
             {opps.map(o => (
               <div key={o.id} className="flex items-center gap-3 py-1.5 border-b border-[#EEF1EB] last:border-0">
-                <b>{o.name}</b><span className="text-inksoft">{o.stage}</span>
+                <b>{o.name}</b><span className="text-muted-foreground">{o.stage}</span>
                 <b className="ml-auto">{rp(o.value)}</b>
               </div>
             ))}
@@ -170,13 +170,13 @@ export default function Leads() {
           {sel && (
             <div className="mt-4">
               <b className="text-[13px]">Aktivitas {sel.name}</b>
-              {selActs.length === 0 && <p className="text-inksoft text-[12.5px] mt-1">Belum ada aktivitas.</p>}
+              {selActs.length === 0 && <p className="text-muted-foreground text-[12.5px] mt-1">Belum ada aktivitas.</p>}
               {selActs.map(a => (
                 <div key={a.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
                   <input type="checkbox" checked={a.done} onChange={e => { toggleActivity(a.id, e.target.checked); refresh() }} />
                   <Badge variant={a.done ? 'default' : a.dueDate < todayISO() ? 'destructive' : 'outline'}>{a.type}</Badge>
-                  <span className={a.done ? 'line-through text-inksoft' : ''}>{a.title}</span>
-                  <span className="ml-auto text-inksoft text-[12px]">{a.dueDate}{a.dueDate < todayISO() && !a.done ? ' · terlambat' : ''}</span>
+                  <span className={a.done ? 'line-through text-muted-foreground' : ''}>{a.title}</span>
+                  <span className="ml-auto text-muted-foreground text-[12px]">{a.dueDate}{a.dueDate < todayISO() && !a.done ? ' · terlambat' : ''}</span>
                 </div>
               ))}
             </div>

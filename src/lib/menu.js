@@ -8,6 +8,7 @@ import {
   Store, ShoppingBag, Clock, Building2, Layers, History, Tag, Landmark, Factory,
   Scale, PieChart, Timer, ScrollText, UserPlus, CalendarDays, FolderKanban,
   Wrench, Hammer, Car, LifeBuoy, MapPin, ShieldCheck, Code, ClipboardPen,
+  Armchair, ChefHat,
 } from 'lucide-react'
 
 export const GROUP_DOT = {
@@ -25,7 +26,7 @@ export const MENU_GROUPS = [
     items: [
       { label: 'Grafik', path: '/', icon: BarChart2 },
       { label: 'Kasir', path: '/pos', icon: Monitor },
-      { label: 'Toko Online', path: '/website', icon: Globe },
+      { label: 'Toko Online', path: '/belanja', icon: Globe },
     ],
   },
   {
@@ -39,6 +40,9 @@ export const MENU_GROUPS = [
       { label: 'Portal Pelanggan', path: '/portal-pelanggan', icon: Store },
       { label: 'Pesanan Online', path: '/pesanan-online', icon: ShoppingBag },
       { label: 'Keranjang Terbengkalai', path: '/keranjang-terbengkalai', icon: Clock },
+      // Hanya mode Cafe/Restoran (businessMode 'cafe' di Pengaturan).
+      { label: 'Meja', path: '/meja', icon: Armchair, modes: ['cafe'] },
+      { label: 'Dapur', path: '/dapur', icon: ChefHat, modes: ['cafe'] },
     ],
   },
   {
@@ -90,7 +94,7 @@ export const MENU_GROUPS = [
     label: 'Toko',
     items: [
       { label: 'Pelanggan', path: '/pelanggan', icon: Users },
-      { label: 'Website Online', path: '/website', icon: Globe },
+      { label: 'Pengaturan Website', path: '/website', icon: Globe },
       { label: 'Marketing', path: '/marketing', icon: Megaphone },
       { label: 'Kampanye', path: '/kampanye', icon: Megaphone },
       { label: 'Outlet & Mata Uang', path: '/outlet', icon: MapPin },
@@ -111,3 +115,13 @@ export const MENU_GROUPS = [
 export const MENU_FLAT = MENU_GROUPS.flatMap(g =>
   g.items.map(m => ({ ...m, group: g.label }))
 )
+
+// Item menu hanya tampil pada mode usaha tertentu (field `modes`).
+// Tanpa `modes` = tampil di semua mode (retail persis seperti sekarang).
+export const menuVisibleForMode = (item, businessMode) =>
+  !item.modes || item.modes.includes(businessMode || 'retail')
+
+export const filterGroupsByMode = (groups, businessMode) =>
+  groups
+    .map(g => ({ ...g, items: g.items.filter(m => menuVisibleForMode(m, businessMode)) }))
+    .filter(g => g.items.length > 0)

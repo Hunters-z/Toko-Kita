@@ -47,12 +47,12 @@ export default function SupplierPrices() {
         <Icon as={Tags} size="lg" className="text-hero" />
         <h1 className="font-disp text-lg md:text-xl font-extrabold">Harga Pemasok</h1>
       </div>
-      <p className="text-inksoft text-[13px] -mt-2 mb-4">Pricelist pemasok per produk. Harga termurah dipakai sebagai saran saat buat PO dan RFQ.</p>
+      <p className="text-muted-foreground text-[13px] -mt-2 mb-4">Pricelist pemasok per produk. Harga termurah dipakai sebagai saran saat buat PO dan RFQ.</p>
 
       <Card title="Tambah / perbarui harga pemasok">
         <div className="flex flex-wrap gap-2.5 items-end">
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Pemasok</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pemasok</label>
             <Select value={(form.supplierId) || '__all__'} onValueChange={v => setForm({ ...form, supplierId: (v === '__all__' ? '' : v) })}>
               <SelectTrigger className="w-48"><SelectValue placeholder="— Pilih pemasok —" /></SelectTrigger>
               <SelectContent>
@@ -62,7 +62,7 @@ export default function SupplierPrices() {
             </Select>
           </div>
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Produk</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Produk</label>
             <Select value={(form.productId) || '__all__'} onValueChange={v => setForm({ ...form, productId: (v === '__all__' ? '' : v) })}>
               <SelectTrigger className="w-48"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
               <SelectContent>
@@ -72,15 +72,15 @@ export default function SupplierPrices() {
             </Select>
           </div>
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Harga beli (Rp)</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Harga beli (Rp)</label>
             <Input className="w-32" type="number" min="0" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} />
           </div>
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Min. qty</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Min. qty</label>
             <Input className="w-20" type="number" min="1" value={form.minQty} onChange={e => setForm({ ...form, minQty: e.target.value })} />
           </div>
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Berlaku sampai</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Berlaku sampai</label>
             <Input className="w-40" type="date" value={form.validUntil} onChange={e => setForm({ ...form, validUntil: e.target.value })} />
           </div>
           <Button size="sm" onClick={save} className="gap-1.5"><Icon as={Plus} size="sm" /> Simpan Harga</Button>
@@ -89,7 +89,7 @@ export default function SupplierPrices() {
       </Card>
 
       <Card title="Perbandingan harga antar pemasok">
-        {!rows.length && <p className="text-inksoft text-[13px]">Belum ada harga pemasok. Isi pricelist di atas.</p>}
+        {!rows.length && <p className="text-muted-foreground text-[13px]">Belum ada harga pemasok. Isi pricelist di atas.</p>}
         {productIds.map(pid => {
           const cheapest = cheapestPriceFor(pid)
           const rowsFor = rows.filter(r => r.productId === pid).sort((a, b) => a.price - b.price)
@@ -105,8 +105,8 @@ export default function SupplierPrices() {
                 <div key={r.id} className={`flex items-center gap-2 py-1.5 px-2 rounded-lg text-[13px] ${cheapest?.id === r.id ? 'bg-lime-soft' : ''}`}>
                   {cheapest?.id === r.id && <Icon as={Trophy} size="sm" className="text-lime" />}
                   <span className="flex-1">{sname(r.supplierId)}</span>
-                  <span className="text-inksoft">min. {r.minQty} pcs</span>
-                  <span className="text-inksoft">{r.validUntil ? `s.d. ${r.validUntil}` : 'tanpa batas'}</span>
+                  <span className="text-muted-foreground">min. {r.minQty} pcs</span>
+                  <span className="text-muted-foreground">{r.validUntil ? `s.d. ${r.validUntil}` : 'tanpa batas'}</span>
                   {!isPriceValid(r) && <Badge variant="destructive">Kedaluarsa</Badge>}
                   <b>{rp(r.price)}</b>
                 </div>
@@ -115,7 +115,7 @@ export default function SupplierPrices() {
                 <div className="mt-2 ml-2 p-3 rounded-xl bg-card2 text-[12.5px]">
                   <b>Riwayat harga {pname(pid)}</b>
                   {priceHistoryFor(pid).map(h => (
-                    <div key={h.id} className="flex gap-2 py-0.5 text-inksoft">
+                    <div key={h.id} className="flex gap-2 py-0.5 text-muted-foreground">
                       <span>{(h.createdAt || '').slice(0, 10)}</span>
                       <span className="flex-1">{sname(h.supplierId)}</span>
                       <span>{rp(h.price)}</span>

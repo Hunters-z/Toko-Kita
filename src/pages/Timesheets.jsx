@@ -46,7 +46,7 @@ export default function Timesheets() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold">Timesheet</h1>
-      <p className="text-inksoft text-[13px] mt-1 mb-6">Catat jam kerja per proyek dan tugas. Data tersimpan lokal di browser ini.</p>
+      <p className="text-muted-foreground text-[13px] mt-1 mb-6">Catat jam kerja per proyek dan tugas. Data tersimpan lokal di browser ini.</p>
 
       <div className="grid md:grid-cols-3 gap-3.5 mb-4">
         <div className="bg-white border border-line rounded-2xl p-4">
@@ -88,7 +88,7 @@ export default function Timesheets() {
 
       <div className="mt-4 space-y-2">
         {entries.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-inksoft text-[13px]">
+          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada catatan jam kerja. Catat jam pertama di atas.
           </div>
         )}
@@ -96,7 +96,7 @@ export default function Timesheets() {
           <div key={en.id} className="bg-white border border-line rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
             <div>
               <b className="text-[13.5px]">{en.projectName}</b>
-              <span className="text-inksoft text-[12.5px] block">{en.task || '—'} · {en.date} · {en.note || ''}</span>
+              <span className="text-muted-foreground text-[12.5px] block">{en.task || '—'} · {en.date} · {en.note || ''}</span>
             </div>
             <div className="flex gap-2 items-center">
               <b className="text-[14px]">{Number(en.hours).toLocaleString('id-ID')} jam</b>

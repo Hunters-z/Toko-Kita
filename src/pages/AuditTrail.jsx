@@ -48,7 +48,7 @@ export default function AuditTrail() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold">Jejak Audit</h1>
-      <p className="text-inksoft text-[13px] mt-1 mb-6">
+      <p className="text-muted-foreground text-[13px] mt-1 mb-6">
         Riwayat perubahan data toko. Log disimpan lokal di browser ini (bukan server),
         jadi hanya mencatat aktivitas di perangkat ini dan bisa terhapus bila data browser dibersihkan.
       </p>
@@ -94,7 +94,7 @@ export default function AuditTrail() {
 
       <div className="mt-4 space-y-2">
         {filtered.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-inksoft text-[13px]">
+          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada jejak audit yang cocok dengan filter. Setiap perubahan data yang disimpan akan tercatat di sini.
           </div>
         )}
@@ -107,7 +107,7 @@ export default function AuditTrail() {
               <div className="flex flex-wrap gap-2 items-center">
                 <Badge>{e.action}</Badge>
                 <b className="text-[13.5px]">{e.entity}</b>
-                {e.entityId && <span className="text-inksoft text-[12px] font-mono">{e.entityId}</span>}
+                {e.entityId && <span className="text-muted-foreground text-[12px] font-mono">{e.entityId}</span>}
               </div>
               <div className="text-[13px] mt-1">{e.detail || '—'}</div>
               {changes.length > 0 && (
@@ -124,7 +124,7 @@ export default function AuditTrail() {
                   ))}
                 </div>
               )}
-              <div className="text-inksoft text-[12px] mt-1">
+              <div className="text-muted-foreground text-[12px] mt-1">
                 {fmtWaktu(e.at)} · {e.user} ({e.role})
               </div>
             </div>
@@ -132,7 +132,7 @@ export default function AuditTrail() {
           )
         })}
       </div>
-      <p className="text-inksoft text-[12px] mt-4">
+      <p className="text-muted-foreground text-[12px] mt-4">
         Menampilkan {filtered.length} dari {log.length} entri (terbaru dulu, maksimal 500 entri tersimpan).
       </p>
     </div>

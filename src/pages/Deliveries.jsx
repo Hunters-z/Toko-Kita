@@ -4,17 +4,29 @@ import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { toast } from '../components/ui/use-toast.jsx'
 import { DELIVERY_STATUSES, getDeliveries, setDeliveryStatus } from '../lib/crm.js'
+import { Input as ShadInput } from '@/components/ui/input.jsx'
+import { ScanBarcode } from 'lucide-react'
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
 
 export default function Deliveries() {
   const [deliveries, setDeliveries] = useState(getDeliveries())
   const [filter, setFilter] = useState('Semua')
+  const [q, setQ] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const handleScan = (code) => { setQ(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
 
   const shown = filter === 'Semua' ? deliveries : deliveries.filter(d => d.status === filter)
+  const filtered = shown.filter(d => {
+    const v = q.toLowerCase().trim()
+    if (!v) return true
+    return [d.number, d.customerName, d.salesOrderNumber, ...(d.lines || []).map(l => l.name)]
+      .some(x => (x || '').toLowerCase().includes(v))
+  })
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Delivery Order</h1>
-      <p className="text-inksoft text-[13px] mb-6">Daftar pengiriman dari Sales Order. Delivery dibuat dari halaman Sales Order (termasuk kirim sebagian); dropship tidak mengeluarkan stok.</p>
+      <p className="text-muted-foreground text-[13px] mb-6">Daftar pengiriman dari Sales Order. Delivery dibuat dari halaman Sales Order (termasuk kirim sebagian); dropship tidak mengeluarkan stok.</p>
 
       <div className="flex flex-wrap gap-2 mb-4">
         {['Semua', ...DELIVERY_STATUSES].map(f => (
@@ -22,22 +34,30 @@ export default function Deliveries() {
         ))}
       </div>
 
+      <div className="relative mb-4 max-w-md">
+        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nomor delivery / SO / pelanggan…" className="h-9 text-[13px] pr-10" />
+        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
+          <ScanBarcode className="w-4 h-4" />
+        </Button>
+      </div>
+      {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
+
       <div className="bg-white border border-line rounded-2xl p-5">
-        {shown.length === 0 && <p className="text-inksoft text-[13px]">Belum ada delivery. Buat dari halaman Sales Order setelah SO dikonfirmasi.</p>}
-        {shown.map(d => (
+        {filtered.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada delivery yang cocok dengan pencarian.' : 'Belum ada delivery. Buat dari halaman Sales Order setelah SO dikonfirmasi.'}</p>}
+        {filtered.map(d => (
           <div key={d.id} className="py-3 border-b border-[#EEF1EB] last:border-0 text-[13px]">
             <div className="flex flex-wrap items-center gap-3">
               <b className="font-disp">{d.number}</b>
               <span>{d.customerName}</span>
-              <span className="text-inksoft">SO {d.salesOrderNumber} · {d.date}</span>
+              <span className="text-muted-foreground">SO {d.salesOrderNumber} · {d.date}</span>
               <Badge variant={d.status === 'Selesai' ? 'default' : d.status === 'Dikirim' ? 'secondary' : 'outline'}>{d.status}</Badge>
-              {d.note && <span className="text-inksoft">({d.note})</span>}
+              {d.note && <span className="text-muted-foreground">({d.note})</span>}
               <span className="ml-auto flex gap-2">
                 {d.status === 'Siap' && <Button size="sm" variant="outline" onClick={() => { setDeliveryStatus(d.id, 'Dikirim'); setDeliveries(getDeliveries()); toast({ title: `${d.number} dikirim` }) }}>Tandai Dikirim</Button>}
                 {d.status === 'Dikirim' && <Button size="sm" onClick={() => { setDeliveryStatus(d.id, 'Selesai'); setDeliveries(getDeliveries()); toast({ title: `${d.number} selesai` }) }}>Tandai Selesai</Button>}
               </span>
             </div>
-            <div className="text-inksoft text-[12px] mt-1">
+            <div className="text-muted-foreground text-[12px] mt-1">
               {d.lines.map(l => `${l.name} ×${l.qty}`).join(', ')}
             </div>
           </div>

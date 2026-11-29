@@ -107,12 +107,12 @@ export default function WorkSchedules() {
 
       <div className="card p-5 mt-4">
         <h3 className="font-disp font-bold text-[14.5px] mb-3">Daftar shift</h3>
-        {data.shifts.length === 0 && <p className="text-inksoft text-[13px]">Belum ada shift. Buat shift pertama di atas.</p>}
+        {data.shifts.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada shift. Buat shift pertama di atas.</p>}
         {data.shifts.map(s => (
           <div key={s.id} className="flex flex-wrap items-center gap-3 py-2.5 border-b border-line last:border-0">
             <div>
               <b className="text-[14px]">{s.name}</b>
-              <div className="text-[12px] text-inksoft flex items-center gap-1">
+              <div className="text-[12px] text-muted-foreground flex items-center gap-1">
                 <Icon as={Clock} size="sm" /> {s.start} – {s.end} · {s.days.map(d => DAYS_OF_WEEK[d].slice(0, 3)).join(', ')}
               </div>
             </div>
@@ -142,7 +142,7 @@ export default function WorkSchedules() {
           <Input label="Minggu (tanggal apa pun di minggu itu)" type="date" value={asg.weekStart} onChange={e => setAsg({ ...asg, weekStart: e.target.value })} />
           <Button size="sm" type="submit">Tetapkan</Button>
         </form>
-        <p className="text-[11.5px] text-dim mt-2">Satu pegawai satu shift per minggu. Menetapkan lagi untuk minggu yang sama mengganti shift sebelumnya.</p>
+        <p className="text-[11.5px] text-muted-foreground mt-2">Satu pegawai satu shift per minggu. Menetapkan lagi untuk minggu yang sama mengganti shift sebelumnya.</p>
       </Card>
 
       <div className="card p-5 mt-4">
@@ -155,12 +155,12 @@ export default function WorkSchedules() {
             <Button size="sm" variant="outline" className="h-8" onClick={() => setWeekStart(mondayOf(todayStr()))}>Minggu ini</Button>
           </div>
         </div>
-        {activeEmps.length === 0 && <p className="text-inksoft text-[13px]">Belum ada pegawai aktif.</p>}
+        {activeEmps.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pegawai aktif.</p>}
         {activeEmps.length > 0 && (
           <div className="overflow-x-auto">
             <Table className="w-full text-[12.5px] min-w-[640px]">
               <TableHeader>
-                <TableRow className="text-left text-inksoft border-b border-line">
+                <TableRow className="text-left text-muted-foreground border-b border-line">
                   <TableHead className="py-2 pr-2 font-semibold">Pegawai</TableHead>
                   {weekDays.map((d, i) => (
                     <TableHead key={d} className="py-2 px-1.5 font-semibold text-center">
@@ -182,7 +182,7 @@ export default function WorkSchedules() {
                         <TableCell key={d} className="py-2 px-1.5 text-center">
                           {works
                             ? <span className="inline-block bg-ocean-soft text-ocean-ink rounded-lg px-2 py-1 font-semibold whitespace-nowrap">{shift.name}<br /><span className="font-normal text-[11px]">{shift.start}–{shift.end}</span></span>
-                            : <span className="text-dim">—</span>}
+                            : <span className="text-muted-foreground">—</span>}
                         </TableCell>
                       )
                     })}
@@ -197,7 +197,7 @@ export default function WorkSchedules() {
             {weekAssignments.map(a => (
               <div key={a.id} className="flex items-center gap-2 py-1 text-[12.5px]">
                 <Badge variant="outline">{empName(a.employeeId)} · {shiftOf(a.shiftId)?.name || '?'}</Badge>
-                <span className="text-inksoft">minggu {fmtDate(a.weekStart)}</span>
+                <span className="text-muted-foreground">minggu {fmtDate(a.weekStart)}</span>
                 <Button size="sm" variant="outline" className="ml-auto rounded-full text-[11px] h-7" onClick={() => unassign(a)}>Hapus penugasan</Button>
               </div>
             ))}

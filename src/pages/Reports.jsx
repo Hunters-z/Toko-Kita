@@ -62,6 +62,7 @@ export default function Reports() {
   }
 
   const { summary, best, txsFiltered, piutang, hadir } = data
+  const isCafe = (db.settings?.businessMode || 'retail') === 'cafe'
   const rangeLabel = startDate || endDate
     ? `${startDate ? fmtDate(startDate) : 'awal'} — ${endDate ? fmtDate(endDate) : 'sekarang'}`
     : 'Semua waktu'
@@ -96,12 +97,15 @@ export default function Reports() {
     txsFiltered.map(t => ({
       tanggal: t.date ? new Date(t.date).toLocaleString('id-ID') : '-',
       id: t.id || '', pelanggan: t.customer || '-',
+      ...(isCafe ? { meja: t.tableName || '-' } : {}),
       jumlahItem: (t.items || []).reduce((s, i) => s + (i.qty || 0), 0),
       total: t.total || 0, metode: t.method || '-',
     })),
     [
       { key: 'tanggal', header: 'Tanggal' }, { key: 'id', header: 'ID Transaksi' },
-      { key: 'pelanggan', header: 'Pelanggan' }, { key: 'jumlahItem', header: 'Jumlah item' },
+      { key: 'pelanggan', header: 'Pelanggan' },
+      ...(isCafe ? [{ key: 'meja', header: 'Meja' }] : []),
+      { key: 'jumlahItem', header: 'Jumlah item' },
       { key: 'total', header: 'Total (Rp)' }, { key: 'metode', header: 'Metode bayar' },
     ],
   ))
@@ -204,6 +208,7 @@ export default function Reports() {
           <Table className="w-full text-[13px]">
             <TableHeader><TableRow className="text-left text-muted-foreground border-b">
               <TableHead className="py-2 pr-2 font-semibold">Tanggal</TableHead><TableHead className="py-2 pr-2 font-semibold">Pelanggan</TableHead>
+              {isCafe && <TableHead className="py-2 pr-2 font-semibold">Meja</TableHead>}
               <TableHead className="py-2 pr-2 font-semibold text-right">Item</TableHead><TableHead className="py-2 font-semibold text-right">Total</TableHead>
             </TableRow></TableHeader>
             <TableBody>
@@ -211,6 +216,7 @@ export default function Reports() {
                 <TableRow key={t.id} className="border-b last:border-0">
                   <TableCell className="py-2 pr-2">{t.date ? new Date(t.date).toLocaleString('id-ID') : '-'}</TableCell>
                   <TableCell className="py-2 pr-2">{t.customer || '-'}</TableCell>
+                  {isCafe && <TableCell className="py-2 pr-2">{t.tableName || '—'}</TableCell>}
                   <TableCell className="py-2 pr-2 text-right">{(t.items || []).reduce((s, i) => s + (i.qty || 0), 0)}</TableCell>
                   <TableCell className="py-2 text-right font-semibold">{rp(t.total || 0)}</TableCell>
                 </TableRow>

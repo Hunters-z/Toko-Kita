@@ -13,9 +13,10 @@ import { Label } from '@/components/ui/label.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table.jsx'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
-import { Download } from 'lucide-react'
+import { Download, ScanBarcode } from 'lucide-react'
 import { getStockMoves } from '../lib/stock.js'
 import { getWarehouses } from '../lib/inventory.js'
+import { BarcodeScannerModal } from './BarcodeScannerModal.jsx'
 
 // Jenis tampilan Log Barang: dari tipe move + arah.
 // 'delivery' dengan ref "Pindah ..." = pindah gudang (transfer);
@@ -66,6 +67,8 @@ export default function StockMovesList({ compact = false }) {
   const [db] = useState(loadDB())
   const [moves] = useState(() => getStockMoves())
   const [fSearch, setFSearch] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const handleScan = (code) => { setFSearch(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
   const [fJenis, setFJenis] = useState('')
   const [fActor, setFActor] = useState('')
   const [fDateFrom, setFDateFrom] = useState('')
@@ -136,24 +139,30 @@ export default function StockMovesList({ compact = false }) {
       {!compact && (
         <div className="grid grid-cols-3 gap-3 mb-4">
           <div className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-4">
-            <div className="text-[11px] text-muted font-semibold">Total Pergerakan</div>
+            <div className="text-[11px] text-muted-foreground font-semibold">Total Pergerakan</div>
             <div className="text-lg font-extrabold">{filtered.length}</div>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-4">
-            <div className="text-[11px] text-muted font-semibold">Stok Masuk</div>
+            <div className="text-[11px] text-muted-foreground font-semibold">Stok Masuk</div>
             <div className="text-lg font-extrabold text-emerald-700">+{totalIn}</div>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-4">
-            <div className="text-[11px] text-muted font-semibold">Stok Keluar</div>
+            <div className="text-[11px] text-muted-foreground font-semibold">Stok Keluar</div>
             <div className="text-lg font-extrabold text-red-600">−{totalOut}</div>
           </div>
         </div>
       )}
 
       <Card title="Filter">
+        {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
         <div className="flex flex-wrap gap-2.5 items-end">
           <Filter label="Cari produk / SKU / ref">
-            <Input className="w-52 h-9 text-[13px]" placeholder="Nama, SKU, atau no. dokumen…" value={fSearch} onChange={e => setFSearch(e.target.value)} />
+            <div className="relative">
+              <Input className="w-52 h-9 text-[13px] pr-10" placeholder="Nama, SKU, atau no. dokumen…" value={fSearch} onChange={e => setFSearch(e.target.value)} />
+              <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
+                <Icon as={ScanBarcode} size="sm" />
+              </Button>
+            </div>
           </Filter>
           <Filter label="Jenis">
             <Select value={(fJenis) || '__all__'} onValueChange={v => setFJenis((v === '__all__' ? '' : v))}>
@@ -191,7 +200,7 @@ export default function StockMovesList({ compact = false }) {
 
       <div className="mt-4">
         <Card title={`Log barang (${filtered.length})`}>
-          {filtered.length === 0 && <p className="text-inksoft text-[13px]">Belum ada pergerakan yang cocok dengan filter. Pergerakan baru (penjualan, pembelian, opname, produksi, retur, pengiriman) akan muncul di sini otomatis beserta pelakunya.</p>}
+          {filtered.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pergerakan yang cocok dengan filter. Pergerakan baru (penjualan, pembelian, opname, produksi, retur, pengiriman) akan muncul di sini otomatis beserta pelakunya.</p>}
           {filtered.length > 0 && (
             <div className="overflow-x-auto">
               <Table>
@@ -210,19 +219,19 @@ export default function StockMovesList({ compact = false }) {
                         <TableCell className="text-[12px] whitespace-nowrap">{fmtWaktu(m.date)}</TableCell>
                         <TableCell>
                           <b className="block leading-tight">{m.productName || '—'}</b>
-                          <span className="text-[11px] text-dim font-mono">{skuOf(m.productId, db)}</span>
+                          <span className="text-[11px] text-muted-foreground font-mono">{skuOf(m.productId, db)}</span>
                         </TableCell>
                         <TableCell><Badge className={j.badge + ' border-0'}>{j.label}</Badge></TableCell>
                         <TableCell><b className={'tabular-nums ' + (m.qty > 0 ? 'text-emerald-700' : 'text-red-600')}>{m.qty > 0 ? `+${m.qty}` : m.qty}</b></TableCell>
                         <TableCell className="text-[12px] tabular-nums whitespace-nowrap">
-                          {m.oldStock != null && m.newStock != null ? <span>{m.oldStock} <span className="text-dim">→</span> <b>{m.newStock}</b></span> : <span className="text-dim">—</span>}
+                          {m.oldStock != null && m.newStock != null ? <span>{m.oldStock} <span className="text-muted-foreground">→</span> <b>{m.newStock}</b></span> : <span className="text-muted-foreground">—</span>}
                         </TableCell>
                         <TableCell className="text-[12px]">{m.from || '—'}{m.to ? ` → ${m.to}` : ''}</TableCell>
                         <TableCell className="text-[12px]">{m.lot || '—'}</TableCell>
                         <TableCell className="text-[12px]">{m.ref || '—'}</TableCell>
                         <TableCell className="text-[12px] whitespace-nowrap">
                           {m.user || '—'}
-                          <span className="block text-[11px] text-dim">{roleOf(m, db)}</span>
+                          <span className="block text-[11px] text-muted-foreground">{roleOf(m, db)}</span>
                         </TableCell>
                       </TableRow>
                     )
@@ -233,7 +242,7 @@ export default function StockMovesList({ compact = false }) {
           )}
         </Card>
       </div>
-      {!compact && <p className="text-[11.5px] text-muted mt-3">Catatan: jejak mulai tercatat sejak fitur ini dipasang. Pergerakan sebelum itu tidak punya riwayat dan tidak bisa dipulihkan. Pelaku dan stok lama → baru tercatat sejak pembaruan Log Barang; pergerakan lama menampilkannya sebagai "—".</p>}
+      {!compact && <p className="text-[11.5px] text-muted-foreground mt-3">Catatan: jejak mulai tercatat sejak fitur ini dipasang. Pergerakan sebelum itu tidak punya riwayat dan tidak bisa dipulihkan. Pelaku dan stok lama → baru tercatat sejak pembaruan Log Barang; pergerakan lama menampilkannya sebagai "—".</p>}
     </div>
   )
 }

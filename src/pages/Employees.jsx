@@ -188,7 +188,7 @@ export default function Employees() {
       </Card>
 
       <Card title="Daftar pegawai">
-        {db.employees?.length === 0 && <p className="text-inksoft text-[13px]">Belum ada pegawai. Tambahkan pegawai pertama lewat formulir di bawah.</p>}
+        {db.employees?.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pegawai. Tambahkan pegawai pertama lewat formulir di bawah.</p>}
         {db.employees?.map(emp => {
           const att = todayAtt.find(a => a.empId === emp.id)
           const inactive = emp.active === false
@@ -200,8 +200,8 @@ export default function Employees() {
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-ocean to-blue-600 text-white grid place-items-center font-bold text-xs">{emp.name.slice(0, 2).toUpperCase()}</div>
                 <div>
                   <b className="text-[14px]">{emp.name}</b>
-                  <div className="text-[12px] text-inksoft">{emp.role}{emp.department ? ` · ${emp.department}` : ''}{emp.hireDate ? ` · masuk ${fmtDate(emp.hireDate)}` : ''}</div>
-                  <div className="text-[12px] text-inksoft">
+                  <div className="text-[12px] text-muted-foreground">{emp.role}{emp.department ? ` · ${emp.department}` : ''}{emp.hireDate ? ` · masuk ${fmtDate(emp.hireDate)}` : ''}</div>
+                  <div className="text-[12px] text-muted-foreground">
                     {contract ? `Kontrak ${contract.type} aktif · ${rp(pay.baseSalary)} + tunjangan ${rp(pay.allowance)}`
                       : pay.baseSalary > 0 ? `Gaji pokok ${rp(pay.baseSalary)} + tunjangan ${rp(pay.allowance)}` : 'Belum ada data gaji'}
                     {emp.phone ? ` · ${emp.phone}` : ''}
@@ -223,8 +223,8 @@ export default function Employees() {
                   </Button>
                 </div>
               </div>
-              <div className="text-[11.5px] text-dim mt-1 pl-[52px]">
-                {emp.username ? <>Username: <b className="text-inksoft">{emp.username}</b> · login aktif</> : 'Belum punya akses login. Atur lewat tombol Akses login'}
+              <div className="text-[11.5px] text-muted-foreground mt-1 pl-[52px]">
+                {emp.username ? <>Username: <b className="text-muted-foreground">{emp.username}</b> · login aktif</> : 'Belum punya akses login. Atur lewat tombol Akses login'}
                 {emp.address ? <> · {emp.address}</> : ''}
               </div>
             </div>
@@ -291,7 +291,7 @@ export default function Employees() {
               <Button size="sm" type="submit">Simpan akses</Button>
               <Button size="sm" variant="outline" type="button" onClick={() => setLoginId(null)}>Batal</Button>
             </div>
-            <p className="text-[11.5px] text-dim">PIN tidak pernah ditampilkan, hanya bisa diganti. {emp.pin ? 'Masukkan PIN lama pegawai untuk menggantinya dengan PIN baru.' : 'Pegawai memakai username dan PIN awal ini untuk login di halaman Absen.'}</p>
+            <p className="text-[11.5px] text-muted-foreground">PIN tidak pernah ditampilkan, hanya bisa diganti. {emp.pin ? 'Masukkan PIN lama pegawai untuk menggantinya dengan PIN baru.' : 'Pegawai memakai username dan PIN awal ini untuk login di halaman Absen.'}</p>
           </form>
         )
       })()}
@@ -329,16 +329,16 @@ export default function Employees() {
           <Button size="sm" type="submit">Tambah pegawai</Button>
         </div>
       </form>
-      <p className="text-[11.5px] text-dim mt-2">Isi username dan PIN agar pegawai bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap pegawai lewat tombol "Daftar wajah" — absen memakai verifikasi wajah + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Pegawai nonaktif tidak muncul di daftar absen dan gaji.</p>
+      <p className="text-[11.5px] text-muted-foreground mt-2">Isi username dan PIN agar pegawai bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap pegawai lewat tombol "Daftar wajah" — absen memakai verifikasi wajah + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Pegawai nonaktif tidak muncul di daftar absen dan gaji.</p>
 
       <div className="mt-4 card p-5">
         <h3 className="font-disp font-bold text-[14.5px] mb-3">Riwayat absensi terbaru</h3>
-        {db.attendance.length === 0 && <p className="text-inksoft text-[13px]">Belum ada absensi. Pegawai absen lewat menu Absen.</p>}
+        {db.attendance.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada absensi. Pegawai absen lewat menu Absen.</p>}
         {[...db.attendance].reverse().slice(0, 15)?.map((a, i) => (
           <div key={i} className="flex gap-3 py-2 text-[13px] border-b border-line last:border-0">
             <b>{db.employees.find(e => e.id === a.empId)?.name || '?'}</b>
-            <span className="text-inksoft">masuk {new Date(a.in).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-            {a.out && <span className="text-inksoft">· pulang {new Date(a.out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>}
+            <span className="text-muted-foreground">masuk {new Date(a.in).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+            {a.out && <span className="text-muted-foreground">· pulang {new Date(a.out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>}
             <span className="ml-auto text-[11px] pill bg-ocean-soft text-ocean-ink flex items-center gap-1">{a.method === 'wajah' ? <><Icon as={ScanFace} size="sm" strokeWidth={1.5} /> Wajah</> : <><Icon as={Hash} size="sm" strokeWidth={1.5} /> PIN</>}</span>
           </div>
         ))}

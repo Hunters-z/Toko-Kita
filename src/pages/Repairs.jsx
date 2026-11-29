@@ -41,7 +41,7 @@ export default function Repairs() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold">Perbaikan (Repairs)</h1>
-      <p className="text-inksoft text-[13px] mt-1 mb-6">Catat barang masuk perbaikan: keluhan, status pengerjaan, dan biaya. Data tersimpan lokal di browser ini.</p>
+      <p className="text-muted-foreground text-[13px] mt-1 mb-6">Catat barang masuk perbaikan: keluhan, status pengerjaan, dan biaya. Data tersimpan lokal di browser ini.</p>
 
       <div className="bg-white border border-line rounded-2xl p-4 mb-4">
         <div className="text-[11px] text-muted-foreground font-semibold">Total biaya perbaikan selesai</div>
@@ -61,7 +61,7 @@ export default function Repairs() {
 
       <div className="space-y-2 mt-4">
         {items.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-inksoft text-[13px]">
+          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada catatan perbaikan. Terima perbaikan pertama di atas.
           </div>
         )}
@@ -69,7 +69,7 @@ export default function Repairs() {
           <div key={it.id} className="bg-white border border-line rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
             <div className="min-w-0">
               <b className="text-[13.5px]">{it.item}</b>
-              <span className="text-inksoft text-[12.5px] block">{it.complaint} · {it.customer || '—'} · {it.date}</span>
+              <span className="text-muted-foreground text-[12.5px] block">{it.complaint} · {it.customer || '—'} · {it.date}</span>
             </div>
             <div className="flex flex-wrap gap-2 items-center">
               <Select value={it.status} onValueChange={v => ubahStatus(it.id, v)}>

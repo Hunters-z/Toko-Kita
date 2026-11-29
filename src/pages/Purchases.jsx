@@ -6,7 +6,8 @@ import { Card } from './Dashboard.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
-import { Truck, X, Plus, Download, PackageCheck, Send, CheckCircle2, Ban } from 'lucide-react'
+import { Truck, X, Plus, Download, PackageCheck, Send, CheckCircle2, Ban, ScanBarcode } from 'lucide-react'
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
 import {
   normalizePO, derivePOStatus, receivePO, sendPO, cancelPO, completePO,
   cheapestPriceFor, listSalesOrders,
@@ -39,6 +40,9 @@ export default function Purchases() {
   const [receiveQty, setReceiveQty] = useState({}) // productId -> qty
   const [receiveNote, setReceiveNote] = useState('')
   const [error, setError] = useState('')
+  const [q, setQ] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const handleScan = (code) => { setQ(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
 
   const salesOrders = listSalesOrders()
   const addLine = () => setLines(l => [...l, { productId: db.products[0]?.id || '', qty: 1, cost: 0 }])
@@ -87,6 +91,12 @@ export default function Purchases() {
 
   const sname = id => db.suppliers.find(s => s.id === id)?.name || 'Umum'
   const pname = id => db.products.find(p => p.id === id)?.name || 'Produk'
+  const shownPurchases = db.purchases.filter(po => {
+    const v = q.toLowerCase().trim()
+    if (!v) return true
+    return [po.id, sname(po.supplierId), ...po.items.map(l => pname(l.productId))]
+      .some(x => (x || '').toLowerCase().includes(v))
+  })
   const soLabel = id => {
     const so = salesOrders.find(o => o.id === id)
     return so ? `${so.id} — ${so.customer || so.name || ''}` : id
@@ -98,13 +108,13 @@ export default function Purchases() {
         <Icon as={Truck} size="lg" className="text-hero" />
         <h1 className="font-disp text-lg md:text-xl font-extrabold">Pembelian</h1>
       </div>
-      <p className="text-inksoft text-[13px] -mt-2 mb-4">
+      <p className="text-muted-foreground text-[13px] -mt-2 mb-4">
         Alur: Draft → Terkirim → Diterima Sebagian/Penuh → Selesai. Stok baru masuk saat barang diterima, bukan saat PO dibuat.
       </p>
       <Card title="Buat Purchase Order (PO)">
         <div className="flex flex-wrap gap-2.5 items-end mb-3">
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Pemasok</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pemasok</label>
             <Select value={(supplierId) || '__all__'} onValueChange={v => setSupplierId((v === '__all__' ? '' : v))}>
               <SelectTrigger className="w-52"><SelectValue placeholder="— Pilih pemasok —" /></SelectTrigger>
               <SelectContent>
@@ -119,7 +129,7 @@ export default function Purchases() {
           </label>
           {isDropship && (
             <div>
-              <label className="text-[11px] text-inksoft font-semibold block mb-1">Sales Order pelanggan</label>
+              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Sales Order pelanggan</label>
               <Select value={(salesOrderId) || '__all__'} onValueChange={v => setSalesOrderId((v === '__all__' ? '' : v))}>
                 <SelectTrigger className="w-64"><SelectValue placeholder="— Pilih sales order —" /></SelectTrigger>
                 <SelectContent>
@@ -131,7 +141,7 @@ export default function Purchases() {
           )}
           <Button size="sm" onClick={saveDraft} disabled={!lines.length}>Simpan sebagai Draft ({rp(lines.reduce((s, l) => s + l.qty * l.cost, 0))})</Button>
         </div>
-        {isDropship && <p className="text-[12px] text-inksoft mb-2">PO dropship: saat diterima, barang langsung tercatat terkirim ke pelanggan dan tidak masuk stok.</p>}
+        {isDropship && <p className="text-[12px] text-muted-foreground mb-2">PO dropship: saat diterima, barang langsung tercatat terkirim ke pelanggan dan tidak masuk stok.</p>}
         {lines.map((l, i) => (
           <div key={i} className="flex flex-wrap gap-2 items-end mb-2">
             <Select value={l.productId} onValueChange={v => setLine(i, 'productId', v)}>
@@ -143,13 +153,21 @@ export default function Purchases() {
             <Input className="w-20" type="number" min="1" value={l.qty} onChange={e => setLine(i, 'qty', e.target.value)} placeholder="Qty" />
             <Input className="w-32" type="number" value={l.cost} onChange={e => setLine(i, 'cost', e.target.value)} placeholder="Harga beli" />
             <Button variant="ghost" size="icon" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Hapus baris" className="h-7 w-7 text-coral px-2"><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
-            {cheapestHint(l.productId) && <span className="text-[11.5px] text-inksoft w-full">{cheapestHint(l.productId)}</span>}
+            {cheapestHint(l.productId) && <span className="text-[11.5px] text-muted-foreground w-full">{cheapestHint(l.productId)}</span>}
           </div>
         ))}
       </Card>
       <Card title="Riwayat pembelian">
-        {!db.purchases.length && <p className="text-inksoft text-[13px]">Belum ada pembelian.</p>}
-        {db.purchases.slice().reverse().map(po => {
+        {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
+        <div className="relative mb-3 max-w-md">
+          <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Cari pemasok / produk / PO…" className="h-9 text-[13px] pr-10" />
+          <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
+            <Icon as={ScanBarcode} size="sm" />
+          </Button>
+        </div>
+        {!db.purchases.length && <p className="text-muted-foreground text-[13px]">Belum ada pembelian.</p>}
+        {db.purchases.length > 0 && shownPurchases.length === 0 && <p className="text-muted-foreground text-[13px]">Tidak ada pembelian yang cocok dengan pencarian.</p>}
+        {shownPurchases.slice().reverse().map(po => {
           const status = derivePOStatus(po)
           const receiving = receiveFor === po.id
           const canReceive = status === 'Terkirim' || status === 'Diterima Sebagian'
@@ -160,7 +178,7 @@ export default function Purchases() {
                 <div>
                   <b className="text-[13px]">{sname(po.supplierId)}</b>
                   {po.isDropship && <span className="pill bg-ocean-soft text-ocean-ink ml-2">Dropship{po.salesOrderId ? ` → ${soLabel(po.salesOrderId)}` : ''}</span>}
-                  <div className="text-[11.5px] text-inksoft">{po.date} · {po.items.length} item{po.rfqId ? ` · dari RFQ ${po.rfqId.slice(0, 10)}` : ''}</div>
+                  <div className="text-[11.5px] text-muted-foreground">{po.date} · {po.items.length} item{po.rfqId ? ` · dari RFQ ${po.rfqId.slice(0, 10)}` : ''}</div>
                 </div>
                 <b className="ml-auto text-[13.5px]">{rp(po.total)}</b>
                 <Badge variant={STATUS_VARIANT[status] || 'outline'}>{status}</Badge>
@@ -169,9 +187,9 @@ export default function Purchases() {
                 {po.items.map(l => (
                   <div key={l.productId} className="flex items-center gap-2 text-[12.5px]">
                     <span className="flex-1">{pname(l.productId)}</span>
-                    <span className="text-inksoft">Dipesan {l.qty} · Diterima {l.receivedQty || 0}</span>
+                    <span className="text-muted-foreground">Dipesan {l.qty} · Diterima {l.receivedQty || 0}</span>
                     <span className="w-24 h-1.5 rounded bg-card2 overflow-hidden"><span className="block h-full bg-lime" style={{ width: `${l.qty ? Math.min(100, ((l.receivedQty || 0) / l.qty) * 100) : 0}%` }} /></span>
-                    <span className="text-inksoft w-20 text-right">{rp(l.cost)} / pcs</span>
+                    <span className="text-muted-foreground w-20 text-right">{rp(l.cost)} / pcs</span>
                   </div>
                 ))}
               </div>
@@ -192,7 +210,7 @@ export default function Purchases() {
                     return (
                       <div key={l.productId} className="flex flex-wrap items-center gap-2 mt-2 text-[13px]">
                         <span className="flex-1 min-w-32">{pname(l.productId)}</span>
-                        <span className="text-inksoft text-[12px]">Sisa {remaining}</span>
+                        <span className="text-muted-foreground text-[12px]">Sisa {remaining}</span>
                         <Input className="w-20" type="number" min="0" max={remaining} value={receiveQty[l.productId] ?? 0} onChange={e => setReceiveQty(q => ({ ...q, [l.productId]: Math.min(remaining, Math.max(0, +e.target.value || 0)) }))} />
                       </div>
                     )

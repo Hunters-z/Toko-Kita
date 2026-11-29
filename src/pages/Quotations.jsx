@@ -11,6 +11,8 @@ import {
 } from '../lib/crm.js'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Input as ShadInput } from '@/components/ui/input.jsx'
+import { ScanBarcode } from 'lucide-react'
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
 
 export default function Quotations() {
   const [db] = useState(loadDB())
@@ -23,6 +25,15 @@ export default function Quotations() {
   const [lines, setLines] = useState([])
   const [pickProduct, setPickProduct] = useState('')
   const [pickQty, setPickQty] = useState(1)
+  const [q, setQ] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const handleScan = (code) => { setQ(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
+  const shownQuotes = quotes.filter(qt => {
+    const v = q.toLowerCase().trim()
+    if (!v) return true
+    return [qt.number, qt.customerName, ...(qt.lines || []).map(l => l.name)]
+      .some(x => (x || '').toLowerCase().includes(v))
+  })
 
   const pricelist = pricelists.find(p => p.id === pricelistId) || pricelists[0]
   const customer = db.customers.find(c => c.id === customerId)
@@ -63,7 +74,7 @@ export default function Quotations() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Quotation (Penawaran)</h1>
-      <p className="text-inksoft text-[13px] mb-6">Buat penawaran dari produk nyata. Harga mengikuti pricelist pelanggan, dan penawaran bisa langsung jadi Sales Order.</p>
+      <p className="text-muted-foreground text-[13px] mb-6">Buat penawaran dari produk nyata. Harga mengikuti pricelist pelanggan, dan penawaran bisa langsung jadi Sales Order.</p>
 
       <Card title="Buat quotation baru">
         <form onSubmit={submit} className="space-y-3">
@@ -129,22 +140,30 @@ export default function Quotations() {
         </form>
       </Card>
 
+      <div className="relative mt-4 mb-4 max-w-md">
+        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nomor quotation / pelanggan / produk…" className="h-9 text-[13px] pr-10" />
+        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
+          <ScanBarcode className="w-4 h-4" />
+        </Button>
+      </div>
+      {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
+
       <div className="mt-4 bg-white border border-line rounded-2xl p-5">
-        {quotes.length === 0 && <p className="text-inksoft text-[13px]">Belum ada quotation. Buat yang pertama di atas.</p>}
-        {quotes.map(q => (
+        {shownQuotes.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada quotation yang cocok dengan pencarian.' : 'Belum ada quotation. Buat yang pertama di atas.'}</p>}
+        {shownQuotes.map(q => (
           <div key={q.id} className="py-3 border-b border-[#EEF1EB] last:border-0 text-[13px]">
             <div className="flex flex-wrap items-center gap-3">
               <b className="font-disp">{q.number}</b>
               <span>{q.customerName}</span>
               <Badge variant={q.status === 'Converted' ? 'default' : q.status === 'Sent' ? 'secondary' : 'outline'}>{q.status}</Badge>
-              <span className="text-inksoft">berlaku s.d. {q.validUntil}{q.validUntil < todayISO() && q.status !== 'Converted' ? ' (kedaluwarsa)' : ''}</span>
+              <span className="text-muted-foreground">berlaku s.d. {q.validUntil}{q.validUntil < todayISO() && q.status !== 'Converted' ? ' (kedaluwarsa)' : ''}</span>
               <b className="ml-auto">{rp(q.total)}</b>
               {q.status === 'Draft' && <Button size="sm" variant="outline" onClick={() => { setQuotationStatus(q.id, 'Sent'); setQuotes(getQuotations()) }}>Kirim</Button>}
               {q.status === 'Sent' && <Button size="sm" variant="outline" onClick={() => { setQuotationStatus(q.id, 'Draft'); setQuotes(getQuotations()) }}>Tarik Kembali</Button>}
               {(q.status === 'Draft' || q.status === 'Sent') && <Button size="sm" onClick={() => toSO(q)}>Jadi Sales Order</Button>}
-              {q.salesOrderId && <span className="text-inksoft text-[12px]">→ SO dibuat</span>}
+              {q.salesOrderId && <span className="text-muted-foreground text-[12px]">→ SO dibuat</span>}
             </div>
-            <div className="text-inksoft text-[12px] mt-1">
+            <div className="text-muted-foreground text-[12px] mt-1">
               {q.lines.map(l => `${l.name} ×${l.qty}`).join(', ')}
             </div>
           </div>

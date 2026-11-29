@@ -94,7 +94,7 @@ export default function Bundles() {
             </SelectContent>
           </Select>
           {items.map((it,i)=>(
-            <span key={i} className="pill bg-card2 text-inksoft flex items-center gap-1.5">
+            <span key={i} className="pill bg-card2 text-muted-foreground flex items-center gap-1.5">
               {db.products.find(p=>p.id===it.productId)?.name}
               <ShadInput type="number" min="1" value={it.qty} onChange={e=>setItems(items.map((x,j)=>j===i?{...x,qty:+e.target.value}:x))} className="w-12 bg-transparent text-center outline-none" />
               <Button variant="ghost" size="icon" onClick={()=>setItems(items.filter((_,j)=>j!==i))} aria-label="Hapus komponen" className="h-7 w-7 text-coral"><Icon as={X} size="sm" strokeWidth={1.5}/></Button>
@@ -103,8 +103,8 @@ export default function Bundles() {
         </div>
         <Button size="sm" onClick={add} disabled={insufficient.length > 0} className="gap-1.5"><Icon as={PackagePlus} size="sm" strokeWidth={1.5}/> Produksi</Button>
         {items.length > 0 && (
-          <p className="text-[12px] text-inksoft mt-2">
-            Biaya komponen/paket: <b className="text-ink">{draftCost.allKnown ? rp(draftCost.total) : `${rp(draftCost.total)} (sebagian komponen belum pernah dibeli, jadi harga beli belum diketahui)`}</b>
+          <p className="text-[12px] text-muted-foreground mt-2">
+            Biaya komponen/paket: <b className="text-foreground">{draftCost.allKnown ? rp(draftCost.total) : `${rp(draftCost.total)} (sebagian komponen belum pernah dibeli, jadi harga beli belum diketahui)`}</b>
             {form.price ? <> · margin: <b className={+form.price - draftCost.total >= 0 ? 'text-lime' : 'text-coral'}>{rp(+form.price - draftCost.total)}</b></> : null}
           </p>
         )}
@@ -113,23 +113,23 @@ export default function Bundles() {
         )}
       </Card>
       <Card title="Paket aktif (muncul di Kasir)">
-        {!db.bundles.length && <p className="text-inksoft text-[13px]">Belum ada paket.</p>}
+        {!db.bundles.length && <p className="text-muted-foreground text-[13px]">Belum ada paket.</p>}
         <div className="grid md:grid-cols-3 gap-3">
           {db.bundles.map(b=>{
             const cost = bundleComponentCost(db, b)
             const bom = getActiveBomForProduct(`bundle:${b.id}`)
             return (
             <div key={b.id} className="card2 p-4">
-              <div className="mb-1 text-inksoft"><Icon as={Gift} size="md" /></div>
+              <div className="mb-1 text-muted-foreground"><Icon as={Gift} size="md" /></div>
               <b className="text-[13.5px]">{b.name}</b>
               <div className="text-hero font-bold text-[13px]">{rp(b.price)}</div>
-              <div className="text-[11px] text-inksoft mt-1">{b.items.map(i=>`${i.qty}× ${db.products.find(p=>p.id===i.productId)?.name}`).join(' + ')}</div>
-              <div className="text-[11px] text-dim">stok {b.stock}</div>
-              <div className="text-[11px] text-inksoft mt-1">
-                Biaya komponen: <b className="text-ink">{cost.allKnown ? rp(cost.total) : `${rp(cost.total)} (sebagian harga beli belum diketahui)`}</b>
+              <div className="text-[11px] text-muted-foreground mt-1">{b.items.map(i=>`${i.qty}× ${db.products.find(p=>p.id===i.productId)?.name}`).join(' + ')}</div>
+              <div className="text-[11px] text-muted-foreground">stok {b.stock}</div>
+              <div className="text-[11px] text-muted-foreground mt-1">
+                Biaya komponen: <b className="text-foreground">{cost.allKnown ? rp(cost.total) : `${rp(cost.total)} (sebagian harga beli belum diketahui)`}</b>
                 {' '}· margin <b className={b.price - cost.total >= 0 ? 'text-lime' : 'text-coral'}>{rp(b.price - cost.total)}</b>
               </div>
-              <div className="text-[11px] text-dim mt-0.5">BoM: {bom ? `v${bom.version} (lihat di Manufaktur)` : '—'}</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">BoM: {bom ? `v${bom.version} (lihat di Manufaktur)` : '—'}</div>
             </div>
             )
           })}

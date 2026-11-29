@@ -321,8 +321,18 @@ export default function AppShell({
               </button>
             </div>
             {navDrawer}
-            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800">
-              <p className="text-[11px] text-slate-400">{userRoleLabel} · Toko Kita</p>
+            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-amber-500 grid place-items-center text-white font-bold text-sm shrink-0">{(userName || 'A').slice(0, 1).toUpperCase()}</div>
+                <div className="min-w-0 leading-tight flex-1">
+                  <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">{userName}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{userRoleLabel} · Toko Kita</p>
+                </div>
+                <button onClick={handleLogout} title="Keluar" aria-label="Keluar"
+                  className="h-9 px-3 rounded-xl flex items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white transition shrink-0">
+                  <LogOut className="w-4 h-4" /> Keluar
+                </button>
+              </div>
             </div>
           </aside>
         </div>
@@ -331,7 +341,7 @@ export default function AppShell({
       {/* Content */}
       <div className={`flex flex-col min-h-screen transition-all duration-200 ${collapsed ? 'md:ml-[76px]' : 'md:ml-64'}`}>
         <header className="h-[52px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 flex items-center justify-between z-30 sticky top-0 shadow-sm">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="font-bold text-sm text-slate-900 dark:text-white truncate">
               {(() => {
                 for (const g of groups) {
@@ -343,14 +353,14 @@ export default function AppShell({
             </span>
           </div>
           <button onClick={() => setPaletteOpen(true)} type="button"
-            className="flex-1 min-w-0 max-w-md mx-2 sm:mx-3 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50/60 dark:hover:bg-blue-500/10 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500/50 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 transition">
+            className="shrink-0 w-[180px] min-[480px]:w-[220px] md:w-[260px] mx-2 sm:mx-3 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50/60 dark:hover:bg-blue-500/10 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500/50 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 transition">
             <span className="flex items-center gap-2 min-w-0">
               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span className="truncate text-left">Cari modul, produk, SKU, karyawan...</span>
             </span>
             <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md shrink-0">Ctrl K</kbd>
           </button>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button onClick={toggleTheme} aria-label="Ganti tema" title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
               className="h-9 w-9 grid place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
               {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}

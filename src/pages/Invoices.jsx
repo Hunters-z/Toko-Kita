@@ -122,7 +122,7 @@ export default function Invoices() {
       <div className="flex flex-wrap justify-between items-end gap-3 mb-6">
         <div>
           <h1 className="font-disp text-lg md:text-xl font-extrabold">Invoice</h1>
-          <p className="text-[13px] text-inksoft mt-1">Invoice dibaca dari database utama (sama dengan yang dibuat Sales Order). Pembayaran menulis jurnal: debit Kas/Bank, kredit Piutang Usaha (1200).</p>
+          <p className="text-[13px] text-muted-foreground mt-1">Invoice dibaca dari database utama (sama dengan yang dibuat Sales Order). Pembayaran menulis jurnal: debit Kas/Bank, kredit Piutang Usaha (1200).</p>
         </div>
         <div className="flex gap-4 text-[13px]">
           <span>Total piutang: <b className="text-red-600">{rp(totalPiutang)}</b></span>
@@ -138,7 +138,7 @@ export default function Invoices() {
           <Input label="Jatuh tempo" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
           <Button size="sm" type="submit">Terbitkan</Button>
         </form>
-        <p className="text-[12px] text-inksoft mt-3">Jatuh tempo kosong = 14 hari setelah tanggal terbit. Penerbitan langsung membuat jurnal Piutang → Pendapatan.</p>
+        <p className="text-[12px] text-muted-foreground mt-3">Jatuh tempo kosong = 14 hari setelah tanggal terbit. Penerbitan langsung membuat jurnal Piutang → Pendapatan.</p>
       </Card>
 
       {missingJournal > 0 && (
@@ -149,7 +149,7 @@ export default function Invoices() {
       )}
 
       <div className="mt-4 bg-white border border-line rounded-2xl p-5">
-        {invoices.length === 0 && <p className="text-inksoft text-[13px]">Belum ada invoice. Buat yang pertama di atas, atau buat Sales Order di Sales CRM.</p>}
+        {invoices.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada invoice. Buat yang pertama di atas, atau buat Sales Order di Sales CRM.</p>}
         {invoices.map((i) => {
           const status = invoiceStatus(i)
           const paid = invoicePaidAmount(i)
@@ -162,12 +162,12 @@ export default function Invoices() {
               <div className="flex flex-wrap items-center gap-3">
                 <Button variant="link" onClick={() => setOpenId(open ? null : i.id)} className="font-disp font-bold p-0 h-auto">{i.id}</Button>
                 <span>{i.customer}</span>
-                <span className="text-inksoft text-[12px]">{i.desc}</span>
-                <span className="text-inksoft text-[12px]">Jatuh tempo {invoiceDueDate(i)}{overdue > 0 ? ` · telat ${overdue} hari` : ''}</span>
+                <span className="text-muted-foreground text-[12px]">{i.desc}</span>
+                <span className="text-muted-foreground text-[12px]">Jatuh tempo {invoiceDueDate(i)}{overdue > 0 ? ` · telat ${overdue} hari` : ''}</span>
                 <span className={`pill ${STATUS_BADGE[status] || 'bg-ocean-soft text-ocean-ink'}`}>{status}</span>
                 <span className="ml-auto text-right">
                   <b>{rp(i.total)}</b>
-                  <span className="block text-[12px] text-inksoft">Terbayar {rp(paid)} · Sisa <b className={remaining > 0 ? 'text-red-600' : 'text-emerald-600'}>{rp(remaining)}</b></span>
+                  <span className="block text-[12px] text-muted-foreground">Terbayar {rp(paid)} · Sisa <b className={remaining > 0 ? 'text-red-600' : 'text-emerald-600'}>{rp(remaining)}</b></span>
                 </span>
                 {i.journalId && <Badge variant="outline" className="text-[11px]">{i.journalId}</Badge>}
               </div>
@@ -177,16 +177,16 @@ export default function Invoices() {
                     <div className="text-[12px] space-y-1">
                       <p className="font-semibold">Riwayat pembayaran</p>
                       {i.payments.map((pm, idx) => (
-                        <p key={idx} className="text-inksoft">{pm.date} · {pm.method} · {rp(pm.amount)}{pm.journalId ? ` · jurnal ${pm.journalId}` : ''}</p>
+                        <p key={idx} className="text-muted-foreground">{pm.date} · {pm.method} · {rp(pm.amount)}{pm.journalId ? ` · jurnal ${pm.journalId}` : ''}</p>
                       ))}
                     </div>
                   )}
                   {remaining > 0 && (
                     <div className="flex flex-wrap gap-2 items-end">
                       <Input label="Bayar sebagian / lunas (Rp)" type="number" value={p.amount} onChange={(e) => setPay({ ...pay, [i.id]: { ...p, amount: e.target.value } })} />
-                      <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-inksoft">Metode
+                      <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Metode
                         <Select value={p.method || 'Tunai'} onValueChange={v => setPay({ ...pay, [i.id]: { ...p, method: v } })}>
-                          <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-ink bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                          <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                           <SelectContent>
                           {METHODS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                           </SelectContent>

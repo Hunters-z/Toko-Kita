@@ -63,6 +63,8 @@ import Repairs from './pages/Repairs.jsx'
 import Fleet from './pages/Fleet.jsx'
 import Helpdesk from './pages/Helpdesk.jsx'
 import Outlets from './pages/Outlets.jsx'
+import Tables from './pages/Tables.jsx'
+import Kitchen from './pages/Kitchen.jsx'
 import AuditTrail from './pages/AuditTrail.jsx'
 import ApiDocs from './pages/ApiDocs.jsx'
 import { Toaster } from './components/ui/use-toast.jsx'
@@ -160,6 +162,8 @@ export default function App() {
            <Route path="delivery" element={<ModuleGuard><Deliveries/></ModuleGuard>}/>
            <Route path="portal-pelanggan" element={<ModuleGuard><CustomerPortal/></ModuleGuard>}/>
            <Route path="pesanan-online" element={<ModuleGuard><OnlineOrders/></ModuleGuard>}/>
+           <Route path="meja" element={<ModuleGuard><Tables/></ModuleGuard>}/>
+           <Route path="dapur" element={<ModuleGuard><Kitchen/></ModuleGuard>}/>
            <Route path="keranjang-terbengkalai" element={<ModuleGuard><AbandonedCarts/></ModuleGuard>}/>
            <Route path="kampanye" element={<ModuleGuard><Campaigns/></ModuleGuard>}/>
            {/* Inventori & gudang */}

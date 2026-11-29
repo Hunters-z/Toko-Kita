@@ -6,7 +6,7 @@ import { getSyncStatus, syncGas, testGasConnection, loginGas, getGasSessionInfo,
 import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend } from '../lib/db.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
-import { Settings as SettingsIcon, Download, Upload, MapPin, Database, RefreshCw, CheckCircle2, KeyRound, ShieldAlert } from 'lucide-react'
+import { Settings as SettingsIcon, Download, Upload, MapPin, Database, RefreshCw, CheckCircle2, KeyRound, ShieldAlert, Globe, Store, UtensilsCrossed, Printer } from 'lucide-react'
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '../components/ui/alert-dialog.jsx'
 import { Button } from '../components/ui/button.jsx'
 import { Input } from '../components/ui/input.jsx'
@@ -115,6 +115,9 @@ export default function Settings() {
     const cur = loadDB()
     const s={...cur.settings,[k]:v}; const d={...cur,settings:s}; saveDB(d); setDb(d)
     queueSettingLog(k, before, v)
+    // Beri tahu layout (menu) bahwa pengaturan berubah — menu Meja/Dapur
+    // langsung muncul/hilang tanpa reload halaman.
+    try { window.dispatchEvent(new Event('tk:settings')) } catch { /* abaikan */ }
   }
   const flash = t => { setMsg(t); setTimeout(()=>setMsg(''),2000) }
   const doReset = () => {
@@ -190,22 +193,74 @@ export default function Settings() {
       <Card title="Toko">
         <div className="space-y-3">
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Nama toko</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Nama toko</label>
             <Input value={db.settings?.shopName||''} onChange={e=>set('shopName',e.target.value)}/>
           </div>
           <label className="flex items-center gap-3 cursor-pointer">
             <div onClick={()=>set('ppnOn',!db.settings?.ppnOn)} className={'sw '+(db.settings?.ppnOn?'on':'')}><i/></div>
-            <div><b className="text-[14px]">PPN 11%</b><div className="text-[12px] text-inksoft">Tambahkan pajak di Kasir</div></div>
+            <div><b className="text-[14px]">PPN 11%</b><div className="text-[12px] text-muted-foreground">Tambahkan pajak di Kasir</div></div>
           </label>
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Jam mulai shift (absensi)</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Jam mulai shift (absensi)</label>
             <Input type="time" value={db.settings?.shiftStart||'08:00'} onChange={e=>set('shiftStart',e.target.value)} className="w-32"/>
+          </div>
+          <div>
+            <Button variant="outline" className="gap-2" onClick={() => window.open('/belanja', '_blank', 'noopener')}><Icon as={Globe} size="md" strokeWidth={1.5} /> Buka Toko Online</Button>
+            <p className="text-[11.5px] text-muted-foreground mt-1.5">Lihat toko online yang dilihat pelanggan (halaman /belanja, tab baru).</p>
           </div>
         </div>
       </Card>
+      <Card className="card">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Store} size="md" className="text-hero" /> Mode Usaha</CardTitle></CardHeader>
+        <CardContent>
+        <div className="space-y-3">
+          <p className="text-[12.5px] text-muted-foreground">Mode usaha hanya mengubah tampilan &amp; perilaku kasir — data, stok, dan alur penjualan tetap sama. Mode Retail sama persis seperti sekarang.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {[
+              { id: 'retail', nama: 'Retail', ket: 'Toko biasa. Harga grosir otomatis saat qty mencapai batas di bawah.', icon: Store },
+              { id: 'cafe', nama: 'Cafe / Restoran', ket: 'Pemilih meja di Kasir, antrean pesanan, halaman Dapur & Meja, QR meja ke toko online.', icon: UtensilsCrossed },
+              { id: 'percetakan', nama: 'Percetakan', ket: 'Produk bisa punya panjang × lebar (meter); Kasir menghitung luas m² & harga per m² otomatis.', icon: Printer },
+            ].map(p => (
+              <button key={p.id} type="button" onClick={() => set('businessMode', p.id)}
+                className={'text-left rounded-lg border px-3 py-2.5 ' + ((db.settings?.businessMode || 'retail') === p.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/50')}>
+                <div className="text-[13px] font-bold flex items-center gap-1.5"><Icon as={p.icon} size="sm" className="text-hero" />{p.nama}</div>
+                <div className="text-[11.5px] text-muted-foreground">{p.ket}</div>
+              </button>
+            ))}
+          </div>
+          {(db.settings?.businessMode || 'retail') === 'retail' && (
+            <div>
+              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Batas qty grosir otomatis (per baris keranjang)</label>
+              <Input type="number" min="0" value={db.settings?.wholesaleMinQty ?? 10} onChange={e => set('wholesaleMinQty', Math.max(0, Number(e.target.value) || 0))} className="w-32" />
+              <p className="text-[11.5px] text-muted-foreground mt-1.5">Bila qty satu produk di keranjang mencapai batas ini, harganya otomatis memakai pricelist Grosir (diskon pricelist yang sudah ada). Isi 0 untuk menonaktifkan.</p>
+            </div>
+          )}
+          {(db.settings?.businessMode || 'retail') === 'percetakan' && (
+            <div className="flex flex-wrap gap-2.5 items-end">
+              <div>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Min. luas (m²)</label>
+                <Input type="number" min="0" step="0.1" value={db.settings?.printMinArea ?? 1} onChange={e => set('printMinArea', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Min. sisi (meter)</label>
+                <Input type="number" min="0" step="0.1" value={db.settings?.printMinSide ?? 0.5} onChange={e => set('printMinSide', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pembulatan luas (m²)</label>
+                <Input type="number" min="0" step="0.1" value={db.settings?.printRoundStep ?? 0.5} onChange={e => set('printRoundStep', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
+              </div>
+              <p className="text-[11.5px] text-muted-foreground w-full">Harga produk dibaca sebagai harga per m². Luas dihitung panjang × lebar, dibatasi min. luas &amp; min. sisi, lalu dibulatkan ke atas per langkah pembulatan. Contoh: 3m × 1,5m = 4,5 m².</p>
+            </div>
+          )}
+          {(db.settings?.businessMode || 'retail') === 'cafe' && (
+            <p className="text-[12.5px] text-muted-foreground">Kelola daftar meja di halaman <b>Meja</b> (menu Penjualan). Setiap meja punya QR ke toko online (<span className="font-mono">/belanja?meja=…</span>) untuk self-order pelanggan.</p>
+          )}
+        </div>
+        </CardContent>
+      </Card>
       <Card title="Backup Data">
         <div className="space-y-3">
-          <p className="text-[12.5px] text-inksoft">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh.</p>
+          <p className="text-[12.5px] text-muted-foreground">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" className="gap-2" onClick={exportJson}><Icon as={Download} size="md" strokeWidth={1.5} /> Unduh Backup (JSON)</Button>
             <Button variant="outline" className="gap-2" onClick={() => fileRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> Pulihkan dari File</Button>
@@ -215,16 +270,16 @@ export default function Settings() {
       </Card>
       <Card title="Lokasi absensi">
         <div className="space-y-3">
-          <p className="text-[12.5px] text-inksoft">Pegawai hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
+          <p className="text-[12.5px] text-muted-foreground">Pegawai hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
           <div className="flex flex-wrap items-end gap-2.5">
             <div>
-              <label className="text-[11px] text-inksoft font-semibold block mb-1">Radius boleh absen (meter)</label>
+              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Radius boleh absen (meter)</label>
               <Input type="number" min="10" max="2000" value={radius ?? 100} onChange={e=>set('officeRadius', Math.max(10, Number(e.target.value)||100))} className="w-32"/>
             </div>
             <Button variant="outline" className="gap-2" onClick={ambilLokasiToko}><Icon as={MapPin} size="md" strokeWidth={1.5}/> Ambil posisi toko sekarang</Button>
           </div>
           {geoMsg && <p className="text-[12.5px] font-semibold">{geoMsg}</p>}
-          <p className="text-[11.5px] text-dim">
+          <p className="text-[11.5px] text-muted-foreground">
             {db.settings?.officeLat != null
               ? <>Posisi tersimpan: {db.settings.officeLat}, {db.settings.officeLng} · radius {fmtJarak(radius ?? 100)}</>
               : <>Belum ada posisi toko. Tanpa posisi, pengecekan lokasi absen dilewati.</>}
@@ -239,18 +294,18 @@ export default function Settings() {
               <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/> PIN admin masih PIN default 1234. Segera ganti dengan PIN Anda sendiri. PIN default wajib diganti demi keamanan toko.
             </p>
           )}
-          <p className="text-[12.5px] text-muted">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh 1234.</p>
+          <p className="text-[12.5px] text-muted-foreground">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh 1234.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <label className="text-[11px] text-muted font-semibold block mb-1">PIN lama</label>
+              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PIN lama</label>
               <Input type="password" inputMode="numeric" value={pinLama} onChange={e => { setPinLama(e.target.value); setPinMsg('') }} placeholder="PIN saat ini" autoComplete="current-password"/>
             </div>
             <div>
-              <label className="text-[11px] text-muted font-semibold block mb-1">PIN baru</label>
+              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PIN baru</label>
               <Input type="password" inputMode="numeric" value={pinBaru} onChange={e => { setPinBaru(e.target.value); setPinMsg('') }} placeholder="4–6 angka" autoComplete="new-password"/>
             </div>
             <div>
-              <label className="text-[11px] text-muted font-semibold block mb-1">Konfirmasi PIN baru</label>
+              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Konfirmasi PIN baru</label>
               <Input type="password" inputMode="numeric" value={pinKonfirmasi} onChange={e => { setPinKonfirmasi(e.target.value); setPinMsg('') }} placeholder="Ulangi PIN baru" autoComplete="new-password"/>
             </div>
           </div>
@@ -279,7 +334,7 @@ export default function Settings() {
       <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Database} size="md" className="text-hero"/> Backend Data</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-[12.5px] text-muted">Pilih tempat data toko disimpan dan disinkronkan. Pengaturan ini tersimpan di browser ini saja dan tetap berlaku walau backend diganti.</p>
+          <p className="text-[12.5px] text-muted-foreground">Pilih tempat data toko disimpan dan disinkronkan. Pengaturan ini tersimpan di browser ini saja dan tetap berlaku walau backend diganti.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {[
               { id: 'local', nama: 'Lokal', ket: 'Data hanya di browser ini (bawaan).' },
@@ -289,18 +344,18 @@ export default function Settings() {
               <button key={p.id} type="button" onClick={() => gantiBackend(p.id)}
                 className={'text-left rounded-lg border px-3 py-2.5 ' + (backendCfg.adapter === p.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/50')}>
                 <div className="text-[13px] font-bold">{p.nama}</div>
-                <div className="text-[11.5px] text-muted">{p.ket}</div>
+                <div className="text-[11.5px] text-muted-foreground">{p.ket}</div>
               </button>
             ))}
           </div>
           {backendCfg.adapter === 'supabase' && (
             <div className="space-y-2.5">
               <div>
-                <label className="text-[11px] text-muted font-semibold block mb-1">URL Proyek Supabase</label>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">URL Proyek Supabase</label>
                 <Input placeholder="https://xxxx.supabase.co" value={backendCfg.supabase?.url || ''} onChange={e => gantiKredensial('supabase', 'url', e.target.value)} />
               </div>
               <div>
-                <label className="text-[11px] text-muted font-semibold block mb-1">Anon Key</label>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Anon Key</label>
                 <Input type="password" placeholder="Anon key proyek Supabase" value={backendCfg.supabase?.anonKey || ''} onChange={e => gantiKredensial('supabase', 'anonKey', e.target.value)} autoComplete="off" />
               </div>
             </div>
@@ -308,11 +363,11 @@ export default function Settings() {
           {backendCfg.adapter === 'mysql' && (
             <div className="space-y-2.5">
               <div>
-                <label className="text-[11px] text-muted font-semibold block mb-1">URL API</label>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">URL API</label>
                 <Input placeholder="https://server-anda.com/api" value={backendCfg.mysql?.apiUrl || ''} onChange={e => gantiKredensial('mysql', 'apiUrl', e.target.value)} />
               </div>
               <div>
-                <label className="text-[11px] text-muted font-semibold block mb-1">API Key</label>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">API Key</label>
                 <Input type="password" placeholder="API key server MySQL Anda" value={backendCfg.mysql?.apiKey || ''} onChange={e => gantiKredensial('mysql', 'apiKey', e.target.value)} autoComplete="off" />
               </div>
             </div>
@@ -378,10 +433,10 @@ export default function Settings() {
       <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Database} size="md" className="text-hero"/> Koneksi Google Sheets (Opsional)</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-[12.5px] text-muted">Hubungkan aplikasi Vercel ini ke Google Apps Script / Google Sheets Anda agar data aman dari kehilangan lokal. Sinkronisasi menggabungkan data per ID (baris yang sama dimenangkan data Sheets) lalu mendorong hasilnya kembali.</p>
-          <p className="text-[12.5px] text-muted">Sejak perbaikan keamanan 29 Nov 2026, sinkron butuh login: masukkan PIN admin Web App GAS (PIN yang sama dipakai login di halaman Web App — bisa berbeda dengan PIN admin aplikasi ini) lalu tekan "Hubungkan". Sesi berlaku 12 jam; bila kedaluwarsa, sinkron menolak dengan pesan yang jelas dan data lokal tetap utuh — hubungkan ulang, jangan ulangi sinkron.</p>
+          <p className="text-[12.5px] text-muted-foreground">Hubungkan aplikasi Vercel ini ke Google Apps Script / Google Sheets Anda agar data aman dari kehilangan lokal. Sinkronisasi menggabungkan data per ID (baris yang sama dimenangkan data Sheets) lalu mendorong hasilnya kembali.</p>
+          <p className="text-[12.5px] text-muted-foreground">Sejak perbaikan keamanan 29 Nov 2026, sinkron butuh login: masukkan PIN admin Web App GAS (PIN yang sama dipakai login di halaman Web App — bisa berbeda dengan PIN admin aplikasi ini) lalu tekan "Hubungkan". Sesi berlaku 12 jam; bila kedaluwarsa, sinkron menolak dengan pesan yang jelas dan data lokal tetap utuh — hubungkan ulang, jangan ulangi sinkron.</p>
           <div>
-            <label className="text-[11px] text-muted font-semibold block mb-1">PIN admin Google Sheets</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PIN admin Google Sheets</label>
             <div className="flex gap-2">
               <Input type="password" inputMode="numeric" placeholder="PIN admin Web App GAS" value={gasPin} onChange={e => { setGasPin(e.target.value); setGasLoginMsg('') }} autoComplete="off" />
               {gasSession.loggedIn ? (
@@ -407,11 +462,11 @@ export default function Settings() {
             </div>
             {gasSession.loggedIn
               ? <p className="text-[12px] font-semibold text-emerald-700 mt-1.5">Terhubung sebagai admin{gasSession.expiresAt ? ' · sesi sampai ' + new Date(gasSession.expiresAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}.</p>
-              : <p className="text-[12px] text-muted mt-1.5">Belum terhubung — sinkron tidak bisa jalan sampai dihubungkan. PIN tidak disimpan di mana pun.</p>}
+              : <p className="text-[12px] text-muted-foreground mt-1.5">Belum terhubung — sinkron tidak bisa jalan sampai dihubungkan. PIN tidak disimpan di mana pun.</p>}
             {gasLoginMsg && <p className="text-[12.5px] font-semibold mt-1.5">{gasLoginMsg}</p>}
           </div>
           <div>
-            <label className="text-[11px] text-muted font-semibold block mb-1">URL Web App Google Apps Script</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">URL Web App Google Apps Script</label>
             <div className="flex gap-2">
               <Input placeholder="https://script.google.com/macros/s/.../exec" value={db.settings?.gasUrl || ''} onChange={e => set('gasUrl', e.target.value)} />
               <Button variant="outline" onClick={async () => {
@@ -467,7 +522,7 @@ export default function Settings() {
               setSyncMsg('Sinkron gagal: ' + e.message)
             } finally { setSyncBusy(false) }
           }}><Icon as={RefreshCw} size="sm" /> {syncBusy ? 'Menyinkronkan…' : 'Sinkronkan Sekarang'}</Button>
-          {!gasSession.loggedIn && db.settings?.gasUrl && <p className="text-[12px] text-muted">Tombol sinkron aktif setelah "Hubungkan" berhasil.</p>}
+          {!gasSession.loggedIn && db.settings?.gasUrl && <p className="text-[12px] text-muted-foreground">Tombol sinkron aktif setelah "Hubungkan" berhasil.</p>}
         </CardContent>
       </Card>
     </div>

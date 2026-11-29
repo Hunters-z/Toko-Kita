@@ -32,12 +32,12 @@ export default function ApiDocs() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold">API Lokal</h1>
-      <p className="text-inksoft text-[13px] mt-1 mb-6">
+      <p className="text-muted-foreground text-[13px] mt-1 mb-6">
         Antarmuka baca/tulis data toko yang bisa dipanggil dari kode atau konsol browser.
       </p>
 
       <Card title="Penting: ini API lokal, bukan API server">
-        <ul className="text-[13px] text-inksoft list-disc pl-5 space-y-1">
+        <ul className="text-[13px] text-muted-foreground list-disc pl-5 space-y-1">
           <li>Fungsi-fungsi di bawah berjalan <b>di browser ini saja</b>, membaca dan menulis localStorage yang sama dengan aplikasi.</li>
           <li>Tidak ada endpoint HTTP, tidak ada server, dan tidak ada sinkronisasi antar perangkat.</li>
           <li>Tidak ada autentikasi server: siapa pun yang membuka browser ini bisa memanggil <code>window.TokoKitaAPI</code> dari konsol DevTools.</li>
@@ -61,7 +61,7 @@ TokoKitaAPI.getReports('day')`}
       <div className="space-y-4 mt-4">
         {FUNGSI.map(f => (
           <Card key={f.name} title={f.name + '()'}>
-            <p className="text-[13px] text-inksoft">{f.desc}</p>
+            <p className="text-[13px] text-muted-foreground">{f.desc}</p>
             <div className="flex flex-wrap gap-2.5 items-end mt-3">
               {f.params && (
                 <label className="flex flex-col gap-1">

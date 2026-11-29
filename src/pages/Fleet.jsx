@@ -43,7 +43,7 @@ export default function Fleet() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold">Armada (Fleet)</h1>
-      <p className="text-inksoft text-[13px] mt-1 mb-6">Daftar kendaraan operasional: plat, jenis, jadwal servis, dan biaya operasional. Data tersimpan lokal di browser ini.</p>
+      <p className="text-muted-foreground text-[13px] mt-1 mb-6">Daftar kendaraan operasional: plat, jenis, jadwal servis, dan biaya operasional. Data tersimpan lokal di browser ini.</p>
 
       <div className="bg-white border border-line rounded-2xl p-4 mb-4">
         <div className="text-[11px] text-muted-foreground font-semibold">Total biaya operasional / bulan</div>
@@ -65,7 +65,7 @@ export default function Fleet() {
 
       <div className="grid md:grid-cols-2 gap-3.5 mt-4">
         {vehicles.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-inksoft text-[13px] md:col-span-2">
+          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px] md:col-span-2">
             Belum ada kendaraan. Tambah kendaraan pertama di atas.
           </div>
         )}
@@ -74,7 +74,7 @@ export default function Fleet() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <b className="text-[15px] font-mono">{v.plate}</b>
-                <span className="text-inksoft text-[12.5px] block">{v.type || '—'}{v.year ? ` · ${v.year}` : ''}</span>
+                <span className="text-muted-foreground text-[12.5px] block">{v.type || '—'}{v.year ? ` · ${v.year}` : ''}</span>
               </div>
               <Badge>Servis: {v.nextService || '—'}</Badge>
             </div>

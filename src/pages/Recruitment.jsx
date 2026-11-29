@@ -105,14 +105,14 @@ export default function Recruitment() {
 
       <div className="card p-5 mt-4">
         <h3 className="font-disp font-bold text-[14.5px] mb-3">Lowongan</h3>
-        {data.jobs.length === 0 && <p className="text-inksoft text-[13px]">Belum ada lowongan. Buat lowongan pertama di atas.</p>}
+        {data.jobs.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada lowongan. Buat lowongan pertama di atas.</p>}
         {data.jobs.map(j => {
           const count = data.applicants.filter(a => a.jobId === j.id).length
           return (
             <div key={j.id} className="flex flex-wrap items-center gap-3 py-2.5 border-b border-line last:border-0">
               <div>
                 <b className="text-[14px]">{j.title}</b>
-                <div className="text-[12px] text-inksoft">
+                <div className="text-[12px] text-muted-foreground">
                   {j.department || 'Tanpa departemen'}{j.salaryOffer > 0 ? ` · tawaran ${rp(j.salaryOffer)}/bulan` : ''} · {count} pelamar · dibuka {fmtDate(j.createdAt?.slice(0, 10))}
                 </div>
               </div>
@@ -144,12 +144,12 @@ export default function Recruitment() {
           </div>
           <Button size="sm" type="submit">Tambah pelamar</Button>
         </form>
-        {openJobs.length === 0 && <p className="text-[11.5px] text-dim mt-2">Tidak ada lowongan yang sedang dibuka. Buka lowongan dulu sebelum menambah pelamar.</p>}
+        {openJobs.length === 0 && <p className="text-[11.5px] text-muted-foreground mt-2">Tidak ada lowongan yang sedang dibuka. Buka lowongan dulu sebelum menambah pelamar.</p>}
       </Card>
 
       <div className="card p-5 mt-4">
         <h3 className="font-disp font-bold text-[14.5px] mb-3">Pipeline pelamar</h3>
-        {data.applicants.length === 0 && <p className="text-inksoft text-[13px]">Belum ada pelamar.</p>}
+        {data.applicants.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pelamar.</p>}
         {data.applicants.map(a => {
           const job = jobOf(a.jobId)
           return (
@@ -157,10 +157,10 @@ export default function Recruitment() {
               <div className="flex flex-wrap items-center gap-3">
                 <div>
                   <b className="text-[14px]">{a.name}</b>
-                  <div className="text-[12px] text-inksoft">
+                  <div className="text-[12px] text-muted-foreground">
                     {job ? job.title : 'Lowongan dihapus'}{a.phone ? <> · <Icon as={Phone} size="sm" className="inline" /> {a.phone}</> : ''} · melamar {fmtDate(a.createdAt?.slice(0, 10))}
                   </div>
-                  {a.notes && <div className="text-[12px] text-dim italic mt-0.5">"{a.notes}"</div>}
+                  {a.notes && <div className="text-[12px] text-muted-foreground italic mt-0.5">"{a.notes}"</div>}
                 </div>
                 <div className="ml-auto flex items-center gap-2 flex-wrap">
                   <div className="space-y-1.5">

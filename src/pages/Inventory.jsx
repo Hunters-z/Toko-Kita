@@ -22,7 +22,8 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 
 export default function Inventory() {
   const [db, setDb] = useState(loadDB())
-  const [form, setForm] = useState({name:'', price:'', stock:'', minStock:''})
+  const [form, setForm] = useState({name:'', price:'', stock:'', minStock:'', lengthM:'', widthM:''})
+  const isPrint = (db.settings?.businessMode || 'retail') === 'percetakan'
   const [scanning, setScanning] = useState(false)
   const [warehouseFilter, setWarehouseFilter] = useState('')
   // Pencarian produk — diisi dari ?q= (command palette → tombol Stok)
@@ -40,9 +41,14 @@ export default function Inventory() {
 
   const add = e => {
     e.preventDefault()
-    const produk = { ...form, id: 'p' + Date.now(), price: +form.price, stock: +form.stock, minStock: +form.minStock || 0 }
+    // Dimensi opsional (mode percetakan): kosong = produk biasa, tanpa
+    // dimensi tidak berubah apa-apa. Harga produk berdimensi dibaca per m².
+    const lengthM = Number(String(form.lengthM || '').replace(',', '.')) || 0
+    const widthM = Number(String(form.widthM || '').replace(',', '.')) || 0
+    const produk = { name: form.name, price: +form.price, stock: +form.stock, minStock: +form.minStock || 0, id: 'p' + Date.now(),
+      ...(lengthM > 0 ? { lengthM } : {}), ...(widthM > 0 ? { widthM } : {}) }
     const next = { ...db, products: [...db.products, produk] }
-    saveDB(next); setDb(next); setForm({ name: '', price: '', stock: '', minStock: '' })
+    saveDB(next); setDb(next); setForm({ name: '', price: '', stock: '', minStock: '', lengthM: '', widthM: '' })
     logAction({
       action: 'buat', entity: 'produk', entityId: produk.id,
       detail: `Produk "${produk.name}" ditambah · harga ${rp(produk.price)} · stok ${produk.stock}`,
@@ -51,7 +57,7 @@ export default function Inventory() {
   }
   const handleScan = (code) => {
     setScanning(false)
-    setForm({...form, name: code})
+    setQ(code) // hasil scan masuk ke kolom pencarian, seperti ketikan manual
   }
 
   const warehouseName = id => warehouses.find(w => w.id === id)?.name || '—'
@@ -97,15 +103,15 @@ export default function Inventory() {
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
         <div className="bg-white border border-line rounded-2xl p-4">
-          <div className="text-[11px] text-muted font-semibold">Total Nilai Persediaan (AVCO)</div>
+          <div className="text-[11px] text-muted-foreground font-semibold">Total Nilai Persediaan (AVCO)</div>
           <div className="text-lg font-extrabold">{rp(totalValue)}</div>
         </div>
         <div className="bg-white border border-line rounded-2xl p-4">
-          <div className="text-[11px] text-muted font-semibold">Perlu Reorder (aturan reorder)</div>
+          <div className="text-[11px] text-muted-foreground font-semibold">Perlu Reorder (aturan reorder)</div>
           <div className="text-lg font-extrabold">{suggestions.length} produk</div>
         </div>
         <div className="bg-white border border-line rounded-2xl p-4">
-          <div className="text-[11px] text-muted font-semibold">Lot Mendekati Kedaluwarsa</div>
+          <div className="text-[11px] text-muted-foreground font-semibold">Lot Mendekati Kedaluwarsa</div>
           <div className="text-lg font-extrabold">{expiring.length} lot</div>
         </div>
       </div>
@@ -116,7 +122,7 @@ export default function Inventory() {
             {suggestions.map(s => (
               <div key={s.id} className="flex items-center justify-between gap-2 text-[13px]">
                 <span className="flex items-center gap-1.5"><Icon as={TriangleAlert} size="sm" className="text-amber-600"/><b>{s.productName}</b> — stok {s.currentStock} (min {s.minQty})</span>
-                <span className="text-muted">Saran pesan: <b className="text-ink">{s.suggestedQty}</b>{s.supplierName ? ` · ${s.supplierName}` : ''}</span>
+                <span className="text-muted-foreground">Saran pesan: <b className="text-foreground">{s.suggestedQty}</b>{s.supplierName ? ` · ${s.supplierName}` : ''}</span>
               </div>
             ))}
           </div>
@@ -127,7 +133,7 @@ export default function Inventory() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Produk</TableHead><TableHead>Harga</TableHead><TableHead>Stok</TableHead><TableHead>Gudang</TableHead><TableHead>Lot / Kedaluwarsa</TableHead><TableHead>Nilai Stok (AVCO)</TableHead><TableHead>Status</TableHead>
+              <TableHead>Produk</TableHead><TableHead>Harga</TableHead>{isPrint && <TableHead>Dimensi</TableHead>}<TableHead>Stok</TableHead><TableHead>Gudang</TableHead><TableHead>Lot / Kedaluwarsa</TableHead><TableHead>Nilai Stok (AVCO)</TableHead><TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -140,18 +146,19 @@ export default function Inventory() {
               return (
                 <TableRow key={p.id}>
                   <TableCell><b>{p.name}</b></TableCell>
-                  <TableCell>{rp(p.price)}</TableCell>
+                  <TableCell>{rp(p.price)}{p.lengthM && p.widthM ? <span className="text-muted-foreground text-[11px]"> /m²</span> : ''}</TableCell>
+                  {isPrint && <TableCell>{p.lengthM && p.widthM ? <span>{String(p.lengthM).replace('.', ',')} × {String(p.widthM).replace('.', ',')} m</span> : <span className="text-muted-foreground text-[12px]">—</span>}</TableCell>}
                   <TableCell>{p.stock}</TableCell>
                   <TableCell>
                     {pLots.length === 0
-                      ? <span className="text-muted text-[12px]">Belum ada lot</span>
+                      ? <span className="text-muted-foreground text-[12px]">Belum ada lot</span>
                       : Object.entries(byWh).map(([wid, qty]) => (
                           <div key={wid} className="text-[12px]">{warehouseName(wid)}: <b>{qty}</b></div>
                         ))}
                   </TableCell>
                   <TableCell>
                     {pLots.length === 0
-                      ? <span className="text-muted text-[12px]">—</span>
+                      ? <span className="text-muted-foreground text-[12px]">—</span>
                       : pLots.slice(0, 3).map(l => {
                           const exp = l.expiryDate ? new Date(l.expiryDate) : null
                           const daysLeft = exp ? Math.ceil((exp - new Date()) / 86400000) : null
@@ -159,11 +166,11 @@ export default function Inventory() {
                           return (
                             <div key={l.id} className="text-[12px]">
                               {l.lotNumber}{l.serialNumber ? ` / SN ${l.serialNumber}` : ''} · {l.qty}
-                              {exp && <span className={warn ? 'text-red-600 font-semibold' : 'text-muted'}> · exp {exp.toLocaleDateString('id-ID')}{warn ? ` (${daysLeft < 0 ? 'kedaluwarsa' : daysLeft + ' hari lagi'})` : ''}</span>}
+                              {exp && <span className={warn ? 'text-red-600 font-semibold' : 'text-muted-foreground'}> · exp {exp.toLocaleDateString('id-ID')}{warn ? ` (${daysLeft < 0 ? 'kedaluwarsa' : daysLeft + ' hari lagi'})` : ''}</span>}
                             </div>
                           )
                         })}
-                    {pLots.length > 3 && <div className="text-[11px] text-muted">+{pLots.length - 3} lot lagi</div>}
+                    {pLots.length > 3 && <div className="text-[11px] text-muted-foreground">+{pLots.length - 3} lot lagi</div>}
                   </TableCell>
                   <TableCell>{rp(getProductStockValue(p.id, db))}</TableCell>
                   <TableCell>{low ? <Badge variant="destructive" className="gap-1"><Icon as={TriangleAlert} size="sm" strokeWidth={1.5}/> Restock</Badge> : <Badge variant="success" className="gap-1"><Icon as={CheckCircle2} size="sm" strokeWidth={1.5}/> Aman</Badge>}</TableCell>
@@ -171,7 +178,7 @@ export default function Inventory() {
               )
             })}
             {filteredProducts.length === 0 && (
-              <TableRow><TableCell colSpan={7} className="text-center text-muted text-[13px] py-6">{q ? `Tidak ada produk cocok "${q}".` : 'Tidak ada produk di gudang ini.'}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={isPrint ? 8 : 7} className="text-center text-muted-foreground text-[13px] py-6">{q ? `Tidak ada produk cocok "${q}".` : 'Tidak ada produk di gudang ini.'}</TableCell></TableRow>
             )}
           </TableBody>
         </Table>
@@ -181,15 +188,19 @@ export default function Inventory() {
         <Input label="Harga" type="number" value={form.price} onChange={e => setForm({...form, price: e.target.value})} required/>
         <Input label="Stok" type="number" value={form.stock} onChange={e => setForm({...form, stock: e.target.value})} required/>
         <Input label="Min. stok" type="number" value={form.minStock} onChange={e => setForm({...form, minStock: e.target.value})}/>
+        {isPrint && <>
+          <Input label="Panjang (m)" type="text" inputMode="decimal" value={form.lengthM} onChange={e => setForm({...form, lengthM: e.target.value})} />
+          <Input label="Lebar (m)" type="text" inputMode="decimal" value={form.widthM} onChange={e => setForm({...form, widthM: e.target.value})} />
+        </>}
         <Button size="sm" type="submit" className="gap-1.5"><Icon as={PackagePlus} size="sm" strokeWidth={1.5}/> Tambah produk</Button>
       </form>
-      <p className="text-[11.5px] text-muted mt-3 flex items-center gap-1.5"><Icon as={Warehouse} size="sm"/> Kelola gudang, lokasi & pindah stok di halaman Gudang. <Icon as={Clock} size="sm"/> Lot & kedaluwarsa di halaman Lot.</p>
+      <p className="text-[11.5px] text-muted-foreground mt-3 flex items-center gap-1.5"><Icon as={Warehouse} size="sm"/> Kelola gudang, lokasi & pindah stok di halaman Gudang. <Icon as={Clock} size="sm"/> Lot & kedaluwarsa di halaman Lot.</p>
         </TabsContent>
 
         <TabsContent value="log" className="mt-0">
-          <p className="text-[13px] text-inksoft mb-4">Setiap barang masuk & keluar tercatat di sini — siapa yang menambah, mengirim, mengubah, atau memindahkan barang, lengkap dengan stok lama → baru dan dokumennya.</p>
+          <p className="text-[13px] text-muted-foreground mb-4">Setiap barang masuk & keluar tercatat di sini — siapa yang menambah, mengirim, mengubah, atau memindahkan barang, lengkap dengan stok lama → baru dan dokumennya.</p>
           <StockMovesList compact />
-          <p className="text-[12px] text-inksoft mt-3">Lihat tampilan lengkap dengan statistik di halaman <Link to="/jejak-stok" className="text-hero underline font-semibold">Jejak Stok</Link>.</p>
+          <p className="text-[12px] text-muted-foreground mt-3">Lihat tampilan lengkap dengan statistik di halaman <Link to="/jejak-stok" className="text-blue-600 underline font-semibold">Jejak Stok</Link>.</p>
         </TabsContent>
       </Tabs>
     </div>

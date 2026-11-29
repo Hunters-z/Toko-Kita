@@ -50,7 +50,7 @@ export default function Maintenance() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold">Perawatan (Maintenance)</h1>
-      <p className="text-inksoft text-[13px] mt-1 mb-6">Daftar peralatan, jadwal perawatan berkala, dan riwayat perawatan. Data tersimpan lokal di browser ini.</p>
+      <p className="text-muted-foreground text-[13px] mt-1 mb-6">Daftar peralatan, jadwal perawatan berkala, dan riwayat perawatan. Data tersimpan lokal di browser ini.</p>
 
       <Card title="Tambah peralatan">
         <form onSubmit={tambah} className="flex flex-wrap gap-2.5 items-end">
@@ -64,7 +64,7 @@ export default function Maintenance() {
 
       <div className="space-y-3.5 mt-4">
         {items.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-inksoft text-[13px]">
+          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada peralatan. Tambah peralatan pertama di atas.
           </div>
         )}
@@ -73,7 +73,7 @@ export default function Maintenance() {
             <div className="flex flex-wrap gap-2 items-center justify-between">
               <div>
                 <b className="text-[14px]">{it.name}</b>
-                <span className="text-inksoft text-[12.5px] block">Lokasi: {it.location || '—'} · Interval: {it.intervalDays ? `${it.intervalDays} hari` : '—'}</span>
+                <span className="text-muted-foreground text-[12.5px] block">Lokasi: {it.location || '—'} · Interval: {it.intervalDays ? `${it.intervalDays} hari` : '—'}</span>
               </div>
               <div className="flex gap-2 items-center">
                 <Badge>Berikutnya: {it.nextDate || '—'}</Badge>
@@ -86,7 +86,7 @@ export default function Maintenance() {
               <Button size="sm" type="submit">Catat perawatan</Button>
             </form>
             <div className="mt-2 space-y-1">
-              {(it.history || []).length === 0 && <div className="text-inksoft text-[12.5px]">Belum ada riwayat perawatan.</div>}
+              {(it.history || []).length === 0 && <div className="text-muted-foreground text-[12.5px]">Belum ada riwayat perawatan.</div>}
               {(it.history || []).map(h => (
                 <div key={h.id} className="text-[12.5px] bg-slate-50 rounded-xl px-3 py-2">
                   <b>{h.date}</b> — {h.note}

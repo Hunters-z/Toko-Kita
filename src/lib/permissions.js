@@ -272,6 +272,8 @@ export const ROUTE_MODULE = {
   '/slip-gaji': 'hr',
   '/klaim-pengeluaran': 'hr',
   '/laporan': 'laporan',
+  '/meja': 'pos',
+  '/dapur': 'pos',
   '/pengaturan': 'pengaturan',
   '/proyek': 'proyek',
   '/timesheet': 'timesheet',

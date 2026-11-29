@@ -35,7 +35,7 @@ export default function Layout() {
   const NavLinks = ({onClick}) => nav?.map(it => (
     <NavLink key={it.to} to={it.to} end={it.to==='/'} onClick={onClick}
       className={({isActive}) => 'flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[13.5px] font-medium transition-colors ' +
-        (isActive ? 'bg-hero text-white font-semibold' : 'text-inksoft hover:bg-card2 hover:text-ink')}>
+        (isActive ? 'bg-hero text-white font-semibold' : 'text-muted-foreground hover:bg-card2 hover:text-foreground')}>
       <Icon as={it.icon} size="md" />{it.name}
       {it.to==='/inventori' && lowStock>0 && <span className="ml-auto bg-coral text-white text-[10px] px-2 py-0.5 rounded-full font-bold">{lowStock}</span>}
     </NavLink>
@@ -48,14 +48,14 @@ export default function Layout() {
           <Button variant="ghost" size="icon" className="md:hidden h-9 w-9" onClick={()=>setOpen(true)} aria-label="Buka menu" title="Buka menu">
             <Icon as={Menu} size="md" />
           </Button>
-          <div className="font-disp font-extrabold flex items-center gap-2 text-ink">
+          <div className="font-disp font-extrabold flex items-center gap-2 text-foreground">
             <span className="w-8 h-8 rounded-full bg-hero grid place-items-center text-sm text-white">T</span>
             <span className="hidden sm:inline">Toko<span className="text-hero">Kita</span></span>
           </div>
           <div className="hidden lg:flex items-center gap-1 ml-6 flex-1">
             {nav.slice(0,7)?.map(it => (
               <NavLink key={it.to} to={it.to} end={it.to==='/'}
-                className={({isActive}) => 'px-4 py-2 rounded-full text-[13px] font-medium ' + (isActive?'bg-hero text-white font-semibold':'text-inksoft hover:text-ink')}>
+                className={({isActive}) => 'px-4 py-2 rounded-full text-[13px] font-medium ' + (isActive?'bg-hero text-white font-semibold':'text-muted-foreground hover:text-foreground')}>
                 {it.name}
               </NavLink>
             ))}
@@ -76,22 +76,22 @@ export default function Layout() {
       <div className="flex max-w-6xl mx-auto px-3 md:px-5">
         {/* Sidebar kartu gelap */}
         <aside className="hidden md:flex flex-col bg-white border border-line rounded-2xl shadow-soft w-[220px] shrink-0 p-3 sticky top-[76px] h-[calc(100vh-96px)] mt-3">
-          <div className="text-[10px] uppercase tracking-widest text-dim px-3 mt-1 mb-2">Menu</div>
+          <div className="text-[10px] uppercase tracking-widest text-muted-foreground px-3 mt-1 mb-2">Menu</div>
           <NavLinks/>
-          <div className="mt-auto text-[10.5px] text-dim px-3 py-2">© Toko Kita — data lokal</div>
+          <div className="mt-auto text-[10.5px] text-muted-foreground px-3 py-2">© Toko Kita — data lokal</div>
         </aside>
 
         {open && <>
           <div className="fixed inset-0 bg-black/30 z-40 md:hidden" onClick={()=>setOpen(false)}/>
           <aside className="fixed left-0 top-0 bottom-0 z-50 bg-white w-64 p-3.5 md:hidden flex flex-col rounded-r-2xl">
-            <div className="font-disp font-extrabold text-ink flex items-center gap-2 px-2 mb-4">
+            <div className="font-disp font-extrabold text-foreground flex items-center gap-2 px-2 mb-4">
               <span className="w-8 h-8 rounded-full bg-hero grid place-items-center text-sm text-white">T</span> Toko<span className="-ml-2 text-hero">Kita</span>
-              <Button variant="ghost" size="icon" className="ml-auto h-8 w-8 text-inksoft" onClick={()=>setOpen(false)} aria-label="Tutup" title="Tutup">
+              <Button variant="ghost" size="icon" className="ml-auto h-8 w-8 text-muted-foreground" onClick={()=>setOpen(false)} aria-label="Tutup" title="Tutup">
                 <Icon as={X} size="md" />
               </Button>
             </div>
             <NavLinks onClick={()=>setOpen(false)}/>
-            <NavLink to="/absen" onClick={()=>setOpen(false)} className="flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[14px] font-medium text-inksoft hover:bg-card2 mt-2">
+            <NavLink to="/absen" onClick={()=>setOpen(false)} className="flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[14px] font-medium text-muted-foreground hover:bg-card2 mt-2">
               <Icon as={CalendarCheck} size="md" /> Absen
             </NavLink>
           </aside>
@@ -104,7 +104,7 @@ export default function Layout() {
       <nav className="md:hidden fixed bottom-3 inset-x-3 z-40 bg-white rounded-full shadow-pop border border-line flex h-16">
         {bottomNav?.map(it => (
           <NavLink key={it.to} to={it.to} end={it.to==='/'}
-            className={({isActive}) => 'flex-1 flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold rounded-full ' + (isActive?'bg-card2 text-hero':'text-inksoft')}>
+            className={({isActive}) => 'flex-1 flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold rounded-full ' + (isActive?'bg-card2 text-hero':'text-muted-foreground')}>
             <Icon as={it.icon} size="md" />{it.name}
           </NavLink>
         ))}

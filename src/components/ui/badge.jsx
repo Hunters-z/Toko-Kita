@@ -12,7 +12,7 @@ const badgeVariants = cva(
         success: "bg-lime-soft text-lime",
         destructive: "bg-coral-soft text-coral",
         warning: "bg-gold-soft text-gold",
-        outline: "border border-line text-inksoft",
+        outline: "border border-line text-muted-foreground",
       },
     },
     defaultVariants: { variant: "default" },

@@ -86,12 +86,12 @@ export default function RFQ() {
         <Icon as={FileText} size="lg" className="text-hero" />
         <h1 className="font-disp text-lg md:text-xl font-extrabold">Request for Quotation (RFQ)</h1>
       </div>
-      <p className="text-inksoft text-[13px] -mt-2 mb-4">Minta penawaran harga ke beberapa pemasok sekaligus, bandingkan, lalu jadikan PO.</p>
+      <p className="text-muted-foreground text-[13px] -mt-2 mb-4">Minta penawaran harga ke beberapa pemasok sekaligus, bandingkan, lalu jadikan PO.</p>
       {notice && <div className="mb-4 p-3 rounded-xl bg-lime-soft text-lime text-[13px]">{notice} <Link to="/pembelian" className="underline font-semibold">Buka Pembelian</Link></div>}
 
       {suggestions.length > 0 && (
         <Card title="Saran reorder (stok menipis)">
-          <p className="text-inksoft text-[12.5px] mb-2">Produk berikut disarankan untuk dipesan ulang. Klik untuk memasukkan ke RFQ.</p>
+          <p className="text-muted-foreground text-[12.5px] mb-2">Produk berikut disarankan untuk dipesan ulang. Klik untuk memasukkan ke RFQ.</p>
           <div className="flex flex-wrap gap-2">
             {suggestions.map((s, i) => (
               <Button key={i} size="sm" variant="outline" onClick={() => useSuggestion(s)} className="gap-1.5">
@@ -104,8 +104,8 @@ export default function RFQ() {
 
       <Card title="Buat RFQ baru">
         <div className="mb-3">
-          <label className="text-[11px] text-inksoft font-semibold block mb-1">Pemasok yang dimintai penawaran</label>
-          {!db.suppliers.length && <p className="text-inksoft text-[13px]">Belum ada pemasok. Tambahkan dulu di halaman Pemasok.</p>}
+          <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pemasok yang dimintai penawaran</label>
+          {!db.suppliers.length && <p className="text-muted-foreground text-[13px]">Belum ada pemasok. Tambahkan dulu di halaman Pemasok.</p>}
           <div className="flex flex-wrap gap-2">
             {db.suppliers.map(s => (
               <label key={s.id} className={`flex items-center gap-1.5 text-[13px] px-3 py-1.5 rounded-full border cursor-pointer ${supplierIds.includes(s.id) ? 'bg-ocean-soft border-ocean text-ocean-ink' : 'border-line'}`}>
@@ -129,26 +129,26 @@ export default function RFQ() {
             </Select>
             <Input className="w-20" type="number" min="1" value={l.qty} onChange={e => setLine(i, 'qty', e.target.value)} placeholder="Qty" />
             <Button variant="ghost" size="icon" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Hapus baris" className="h-7 w-7 text-coral px-2"><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
-            {cheapestPriceFor(l.productId) && <span className="text-[11.5px] text-inksoft w-full">Harga termurah tercatat: {rp(cheapestPriceFor(l.productId).price)} dari {sname(cheapestPriceFor(l.productId).supplierId)}</span>}
+            {cheapestPriceFor(l.productId) && <span className="text-[11.5px] text-muted-foreground w-full">Harga termurah tercatat: {rp(cheapestPriceFor(l.productId).price)} dari {sname(cheapestPriceFor(l.productId).supplierId)}</span>}
           </div>
         ))}
         {error && <p className="text-coral text-[12.5px] mt-1">{error}</p>}
       </Card>
 
       <Card title="Daftar RFQ">
-        {!rfqs.length && <p className="text-inksoft text-[13px]">Belum ada RFQ.</p>}
+        {!rfqs.length && <p className="text-muted-foreground text-[13px]">Belum ada RFQ.</p>}
         {rfqs.map(rfq => {
           const best = bestQuote(rfq)
           return (
             <div key={rfq.id} className="py-3 border-b border-line last:border-0">
               <div className="flex items-center gap-3 flex-wrap">
                 <b className="text-[13px]">RFQ {rfq.id.slice(0, 10)}</b>
-                <span className="text-[11.5px] text-inksoft">{rfq.date}{rfq.sentDate ? ` · dikirim ${rfq.sentDate}` : ''} · {rfq.items.length} item</span>
+                <span className="text-[11.5px] text-muted-foreground">{rfq.date}{rfq.sentDate ? ` · dikirim ${rfq.sentDate}` : ''} · {rfq.items.length} item</span>
                 <Badge variant={STATUS_VARIANT[rfq.status] || 'outline'} className="ml-auto">{rfq.status}</Badge>
                 {rfq.status === 'Draft' && <Button size="sm" variant="secondary" onClick={() => doSend(rfq.id)} className="gap-1.5"><Icon as={Send} size="sm" /> Kirim RFQ</Button>}
                 {rfq.status !== 'Ditutup' && <Button size="sm" variant="outline" onClick={() => doClose(rfq.id)}>Tutup</Button>}
               </div>
-              {rfq.notes && <p className="text-[12.5px] text-inksoft mt-1">{rfq.notes}</p>}
+              {rfq.notes && <p className="text-[12.5px] text-muted-foreground mt-1">{rfq.notes}</p>}
               <div className="mt-2 ml-1 space-y-1">
                 {rfq.items.map(item => (
                   <div key={item.productId} className="text-[12.5px]">{pname(item.productId)} — {item.qty} pcs</div>

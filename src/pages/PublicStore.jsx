@@ -61,6 +61,8 @@ export default function PublicStore() {
   const [coupon, setCoupon] = useState(null);
   const [couponMsg, setCouponMsg] = useState('');
   const [orderResult, setOrderResult] = useState(null);
+  // Self-order meja (mode cafe): /belanja?meja=<id> — pesanan ditandai mejanya.
+  const [table, setTable] = useState(null);
 
   // Ref agar listener beforeunload selalu membaca keranjang terbaru.
   const cartRef = useRef(cart);
@@ -76,6 +78,12 @@ export default function PublicStore() {
     // Tracking klik kampanye: tautan berisi ?ref=<kode kampanye>.
     const ref = new URLSearchParams(window.location.search).get('ref');
     if (ref) recordClick(ref);
+    // QR meja: ?meja=<id meja> — kenali mejanya dari db.tables.
+    const mejaParam = new URLSearchParams(window.location.search).get('meja');
+    if (mejaParam) {
+      const t = (db.tables || []).find(x => x.id === mejaParam) || null;
+      if (t) { setTable(t); setCourierId('ambil'); }
+    }
     document.title = getWebsiteSettings().seoTitle || getWebsiteSettings().storeName || 'Toko Kita';
   }, []);
 
@@ -193,6 +201,8 @@ export default function PublicStore() {
       courierName: selectedCourier.name,
       status: 'Menunggu Bayar',
       paymentMethod,
+      tableId: table ? table.id : null,
+      tableName: table ? table.name : null,
       createdAt: new Date().toISOString(),
     };
     setStore(ONLINE_ORDERS_KEY, [order, ...getStore(ONLINE_ORDERS_KEY, [])]);
@@ -218,6 +228,7 @@ export default function PublicStore() {
           <CardContent className="pt-6">
             <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
             <h1 className="text-2xl font-bold tracking-tight text-gray-900">Pesanan Diterima!</h1>
+            {orderResult.tableName && <p className="text-sm font-bold text-orange-600 mt-1">Pesanan untuk {orderResult.tableName} — makan di tempat</p>}
             <p className="text-muted-foreground mt-2 text-sm">
               Nomor Pesanan: <span className="font-mono font-bold text-gray-900">{orderResult.number}</span><br />
               Status: <span className="font-bold text-amber-600">Menunggu Bayar</span><br />
@@ -273,10 +284,17 @@ export default function PublicStore() {
             <h1 className="text-3xl font-black tracking-tighter text-gray-900">{website.heroTitle || storeName}</h1>
           </div>
           <p className="text-gray-600">{website.heroSubtitle || 'Belanja kebutuhan harian jadi lebih gampang.'}</p>
+          {table && (
+            <div className="mt-3 bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
+              <p className="text-sm font-bold text-orange-700">Pesanan untuk {table.name} — makan di tempat</p>
+              <p className="text-xs text-orange-600">Pesan dari meja, bayar di kasir atau sesuai arahan pelayan. Pesanan langsung masuk ke dapur setelah dibayar.</p>
+            </div>
+          )}
           <p className="text-xs text-gray-500 mt-1">
             {website.contactPhone ? `WhatsApp: ${website.contactPhone}` : ''}
             {website.openingHours ? ` · Jam buka: ${website.openingHours}` : ''}
           </p>
+          <p className="text-xs mt-2"><a href="/" className="text-orange-600 hover:underline font-semibold">← Masuk Admin</a></p>
         </div>
       </div>
 
@@ -401,7 +419,7 @@ export default function PublicStore() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="text-xs font-semibold text-muted-foreground uppercase flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> Pengiriman</label>
-                    <Select value={courierId} onValueChange={v => setCourierId(v)}>
+                    <Select value={courierId} onValueChange={v => setCourierId(v)} disabled={!!table}>
                       <SelectTrigger className="mt-1"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
                       <SelectItem value="ambil">Ambil di toko (gratis)</SelectItem>

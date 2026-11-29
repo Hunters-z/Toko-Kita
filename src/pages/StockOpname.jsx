@@ -46,6 +46,7 @@ export default function StockOpname() {
   }
 
   const handleScan = (code) => {
+    setSearch(code) // hasil scan masuk ke kolom pencarian, seperti ketikan manual
     const p = db.products.find(x => x.barcode === code || x.code === code || x.sku === code)
     if (p) {
       handleEntry(p.id, '', activeZone)
@@ -175,7 +176,7 @@ export default function StockOpname() {
         <Icon as={ClipboardList} size="lg" className="text-hero" />
         <div>
           <h1 className="font-disp text-lg md:text-xl font-extrabold">Stock Opname</h1>
-          <p className="text-[12px] text-muted">Hitung fisik stok & koreksi selisihnya per zona.</p>
+          <p className="text-[12px] text-muted-foreground">Hitung fisik stok & koreksi selisihnya per zona.</p>
         </div>
         <Button size="sm" variant="outline" onClick={()=>setScanning(true)} className="ml-auto flex items-center gap-2">
           <Icon as={ScanBarcode} size="md"/> Scan Barcode
@@ -227,8 +228,8 @@ export default function StockOpname() {
 
       {activeZone && (
         <div className="card p-3 mb-4 flex items-center justify-between">
-          <div className="text-[13px] font-medium text-inksoft flex items-center gap-1.5">
-            <Icon as={Layers} size="sm" className="text-hero"/> Menampilkan zona: <b className="text-ink">{activeZone}</b>
+          <div className="text-[13px] font-medium text-muted-foreground flex items-center gap-1.5">
+            <Icon as={Layers} size="sm" className="text-hero"/> Menampilkan zona: <b className="text-foreground">{activeZone}</b>
           </div>
           <Button variant="link" onClick={()=>setActiveZone('')} className="text-[11.5px] text-coral font-medium gap-1 p-0 h-auto">
             <Icon as={X} size="xs"/> Reset zon
@@ -241,14 +242,17 @@ export default function StockOpname() {
           <div className="flex items-center justify-between">
             <CardTitle>Input Stok Fisik</CardTitle>
             <div className="relative">
-              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-inksoft"><Icon as={Search} size="xs"/></span>
-              <Input type="text" placeholder="Cari produk…" value={search} onChange={e=>setSearch(e.target.value)} className="bg-card2 border border-line rounded-lg pl-7 pr-3 py-1.5 text-[12px] w-44" />
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"><Icon as={Search} size="xs"/></span>
+              <Input type="text" placeholder="Cari produk…" value={search} onChange={e=>setSearch(e.target.value)} className="bg-card2 border border-line rounded-lg pl-7 pr-9 py-1.5 text-[12px] w-44" />
+              <Button variant="ghost" size="icon" onClick={()=>setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" title="Scan Barcode" aria-label="Scan barcode">
+                <Icon as={ScanBarcode} size="xs"/>
+              </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent>
           <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
-            {searchFiltered.length===0 ? <p className="text-inksoft text-[13px]">Produk tidak ditemukan.</p> :
+            {searchFiltered.length===0 ? <p className="text-muted-foreground text-[13px]">Produk tidak ditemukan.</p> :
             searchFiltered?.map(p => {
               const entry = entries[p.id]
               const physicalStock = entry?.physicalStock ?? ''
@@ -257,7 +261,7 @@ export default function StockOpname() {
                 <div key={p.id} className="flex items-center justify-between gap-3 border-b border-line pb-2">
                   <div className="flex-1 min-w-0">
                     <b className="text-[14px] truncate block">{p.name}</b>
-                    <div className="text-[12px] text-muted">Sistem: {p.stock} {p.barcode ? ` · ${p.barcode}` : ''}</div>
+                    <div className="text-[12px] text-muted-foreground">Sistem: {p.stock} {p.barcode ? ` · ${p.barcode}` : ''}</div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     {getLots(p.id).length > 0 && (
@@ -301,18 +305,18 @@ export default function StockOpname() {
         </CardHeader>
         <CardContent>
           {(!db.opname || db.opname.length === 0) ? (
-            <p className="text-[13px] text-muted">Belum ada riwayat stock opname.</p>
+            <p className="text-[13px] text-muted-foreground">Belum ada riwayat stock opname.</p>
           ) : (
             <div className="space-y-2">
               {[...(db.opname || [])].reverse().slice(0, 10)?.map(r => (
                 <div key={r.id} className="flex items-center justify-between py-2 border-b border-line last:border-0">
                   <div>
                     <b className="text-[13px]">{r.productName}</b>
-                    <span className="text-[11px] text-muted block">
+                    <span className="text-[11px] text-muted-foreground block">
                       {r.zone}{r.warehouse ? ` · ${r.warehouse}${r.location ? ' / ' + r.location : ''}` : ''} · Sistem: {r.systemStock} → Fisik: {r.physicalStock}
                     </span>
                   </div>
-                  <span className={`text-[12px] font-bold ${r.diff === 0 ? 'text-muted' : r.diff > 0 ? 'text-blue-600' : 'text-red-600'}`}>
+                  <span className={`text-[12px] font-bold ${r.diff === 0 ? 'text-muted-foreground' : r.diff > 0 ? 'text-blue-600' : 'text-red-600'}`}>
                     {r.diff > 0 ? '+' : ''}{r.diff}
                   </span>
                 </div>

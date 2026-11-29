@@ -6,7 +6,9 @@ import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Input } from './Inventory.jsx'
-import { Building2, Phone, Mail, MapPin, User, Pencil } from 'lucide-react'
+import { Building2, Phone, Mail, MapPin, User, Pencil, ScanBarcode } from 'lucide-react'
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
+import { Input as ShadInput } from '@/components/ui/input.jsx'
 import { listSupplierPrices } from '../lib/purchase.js'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
@@ -17,6 +19,9 @@ export default function Suppliers() {
   const [form, setForm] = useState(EMPTY)
   const [editingId, setEditingId] = useState(null)
   const [prices] = useState(listSupplierPrices())
+  const [q, setQ] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const handleScan = (code) => { setQ(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
 
   const save = e => {
     e.preventDefault()
@@ -51,8 +56,15 @@ export default function Suppliers() {
     ? `NET ${s.paymentTermDays || 0} hari`
     : (s.paymentTerms || 'Tunai')
 
+  const shownSuppliers = db.suppliers.filter(s => {
+    const v = q.toLowerCase().trim()
+    if (!v) return true
+    return [s.name, s.phone, s.item, s.contactPerson, s.email].some(x => (x || '').toLowerCase().includes(v))
+  })
+
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
+      {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
       <div className="flex items-center gap-2.5 mb-5">
         <Icon as={Building2} size="lg" className="text-hero" />
         <h1 className="font-disp text-lg md:text-xl font-extrabold">Pemasok</h1>
@@ -66,7 +78,7 @@ export default function Suppliers() {
           <Input label="Email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
           <Input label="Alamat" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Termin pembayaran</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Termin pembayaran</label>
             <Select value={form.paymentTerms} onValueChange={v => setForm({ ...form, paymentTerms: v })}>
               <SelectTrigger className="w-36"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
@@ -85,28 +97,35 @@ export default function Suppliers() {
           {editingId && <Button size="sm" variant="outline" type="button" onClick={cancelEdit}>Batal</Button>}
         </form>
       </Card>
+      <div className="relative mb-4 max-w-md">
+        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari pemasok / barang / kontak…" className="h-9 text-[13px] pr-10" />
+        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
+          <ScanBarcode className="w-4 h-4" />
+        </Button>
+      </div>
       <div className="grid md:grid-cols-2 gap-3.5 mt-4">
-        {db.suppliers.length === 0 && <p className="text-inksoft text-[13px]">Belum ada pemasok.</p>}
-        {db.suppliers?.map(s => {
+        {db.suppliers.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pemasok.</p>}
+        {db.suppliers.length > 0 && shownSuppliers.length === 0 && <p className="text-muted-foreground text-[13px]">Tidak ada pemasok yang cocok dengan pencarian.</p>}
+        {shownSuppliers?.map(s => {
           const plist = priceSummary(s.id)
           return (
             <div key={s.id} className="card p-5">
               <div className="flex items-start gap-2">
                 <div className="flex-1">
                   <b className="text-[14px]">{s.name}</b>
-                  <div className="text-inksoft text-[12.5px] mt-0.5 flex items-center gap-1.5"><Icon as={Phone} size="sm" strokeWidth={1.5} /> {s.phone || '—'}</div>
+                  <div className="text-muted-foreground text-[12.5px] mt-0.5 flex items-center gap-1.5"><Icon as={Phone} size="sm" strokeWidth={1.5} /> {s.phone || '—'}</div>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => edit(s)} className="gap-1.5"><Icon as={Pencil} size="sm" /> Ubah</Button>
               </div>
-              {s.contactPerson && <div className="text-inksoft text-[12.5px] mt-1 flex items-center gap-1.5"><Icon as={User} size="sm" /> {s.contactPerson}</div>}
-              {s.email && <div className="text-inksoft text-[12.5px] mt-0.5 flex items-center gap-1.5"><Icon as={Mail} size="sm" /> {s.email}</div>}
-              {s.address && <div className="text-inksoft text-[12.5px] mt-0.5 flex items-center gap-1.5"><Icon as={MapPin} size="sm" /> {s.address}</div>}
+              {s.contactPerson && <div className="text-muted-foreground text-[12.5px] mt-1 flex items-center gap-1.5"><Icon as={User} size="sm" /> {s.contactPerson}</div>}
+              {s.email && <div className="text-muted-foreground text-[12.5px] mt-0.5 flex items-center gap-1.5"><Icon as={Mail} size="sm" /> {s.email}</div>}
+              {s.address && <div className="text-muted-foreground text-[12.5px] mt-0.5 flex items-center gap-1.5"><Icon as={MapPin} size="sm" /> {s.address}</div>}
               {s.item && <div className="pill bg-ocean-soft text-ocean-ink mt-2">{s.item}</div>}
               <div className="mt-2"><Badge variant="secondary">Termin: {termLabel(s)}</Badge></div>
-              {s.notes && <p className="text-inksoft text-[12.5px] mt-2">{s.notes}</p>}
+              {s.notes && <p className="text-muted-foreground text-[12.5px] mt-2">{s.notes}</p>}
               <div className="mt-3 pt-3 border-t border-line">
                 <b className="text-[12px]">Pricelist pemasok ini</b>
-                {plist.length === 0 && <p className="text-inksoft text-[12px] mt-1">Belum ada harga. Isi di halaman Harga Pemasok.</p>}
+                {plist.length === 0 && <p className="text-muted-foreground text-[12px] mt-1">Belum ada harga. Isi di halaman Harga Pemasok.</p>}
                 {plist.map(r => (
                   <div key={r.id} className="flex justify-between text-[12.5px] py-0.5">
                     <span>{pname(r.productId)}{r.minQty > 1 ? ` (min. ${r.minQty})` : ''}</span>

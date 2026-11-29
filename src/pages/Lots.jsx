@@ -63,7 +63,7 @@ export default function Lots() {
         <Icon as={Tags} size="lg" className="text-hero" />
         <div>
           <h1 className="font-disp text-lg md:text-xl font-extrabold">Lot, Serial & Kedaluwarsa</h1>
-          <p className="text-[12px] text-muted">FEFO: keluarkan lot yang paling dekat kedaluwarsa dulu.</p>
+          <p className="text-[12px] text-muted-foreground">FEFO: keluarkan lot yang paling dekat kedaluwarsa dulu.</p>
         </div>
       </div>
 
@@ -131,7 +131,7 @@ export default function Lots() {
               </SelectContent>
             </Select>
           </div>
-          {sorted.length === 0 && <p className="text-inksoft text-[13px]">Belum ada lot. Lot dicatat saat barang masuk (pembelian) atau ditambahkan manual di atas.</p>}
+          {sorted.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada lot. Lot dicatat saat barang masuk (pembelian) atau ditambahkan manual di atas.</p>}
           {sorted.length > 0 && (
             <Table>
               <TableHeader>
@@ -145,12 +145,12 @@ export default function Lots() {
                   return (
                     <TableRow key={l.id}>
                       <TableCell><b>{productName(l.productId)}</b></TableCell>
-                      <TableCell>{l.lotNumber}{l.serialNumber ? <span className="text-muted text-[12px]"> · SN {l.serialNumber}</span> : ''}</TableCell>
+                      <TableCell>{l.lotNumber}{l.serialNumber ? <span className="text-muted-foreground text-[12px]"> · SN {l.serialNumber}</span> : ''}</TableCell>
                       <TableCell>{l.qty}</TableCell>
                       <TableCell>
                         {l.expiryDate
                           ? <span className={warn ? 'text-red-600 font-semibold' : ''}>{new Date(l.expiryDate).toLocaleDateString('id-ID')}</span>
-                          : <span className="text-muted">—</span>}
+                          : <span className="text-muted-foreground">—</span>}
                       </TableCell>
                       <TableCell className="text-[12px]">{warehouseName(l.warehouseId)}{locationName(l.locationId) ? ` / ${locationName(l.locationId)}` : ''}</TableCell>
                       <TableCell>
@@ -169,7 +169,7 @@ export default function Lots() {
           )}
         </Card>
       </div>
-      <p className="text-[11.5px] text-muted mt-3">Saat penjualan/pengiriman, lot yang dikeluarkan mengikuti FEFO (lihat <code>pickFefoLots</code> di src/lib/inventory.js). Lot kedaluwarsa sebaiknya tidak dijual. Keluarkan lewat opname atau penyesuaian.</p>
+      <p className="text-[11.5px] text-muted-foreground mt-3">Saat penjualan/pengiriman, lot yang dikeluarkan mengikuti FEFO (lihat <code>pickFefoLots</code> di src/lib/inventory.js). Lot kedaluwarsa sebaiknya tidak dijual. Keluarkan lewat opname atau penyesuaian.</p>
     </div>
   )
 }

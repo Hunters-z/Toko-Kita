@@ -118,7 +118,7 @@ export default function FaceCaptureDialog({ open, onOpenChange, title, descripti
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="h-40 rounded-xl border-2 border-dashed border-line grid place-items-center text-inksoft text-[13px] text-center px-6">
+            <div className="h-40 rounded-xl border-2 border-dashed border-line grid place-items-center text-muted-foreground text-[13px] text-center px-6">
               Kamera belum menyala. Tekan "Nyalakan kamera", atau unggah foto dari galeri bila kamera tidak tersedia.
             </div>
             <div className="flex flex-wrap gap-2">

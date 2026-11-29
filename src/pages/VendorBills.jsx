@@ -83,12 +83,12 @@ export default function VendorBills() {
         <Icon as={ReceiptText} size="lg" className="text-hero" />
         <h1 className="font-disp text-lg md:text-xl font-extrabold">Tagihan Pemasok</h1>
       </div>
-      <p className="text-inksoft text-[13px] -mt-2 mb-4">Tagihan dibuat dari PO yang barangnya sudah diterima. Pembayaran menulis jurnal hutang otomatis.</p>
+      <p className="text-muted-foreground text-[13px] -mt-2 mb-4">Tagihan dibuat dari PO yang barangnya sudah diterima. Pembayaran menulis jurnal hutang otomatis.</p>
 
       <Card title="Buat tagihan dari PO yang diterima">
         <div className="flex flex-wrap gap-2.5 items-end">
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">PO yang diterima</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PO yang diterima</label>
             <Select value={(poId) || '__all__'} onValueChange={v => setPoId((v === '__all__' ? '' : v))}>
               <SelectTrigger className="w-72"><SelectValue placeholder="— Pilih PO —" /></SelectTrigger>
               <SelectContent>
@@ -100,7 +100,7 @@ export default function VendorBills() {
             </Select>
           </div>
           <div>
-            <label className="text-[11px] text-inksoft font-semibold block mb-1">Jatuh tempo</label>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Jatuh tempo</label>
             <Input className="w-40" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
           </div>
           <label className="flex items-center gap-1.5 text-[13px] font-semibold">
@@ -109,12 +109,12 @@ export default function VendorBills() {
           </label>
           <Button size="sm" onClick={doCreate} disabled={!poId}>Buat Tagihan</Button>
         </div>
-        {!billablePOs.length && <p className="text-inksoft text-[12.5px] mt-2">Belum ada PO yang diterima dan belum ditagih.</p>}
+        {!billablePOs.length && <p className="text-muted-foreground text-[12.5px] mt-2">Belum ada PO yang diterima dan belum ditagih.</p>}
         {error && <p className="text-coral text-[12.5px] mt-2">{error}</p>}
       </Card>
 
       <Card title="Daftar tagihan">
-        {!bills.length && <p className="text-inksoft text-[13px]">Belum ada tagihan pemasok.</p>}
+        {!bills.length && <p className="text-muted-foreground text-[13px]">Belum ada tagihan pemasok.</p>}
         {bills.map(bill => {
           const status = deriveBillStatus(bill)
           const paid = billPaidAmount(bill)
@@ -124,18 +124,18 @@ export default function VendorBills() {
             <div key={bill.id} className="py-3 border-b border-line last:border-0">
               <div className="flex items-center gap-3 flex-wrap">
                 <b className="text-[13px]">Tagihan {bill.id.slice(0, 10)}</b>
-                <span className="text-[11.5px] text-inksoft">{bill.date} · {sname(bill.supplierId)} · PO {bill.poId.slice(0, 10)}{bill.dueDate ? ` · jatuh tempo ${bill.dueDate}` : ''}</span>
+                <span className="text-[11.5px] text-muted-foreground">{bill.date} · {sname(bill.supplierId)} · PO {bill.poId.slice(0, 10)}{bill.dueDate ? ` · jatuh tempo ${bill.dueDate}` : ''}</span>
                 <Badge variant={STATUS_VARIANT[status] || 'outline'} className="ml-auto">{status}</Badge>
               </div>
               <div className="mt-1 ml-1 space-y-0.5 text-[12.5px]">
                 {(bill.items || []).map(l => (
                   <div key={l.productId}>{pname(l.productId)} — {l.qty} pcs × {rp(l.cost)} = {rp(l.qty * l.cost)}</div>
                 ))}
-                <div className="text-inksoft">Subtotal {rp(bill.subtotal)}{bill.ppn > 0 ? ` · PPN Masukan ${rp(bill.ppn)}` : ''}</div>
+                <div className="text-muted-foreground">Subtotal {rp(bill.subtotal)}{bill.ppn > 0 ? ` · PPN Masukan ${rp(bill.ppn)}` : ''}</div>
               </div>
               <div className="mt-1 flex items-center gap-3 flex-wrap text-[13px]">
                 <b>Total {rp(bill.total)}</b>
-                <span className="text-inksoft">Dibayar {rp(paid)} · Sisa {rp(remaining)}</span>
+                <span className="text-muted-foreground">Dibayar {rp(paid)} · Sisa {rp(remaining)}</span>
                 {status !== 'Lunas' && !paying && (
                   <Button size="sm" variant="secondary" onClick={() => { setPayFor(bill.id); setPayAmount(remaining); setError('') }} className="gap-1.5">
                     <Icon as={Wallet} size="sm" /> Bayar
@@ -143,18 +143,18 @@ export default function VendorBills() {
                 )}
               </div>
               {(bill.payments || []).length > 0 && (
-                <div className="mt-1 ml-1 text-[12px] text-inksoft">
+                <div className="mt-1 ml-1 text-[12px] text-muted-foreground">
                   {bill.payments.map(p => <div key={p.id}>{p.date} — {rp(p.amount)} via {p.method}{p.note ? ` (${p.note})` : ''}</div>)}
                 </div>
               )}
               {paying && (
                 <div className="mt-2 flex flex-wrap gap-2 items-end">
                   <div>
-                    <label className="text-[11px] text-inksoft font-semibold block mb-1">Jumlah bayar</label>
+                    <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Jumlah bayar</label>
                     <Input className="w-36" type="number" min="1" max={remaining} value={payAmount} onChange={e => setPayAmount(e.target.value)} />
                   </div>
                   <div>
-                    <label className="text-[11px] text-inksoft font-semibold block mb-1">Metode</label>
+                    <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Metode</label>
                     <Select value={payMethod} onValueChange={v => setPayMethod(v)}>
                       <SelectTrigger className="w-28"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
@@ -175,14 +175,14 @@ export default function VendorBills() {
       <Card title="Jurnal hutang pembelian">
         <div className="flex items-center gap-2 mb-2">
           <Icon as={BookOpen} size="sm" />
-          <span className="text-[12.5px] text-inksoft">Entri jurnal dari tagihan & pembayaran pemasok (akun 2100 Hutang Usaha, 1300 Persediaan, 2210 PPN Masukan, 1100 Kas, 1110 Bank).</span>
+          <span className="text-[12.5px] text-muted-foreground">Entri jurnal dari tagihan & pembayaran pemasok (akun 2100 Hutang Usaha, 1300 Persediaan, 2210 PPN Masukan, 1100 Kas, 1110 Bank).</span>
         </div>
-        {journal.filter(j => j.source === 'purchase').length === 0 && <p className="text-inksoft text-[13px]">Belum ada entri jurnal pembelian.</p>}
+        {journal.filter(j => j.source === 'purchase').length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada entri jurnal pembelian.</p>}
         {journal.filter(j => j.source === 'purchase').map(j => (
           <div key={j.id} className="py-2 border-b border-line last:border-0 text-[12.5px]">
             <div className="flex gap-2 flex-wrap"><b>{j.date}</b><span>{j.memo}</span></div>
             {(j.lines || []).map((l, i) => (
-              <div key={i} className="flex gap-2 ml-1 text-inksoft">
+              <div key={i} className="flex gap-2 ml-1 text-muted-foreground">
                 <span className="w-12 font-mono">{l.account}</span>
                 <span className="flex-1">{l.accountName}</span>
                 <span className="w-24 text-right">{l.debit ? `D ${rp(l.debit)}` : ''}</span>

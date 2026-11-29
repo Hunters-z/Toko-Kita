@@ -60,7 +60,7 @@ export default function Projects() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold">Proyek</h1>
-      <p className="text-inksoft text-[13px] mt-1 mb-6">Kelola proyek beserta tugas dan penanggung jawabnya. Data tersimpan lokal di browser ini.</p>
+      <p className="text-muted-foreground text-[13px] mt-1 mb-6">Kelola proyek beserta tugas dan penanggung jawabnya. Data tersimpan lokal di browser ini.</p>
 
       <Card title="Tambah proyek">
         <form onSubmit={tambah} className="flex flex-wrap gap-2.5 items-end">
@@ -83,7 +83,7 @@ export default function Projects() {
 
       <div className="space-y-3.5 mt-4">
         {projects.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-inksoft text-[13px]">
+          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada proyek. Tambah proyek pertama di atas.
           </div>
         )}
@@ -94,12 +94,12 @@ export default function Projects() {
               <div className="flex flex-wrap gap-2 items-center justify-between">
                 <div>
                   <b className="text-[14px]">{p.name}</b>
-                  <span className="text-inksoft text-[12.5px] block">{p.owner ? `Penanggung jawab: ${p.owner}` : 'Penanggung jawab: —'} · Tenggat: {p.deadline || '—'}</span>
+                  <span className="text-muted-foreground text-[12.5px] block">{p.owner ? `Penanggung jawab: ${p.owner}` : 'Penanggung jawab: —'} · Tenggat: {p.deadline || '—'}</span>
                   {p.description && <span className="text-[12.5px] block mt-0.5">{p.description}</span>}
                 </div>
                 <div className="flex gap-2 items-center">
                   <Badge>{p.status}</Badge>
-                  <span className="text-[12px] text-inksoft">{done}/{(p.tasks || []).length} tugas selesai</span>
+                  <span className="text-[12px] text-muted-foreground">{done}/{(p.tasks || []).length} tugas selesai</span>
                   <Button size="sm" variant="destructive" onClick={() => hapusProyek(p.id)}>Hapus</Button>
                 </div>
               </div>
@@ -108,7 +108,7 @@ export default function Projects() {
                 <Button size="sm" type="submit">Tambah tugas</Button>
               </form>
               <div className="mt-2 space-y-1.5">
-                {(p.tasks || []).length === 0 && <div className="text-inksoft text-[12.5px]">Belum ada tugas.</div>}
+                {(p.tasks || []).length === 0 && <div className="text-muted-foreground text-[12.5px]">Belum ada tugas.</div>}
                 {(p.tasks || []).map(t => (
                   <div key={t.id} className="flex flex-wrap gap-2 items-center justify-between bg-slate-50 rounded-xl px-3 py-2">
                     <span className="text-[13px]">{t.title}</span>

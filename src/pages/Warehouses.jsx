@@ -72,7 +72,7 @@ export default function Warehouses() {
         <Icon as={Warehouse} size="lg" className="text-hero" />
         <div>
           <h1 className="font-disp text-lg md:text-xl font-extrabold">Gudang & Lokasi</h1>
-          <p className="text-[12px] text-muted">Kelola gudang, rak/bin, dan pindah stok antar gudang.</p>
+          <p className="text-[12px] text-muted-foreground">Kelola gudang, rak/bin, dan pindah stok antar gudang.</p>
         </div>
       </div>
 
@@ -119,11 +119,11 @@ export default function Warehouses() {
 
       <div className="mt-4">
         <Card title="Lokasi (rak / bin)">
-          {locations.length === 0 && <p className="text-inksoft text-[13px] mb-3">Belum ada lokasi. Tambahkan rak/bin di bawah gudang yang dipilih.</p>}
+          {locations.length === 0 && <p className="text-muted-foreground text-[13px] mb-3">Belum ada lokasi. Tambahkan rak/bin di bawah gudang yang dipilih.</p>}
           {locations.map(l => (
             <div key={l.id} className="flex items-center gap-2 py-2 border-b border-line last:border-0 text-[13px]">
               <Icon as={MapPin} size="sm" className="text-hero" />
-              <b>{l.name}</b><span className="text-muted">{l.code ? `· ${l.code}` : ''} · {warehouses.find(w => w.id === l.warehouseId)?.name || '—'}</span>
+              <b>{l.name}</b><span className="text-muted-foreground">{l.code ? `· ${l.code}` : ''} · {warehouses.find(w => w.id === l.warehouseId)?.name || '—'}</span>
               <Button variant="ghost" size="icon" onClick={() => removeLocation(l.id)} aria-label="Hapus lokasi" className="ml-auto h-7 w-7 text-coral"><Icon as={Trash2} size="sm" /></Button>
             </div>
           ))}
@@ -201,9 +201,9 @@ export default function Warehouses() {
             </label>
             <Button size="sm" type="submit" className="gap-1.5"><Icon as={ArrowRightLeft} size="sm" /> Pindahkan</Button>
           </form>
-          <p className="text-[11.5px] text-muted mt-3">Lot diambil dari gudang asal dengan FEFO (yang paling dekat kedaluwarsa dulu). Pindah stok menulis 2 jejak pergerakan (keluar & masuk) dan tidak mengubah total stok produk.</p>
+          <p className="text-[11.5px] text-muted-foreground mt-3">Lot diambil dari gudang asal dengan FEFO (yang paling dekat kedaluwarsa dulu). Pindah stok menulis 2 jejak pergerakan (keluar & masuk) dan tidak mengubah total stok produk.</p>
           {transfer.productId && fromLots.length > 0 && (
-            <div className="text-[12px] text-muted mt-2">Lot tersedia di gudang asal untuk {productName(transfer.productId)}: {fromLots.filter(l => l.productId === transfer.productId).map(l => `${l.lotNumber} (${l.qty})`).join(', ') || '—'}</div>
+            <div className="text-[12px] text-muted-foreground mt-2">Lot tersedia di gudang asal untuk {productName(transfer.productId)}: {fromLots.filter(l => l.productId === transfer.productId).map(l => `${l.lotNumber} (${l.qty})`).join(', ') || '—'}</div>
           )}
         </Card>
       </div>

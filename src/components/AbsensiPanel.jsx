@@ -52,10 +52,10 @@ const StatusBadge = ({status, note}) => {
   if (status === 'hadir') return <Badge variant="success" className="gap-1"><Icon as={CheckCircle2} size="sm" strokeWidth={1.5}/> Hadir</Badge>
   if (status === 'terlambat') return <Badge className="gap-1 bg-gold-soft text-gold border-0"><Icon as={Clock} size="sm" strokeWidth={1.5}/> Terlambat{note ? ` ${note}` : ''}</Badge>
   if (status === 'verifikasi') return <Badge className="gap-1 bg-amber-soft text-amber-700 border-0"><Icon as={CircleAlert} size="sm" strokeWidth={1.5}/> Perlu verifikasi</Badge>
-  return <Badge variant="outline" className="gap-1 text-inksoft"><Icon as={CalendarOff} size="sm" strokeWidth={1.5}/> Izin</Badge>
+  return <Badge variant="outline" className="gap-1 text-muted-foreground"><Icon as={CalendarOff} size="sm" strokeWidth={1.5}/> Izin</Badge>
 }
 const RadiusBadge = ({ dist, radius }) => {
-  if (dist == null) return <Badge variant="outline" className="text-inksoft text-[10px]">tanpa lokasi</Badge>
+  if (dist == null) return <Badge variant="outline" className="text-muted-foreground text-[10px]">tanpa lokasi</Badge>
   return dist <= radius
     ? <Badge variant="success" className="text-[10px] gap-1"><Icon as={MapPin} size="sm" strokeWidth={1.5}/> dalam radius · {fmtJarak(dist)}</Badge>
     : <Badge className="bg-coral/15 text-coral border-0 text-[10px] gap-1"><Icon as={CircleAlert} size="sm" strokeWidth={1.5}/> luar radius · {fmtJarak(dist)}</Badge>
@@ -99,7 +99,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
         <div className="card p-8">
           <Icon as={CircleAlert} size="xl" className="text-coral mx-auto mb-3"/>
           <h1 className="font-disp text-lg font-extrabold mb-2">Sesi tidak valid</h1>
-          <p className="text-[13px] text-inksoft mb-4">Data pegawai untuk sesi ini sudah tidak ada. Silakan keluar lalu masuk kembali di halaman login.</p>
+          <p className="text-[13px] text-muted-foreground mb-4">Data pegawai untuk sesi ini sudah tidak ada. Silakan keluar lalu masuk kembali di halaman login.</p>
           <a href="/login" className="text-hero underline text-[13px] font-semibold">Ke halaman login</a>
         </div>
       </div>
@@ -305,7 +305,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
           </div>
           <div>
             <h1 className="font-disp text-lg md:text-xl font-extrabold leading-tight">{admin ? 'Absensi Pegawai' : 'Absensi Saya'}</h1>
-            <p className="text-[12px] text-inksoft">{admin ? 'Kehadiran hari ini, antrean verifikasi & riwayat lengkap' : 'Verifikasi wajah + GPS untuk absen masuk dan pulang'}</p>
+            <p className="text-[12px] text-muted-foreground">{admin ? 'Kehadiran hari ini, antrean verifikasi & riwayat lengkap' : 'Verifikasi wajah + GPS untuk absen masuk dan pulang'}</p>
           </div>
           {!admin && me && <span className="pill bg-hero-soft text-hero">{me.name}</span>}
         </div>
@@ -354,19 +354,19 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
           <div className="card p-4 flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-mint-soft text-emerald-600 grid place-items-center shrink-0"><Icon as={CheckCircle2} size="lg" /></div>
-            <div className="min-w-0"><div className="font-disp text-2xl font-extrabold leading-none">{statHadir}</div><div className="text-[12px] text-inksoft mt-1">Hadir hari ini</div></div>
+            <div className="min-w-0"><div className="font-disp text-2xl font-extrabold leading-none">{statHadir}</div><div className="text-[12px] text-muted-foreground mt-1">Hadir hari ini</div></div>
           </div>
           <div className="card p-4 flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gold-soft text-gold grid place-items-center shrink-0"><Icon as={Clock} size="lg" /></div>
-            <div className="min-w-0"><div className="font-disp text-2xl font-extrabold leading-none">{statTerlambat}</div><div className="text-[12px] text-inksoft mt-1">Terlambat</div></div>
+            <div className="min-w-0"><div className="font-disp text-2xl font-extrabold leading-none">{statTerlambat}</div><div className="text-[12px] text-muted-foreground mt-1">Terlambat</div></div>
           </div>
           <div className="card p-4 flex items-center gap-3 border-2 border-amber-300">
             <div className="w-11 h-11 rounded-2xl bg-amber-soft text-amber-700 grid place-items-center shrink-0"><Icon as={CircleAlert} size="lg" /></div>
-            <div className="min-w-0"><div className="font-disp text-2xl font-extrabold leading-none">{statVerifikasi}</div><div className="text-[12px] text-inksoft mt-1">Perlu verifikasi</div></div>
+            <div className="min-w-0"><div className="font-disp text-2xl font-extrabold leading-none">{statVerifikasi}</div><div className="text-[12px] text-muted-foreground mt-1">Perlu verifikasi</div></div>
           </div>
           <div className="card p-4 flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-hero-soft text-hero grid place-items-center shrink-0"><Icon as={Users} size="lg" /></div>
-            <div className="min-w-0"><div className="font-disp text-2xl font-extrabold leading-none">{statBelum}</div><div className="text-[12px] text-inksoft mt-1">Belum absen</div></div>
+            <div className="min-w-0"><div className="font-disp text-2xl font-extrabold leading-none">{statBelum}</div><div className="text-[12px] text-muted-foreground mt-1">Belum absen</div></div>
           </div>
         </div>
       )}
@@ -378,7 +378,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
             <div className="w-9 h-9 rounded-xl bg-amber-500 text-white grid place-items-center shrink-0"><Icon as={ShieldCheck} size="md" /></div>
             <h2 className="font-disp font-bold text-[15px]">Perlu Verifikasi</h2>
             <Badge className="bg-amber-500 text-white border-0">{antreVerifikasi.length} menunggu</Badge>
-            <span className="text-[12px] text-inksoft ml-auto">Wajah tidak cocok — selfie disimpan untuk diperiksa manual.</span>
+            <span className="text-[12px] text-muted-foreground ml-auto">Wajah tidak cocok — selfie disimpan untuk diperiksa manual.</span>
           </div>
           <div className="space-y-2">
             {antreVerifikasi.map(a => (
@@ -388,7 +388,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                   : <div className="w-12 h-12 rounded-xl bg-amber-soft text-amber-700 grid place-items-center font-bold text-xs shrink-0">{inisial(empName(a.employeeId))}</div>}
                 <div className="min-w-0 flex-1">
                   <b className="text-[13.5px] block truncate">{empName(a.employeeId)}</b>
-                  <div className="text-[12px] text-inksoft truncate">{a.checkIn ? jamFmt(a.checkIn) : a.date}{a.note ? ` · ${a.note}` : ''}</div>
+                  <div className="text-[12px] text-muted-foreground truncate">{a.checkIn ? jamFmt(a.checkIn) : a.date}{a.note ? ` · ${a.note}` : ''}</div>
                 </div>
                 <StatusBadge status="verifikasi" />
               </div>
@@ -402,30 +402,30 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
         <div className="card p-5 md:p-6 mb-5">
           <div className="flex flex-col md:flex-row md:items-center gap-5">
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-dim">Hari ini</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Hari ini</p>
               <div className="flex items-end flex-wrap gap-x-3 gap-y-1 mt-1.5">
                 <span className="font-disp text-5xl md:text-6xl font-extrabold tracking-tight leading-none tabular-nums">{jamBesar}</span>
-                <span className="text-[13px] text-inksoft pb-1.5">{sapaan}, {me.name.split(' ')[0]} 👋 · {tanggalPanjang}</span>
+                <span className="text-[13px] text-muted-foreground pb-1.5">{sapaan}, {me.name.split(' ')[0]} 👋 · {tanggalPanjang}</span>
               </div>
               <div className="flex flex-wrap gap-2 mt-4">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-inksoft"><Icon as={Clock} size="sm" strokeWidth={1.5} /> Shift mulai {shiftStartFor(me.id, today)}</span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-inksoft"><Icon as={MapPin} size="sm" strokeWidth={1.5} /> Radius {fmtJarak(radius)}</span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-inksoft"><Icon as={ShieldCheck} size="sm" strokeWidth={1.5} /> Verifikasi wajah · jarak &lt; 0,60</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-muted-foreground"><Icon as={Clock} size="sm" strokeWidth={1.5} /> Shift mulai {shiftStartFor(me.id, today)}</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-muted-foreground"><Icon as={MapPin} size="sm" strokeWidth={1.5} /> Radius {fmtJarak(radius)}</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-muted-foreground"><Icon as={ShieldCheck} size="sm" strokeWidth={1.5} /> Verifikasi wajah · jarak &lt; 0,60</span>
               </div>
             </div>
             <div className="shrink-0 md:border-l md:border-line md:pl-6 md:text-right">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-dim">Status hari ini</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Status hari ini</p>
               <div className="mt-2 flex md:justify-end">
                 {recSaya?.status === 'terlambat' && <StatusBadge status="terlambat" note={`${recSaya.lateMinutes} mnt`} />}
                 {recSaya?.status === 'hadir' && <StatusBadge status="hadir" />}
                 {recSaya?.status === 'verifikasi' && <StatusBadge status="verifikasi" />}
                 {recSaya?.status === 'izin' && <StatusBadge status="izin" />}
-                {!recSaya && <Badge variant="outline" className="text-inksoft">Belum absen</Badge>}
+                {!recSaya && <Badge variant="outline" className="text-muted-foreground">Belum absen</Badge>}
               </div>
-              <div className="flex md:justify-end gap-5 mt-3 text-[13px] text-inksoft">
-                <span>Masuk <b className="text-ink tabular-nums">{recSaya?.checkIn ? jamFmt(recSaya.checkIn) : '—'}</b></span>
-                <span>Pulang <b className="text-ink tabular-nums">{recSaya?.checkOut ? jamFmt(recSaya.checkOut) : '—'}</b></span>
-                <span>Kerja <b className="text-ink tabular-nums">{recSaya ? durasi(recSaya) : '—'}</b></span>
+              <div className="flex md:justify-end gap-5 mt-3 text-[13px] text-muted-foreground">
+                <span>Masuk <b className="text-foreground tabular-nums">{recSaya?.checkIn ? jamFmt(recSaya.checkIn) : '—'}</b></span>
+                <span>Pulang <b className="text-foreground tabular-nums">{recSaya?.checkOut ? jamFmt(recSaya.checkOut) : '—'}</b></span>
+                <span>Kerja <b className="text-foreground tabular-nums">{recSaya ? durasi(recSaya) : '—'}</b></span>
               </div>
             </div>
           </div>
@@ -447,7 +447,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                   <div className="w-9 h-9 rounded-xl bg-hero-soft text-hero grid place-items-center shrink-0"><Icon as={Camera} size="md" /></div>
                   <div>
                     <h2 className="font-disp font-bold text-[14.5px] leading-tight">Verifikasi Wajah</h2>
-                    <p className="text-[12px] text-inksoft">Arahkan wajah ke kamera atau unggah foto saat check-in / check-out.</p>
+                    <p className="text-[12px] text-muted-foreground">Arahkan wajah ke kamera atau unggah foto saat check-in / check-out.</p>
                   </div>
                 </div>
                 {recSaya?.photoIn
@@ -456,7 +456,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                       <div>
                         <div className="w-14 h-14 rounded-full bg-hero-soft text-hero grid place-items-center mx-auto mb-3"><Icon as={Camera} size="lg" /></div>
                         <p className="text-[13px] font-semibold">Belum ada foto verifikasi hari ini</p>
-                        <p className="text-[12px] text-inksoft mt-1">Foto selfie Anda akan tampil di sini setelah absen masuk.</p>
+                        <p className="text-[12px] text-muted-foreground mt-1">Foto selfie Anda akan tampil di sini setelah absen masuk.</p>
                       </div>
                     </div>}
                 <div className="flex flex-wrap gap-2 mt-3">
@@ -469,7 +469,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                   <div className="w-9 h-9 rounded-xl bg-hero-soft text-hero grid place-items-center shrink-0"><Icon as={Timer} size="md" /></div>
                   <h2 className="font-disp font-bold text-[14.5px]">Absen Hari Ini</h2>
                 </div>
-                <p className="text-[12px] text-inksoft mb-4">{me.role} · shift mulai {shiftStartFor(me.id, today)}</p>
+                <p className="text-[12px] text-muted-foreground mb-4">{me.role} · shift mulai {shiftStartFor(me.id, today)}</p>
                 {!me.faceDescriptor?.length && (
                   <p className="text-[11.5px] text-amber-700 bg-amber-soft rounded-lg px-2.5 py-1.5 mb-3">Wajah belum terdaftar — daftarkan di menu Pegawai sebelum absen.</p>
                 )}
@@ -483,10 +483,10 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                   {recSaya && recSaya.status !== 'izin' && recSaya.status !== 'verifikasi' && !recSaya.checkOut && (
                     <Button onClick={() => mintaAbsen('out', me)} variant="outline" className="w-full h-12 rounded-full gap-2 text-[15px] font-bold"><Icon as={LogOut} size="md" /> Check-out</Button>
                   )}
-                  {recSaya?.checkOut && <p className="text-[13px] text-inksoft text-center py-2">Pulang {jamFmt(recSaya.checkOut)} · total kerja <b className="text-ink">{durasi(recSaya)}</b></p>}
-                  {recSaya?.status === 'izin' && recSaya.note && <p className="text-[12px] text-inksoft italic text-center">{recSaya.note}</p>}
+                  {recSaya?.checkOut && <p className="text-[13px] text-muted-foreground text-center py-2">Pulang {jamFmt(recSaya.checkOut)} · total kerja <b className="text-foreground">{durasi(recSaya)}</b></p>}
+                  {recSaya?.status === 'izin' && recSaya.note && <p className="text-[12px] text-muted-foreground italic text-center">{recSaya.note}</p>}
                 </div>
-                <p className="text-[11px] text-dim text-center mt-3">Wajah dicocokkan dengan data terdaftar, lokasi dicek di dalam radius toko.</p>
+                <p className="text-[11px] text-muted-foreground text-center mt-3">Wajah dicocokkan dengan data terdaftar, lokasi dicek di dalam radius toko.</p>
               </div>
             </div>
           )}
@@ -499,7 +499,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                     <div className="w-12 h-12 rounded-full bg-hero text-white grid place-items-center font-bold text-[13px] ring-4 ring-hero-soft shrink-0">{inisial(emp.name)}</div>
                     <div className="min-w-0">
                       <b className="text-[14px] block truncate">{emp.name}</b>
-                      <div className="text-[12px] text-inksoft">
+                      <div className="text-[12px] text-muted-foreground">
                         {emp.role}
                         {rec?.checkIn && rec.status !== 'izin' && ` · Masuk ${jamFmt(rec.checkIn)}`}
                       </div>
@@ -509,7 +509,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                       {rec?.status === 'hadir' && <StatusBadge status="hadir" />}
                       {rec?.status === 'verifikasi' && <StatusBadge status="verifikasi" />}
                       {rec?.status === 'izin' && <StatusBadge status="izin" />}
-                      {!rec && <Badge variant="outline" className="text-inksoft">Belum absen</Badge>}
+                      {!rec && <Badge variant="outline" className="text-muted-foreground">Belum absen</Badge>}
                     </div>
                   </div>
                   {!emp.faceDescriptor?.length && (
@@ -525,17 +525,17 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                     {rec && rec.status !== 'izin' && rec.status !== 'verifikasi' && !rec.checkOut && (
                       <Button onClick={() => mintaAbsen('out', emp)} variant="outline" className="flex-1 gap-2 rounded-full h-11"><Icon as={LogOut} size="md" /> Check-out</Button>
                     )}
-                    {rec?.checkOut && <span className="text-[12.5px] text-inksoft">Pulang {jamFmt(rec.checkOut)} · <b className="text-ink">{durasi(rec)}</b></span>}
-                    {rec?.status === 'izin' && rec.note && <span className="text-[12px] text-inksoft italic truncate">{rec.note}</span>}
+                    {rec?.checkOut && <span className="text-[12.5px] text-muted-foreground">Pulang {jamFmt(rec.checkOut)} · <b className="text-foreground">{durasi(rec)}</b></span>}
+                    {rec?.status === 'izin' && rec.note && <span className="text-[12px] text-muted-foreground italic truncate">{rec.note}</span>}
                   </div>
                 </div>
               ))}
               {!db.employees.length && (
-                <p className="text-inksoft text-[13px]">Belum ada pegawai terdaftar. Tambahkan pegawai pertama di menu <b>Pegawai</b> untuk mulai mencatat absensi.</p>
+                <p className="text-muted-foreground text-[13px]">Belum ada pegawai terdaftar. Tambahkan pegawai pertama di menu <b>Pegawai</b> untuk mulai mencatat absensi.</p>
               )}
             </div>
           )}
-          <p className="text-[11.5px] text-dim mt-4">Terlambat otomatis jika check-in lewat jam mulai shift pegawai hari itu (diatur di menu Jadwal Kerja; bila pegawai tidak punya shift, pakai jam global {shiftStart} dari Pengaturan). Lembur dihitung dari durasi kerja di atas jam normal shift/aturan lembur. Setiap absen wajib verifikasi wajah (cocok dengan wajah yang didaftarkan di menu Pegawai, jarak &lt; 0,60) dan posisi di dalam radius toko ({fmtJarak(radius)}{office ? '' : ', radius belum diatur'}). Wajah yang tidak cocok membuat absen ditolak dan selfie disimpan dengan status "Perlu verifikasi" untuk diperiksa manual oleh admin.</p>
+          <p className="text-[11.5px] text-muted-foreground mt-4">Terlambat otomatis jika check-in lewat jam mulai shift pegawai hari itu (diatur di menu Jadwal Kerja; bila pegawai tidak punya shift, pakai jam global {shiftStart} dari Pengaturan). Lembur dihitung dari durasi kerja di atas jam normal shift/aturan lembur. Setiap absen wajib verifikasi wajah (cocok dengan wajah yang didaftarkan di menu Pegawai, jarak &lt; 0,60) dan posisi di dalam radius toko ({fmtJarak(radius)}{office ? '' : ', radius belum diatur'}). Wajah yang tidak cocok membuat absen ditolak dan selfie disimpan dengan status "Perlu verifikasi" untuk diperiksa manual oleh admin.</p>
         </TabsContent>}
 
         <TabsContent value="riwayat">
@@ -544,15 +544,15 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
             <div className="card p-8 text-center mt-1">
               <div className="w-14 h-14 rounded-full bg-hero-soft text-hero grid place-items-center mx-auto mb-3"><Icon as={History} size="lg" /></div>
               <p className="text-[13.5px] font-semibold">Belum ada riwayat absensi</p>
-              <p className="text-[12.5px] text-inksoft mt-1">Absen pertama akan tampil di sini beserta foto dan lokasinya.</p>
+              <p className="text-[12.5px] text-muted-foreground mt-1">Absen pertama akan tampil di sini beserta foto dan lokasinya.</p>
             </div>
           )}
           {historyByDate.map(g => (
             <div key={g.date} className="mt-4 first:mt-1">
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-dim">{tanggalLabel(g.date)}</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tanggalLabel(g.date)}</span>
                 <span className="h-px flex-1 bg-line" />
-                <span className="text-[11px] text-dim">{g.items.length} catatan</span>
+                <span className="text-[11px] text-muted-foreground">{g.items.length} catatan</span>
               </div>
               <div className="space-y-2.5">
                 {g.items.map(a => (
@@ -563,7 +563,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                           <span className="w-9 h-9 rounded-full bg-hero-soft text-hero grid place-items-center font-bold text-[12px] shrink-0">{inisial(empName(a.employeeId))}</span>
                           <span className="min-w-0">
                             <b className="block leading-tight text-[13.5px] truncate">{empName(a.employeeId)}</b>
-                            <span className="text-[11px] text-dim">{db.employees.find(e => e.id === a.employeeId)?.role || ''}</span>
+                            <span className="text-[11px] text-muted-foreground">{db.employees.find(e => e.id === a.employeeId)?.role || ''}</span>
                           </span>
                         </div>
                       )}
@@ -571,12 +571,12 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                         <span className={'w-2.5 h-2.5 rounded-full shrink-0 ' + (a.status === 'hadir' ? 'bg-emerald-500' : a.status === 'terlambat' ? 'bg-amber-500' : a.status === 'verifikasi' ? 'bg-amber-500' : 'bg-slate-400')} />
                       )}
                       {a.status === 'izin' ? (
-                        <span className="text-[13.5px]">Izin{a.note ? <span className="text-inksoft"> — {a.note}</span> : ''}</span>
+                        <span className="text-[13.5px]">Izin{a.note ? <span className="text-muted-foreground"> — {a.note}</span> : ''}</span>
                       ) : (
-                        <span className="text-[13.5px]">Masuk <b className="tabular-nums">{a.checkIn ? jamFmt(a.checkIn) : '—'}</b> <span className="text-dim">→</span> Pulang <b className="tabular-nums">{a.checkOut ? jamFmt(a.checkOut) : '—'}</b></span>
+                        <span className="text-[13.5px]">Masuk <b className="tabular-nums">{a.checkIn ? jamFmt(a.checkIn) : '—'}</b> <span className="text-muted-foreground">→</span> Pulang <b className="tabular-nums">{a.checkOut ? jamFmt(a.checkOut) : '—'}</b></span>
                       )}
                       {a.status !== 'izin' && (
-                        <span className="text-[12px] text-inksoft">Durasi <b className="text-ink">{durasi(a)}</b>{lemburOf(a) > 0 ? <> · Lembur <b className="text-ink">{lemburOf(a)} jam</b></> : ''}</span>
+                        <span className="text-[12px] text-muted-foreground">Durasi <b className="text-foreground">{durasi(a)}</b>{lemburOf(a) > 0 ? <> · Lembur <b className="text-foreground">{lemburOf(a)} jam</b></> : ''}</span>
                       )}
                       <span className="ml-auto"><StatusBadge status={a.status} note={a.status === 'terlambat' && a.lateMinutes ? `${a.lateMinutes} mnt` : ''} /></span>
                     </div>
@@ -586,9 +586,9 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                       {a.distIn != null && <RadiusBadge dist={a.distIn} radius={radius} />}
                       {a.latIn != null && <a href={linkMaps(a.latIn, a.lngIn)} target="_blank" rel="noreferrer" className="text-[11.5px] text-hero underline">Peta masuk</a>}
                       {a.latOut != null && <a href={linkMaps(a.latOut, a.lngOut)} target="_blank" rel="noreferrer" className="text-[11.5px] text-hero underline">Peta pulang</a>}
-                      {a.method === 'wajah' && <span className="text-[11px] text-dim">Wajah{a.faceDistance != null ? ` · jarak ${a.faceDistance}` : ''}{a.faceMatch === false ? ' · tidak cocok' : ''}</span>}
+                      {a.method === 'wajah' && <span className="text-[11px] text-muted-foreground">Wajah{a.faceDistance != null ? ` · jarak ${a.faceDistance}` : ''}{a.faceMatch === false ? ' · tidak cocok' : ''}</span>}
                     </div>
-                    {a.note && a.status !== 'izin' && <p className="text-[11.5px] text-dim mt-2">{a.note}</p>}
+                    {a.note && a.status !== 'izin' && <p className="text-[11.5px] text-muted-foreground mt-2">{a.note}</p>}
                   </div>
                 ))}
               </div>

@@ -80,24 +80,24 @@ export default function Aging() {
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Aging Piutang</h1>
-      <p className="text-[13px] text-inksoft mb-5">Umur piutang dihitung dari tanggal jatuh tempo invoice. Hanya invoice dengan sisa tagihan &gt; 0 yang muncul di sini.</p>
+      <p className="text-[13px] text-muted-foreground mb-5">Umur piutang dihitung dari tanggal jatuh tempo invoice. Hanya invoice dengan sisa tagihan &gt; 0 yang muncul di sini.</p>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-5">
         <div className="card p-5 md:col-span-1 col-span-2">
-          <p className="text-[12px] text-inksoft">Total piutang</p>
+          <p className="text-[12px] text-muted-foreground">Total piutang</p>
           <p className="font-disp font-extrabold text-lg text-red-600">{rp(totals.total)}</p>
-          <p className="text-[12px] text-inksoft">{open.length} invoice terbuka</p>
+          <p className="text-[12px] text-muted-foreground">{open.length} invoice terbuka</p>
         </div>
         {BUCKETS.map((b) => (
           <div key={b.key} className="card p-5">
-            <p className="text-[12px] text-inksoft">{b.label}</p>
+            <p className="text-[12px] text-muted-foreground">{b.label}</p>
             <p className="font-disp font-extrabold text-lg">{rp(totals[b.key])}</p>
           </div>
         ))}
       </div>
 
       <Card title="Daftar piutang terbuka">
-        {open.length === 0 && <p className="text-inksoft text-[13px]">Tidak ada piutang terbuka. Semua invoice sudah lunas.</p>}
+        {open.length === 0 && <p className="text-muted-foreground text-[13px]">Tidak ada piutang terbuka. Semua invoice sudah lunas.</p>}
         {open.length > 0 && (
           <Table>
             <TableHeader><TableRow><TableHead>Invoice</TableHead><TableHead>Pelanggan</TableHead><TableHead>Jatuh tempo</TableHead><TableHead>Umur</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Sisa tagihan</TableHead></TableRow></TableHeader>
@@ -115,23 +115,23 @@ export default function Aging() {
             </TableBody>
           </Table>
         )}
-        <p className="text-[12px] text-inksoft mt-3">Pembayaran dicatat di halaman Invoice. Sisa tagihan di sini otomatis ikut berubah.</p>
+        <p className="text-[12px] text-muted-foreground mt-3">Pembayaran dicatat di halaman Invoice. Sisa tagihan di sini otomatis ikut berubah.</p>
       </Card>
 
       <div className="mt-4 space-y-4">
         <Card title="Catat follow-up (pengingat / telepon)">
           <form onSubmit={addFollowup} className="flex flex-wrap gap-2.5 items-end">
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-inksoft">Invoice
+            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Invoice
               <Select value={(followForm.invoiceId) || '__all__'} onValueChange={v => setFollowForm({ ...followForm, invoiceId: (v === '__all__' ? '' : v) })}>
-                <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-ink bg-white"><SelectValue placeholder="— pilih invoice —" /></SelectTrigger>
+                <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="— pilih invoice —" /></SelectTrigger>
                 <SelectContent>
                 <SelectItem value="__all__">— pilih invoice —</SelectItem>
                   {open.map((i) => <SelectItem key={i.id} value={i.id}>{i.id} — {i.customer} (sisa {rp(i.remaining)})</SelectItem>)}
                 </SelectContent>
               </Select></label>
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-inksoft">Cara
+            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Cara
               <Select value={followForm.method} onValueChange={v => setFollowForm({ ...followForm, method: v })}>
-                <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-ink bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>
                 {METHODS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                 </SelectContent>
@@ -143,13 +143,13 @@ export default function Aging() {
         </Card>
 
         <Card title={`Riwayat follow-up (${followups.length})`}>
-          {followups.length === 0 && <p className="text-inksoft text-[13px]">Belum ada follow-up yang dicatat.</p>}
+          {followups.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada follow-up yang dicatat.</p>}
           {followups.map((f) => (
             <div key={f.id} className="flex flex-wrap gap-3 py-2.5 text-[13px] border-b border-line last:border-0 items-center">
               <b className="font-mono text-[12px]">{f.invoiceId}</b>
               <span>{f.customer}</span>
               <span className="pill bg-ocean-soft text-ocean-ink">{f.method}</span>
-              <span className="text-inksoft">{f.date}</span>
+              <span className="text-muted-foreground">{f.date}</span>
               <span className="flex-1">{f.note}</span>
               {f.nextDate && <span className="text-[12px]">Ingatkan lagi: <b>{f.nextDate}</b></span>}
               <Button size="sm" variant="outline" onClick={() => deleteFollowup(f.id)}>Hapus</Button>

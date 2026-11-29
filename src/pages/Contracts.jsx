@@ -117,12 +117,12 @@ export default function Contracts() {
           <Button size="sm" type="submit">{editId ? 'Simpan perubahan' : 'Simpan kontrak'}</Button>
           {editId && <Button size="sm" variant="outline" type="button" onClick={() => { setEditId(null); setForm(EMPTY) }}>Batal</Button>}
         </form>
-        <p className="text-[11.5px] text-dim mt-2">Kosongkan tanggal selesai untuk kontrak Tetap tanpa batas waktu. Kontrak baru otomatis mengakhiri kontrak aktif lama pegawai yang sama. Gaji di Slip Gaji mengikuti kontrak aktif ini.</p>
+        <p className="text-[11.5px] text-muted-foreground mt-2">Kosongkan tanggal selesai untuk kontrak Tetap tanpa batas waktu. Kontrak baru otomatis mengakhiri kontrak aktif lama pegawai yang sama. Gaji di Slip Gaji mengikuti kontrak aktif ini.</p>
       </Card>
 
       <div className="card p-5 mt-4">
         <h3 className="font-disp font-bold text-[14.5px] mb-3">Daftar kontrak</h3>
-        {sorted.length === 0 && <p className="text-inksoft text-[13px]">Belum ada kontrak. Buat kontrak pertama lewat formulir di atas.</p>}
+        {sorted.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada kontrak. Buat kontrak pertama lewat formulir di atas.</p>}
         {sorted.map(c => {
           const ended = isContractEnded(c)
           const left = contractDaysLeft(c)
@@ -131,7 +131,7 @@ export default function Contracts() {
               <div className="flex flex-wrap items-center gap-3">
                 <div>
                   <b className="text-[14px]">{empName(c.employeeId)}</b>
-                  <div className="text-[12px] text-inksoft">
+                  <div className="text-[12px] text-muted-foreground">
                     {c.type} · {fmtDate(c.startDate)} → {c.endDate ? fmtDate(c.endDate) : 'tanpa batas waktu'}
                     {' · '}Gaji pokok {rp(c.baseSalary)} + tunjangan {rp(c.allowance)}
                   </div>

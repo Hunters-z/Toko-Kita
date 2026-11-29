@@ -96,7 +96,7 @@ export default function Accounting() {
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Akuntansi</h1>
-      <p className="text-[13px] text-inksoft mb-5">Chart of Accounts, jurnal umum double-entry, dan buku besar. Semuanya dari jurnal tk_journal yang sama dengan POS, Pembelian, dan Invoice.</p>
+      <p className="text-[13px] text-muted-foreground mb-5">Chart of Accounts, jurnal umum double-entry, dan buku besar. Semuanya dari jurnal tk_journal yang sama dengan POS, Pembelian, dan Invoice.</p>
 
       <div className="flex gap-2 mb-5 flex-wrap">
         {[['jurnal', 'Jurnal Umum'], ['coa', 'Chart of Accounts'], ['ledger', 'Buku Besar']].map(([k, label]) => (
@@ -112,13 +112,13 @@ export default function Accounting() {
               <div className="flex flex-wrap gap-2.5 items-end">
                 <Input label="Tanggal" type="date" value={jDate} onChange={(e) => setJDate(e.target.value)} required />
                 <Input label="Keterangan / memo" value={jMemo} onChange={(e) => setJMemo(e.target.value)} />
-                <span className="text-[12px] text-inksoft pb-2">Nomor berikutnya: <b className="font-mono">{nextJournalNumberFor(jDate)}</b></span>
+                <span className="text-[12px] text-muted-foreground pb-2">Nomor berikutnya: <b className="font-mono">{nextJournalNumberFor(jDate)}</b></span>
               </div>
               {jLines.map((l, idx) => (
                 <div key={idx} className="flex flex-wrap gap-2.5 items-end">
-                  <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-inksoft">Akun
+                  <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Akun
                     <Select value={l.account} onValueChange={v => setJLines(jLines.map((x, i) => (i === idx ? { ...x, account: v } : x)))}>
-                      <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-ink bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                      <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
                       {coa.filter((a) => a.active !== false).map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
                       </SelectContent>
@@ -142,33 +142,33 @@ export default function Accounting() {
             <div className="flex flex-wrap gap-2.5 items-end mb-3">
               <Input label="Dari tanggal" type="date" value={fStart} onChange={(e) => setFStart(e.target.value)} />
               <Input label="Sampai tanggal" type="date" value={fEnd} onChange={(e) => setFEnd(e.target.value)} />
-              <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-inksoft">Akun
+              <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Akun
                 <Select value={(fAccount) || '__all__'} onValueChange={v => setFAccount((v === '__all__' ? '' : v))}>
-                  <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-ink bg-white"><SelectValue placeholder="Semua akun" /></SelectTrigger>
+                  <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Semua akun" /></SelectTrigger>
                   <SelectContent>
                   <SelectItem value="__all__">Semua akun</SelectItem>
                     {coa.map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
                   </SelectContent>
                 </Select></label>
-              <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-inksoft">Sumber
+              <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Sumber
                 <Select value={fSource} onValueChange={v => setFSource(v)}>
-                  <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-ink bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                  <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
                   {SOURCES.map((s) => <SelectItem key={s} value={s}>{s === '' ? 'Semua sumber' : s}</SelectItem>)}
                   </SelectContent>
                 </Select></label>
             </div>
-            {filteredJournal.length === 0 && <p className="text-inksoft text-[13px]">Belum ada jurnal yang cocok dengan filter.</p>}
+            {filteredJournal.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada jurnal yang cocok dengan filter.</p>}
             {filteredJournal.map((e) => (
               <div key={e.id} className="py-3 border-b border-line last:border-0 text-[13px]">
                 <div className="flex flex-wrap gap-2 items-center">
                   <b className="font-mono text-[12px]">{e.id}</b>
-                  <span className="text-inksoft">{e.date}</span>
+                  <span className="text-muted-foreground">{e.date}</span>
                   <Badge variant="outline">{e.source}</Badge>
-                  {e.ref && <span className="text-inksoft font-mono text-[12px]">{e.ref}</span>}
+                  {e.ref && <span className="text-muted-foreground font-mono text-[12px]">{e.ref}</span>}
                   <span className="ml-auto font-bold">{rp((e.lines || []).reduce((s, l) => s + (l.debit || 0), 0))}</span>
                 </div>
-                <p className="text-inksoft mt-1">{e.memo}</p>
+                <p className="text-muted-foreground mt-1">{e.memo}</p>
                 <div className="mt-1 space-y-0.5">
                   {(e.lines || []).map((l, i) => (
                     <p key={i} className="text-[12px] flex justify-between gap-4">
@@ -189,9 +189,9 @@ export default function Accounting() {
             <form onSubmit={submitAccount} className="flex flex-wrap gap-2.5 items-end">
               <Input label="Kode (4 digit)" value={accForm.code} onChange={(e) => setAccForm({ ...accForm, code: e.target.value })} required />
               <Input label="Nama akun" value={accForm.name} onChange={(e) => setAccForm({ ...accForm, name: e.target.value })} required />
-              <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-inksoft">Jenis
+              <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Jenis
                 <Select value={accForm.type} onValueChange={v => setAccForm({ ...accForm, type: v })}>
-                  <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-ink bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                  <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
                   {Object.entries(ACCOUNT_TYPE_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                   </SelectContent>
@@ -221,7 +221,7 @@ export default function Accounting() {
                 ))}
               </TableBody>
             </Table>
-            <p className="text-[12px] text-inksoft mt-3">Akun yang sudah dipakai di jurnal tidak bisa dihapus. Akun itu hanya bisa dinonaktifkan, supaya laporan lama tetap bisa ditelusur.</p>
+            <p className="text-[12px] text-muted-foreground mt-3">Akun yang sudah dipakai di jurnal tidak bisa dihapus. Akun itu hanya bisa dinonaktifkan, supaya laporan lama tetap bisa ditelusur.</p>
           </Card>
         </div>
       )}
@@ -229,9 +229,9 @@ export default function Accounting() {
       {tab === 'ledger' && (
         <Card title="Buku besar per akun">
           <div className="flex flex-wrap gap-2.5 items-end mb-3">
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-inksoft">Akun
+            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Akun
               <Select value={ledgerAccount} onValueChange={v => setLedgerAccount(v)}>
-                <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-ink bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>
                 {coa.map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
                 </SelectContent>
@@ -240,7 +240,7 @@ export default function Accounting() {
             <Input label="Sampai tanggal" type="date" value={ledgerEnd} onChange={(e) => setLedgerEnd(e.target.value)} />
           </div>
           <p className="text-[13px] mb-3">Saldo awal: <b>{rp(ledger.opening)}</b> · Saldo akhir: <b>{rp(ledger.closing)}</b></p>
-          {ledger.rows.length === 0 && <p className="text-inksoft text-[13px]">Belum ada mutasi pada akun ini di periode tersebut.</p>}
+          {ledger.rows.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada mutasi pada akun ini di periode tersebut.</p>}
           {ledger.rows.length > 0 && (
             <Table>
               <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead>Jurnal</TableHead><TableHead>Keterangan</TableHead><TableHead className="text-right">Debit</TableHead><TableHead className="text-right">Kredit</TableHead><TableHead className="text-right">Saldo</TableHead></TableRow></TableHeader>
@@ -249,7 +249,7 @@ export default function Accounting() {
                   <TableRow key={i}>
                     <TableCell>{r.date}</TableCell>
                     <TableCell className="font-mono text-[12px]">{r.journalId}</TableCell>
-                    <TableCell className="text-inksoft">{r.memo}{r.ref ? ` (${r.ref})` : ''}</TableCell>
+                    <TableCell className="text-muted-foreground">{r.memo}{r.ref ? ` (${r.ref})` : ''}</TableCell>
                     <TableCell className="text-right">{r.debit ? rp(r.debit) : '—'}</TableCell>
                     <TableCell className="text-right">{r.credit ? rp(r.credit) : '—'}</TableCell>
                     <TableCell className="text-right font-bold">{rp(r.balance)}</TableCell>

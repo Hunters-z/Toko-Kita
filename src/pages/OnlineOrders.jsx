@@ -9,7 +9,8 @@ import { loadDB, saveDB, rp } from '../lib/store.js';
 import { createSalesOrder, decreaseStockForLines } from '../lib/crm.js';
 import { applyStockChanges, getStockMoves } from '../lib/stock.js';
 import { logAction } from '../lib/audit.js';
-import { Package, Truck, CheckCircle2, XCircle, Banknote } from 'lucide-react';
+import { Package, Truck, CheckCircle2, XCircle, Banknote, ScanBarcode } from 'lucide-react';
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx';
 
 const ONLINE_ORDERS_KEY = 'tk_online_orders';
 const STATUSES = ['Menunggu Bayar', 'Dibayar', 'Dikirim', 'Selesai', 'Dibatalkan'];
@@ -26,6 +27,8 @@ export default function OnlineOrders() {
   const [orders, setOrders] = useState(() => getStore(ONLINE_ORDERS_KEY, []));
   const [filter, setFilter] = useState('Semua');
   const [query, setQuery] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const handleScan = (code) => { setQuery(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
   const [expandedId, setExpandedId] = useState(null);
   const [resiInput, setResiInput] = useState('');
 
@@ -202,7 +205,15 @@ export default function OnlineOrders() {
           <CardTitle className="text-base flex items-center gap-2"><Package className="w-4 h-4" /> Daftar Pesanan</CardTitle>
         </CardHeader>
         <CardContent>
-          <Input placeholder="Cari nomor pesanan / nama / HP…" value={query} onChange={e => setQuery(e.target.value)} className="inp mb-4" />
+          <div className="relative mb-4">
+            <Input placeholder="Cari nomor pesanan / nama / HP…" value={query} onChange={e => setQuery(e.target.value)} className="inp pr-10" />
+            <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
+              <ScanBarcode className="w-4 h-4" />
+            </Button>
+          </div>
+          {scanning && (
+            <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />
+          )}
           {filtered.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada pesanan online{filter !== 'Semua' ? ` dengan status ${filter}` : ''}. Pesanan baru muncul di sini setelah pelanggan checkout di /belanja.</p>
           ) : (

@@ -1,84 +1,80 @@
-// Scanner Barcode menggunakan Kamera HP (Real Camera Video Stream via getUserMedia + Canvas/BarcodeDetector)
+// Scanner Barcode menggunakan Kamera (html5-qrcode / ZXing, jalan offline
+// setelah install) + fallback input manual + scan dari gambar/file.
+// Dipakai semua kolom pencarian: hasil scan masuk ke state pencarian halaman
+// lewat onScan — persis seperti ketikan manual.
 import { useState, useEffect, useRef } from 'react'
+import { Html5Qrcode } from 'html5-qrcode'
 import { Button } from '@/components/ui/button.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
-import { ScanBarcode, Camera, X, RefreshCw, AlertCircle } from 'lucide-react'
+import { ScanBarcode, X, RefreshCw, AlertCircle, ImagePlus } from 'lucide-react'
 import { Input } from '@/components/ui/input.jsx'
 
 export function BarcodeScannerModal({ onScan, onClose }) {
   const videoRef = useRef(null)
+  const scannerRef = useRef(null)
+  const fileRef = useRef(null)
   const [error, setError] = useState('')
+  const [fileError, setFileError] = useState('')
   const [manual, setManual] = useState('')
   const [facingMode, setFacingMode] = useState('environment') // kamera belakang HP
-  const streamRef = useRef(null)
-  const activeRef = useRef(true)
+  const [cameraOn, setCameraOn] = useState(false)
+  const doneRef = useRef(false) // sekali scan -> tutup, jangan dobel
+
+  const finish = (code) => {
+    if (doneRef.current) return
+    doneRef.current = true
+    stopCamera()
+    onScan(code)
+    onClose()
+  }
+
+  const stopCamera = async () => {
+    const s = scannerRef.current
+    if (!s) return
+    try {
+      if (s.isScanning) await s.stop()
+    } catch { /* sudah berhenti */ }
+    try { s.clear() } catch { /* abaikan */ }
+  }
 
   const startCamera = async () => {
     setError('')
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(t => t.stop())
+    setCameraOn(false)
+    await stopCamera()
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError('Kamera tidak didukung pada browser ini. Gunakan input manual atau scan dari gambar di bawah.')
+      return
+    }
+    let scanner = scannerRef.current
+    if (!scanner) {
+      scanner = new Html5Qrcode('tk-barcode-reader')
+      scannerRef.current = scanner
     }
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setError('Kamera tidak didukung pada browser ini.')
-        return
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }
-      })
-      streamRef.current = stream
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        videoRef.current.play()
-      }
-
-      // Deteksi Barcode jika didukung
-      if ('BarcodeDetector' in window) {
-        const detector = new window.BarcodeDetector({
-          formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e']
-        })
-        const scanFrame = async () => {
-          if (!activeRef.current || !videoRef.current) return
-          try {
-            if (videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
-              const barcodes = await detector.detect(videoRef.current)
-              if (barcodes.length > 0) {
-                const code = barcodes[0].rawValue
-                onScan(code)
-                stopCamera()
-                onClose()
-                return
-              }
-            }
-          } catch (err) {
-            // ignore frame error
-          }
-          if (activeRef.current) {
-            requestAnimationFrame(scanFrame)
-          }
-        }
-        requestAnimationFrame(scanFrame)
-      }
+      await scanner.start(
+        { facingMode },
+        { fps: 10, qrbox: { width: 250, height: 150 } },
+        (decodedText) => { if (decodedText) finish(decodedText) },
+        () => { /* frame tanpa barcode — abaikan */ },
+      )
+      setCameraOn(true)
     } catch (err) {
-      console.error("Camera access error:", err)
-      setError('Izin kamera ditolak atau kamera tidak ditemukan. Gunakan input manual di bawah.')
-    }
-  }
-
-  const stopCamera = () => {
-    activeRef.current = false
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(t => t.stop())
-      streamRef.current = null
+      const name = err?.name || ''
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        setError('Izin kamera ditolak. Izinkan akses kamera di pengaturan browser, atau gunakan input manual / scan dari gambar di bawah.')
+      } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        setError('Kamera tidak ditemukan di perangkat ini. Gunakan input manual atau scan dari gambar di bawah.')
+      } else {
+        setError('Kamera tidak bisa dibuka (' + (err?.message || name || 'kesalahan tidak dikenal') + '). Gunakan input manual atau scan dari gambar di bawah.')
+      }
     }
   }
 
   useEffect(() => {
-    activeRef.current = true
+    doneRef.current = false
     startCamera()
-    return () => {
-      stopCamera()
-    }
+    return () => { stopCamera() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [facingMode])
 
   const flipCamera = () => {
@@ -87,10 +83,26 @@ export function BarcodeScannerModal({ onScan, onClose }) {
 
   const handleManualSubmit = (e) => {
     e.preventDefault()
-    if (manual.trim()) {
-      onScan(manual.trim())
-      stopCamera()
-      onClose()
+    if (manual.trim()) finish(manual.trim())
+  }
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setFileError('')
+    let scanner = scannerRef.current
+    if (!scanner) {
+      scanner = new Html5Qrcode('tk-barcode-reader')
+      scannerRef.current = scanner
+    }
+    try {
+      // Berhentikan kamera dulu bila sedang jalan (scanFile butuh scanner menganggur)
+      if (scanner.isScanning) { try { await scanner.stop() } catch { /* abaikan */ } }
+      const decoded = await scanner.scanFile(file, true)
+      if (decoded) finish(decoded)
+    } catch {
+      setFileError('Barcode tidak terbaca dari gambar ini. Coba foto yang lebih jelas, atau ketik kodenya manual di bawah.')
     }
   }
 
@@ -98,33 +110,28 @@ export function BarcodeScannerModal({ onScan, onClose }) {
     <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
       <div className="card max-w-sm w-full p-5 space-y-4 bg-white relative rounded-2xl shadow-pop">
         <div className="flex justify-between items-center border-b border-line pb-3">
-          <h3 className="font-disp font-bold text-sm flex items-center gap-2 text-ink">
+          <h3 className="font-disp font-bold text-sm flex items-center gap-2 text-foreground">
             <Icon as={ScanBarcode} size="md" className="text-hero"/> Scan Barcode Kamera
           </h3>
-          <Button variant="ghost" size="icon" onClick={() => { stopCamera(); onClose() }} className="h-8 w-8 rounded-full text-inksoft">
+          <Button variant="ghost" size="icon" onClick={() => { stopCamera(); onClose() }} className="h-8 w-8 rounded-full text-muted-foreground">
             <Icon as={X} size="sm"/>
           </Button>
         </div>
 
         {/* Camera Preview Area */}
         <div className="aspect-square bg-slate-950 rounded-xl relative overflow-hidden flex items-center justify-center text-white border border-line">
+          <div id="tk-barcode-reader" ref={videoRef} className="w-full h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover" />
           {error ? (
-            <div className="p-4 text-center space-y-2">
+            <div className="absolute inset-0 p-4 text-center space-y-2 flex flex-col items-center justify-center bg-slate-950">
               <Icon as={AlertCircle} size="xl" className="text-coral mx-auto"/>
               <p className="text-xs text-slate-300 leading-relaxed">{error}</p>
             </div>
           ) : (
             <>
-              <video 
-                ref={videoRef} 
-                playsInline 
-                muted 
-                className="w-full h-full object-cover"
-              />
               <div className="absolute inset-6 border-2 border-dashed border-hero rounded-lg flex flex-col items-center justify-between p-3 pointer-events-none">
                 <span className="text-[10px] bg-black/60 px-2 py-0.5 rounded text-white font-medium">Arahkan Barcode ke Kotak Ini</span>
                 <div className="w-full h-0.5 bg-hero/80 animate-pulse shadow-glow"/>
-                <span className="text-[9px] text-slate-300">Auto Scan Aktif</span>
+                <span className="text-[9px] text-slate-300">{cameraOn ? 'Auto Scan Aktif' : 'Menyalakan kamera…'}</span>
               </div>
               <Button variant="ghost" size="icon"
                 onClick={flipCamera}
@@ -135,6 +142,15 @@ export function BarcodeScannerModal({ onScan, onClose }) {
               </Button>
             </>
           )}
+        </div>
+
+        {/* Scan dari gambar (cadangan bila kamera tidak bisa) */}
+        <div className="space-y-1">
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} aria-label="Pilih gambar barcode" />
+          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} className="w-full gap-1.5 text-xs">
+            <Icon as={ImagePlus} size="sm" /> Scan dari gambar / file
+          </Button>
+          {fileError && <p className="text-[11px] text-coral leading-relaxed">{fileError}</p>}
         </div>
 
         {/* Manual Input Fallback */}
@@ -150,7 +166,7 @@ export function BarcodeScannerModal({ onScan, onClose }) {
             />
             <Button type="submit" size="sm" className="rounded-xl text-xs px-3">OK</Button>
           </div>
-          <p className="text-[10.5px] text-dim text-center">Mendukung kamera HP Android/iOS & scanner fisik USB/Bluetooth.</p>
+          <p className="text-[10.5px] text-muted-foreground text-center">Mendukung kamera HP Android/iOS & scanner fisik USB/Bluetooth.</p>
         </form>
       </div>
     </div>

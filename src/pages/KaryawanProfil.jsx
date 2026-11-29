@@ -36,7 +36,7 @@ export default function KaryawanProfil() {
     <div className="p-4 md:p-7 max-w-xl mx-auto space-y-5">
       <div>
         <h1 className="text-xl md:text-2xl font-extrabold font-disp">Profil Karyawan</h1>
-        <p className="text-sm text-muted">Informasi akun dan pengaturan PIN Anda.</p>
+        <p className="text-sm text-muted-foreground">Informasi akun dan pengaturan PIN Anda.</p>
       </div>
       <Card>
         <CardHeader><CardTitle className="text-base">Identitas Anda</CardTitle></CardHeader>

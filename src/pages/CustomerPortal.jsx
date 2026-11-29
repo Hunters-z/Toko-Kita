@@ -42,7 +42,7 @@ export default function CustomerPortal() {
     return (
       <div className="p-6 max-w-md mx-auto">
         <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Portal Pelanggan</h1>
-        <p className="text-inksoft text-[13px] mb-6">Masuk dengan nomor HP yang terdaftar di toko untuk melihat penawaran, pesanan, pengiriman, dan tagihan Anda.</p>
+        <p className="text-muted-foreground text-[13px] mb-6">Masuk dengan nomor HP yang terdaftar di toko untuk melihat penawaran, pesanan, pengiriman, dan tagihan Anda.</p>
         <Card title="Masuk portal">
           <form onSubmit={login} className="flex flex-col gap-2.5">
             <Input label="Nomor HP" value={phone} onChange={e => setPhone(e.target.value)} placeholder="08xx-xxxx-xxxx" required />
@@ -64,63 +64,63 @@ export default function CustomerPortal() {
       <div className="flex items-center gap-3 mb-6">
         <div>
           <h1 className="font-disp text-lg md:text-xl font-extrabold">Halo, {customer.name}</h1>
-          <p className="text-inksoft text-[13px]">{customer.phone} · Portal pelanggan {db.settings?.shopName || 'Toko Kita'}</p>
+          <p className="text-muted-foreground text-[13px]">{customer.phone} · Portal pelanggan {db.settings?.shopName || 'Toko Kita'}</p>
         </div>
         <Button size="sm" variant="outline" className="ml-auto" onClick={() => { setCustomer(null); setPin('') }}>Keluar</Button>
       </div>
 
       <div className="space-y-4">
         <Card title={`Quotation (${quotes.length})`}>
-          {quotes.length === 0 && <p className="text-inksoft text-[13px]">Belum ada quotation.</p>}
+          {quotes.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada quotation.</p>}
           {quotes.map(q => (
             <div key={q.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
               <b className="font-disp">{q.number}</b>
               <Badge variant="outline">{q.status}</Badge>
-              <span className="text-inksoft">berlaku s.d. {q.validUntil}</span>
+              <span className="text-muted-foreground">berlaku s.d. {q.validUntil}</span>
               <b className="ml-auto">{rp(q.total)}</b>
             </div>
           ))}
         </Card>
 
         <Card title={`Pesanan Saya (${orders.length})`}>
-          {orders.length === 0 && <p className="text-inksoft text-[13px]">Belum ada pesanan.</p>}
+          {orders.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pesanan.</p>}
           {orders.map(o => (
             <div key={o.id} className="py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
               <div className="flex items-center gap-3">
                 <b className="font-disp">{o.number}</b>
                 <Badge variant="outline">{o.status}</Badge>
-                <span className="text-inksoft">{o.date} · Kirim: {o.deliveryStatus}</span>
+                <span className="text-muted-foreground">{o.date} · Kirim: {o.deliveryStatus}</span>
                 <b className="ml-auto">{rp(o.total)}</b>
               </div>
-              <div className="text-inksoft text-[12px] mt-0.5">{o.lines.map(l => `${l.name} ×${l.qty}`).join(', ')}</div>
+              <div className="text-muted-foreground text-[12px] mt-0.5">{o.lines.map(l => `${l.name} ×${l.qty}`).join(', ')}</div>
             </div>
           ))}
         </Card>
 
         <Card title={`Pengiriman (${deliveries.length})`}>
-          {deliveries.length === 0 && <p className="text-inksoft text-[13px]">Belum ada pengiriman.</p>}
+          {deliveries.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pengiriman.</p>}
           {deliveries.map(d => (
             <div key={d.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
               <b className="font-disp">{d.number}</b>
               <Badge variant={d.status === 'Selesai' ? 'default' : 'outline'}>{d.status}</Badge>
-              <span className="text-inksoft">SO {d.salesOrderNumber} · {d.date}</span>
-              <span className="ml-auto text-inksoft text-[12px]">{d.lines.map(l => `${l.name} ×${l.qty}`).join(', ')}</span>
+              <span className="text-muted-foreground">SO {d.salesOrderNumber} · {d.date}</span>
+              <span className="ml-auto text-muted-foreground text-[12px]">{d.lines.map(l => `${l.name} ×${l.qty}`).join(', ')}</span>
             </div>
           ))}
         </Card>
 
         <Card title={`Tagihan (${invoices.length})`}>
-          {invoices.length === 0 && <p className="text-inksoft text-[13px]">Belum ada tagihan.</p>}
+          {invoices.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada tagihan.</p>}
           {invoices.map(i => {
             const remaining = Math.max(0, Number(i.total || 0) - Number(i.paidAmount || 0))
             return (
               <div key={i.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
                 <b className="font-disp">{i.number || i.id}</b>
                 <Badge variant={i.status === 'Dibayar' ? 'default' : 'outline'}>{i.status}</Badge>
-                <span className="text-inksoft">jatuh tempo {i.dueDate || '—'}</span>
+                <span className="text-muted-foreground">jatuh tempo {i.dueDate || '—'}</span>
                 <span className="ml-auto text-right">
                   <b>{rp(i.total)}</b>
-                  <span className="block text-inksoft text-[12px]">Sisa tagih {rp(remaining)}</span>
+                  <span className="block text-muted-foreground text-[12px]">Sisa tagih {rp(remaining)}</span>
                 </span>
               </div>
             )
