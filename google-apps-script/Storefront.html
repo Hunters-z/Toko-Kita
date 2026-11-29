@@ -193,6 +193,8 @@ input[type=checkbox]{width:auto;margin-bottom:0;accent-color:var(--primary)}
 .prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:24px}
 .prod-card{display:flex;flex-direction:column}
 .prod-card.featured{border-color:var(--amber)}
+.prod-img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius-ctl);margin-bottom:10px;display:block;background:var(--background)}
+.prod-emoji{width:100%;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;font-size:48px;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);margin-bottom:10px}
 .prod-card .price{color:var(--primary);font-family:'Sora';font-weight:800;font-size:18px}
 .prod-card .stock{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:600;margin-bottom:14px}
 .cart-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);margin-bottom:8px;flex-wrap:wrap}
@@ -367,8 +369,19 @@ function renderStore(){
   updateCartUI();
 }
 
+// Visual kartu produk — prioritas sama seperti aplikasi React:
+// photoUrl (Drive, ikut sinkron Sheets) > photo (data URL, bila ada) >
+// emoji. Foto rusak (mis. file Drive belum di-sharing) disembunyikan
+// onerror supaya kartu tetap rapi.
+function productImg(p){
+  var src = p.photoUrl || p.photo || '';
+  if(src) return '<img class="prod-img" src="' + esc(src) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">';
+  return '<div class="prod-emoji">' + esc(p.emoji || '📦') + '</div>';
+}
+
 function productCard(p, isFeatured){
   return '<div class="card prod-card' + (isFeatured ? ' featured' : '') + '">'
+    + productImg(p)
     + '<b style="font-size:14px">' + esc(p.name) + '</b>'
     + '<div class="price" style="margin-top:8px">' + rp(p.price) + '</div>'
     + '<div class="stock">Stok: ' + (Number(p.stock) || 0) + ' tersedia</div>'

@@ -4,21 +4,24 @@
 // Dibuka dari AdminLayout (tombol topbar + Ctrl/Cmd+K), ditutup ESC.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { Search, ScanBarcode } from 'lucide-react'
 import { loadDB, rp } from '../lib/store.js'
 import { MENU_FLAT } from '../lib/menu.js'
+import { BarcodeScannerModal } from './BarcodeScannerModal.jsx'
+import { toast } from '@/components/ui/use-toast.jsx'
 
 // SKU produk: pakai sku/code/barcode bila ada (produk baru), kalau tidak id.
 export function productSku(p) {
   return p.sku || p.code || p.barcode || p.id
 }
 
-export default function CommandPalette({ open, onClose, menuItems = null, roleLabel = 'Admin', posPath = '/admin/pos', showEmployees = true }) {
+export default function CommandPalette({ open, onClose, menuItems = null, roleLabel = 'Admin', posPath = '/admin/pos', showEmployees = true, canViewInventory = true }) {
   const MENU_SOURCE = menuItems || MENU_FLAT
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [sel, setSel] = useState(0)
   const [db, setDb] = useState(null)
+  const [scanning, setScanning] = useState(false)
   const inputRef = useRef(null)
   const listRef = useRef(null)
 
@@ -80,6 +83,20 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
   const goStock = p => { onClose(); navigate(`/admin/inventori?q=${encodeURIComponent(productSku(p))}`) }
   const goEmployee = () => { onClose(); navigate('/admin/pegawai') }
 
+  // Scan barcode dari palette: cocok persis barcode/code/SKU (pola POS
+  // handleScan), lalu navigasi role-aware — Inventaris bila peran boleh
+  // melihatnya, POS bila tidak (mis. kasir). Modal menutup sendiri
+  // setelah scan (BarcodeScannerModal.finish); palette tetap terbuka bila
+  // produk tidak ketemu supaya bisa coba lagi.
+  const handleScan = code => {
+    const d = db || loadDB()
+    const p = (d.products || []).find(x => x.barcode === code || x.code === code || x.sku === code)
+    if (!p) { toast({ title: 'Produk tidak ditemukan', description: `Kode: ${code}`, variant: 'destructive' }); return }
+    if (canViewInventory) goStock(p)
+    else if (posPath) goPos(p)
+    else toast({ title: `Produk ditemukan: ${p.name}`, description: `SKU: ${productSku(p)}` })
+  }
+
   const activate = item => {
     if (!item) return
     if (item.kind === 'menu') goMenu(item.data)
@@ -101,6 +118,7 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
   if (!open) return null
 
   return (
+    <>
     <div className="fixed inset-0 z-[60] flex items-start justify-center pt-14 sm:pt-20 px-3 sm:px-4" role="dialog" aria-label="Pencarian global">
       <div className="fixed inset-0 bg-slate-900/25 backdrop-blur-[1px]" onClick={onClose} />
       <div className="relative z-10 w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden text-xs">
@@ -115,6 +133,10 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
             placeholder="Ketik nama modul, produk, SKU, karyawan..."
             className="flex-1 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none bg-transparent"
           />
+          <button onClick={() => setScanning(true)} title="Scan Barcode"
+            className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 shrink-0">
+            <ScanBarcode className="w-4 h-4" />
+          </button>
           {query && (
             <button onClick={() => { setQuery(''); inputRef.current?.focus() }}
               className="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-1.5">Hapus</button>
@@ -207,5 +229,7 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
         </div>
       </div>
     </div>
+    {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
+    </>
   )
 }

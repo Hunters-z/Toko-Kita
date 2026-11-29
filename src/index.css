@@ -153,3 +153,27 @@ td { padding:10px 12px; font-size:13.5px; border-bottom:1px solid var(--border);
 .nav-spring { transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), width 340ms cubic-bezier(0.22, 1, 0.36, 1), left 340ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, color 200ms ease; }
 .floating-dock { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: rgba(255, 255, 255, 0.92); box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(226, 232, 240, 0.9); }
 .dark .floating-dock { background: rgba(15, 23, 42, 0.92); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(51, 65, 85, 0.9); }
+
+/* Cetak struk thermal 80mm (POS, 2026-11-29): saat print, HANYA elemen
+   .receipt-print yang keluar. Chrome mengabaikan `size: 80mm auto`
+   (jatuh ke Letter) — pakai tinggi eksplisit 297mm; struk lebih panjang
+   dari itu lanjut ke halaman 2. display:none dipakai (bukan visibility)
+   supaya teks chrome aplikasi tidak ikut masuk ke layer teks PDF. */
+@page { size: 80mm 297mm; margin: 0; }
+@media print {
+  html, body { background: #fff !important; }
+  .admin-shell aside,
+  .admin-shell header,
+  .admin-shell .fixed,
+  .fixed.top-0.z-\[100\],
+  .no-print { display: none !important; }
+  .receipt-print {
+    position: absolute; left: 0; top: 0; width: 80mm; max-width: 80mm;
+    margin: 0 !important; padding: 2mm 3mm 4mm !important;
+    background: #fff !important; color: #000 !important;
+    border: none !important; border-radius: 0 !important; box-shadow: none !important;
+  }
+  .receipt-print * { background: transparent !important; color: #000 !important; border-color: #999 !important; box-shadow: none !important; }
+  .receipt-print svg { display: none !important; }
+  .receipt-print b, .receipt-print strong { white-space: nowrap; }
+}

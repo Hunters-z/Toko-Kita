@@ -16,6 +16,7 @@ import { getBusinessMode, getTables, lineUnitPrice, lineDimDetail, isDimensional
 import { nextNumber, createSalesOrder, updateSalesOrder } from '../lib/crm.js'
 import { waLink } from '../lib/marketing.js'
 import { getAverageCost } from '../lib/inventory.js'
+import { productPhotoSrc } from '../lib/productPhoto.js'
 import {
   getOpenSession, listSessions, openSession, closeSession, addSessionSale, addSessionCashReturn,
   listReturns, recordReturn, returnedQtyByTx,
@@ -131,6 +132,8 @@ export default function POS({ mode } = {}) {
   const [method, setMethod] = useState('cash')
   const [paid, setPaid] = useState('')
   const [done, setDone] = useState(null)
+  // Struk penutup sesi (2026-11-29): ditampilkan setelah tutup sesi berhasil.
+  const [closedSession, setClosedSession] = useState(null)
   const [q, setQ] = useState('')
   const [scanning, setScanning] = useState(false)
   const warnedLow = useRef({})
@@ -193,7 +196,7 @@ export default function POS({ mode } = {}) {
   const [gc, setGc] = useState({ code: '', balance: '' })
 
   const handleScan = (code) => {
-    const p = db.products.find(x => x.barcode === code || x.code === code)
+    const p = db.products.find(x => x.barcode === code || x.code === code || x.sku === code)
     if (p) {
       addP(p)
       toast({ title: `Ditambahkan: ${p.name}` })
@@ -261,9 +264,16 @@ export default function POS({ mode } = {}) {
         && (!splitHasCash || (Number(paid) || 0) >= splitAppliedCash)
       : (method === 'cash' ? (Number(paid) || 0) >= total : true)
 
-  const list = useMemo(() =>
-    [...db.products, ...db.bundles?.map(b => ({ ...b, isBundle: true }))].filter(p => p.name.toLowerCase().includes(q.toLowerCase()))
-    , [db, q])
+  const list = useMemo(() => {
+    const s = q.toLowerCase().trim()
+    if (!s) return [...db.products, ...db.bundles?.map(b => ({ ...b, isBundle: true }))]
+    // Cari juga ke code / barcode / SKU, bukan cuma nama (pola Inventory.jsx).
+    return [...db.products, ...db.bundles?.map(b => ({ ...b, isBundle: true }))].filter(p =>
+      p.name.toLowerCase().includes(s)
+      || (p.code || '').toLowerCase().includes(s)
+      || (p.barcode || '').toLowerCase().includes(s)
+      || (p.sku || '').toLowerCase().includes(s))
+  }, [db, q])
 
   const notifyStock = p => {
     if (p.isBundle) return
@@ -357,6 +367,10 @@ export default function POS({ mode } = {}) {
     setCloseSesiModal(false); setClosingCash('')
     refreshPos()
     const s = res.session
+    // Tampilkan struk penutup sesi (bukan cuma toast) — datanya dari
+    // closeSession (pos.js): kas awal, penjualan tunai/non-tunai, retur,
+    // kas seharusnya, kas akhir, selisih, jumlah transaksi.
+    setClosedSession(s)
     logAction({
       action: 'tutup-sesi', entity: 'sesi-kasir', entityId: s.id,
       detail: `Sesi kasir ditutup · penjualan ${rp(s.totalSales)} · kas seharusnya ${rp(s.expectedCash)} · selisih ${s.difference >= 0 ? '+' : ''}${rp(s.difference)}`,
@@ -748,7 +762,7 @@ export default function POS({ mode } = {}) {
   // ============================== STRUK ==============================
   if (done) return (
     <div className="p-4 md:p-7 max-w-lg mx-auto text-center">
-      <div className="card p-8">
+      <div className="card p-8 receipt-print">
         <Icon as={CheckCircle2} size="lg" className="text-lime mx-auto mb-3" strokeWidth={1.5} style={{ width: 40, height: 40 }} />
         <h1 className="font-disp text-xl font-extrabold mb-1">{db.settings?.shopName || 'Toko Kita'}</h1>
         <p className="text-muted-foreground text-[13px]">{done.tx.rental ? 'Struk Sewa' : 'Struk Penjualan'} · {new Date(done.tx.date).toLocaleString('id-ID')}</p>
@@ -793,7 +807,7 @@ export default function POS({ mode } = {}) {
           {done.loyaltyBalance != null && <div className="flex justify-between text-muted-foreground"><span>Saldo poin pelanggan</span><b>{done.loyaltyBalance} poin</b></div>}
           <p className="text-center text-muted-foreground text-[11.5px] pt-2">Terima kasih sudah berbelanja di {db.settings?.shopName || 'Toko Kita'}</p>
         </div>
-        <div className="flex gap-2 justify-center flex-wrap">
+        <div className="flex gap-2 justify-center flex-wrap no-print">
           <Button onClick={() => window.print()} variant="outline" className="px-5 h-12 text-[14px] gap-2"><Icon as={Printer} size="md" /> Cetak</Button>
           {customer?.phone && (
             <Button variant="outline" className="px-5 h-12 text-[14px] gap-2" onClick={() => window.open(waLink(customer.phone,
@@ -810,6 +824,39 @@ export default function POS({ mode } = {}) {
           <Button onClick={newSale} className="px-6 h-12 text-[14px]">Transaksi baru</Button>
         </div>
       </div>
+    </div>
+  )
+
+  // ============================== STRUK PENUTUP SESI ==============================
+  // Tampil setelah tutup sesi berhasil (doCloseSession). Datanya dari
+  // closeSession (pos.js) — semua field memang ada di sesi yang ditutup.
+  if (closedSession) return (
+    <div className="p-4 md:p-7 max-w-lg mx-auto text-center">
+      <div className="card p-8 receipt-print">
+        <Icon as={CheckCircle2} size="lg" className="text-lime mx-auto mb-3" strokeWidth={1.5} style={{ width: 40, height: 40 }} />
+        <h1 className="font-disp text-xl font-extrabold mb-1">{db.settings?.shopName || 'Toko Kita'}</h1>
+        <p className="text-muted-foreground text-[13px]">Struk Penutup Sesi · {new Date(closedSession.closedAt).toLocaleString('id-ID')}</p>
+        <p className="text-muted-foreground text-[12px] mb-5">
+          Kasir: {closedSession.cashier} · Sesi: {closedSession.id}
+          <br />Periode: {new Date(closedSession.openedAt).toLocaleString('id-ID')} — {new Date(closedSession.closedAt).toLocaleString('id-ID')}
+        </p>
+        <div className="card2 p-4 text-left text-[13.5px] space-y-1.5 mb-5">
+          <div className="flex justify-between"><span>Kas awal</span><span>{rp(closedSession.openingCash || 0)}</span></div>
+          <div className="flex justify-between"><span>Penjualan tunai</span><span>{rp(closedSession.cashSales || 0)}</span></div>
+          <div className="flex justify-between"><span>Penjualan non-tunai</span><span>{rp(closedSession.nonCashSales || 0)}</span></div>
+          <div className="flex justify-between"><span>Total penjualan</span><b>{rp(closedSession.totalSales || 0)}</b></div>
+          <div className="flex justify-between"><span>Retur / pengembalian tunai</span><span>{(closedSession.cashReturns || 0) > 0 ? `−${rp(closedSession.cashReturns)}` : rp(0)}</span></div>
+          <div className="flex justify-between border-t border-line pt-2"><span>Kas seharusnya</span><b>{rp(closedSession.expectedCash || 0)}</b></div>
+          <div className="flex justify-between"><span>Kas akhir dihitung</span><b>{rp(closedSession.closingCash || 0)}</b></div>
+          <div className={'flex justify-between font-bold text-[15px] ' + ((closedSession.difference || 0) === 0 ? '' : 'text-coral')}><span>Selisih</span><span>{(closedSession.difference || 0) >= 0 ? '+' : ''}{rp(closedSession.difference || 0)}</span></div>
+          <div className="flex justify-between text-muted-foreground border-t border-line pt-2"><span>Jumlah transaksi</span><span>{closedSession.txCount || 0} transaksi</span></div>
+          <p className="text-center text-muted-foreground text-[11.5px] pt-2">Sesi kasir ditutup — struk ini ringkasan shift kasir di atas.</p>
+        </div>
+      </div>
+        <div className="flex gap-2 justify-center flex-wrap mt-4 no-print">
+          <Button onClick={() => window.print()} variant="outline" className="px-5 h-12 text-[14px] gap-2"><Icon as={Printer} size="md" /> Cetak</Button>
+          <Button onClick={() => setClosedSession(null)} className="px-6 h-12 text-[14px]">Kembali ke Kasir</Button>
+        </div>
     </div>
   )
 
@@ -863,7 +910,10 @@ export default function POS({ mode } = {}) {
                   className={'card p-3.5 text-left hover:shadow-pop transition-shadow relative ' + (habis || !session ? 'opacity-60 cursor-not-allowed' : '')}>
                   {p.isBundle && <span className="absolute top-2 right-2 pill bg-bluea-soft text-bluea">PAKET</span>}
                   {(p.discount > 0) && <span className="absolute top-2 left-2 pill bg-coral-soft text-coral">-{p.discount}%</span>}
-                  <div className="mb-1 text-muted-foreground"><Icon as={Package} size="md" /></div>
+                  {/* Foto tampil: photoUrl (Drive) > photo (data URL lokal) > ikon. */}
+                  {productPhotoSrc(p)
+                    ? <img src={productPhotoSrc(p)} alt={p.name} className="mb-1.5 h-12 w-12 rounded-lg border border-line bg-white object-cover" />
+                    : <div className="mb-1 text-muted-foreground"><Icon as={Package} size="md" /></div>}
                   <b className="text-[12.5px] block leading-tight truncate">{p.name}</b>
                   <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 mt-0.5">
                     <span className="text-hero font-bold text-[13px] whitespace-nowrap">{isRental && rentalRateOf(p) <= 0 ? '—' : rp(isRental ? rentalRateOf(p) : isPrint && isDimensional(p) ? calcPrintPricing(p, db.settings).unitPrice : effPrice(p))}</span>
@@ -873,7 +923,7 @@ export default function POS({ mode } = {}) {
                     {isRental && rentalRateOf(p) <= 0 && <span className="text-coral text-[10.5px]">Tidak disewakan — isi tarif di Inventaris</span>}
                   </div>
                   {!p.isBundle && <div className={'text-[10.5px] flex items-center gap-1 ' + (p.stock <= p.minStock ? 'text-coral font-semibold' : 'text-muted-foreground')}>
-                    {habis && <Icon as={Ban} size="sm" strokeWidth={1.5} />} {habis ? 'Habis' : `stok ${p.stock}`}
+                    {habis && <Icon as={Ban} size="sm" strokeWidth={1.5} />} {habis ? 'Habis' : `stok ${p.stock}${p.unit ? ` ${p.unit}` : ''}`}
                   </div>}
                 </button>
               )

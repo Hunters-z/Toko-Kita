@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { loadDB } from './lib/store.js'
+import { applyFavicon } from './lib/logo.js'
 import { getAdminSession, getPegawaiSession } from './lib/session.js'
 import { getCurrentRole, canAccess, roleCanAccessPath, firstAllowedPath } from './lib/permissions.js'
 import AdminLayout from './components/AdminLayout.jsx'
@@ -136,6 +137,17 @@ const BelanjaRedirect = () => {
 }
 
 export default function App() {
+  // Favicon dinamis (2026-11-30): pakai logo usaha bila ada, kembali ke
+  // /favicon.svg bila tidak ada. Ikut berubah saat logo disimpan di
+  // Pengaturan (event 'tk:settings' dari set()).
+  useEffect(() => {
+    const terapkan = () => {
+      try { applyFavicon(loadDB().settings?.logo || '') } catch { /* abaikan */ }
+    }
+    terapkan()
+    window.addEventListener('tk:settings', terapkan)
+    return () => window.removeEventListener('tk:settings', terapkan)
+  }, [])
   return (
     <>
       <Suspense fallback={<div className="flex min-h-screen items-center justify-center p-8 text-sm text-muted-foreground">Memuat halaman…</div>}>

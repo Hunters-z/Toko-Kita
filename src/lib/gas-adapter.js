@@ -11,7 +11,15 @@
 //   GET  ?action=all&token=...         -> { produk:[...], ... } (WAJIB token admin)
 //   GET  ?action=<sheet>&token=...     -> { <sheet>:[...] } (WAJIB token admin)
 //   POST { table, row, token }         -> tambah 1 baris (WAJIB token admin)
+//   POST { action:'upload', token, namaFile, mimeType, dataBase64 }
+//        -> { ok, fileId, url, viewUrl } (WAJIB token admin; foto produk
+//        ke Drive, url = thumbnail Drive yang bisa dipakai <img src>)
 //   POST { action:'replace', table, rows, token } -> GANTI isi sheet (WAJIB token admin)
+//   Foto produk (2026-11-30): p.photoUrl (URL Drive, teks pendek) ikut
+//   sinkron seperti field produk lain; p.photo (data URL ~200 KB) TIDAK
+//   PERNAH didorong ke Sheets — satu sel Sheets maks 50.000 karakter.
+//   syncGas membuang field photo dari baris produk sebelum push (dan
+//   Code.gs memang tidak punya kolom 'photo' di SHEETS.produk).
 //   Web App GAS SELALU menjawab HTTP 200: penolakan auth dibaca dari
 //   `data.code` ('UNAUTHORIZED' = token hilang/kedaluwarsa,
 //   'FORBIDDEN' = peran bukan admin), BUKAN dari status HTTP.
@@ -202,6 +210,37 @@ export function getSyncStatus() {
   return readSyncStatus()
 }
 
+// Unggah foto produk ke Drive lewat Web App GAS (aksi doPost 'upload',
+// 2026-11-30). Mengembalikan URL gambar langsung (thumbnail Drive) untuk
+// disimpan di p.photoUrl — URL pendek yang muat di sel Sheets dan ikut
+// sinkron bersama produk. Butuh token sesi admin (loginGas); penolakan
+// auth dilempar seperti syncGas (token mati langsung dihapus supaya login
+// ulang, bukan mengulang token mati). base64 boleh data URL lengkap atau
+// base64 murni; server yang memvalidasi mime gambar + maks 2 MB.
+export async function uploadFotoGas(url, base64, namaFile, mimeType) {
+  if (!url) throw new Error('URL Web App Google Apps Script belum diisi di Pengaturan.')
+  const token = getGasToken()
+  if (!token) {
+    throw new Error('Belum terhubung ke Google Sheets. Masukkan PIN admin di Pengaturan → Koneksi Google Sheets, tekan "Hubungkan", lalu coba lagi.')
+  }
+  let res
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'upload', token, namaFile, mimeType, dataBase64: base64 }),
+    })
+  } catch (e) {
+    throw new Error('Tidak bisa terhubung ke URL tersebut: ' + e.message)
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data || data.ok !== true || !data.url) {
+    if (isGasAuthError(data, res)) throw new Error(gasAuthErrorMessage())
+    throw new Error(data?.error || ('Server merespons HTTP ' + res.status + '.'))
+  }
+  return data.url
+}
+
 // Uji koneksi baca ke Web App GAS. Mengembalikan true bila merespons {ok:true}.
 export async function testGasConnection(url) {
   if (!url) throw new Error('URL Web App Google Apps Script belum diisi.')
@@ -290,11 +329,18 @@ export async function syncGas(url) {
   let pushAuthFailed = false
   for (const [sheet, dbKey] of Object.entries(SHEET_TO_DB)) {
     const rows = db[dbKey] || []
+    // FOTO PRODUK: data URL (p.photo, ~200 KB) TIDAK PERNAH didorong ke
+    // Sheets — satu sel Sheets maks 50.000 karakter. Yang didorong hanya
+    // p.photoUrl (URL Drive, teks pendek). Baris disalin dulu supaya DB
+    // lokal (yang tetap menyimpan data URL sebagai fallback) tidak berubah.
+    const pushRows = sheet === 'produk'
+      ? rows.map(r => { const c = { ...r }; delete c.photo; return c })
+      : rows
     try {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'replace', table: sheet, rows, token }),
+        body: JSON.stringify({ action: 'replace', table: sheet, rows: pushRows, token }),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data || data.ok !== true) {

@@ -99,10 +99,15 @@ const sandbox = {
     }),
   },
   DriveApp: {
+    Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' },
+    Permission: { VIEW: 'VIEW' },
+    __shared: false,
     getFoldersByName: () => ({ hasNext: () => false, next: () => null }),
     createFolder: (name) => ({
-      createFile: (blob) => ({ getId: () => 'drive-file-1', getUrl: () => 'https://drive.google.com/file/d/drive-file-1/view' }),
+      createFile: (blob) => ({ getId: () => 'drive-file-1', getUrl: () => 'https://drive.google.com/file/d/drive-file-1/view',
+        setSharing: function () { sandbox.DriveApp.__shared = true; return this; } }),
     }),
+    getFileById: (id) => ({ getId: () => id }),
   },
   HtmlService: {
     createHtmlOutputFromFile: (name) => {
@@ -767,6 +772,43 @@ const testSrc = `
   const repLoginTok = httpJson(doPost({ action: 'replace', table: 'produk', rows: [{ id: 'p1', name: 'Kopi', price: 10000, stock: 29, minStock: 2, discount: 0 }], token: loginOk.token }));
   ok('N1 token hasil login HTTP bisa dipakai replace', repLoginTok.ok === true);
   ok('N1 token hasil login HTTP valid di validateSession_', validateSession_(loginOk.token) && validateSession_(loginOk.token).role === 'admin');
+
+  // --- 32. Foto produk ke Drive via HTTP (2026-11-30) ---
+  const pngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='; // PNG 1x1
+  const upAnon = httpJson(doPost({ action: 'upload', namaFile: 'a.png', mimeType: 'image/png', dataBase64: pngB64 }));
+  ok('upload tanpa token DITOLAK', upAnon.ok === false && upAnon.code === 'UNAUTHORIZED', JSON.stringify(upAnon));
+  const upEmp = httpJson(doPost({ action: 'upload', namaFile: 'a.png', mimeType: 'image/png', dataBase64: pngB64, token: empToken2 }));
+  ok('upload token pegawai DITOLAK (admin-only)', upEmp.ok === false && upEmp.code === 'FORBIDDEN', JSON.stringify(upEmp));
+  const upBadMime = httpJson(doPost({ postData: { contents: JSON.stringify({ action: 'upload', namaFile: 'a.pdf', mimeType: 'application/pdf', dataBase64: pngB64, token: adminToken2 }) } }));
+  ok('upload mime bukan gambar DITOLAK', upBadMime.ok === false && /gambar/.test(upBadMime.error || ''), JSON.stringify(upBadMime));
+  const upKosong = httpJson(doPost({ postData: { contents: JSON.stringify({ action: 'upload', token: adminToken2 }) } }));
+  ok('upload tanpa file DITOLAK', upKosong.ok === false && /wajib diisi/.test(upKosong.error || ''));
+  const bigB64 = 'AAAA'.repeat(700000); // ~2,1 MB decoded
+  const upBesar = httpJson(doPost({ postData: { contents: JSON.stringify({ action: 'upload', namaFile: 'besar.png', mimeType: 'image/png', dataBase64: bigB64, token: adminToken2 }) } }));
+  ok('upload > 2 MB DITOLAK', upBesar.ok === false && /terlalu besar/.test(upBesar.error || ''), (upBesar.error || '').slice(0, 80));
+  DriveApp.__shared = false;
+  const upOk = httpJson(doPost({ postData: { contents: JSON.stringify({ action: 'upload', namaFile: 'produk-kopi-1.webp', mimeType: 'image/webp', dataBase64: 'data:image/webp;base64,' + pngB64, token: adminToken2 }) } }));
+  ok('upload admin OK + URL gambar langsung (thumbnail, bukan /view)', upOk.ok === true && upOk.fileId === 'drive-file-1'
+    && upOk.url === 'https://drive.google.com/thumbnail?id=drive-file-1&sz=w1000'
+    && /\\/file\\/d\\/drive-file-1\\/view/.test(upOk.viewUrl || ''), JSON.stringify(upOk));
+  ok('upload produk men-sharing file (ANYONE_WITH_LINK)', DriveApp.__shared === true);
+  DriveApp.__shared = false;
+  const upPriv = gasUploadDrive(pngB64, 'selfie-x.jpg', 'image/jpeg');
+  ok('gasUploadDrive tanpa flag: OK + TIDAK sharing + url view lama', upPriv.ok === true && DriveApp.__shared === false
+    && upPriv.url === 'https://drive.google.com/file/d/drive-file-1/view', JSON.stringify(upPriv));
+  const repFoto = httpJson(doPost({ postData: { contents: JSON.stringify({ action: 'replace', table: 'produk', rows: [{ id: 'p-foto', name: 'Kopi Foto', price: 10000, stock: 5, minStock: 1, discount: 0, photoUrl: 'https://drive.google.com/thumbnail?id=drive-file-1&sz=w1000', photo: 'data:image/webp;base64,XXXX' }], token: adminToken2 }) } }));
+  const produkFoto = readSheet_(ss, 'produk').filter(function (p) { return p.id === 'p-foto'; })[0] || {};
+  ok('replace produk: photoUrl tersimpan + photo (data URL) TIDAK jadi kolom', repFoto.ok === true
+    && produkFoto.photoUrl === 'https://drive.google.com/thumbnail?id=drive-file-1&sz=w1000'
+    && !('photo' in produkFoto), JSON.stringify(produkFoto));
+  ok('ensureSheets_ menambahkan kolom photoUrl di akhir header produk', (function () {
+    const head = ss.getSheetByName('produk').getDataRange().getValues()[0].filter(function (v) { return v !== ''; });
+    return head[head.length - 1] === 'photoUrl';
+  })());
+  const pubFoto = gasGetPublicStore();
+  ok('gasGetPublicStore mengembalikan photoUrl produk', pubFoto.ok === true
+    && (pubFoto.products || []).some(function (p) { return p.id === 'p-foto' && p.photoUrl; }),
+    JSON.stringify((pubFoto.products || []).map(function (p) { return p.id; })));
 
   return T;
 })();

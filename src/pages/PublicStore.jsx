@@ -6,15 +6,16 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '../components/ui/sheet';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { toast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { toast } from '@/components/ui/use-toast.jsx';
 import { getTheme, applyTheme } from '../lib/theme.js';
 import { getStore, setStore } from '../lib/erpModulesStore';
 import { nextNumber } from '../lib/crm.js';
 import { getWebsiteSettings } from '../lib/websiteSettings';
 import { recordClick } from '../lib/marketing';
 import { loadDB, effPrice } from '../lib/store.js';
-import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight, Sparkles, Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X } from 'lucide-react';
+import { productPhotoSrc } from '../lib/productPhoto.js';
+import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight, Sparkles, Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
 const PAYMENT_METHODS = [
@@ -54,36 +55,69 @@ function validateCoupon(coupon, subtotal) {
   return { ok: true, discount, coupon };
 }
 
-// Kartu produk — bahasa visual referensi: kartu putih bersih, area visual
-// rasio kotak (emoji di atas zinc-100, hover membesar), badge minimal di
-// pojok kiri atas, harga efektif besar + coret, tombol "Keranjang" gelap
-// (hover biru). Produk toko tidak punya foto, jadi TIDAK ada gambar URL.
+// Gradasi lembut untuk produk tanpa foto — tetap dalam palet toko
+// (biru + zinc), dipilih deterministik dari id produk supaya satu produk
+// selalu punya latar yang sama. Bukan data palsu, hanya latar visual.
+const NO_PHOTO_GRADIENTS = [
+  'from-blue-100 via-sky-50 to-zinc-100 dark:from-blue-950/60 dark:via-zinc-900 dark:to-zinc-800',
+  'from-sky-100 via-blue-50 to-zinc-100 dark:from-sky-950/50 dark:via-zinc-900 dark:to-zinc-800',
+  'from-zinc-100 via-blue-50 to-sky-100 dark:from-zinc-800 dark:via-zinc-900 dark:to-blue-950/50',
+  'from-blue-50 via-zinc-100 to-blue-100 dark:from-zinc-900 dark:via-blue-950/40 dark:to-zinc-800',
+];
+const gradientFor = (p) => {
+  const id = String(p?.id || p?.name || '');
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return NO_PHOTO_GRADIENTS[h % NO_PHOTO_GRADIENTS.length];
+};
+
+// Kartu produk gaya marketplace — bahasa visual referensi (biru-600 +
+// netral zinc): foto dominan object-cover + hover zoom, badge diskon %
+// (hanya bila discount > 0, data nyata), harga efektif besar + coret,
+// chip kategori (bila ada), "Terjual N" (hanya bila N hasil hitung nyata
+// dari transaksi), indikator stok nyata, tombol Keranjang biru yang jelas.
+// Produk tanpa foto: gradasi lembut + emoji besar, bukan abu polos.
+// `sold` = total qty terjual (0 = tidak ditampilkan), `rank` = peringkat
+// Terlaris (null = bukan kartu Terlaris).
 // Klik kartu membuka Quick View (Dialog); tombol tambah tetap menambah 1.
-function ProductCard({ p, onAdd, onQuickView, featured, actionLabel = 'Keranjang', outline = false }) {
+function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, actionLabel = 'Keranjang', outline = false }) {
   const price = effPrice(p);
   const disc = (p.discount || 0) > 0;
   const low = p.stock <= (p.minStock ?? 5);
+  const photo = productPhotoSrc(p);
   return (
     <Card
       onClick={() => onQuickView(p)}
       className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-zinc-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 ${featured ? 'ring-2 ring-blue-600/60 dark:ring-blue-500/60' : ''}`}
     >
-      {/* Area visual: emoji produk di atas zinc-100, rasio kotak */}
-      <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-zinc-100 dark:bg-zinc-800">
-        <span className="text-6xl leading-none transition-transform duration-500 group-hover:scale-110" role="img" aria-label={p.name}>{p.emoji || '📦'}</span>
-        {disc && <Badge variant="secondary" className="absolute left-2.5 top-2.5 shadow-sm">Diskon {p.discount}%</Badge>}
+      {/* Area visual: foto produk bila ada (photoUrl Drive > data URL lokal), gradasi + emoji besar bila tidak, rasio kotak */}
+      <div className={`relative flex aspect-square items-center justify-center overflow-hidden ${photo ? 'bg-zinc-100 dark:bg-zinc-800' : `bg-gradient-to-br ${gradientFor(p)}`}`}>
+        {photo
+          ? <img src={photo} alt={p.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          : <span className="text-7xl leading-none drop-shadow-sm transition-transform duration-500 group-hover:scale-110" role="img" aria-label={p.name}>{p.emoji || '📦'}</span>}
+        <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
+          {rank != null && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">#{rank} Terlaris</Badge>}
+          {disc && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">-{p.discount}%</Badge>}
+        </div>
         {low && <Badge variant="warning" className="absolute right-2.5 top-2.5 shadow-sm">Stok menipis</Badge>}
       </div>
       <CardHeader className="p-3 pb-1 sm:p-4 sm:pb-1">
         <CardTitle className="line-clamp-2 min-h-[2.1em] text-sm leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400">{p.name}</CardTitle>
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {p.category && <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{p.category}</span>}
+          {p.sku && <span className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">SKU: {p.sku}</span>}
+        </div>
       </CardHeader>
-      <CardContent className="flex-1 space-y-2.5 p-3 pt-1 sm:p-4 sm:pt-1">
-        <div className="flex items-baseline justify-between gap-1 border-t border-zinc-100 pt-2 dark:border-zinc-800/80">
-          <div>
-            {disc && <p className="text-[11px] text-zinc-400 line-through">Rp{p.price.toLocaleString('id-ID')}</p>}
-            <p className="whitespace-nowrap text-base font-bold text-zinc-950 dark:text-white">Rp{price.toLocaleString('id-ID')}</p>
-          </div>
-          <span className="whitespace-nowrap text-[11px] text-zinc-500 dark:text-zinc-400">Stok: {p.stock}</span>
+      <CardContent className="flex-1 space-y-2 p-3 pt-1 sm:p-4 sm:pt-1">
+        {p.description && <p className="line-clamp-2 text-[12px] leading-relaxed text-zinc-600 dark:text-zinc-400">{p.description}</p>}
+        <div className="border-t border-zinc-100 pt-2 dark:border-zinc-800/80">
+          {disc && <p className="text-[11px] text-zinc-400 line-through">Rp{p.price.toLocaleString('id-ID')}</p>}
+          <p className="whitespace-nowrap text-lg font-extrabold tracking-tight text-zinc-950 dark:text-white">Rp{price.toLocaleString('id-ID')}</p>
+          <p className="pt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            {sold > 0 && <span className="font-medium text-zinc-600 dark:text-zinc-300">Terjual {sold}</span>}
+            {sold > 0 && ' · '}
+            Sisa {p.stock}{p.unit ? ` ${p.unit}` : ''}
+          </p>
         </div>
       </CardContent>
       <CardFooter className="p-3 pt-0 sm:p-4 sm:pt-0">
@@ -92,7 +126,7 @@ function ProductCard({ p, onAdd, onQuickView, featured, actionLabel = 'Keranjang
           variant={outline ? 'outline' : 'default'}
           className={outline
             ? 'h-9 w-full'
-            : 'h-9 w-full bg-zinc-900 text-white hover:bg-blue-600 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-blue-600 dark:hover:text-white'}
+            : 'h-9 w-full bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700'}
           onClick={(e) => { e.stopPropagation(); onAdd(p); }}
         >
           <Plus className="mr-1.5 h-3.5 w-3.5" /> {actionLabel}
@@ -104,6 +138,8 @@ function ProductCard({ p, onAdd, onQuickView, featured, actionLabel = 'Keranjang
 
 export default function PublicStore() {
   const [website, setWebsite] = useState(() => getWebsiteSettings());
+  // Logo usaha (2026-11-30): dari db.settings.logo; kosong = tile "tk".
+  const [logo, setLogo] = useState('');
   const [products, setProducts] = useState([]);
   const [txs, setTxs] = useState([]);
   const [cart, setCart] = useState([]);
@@ -134,6 +170,9 @@ export default function PublicStore() {
   // Quick View (Dialog): produk yang dibuka + jumlah yang dipilih.
   const [quickView, setQuickView] = useState(null);
   const [quickViewQty, setQuickViewQty] = useState(1);
+  // Zoom foto Quick View: hover (desktop) / ketuk (mobile). Satu foto saja.
+  const [qvZoomed, setQvZoomed] = useState(false);
+  const [qvZoomOrigin, setQvZoomOrigin] = useState({ x: 50, y: 50 });
   // Bottom nav mobile: tab aktif (tampilan saja).
   const [activeBottomTab, setActiveBottomTab] = useState('home');
 
@@ -148,6 +187,7 @@ export default function PublicStore() {
     const db = loadDB();
     setProducts(db.products || []);
     setTxs(db.txs || []);
+    setLogo(db.settings?.logo || '');
     // Tracking klik kampanye: tautan berisi ?ref=<kode kampanye>.
     const ref = new URLSearchParams(window.location.search).get('ref');
     if (ref) recordClick(ref);
@@ -209,7 +249,7 @@ export default function PublicStore() {
     setTheme(next);
   };
 
-  const openQuickView = (p) => { setQuickView(p); setQuickViewQty(1); };
+  const openQuickView = (p) => { setQuickView(p); setQuickViewQty(1); setQvZoomed(false); setQvZoomOrigin({ x: 50, y: 50 }); };
 
   const addToCart = (p) => {
     const existing = cart.find(item => item.id === p.id);
@@ -276,6 +316,34 @@ export default function PublicStore() {
       .map(([id]) => products.find(p => p.id === id))
       .filter(p => p && p.stock > 0);
   }, [cart, txs, products]);
+
+  // Total qty terjual per produk — dihitung dari db.txs NYATA.
+  // Item transaksi POS memakai `productId`, pesanan online memakai `id`
+  // (pola yang sama seperti crossSell di atas). Hanya qty > 0 yang dihitung.
+  const soldById = useMemo(() => {
+    const map = {};
+    (txs || []).forEach(t => {
+      (t.items || []).forEach(i => {
+        const id = i.productId ?? i.id;
+        const q = Number(i.qty) || 0;
+        if (id && q > 0) map[id] = (map[id] || 0) + q;
+      });
+    });
+    return map;
+  }, [txs]);
+
+  // "Terlaris" — produk paling banyak terjual (total qty dari txs), 6
+  // teratas, hanya produk yang masih ada di katalog & stoknya > 0.
+  // Bila tidak ada transaksi sama sekali, hasilnya [] dan seksinya tidak
+  // ditampilkan — tidak ada angka karangan.
+  const bestSellers = useMemo(() => {
+    if (!txs.length) return [];
+    return Object.entries(soldById)
+      .map(([id, sold]) => ({ p: products.find(x => x.id === id), sold }))
+      .filter(x => x.p && x.p.stock > 0 && x.sold > 0)
+      .sort((a, b) => b.sold - a.sold)
+      .slice(0, 6);
+  }, [soldById, txs, products]);
 
   // Hasil pencarian + chip filter (hanya menyaring `products` yang sudah
   // dimuat). Bila tidak aktif, tampilkan bagian Unggulan + Katalog biasa.
@@ -439,7 +507,11 @@ export default function PublicStore() {
       <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 bg-white/90 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/90">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
           <button onClick={goHome} className="flex shrink-0 items-center gap-2.5" aria-label="Beranda toko">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white shadow-sm">{brandInitials}</div>
+            {logo ? (
+              <img src={logo} alt={storeName} className="h-8 w-8 rounded-lg border border-zinc-200 bg-white object-contain p-0.5 shadow-sm dark:border-zinc-800" />
+            ) : (
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white shadow-sm">{brandInitials}</div>
+            )}
             <span className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white sm:text-xl">
               {brandFirst}{brandLast ? <span className="text-blue-600 dark:text-blue-500"> {brandLast}</span> : ''}
             </span>
@@ -611,13 +683,32 @@ export default function PublicStore() {
               ) : (
                 <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                   {sortedProducts.map(p => (
-                    <ProductCard key={p.id} p={p} onAdd={addToCart} onQuickView={openQuickView} />
+                    <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} />
                   ))}
                 </div>
               )}
             </div>
           ) : (
             <>
+              {/* Terlaris — HANYA dari transaksi nyata (db.txs): total qty
+                  terjual per produk, urut terbanyak, 6 teratas. Bila tidak
+                  ada transaksi, bestSellers kosong dan seksi ini tidak
+                  muncul sama sekali. TIDAK ada rating / ulasan / angka
+                  karangan — hanya "Terjual N" hasil hitungan. */}
+              {bestSellers.length > 0 && (
+                <div>
+                  <div className="mb-4 flex items-center gap-2">
+                    <h2 className="text-lg font-bold tracking-tight">Terlaris</h2>
+                    <Badge variant="secondary">{bestSellers.length} produk</Badge>
+                  </div>
+                  <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">Paling banyak terjual di toko ini — berdasarkan riwayat transaksi.</p>
+                  <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+                    {bestSellers.map(({ p, sold }, i) => (
+                      <ProductCard key={p.id} p={p} sold={sold} rank={i + 1} onAdd={addToCart} onQuickView={openQuickView} />
+                    ))}
+                  </div>
+                </div>
+              )}
               {featured.length > 0 && (
                 <div>
                   <div className="mb-4 flex items-center gap-2">
@@ -627,7 +718,7 @@ export default function PublicStore() {
                   <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">Pilihan terbaik dari toko kami — harga sama dengan di kasir.</p>
                   <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                     {featured.map(p => (
-                      <ProductCard key={p.id} p={p} onAdd={addToCart} onQuickView={openQuickView} featured />
+                      <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} featured />
                     ))}
                   </div>
                 </div>
@@ -642,7 +733,7 @@ export default function PublicStore() {
                 ) : (
                   <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                     {regularProducts.map(p => (
-                      <ProductCard key={p.id} p={p} onAdd={addToCart} onQuickView={openQuickView} />
+                      <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} />
                     ))}
                   </div>
                 )}
@@ -660,7 +751,7 @@ export default function PublicStore() {
               <p className="mb-4 text-xs text-muted-foreground sm:text-sm">Berdasarkan riwayat transaksi toko ini.</p>
               <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                 {crossSell.map(p => (
-                  <ProductCard key={p.id} p={p} onAdd={addToCart} onQuickView={openQuickView} actionLabel="Tambah" outline />
+                  <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} actionLabel="Tambah" outline />
                 ))}
               </div>
             </div>
@@ -714,54 +805,139 @@ export default function PublicStore() {
         </button>
       </nav>
 
-      {/* Quick View produk (Dialog shadcn, gaya referensi): area visual,
-          nama, harga + coret, stok, stepper jumlah, tombol "+ Keranjang".
-          TIDAK ada rating / varian / deskripsi — data produk tidak punya
-          field itu. */}
+      {/* Quick View produk (Dialog shadcn) gaya referensi preview:
+          top bar "Preview Produk • Kategori" (tombol X bawaan Dialog),
+          dialog max-w-4xl, grid 2 kolom desktop / 1 kolom mobile.
+          KOLOM KIRI: SATU foto aspect-square + zoom hover (scale 1.75
+          mengikuti kursor) / ketuk di mobile, badge diskon, petunjuk zoom.
+          Zoom memakai pointer events: hover hanya untuk pointer mouse
+          (pointerType 'mouse') supaya ketukan jari di HP tidak dibatalkan
+          oleh mouseenter kompatibilitas — ketuk pertama di HP langsung
+          mengaktifkan zoom, ketuk kedua mematikannya.
+          KOLOM KANAN: chip kategori + status stok berdot, judul, kotak
+          harga (zinc-50, harga besar biru + coret), bagian Deskripsi saja
+          (tanpa tab — produk tidak punya spesifikasi/ulasan), stepper +
+          Subtotal, "+ Keranjang" (outline biru) + "Beli Sekarang" (solid
+          biru, memakai addToCartQty lalu membuka Sheet keranjang).
+          TIDAK ada galeri/thumbnail/panah, TIDAK ada rating/bintang/
+          ulasan/varian/spesifikasi/garansi — data produk tidak punya
+          field itu. Foto tetap lewat productPhotoSrc (photoUrl > photo). */}
       <Dialog open={!!quickView} onOpenChange={(open) => { if (!open) setQuickView(null); }}>
-        <DialogContent className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl p-0">
+        <DialogContent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-0 dark:bg-zinc-950">
           {quickView && (() => {
             const qv = quickView;
             const qvPrice = effPrice(qv);
             const qvDisc = (qv.discount || 0) > 0;
+            const qvPhoto = productPhotoSrc(qv);
+            const qvOut = qv.stock <= 0;
+            const qvLow = !qvOut && qv.stock <= (qv.minStock ?? 5);
+            const qvSold = soldById[qv.id] || 0;
+            const qvUnit = qv.unit ? ` ${qv.unit}` : '';
             return (
-              <div className="grid grid-cols-1 sm:grid-cols-2">
-                <div className="relative flex aspect-square items-center justify-center bg-zinc-100 dark:bg-zinc-900">
-                  <span className="text-7xl leading-none" role="img" aria-label={qv.name}>{qv.emoji || '📦'}</span>
-                  {qvDisc && <Badge variant="secondary" className="absolute left-3 top-3 shadow-sm">Diskon {qv.discount}%</Badge>}
-                </div>
-                <div className="flex flex-col justify-between space-y-4 p-5">
-                  <div className="space-y-2.5">
-                    <DialogHeader className="space-y-2 text-left">
-                      <DialogDescription className="flex items-center justify-between text-xs">
-                        <span>Stok tersedia: {qv.stock}</span>
-                        {qvDisc && <span className="font-semibold text-zinc-700 dark:text-zinc-300">Diskon {qv.discount}%</span>}
-                      </DialogDescription>
-                      <DialogTitle className="text-lg font-bold leading-snug">{qv.name}</DialogTitle>
-                    </DialogHeader>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-bold text-blue-600 dark:text-blue-500">Rp{qvPrice.toLocaleString('id-ID')}</span>
-                      {qvDisc && <span className="text-xs text-zinc-400 line-through">Rp{qv.price.toLocaleString('id-ID')}</span>}
-                    </div>
-                    <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                      Harga sama dengan di kasir. Stok berkurang setelah admin menandai pesanan Dibayar.
-                    </p>
+              <>
+                {/* Top bar modal preview (tombol tutup = X bawaan Dialog) */}
+                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3 pr-12 dark:border-zinc-800 dark:bg-zinc-950 sm:px-6">
+                  <div className="flex min-w-0 items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                    <Eye className="h-4 w-4 shrink-0 text-blue-600" />
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">Preview Produk</span>
+                    <span>•</span>
+                    <span className="truncate">{qv.category || 'Produk'}</span>
                   </div>
-                  <div className="flex items-center gap-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-                    <div className="inline-flex h-9 items-center rounded-lg border border-zinc-200 dark:border-zinc-800">
-                      <Button variant="ghost" size="icon" onClick={() => setQuickViewQty(q => Math.max(1, q - 1))} className="h-full w-8 rounded-l-lg rounded-r-none" aria-label="Kurangi jumlah"><Minus className="h-3.5 w-3.5" /></Button>
-                      <span className="w-8 text-center text-xs font-semibold">{quickViewQty}</span>
-                      <Button variant="ghost" size="icon" onClick={() => setQuickViewQty(q => Math.min(qv.stock, q + 1))} className="h-full w-8 rounded-l-none rounded-r-lg" aria-label="Tambah jumlah"><Plus className="h-3.5 w-3.5" /></Button>
-                    </div>
-                    <Button
-                      className="h-9 flex-1 bg-blue-600 text-xs font-medium hover:bg-blue-700 sm:text-sm"
-                      onClick={() => { addToCartQty(qv, quickViewQty); setQuickView(null); }}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2">
+                  {/* KOLOM KIRI: satu foto + zoom */}
+                  <div className="border-b border-zinc-200 bg-zinc-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-900/30 sm:p-6 md:border-b-0 md:border-r">
+                    <div
+                      onPointerEnter={(e) => { if (qvPhoto && e.pointerType === 'mouse') setQvZoomed(true); }}
+                      onPointerLeave={(e) => { if (e.pointerType === 'mouse') setQvZoomed(false); }}
+                      onPointerMove={(e) => {
+                        if (e.pointerType !== 'mouse') return;
+                        const r = e.currentTarget.getBoundingClientRect();
+                        setQvZoomOrigin({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
+                      }}
+                      onClick={() => { if (qvPhoto) setQvZoomed((z) => !z); }}
+                      className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-zinc-200/80 ${qvPhoto ? 'cursor-zoom-in bg-white dark:bg-zinc-900' : `bg-gradient-to-br ${gradientFor(qv)}`} dark:border-zinc-800`}
                     >
-                      <ShoppingBag className="mr-1.5 h-4 w-4" /> + Keranjang
-                    </Button>
+                      {qvPhoto
+                        ? <img src={qvPhoto} alt={qv.name} draggable={false}
+                            style={qvZoomed ? { transform: 'scale(1.75)', transformOrigin: `${qvZoomOrigin.x}% ${qvZoomOrigin.y}%` } : { transform: 'scale(1)', transformOrigin: 'center center' }}
+                            className="h-full w-full select-none object-cover transition-transform duration-150 ease-out" />
+                        : <span className="text-8xl leading-none drop-shadow-sm" role="img" aria-label={qv.name}>{qv.emoji || '📦'}</span>}
+                      {qvDisc && !qvZoomed && <Badge className="absolute left-3 top-3 bg-blue-600 text-white shadow-sm hover:bg-blue-600">-{qv.discount}%</Badge>}
+                      {qvPhoto && !qvZoomed && (
+                        <span className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+                          <ZoomIn className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Arahkan kursor untuk zoom</span>
+                          <span className="sm:hidden">Ketuk zoom</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {/* KOLOM KANAN: info + aksi */}
+                  <div className="flex flex-col justify-between space-y-5 p-4 sm:p-6">
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {qv.category && <span className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{qv.category}</span>}
+                        <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium ${qvOut ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : qvLow ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${qvOut ? 'bg-rose-500' : qvLow ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+                          {qvOut ? 'Stok Habis' : qvLow ? `Stok menipis — sisa ${qv.stock}${qvUnit}` : `Tersedia ${qv.stock}${qvUnit}`}
+                        </span>
+                      </div>
+                      <DialogHeader className="space-y-1.5 text-left">
+                        <DialogTitle className="text-xl font-bold leading-snug sm:text-2xl">{qv.name}</DialogTitle>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+                          {qv.sku && <span>SKU: {qv.sku}</span>}
+                          {qvSold > 0 && <span className="font-medium text-zinc-700 dark:text-zinc-300">Terjual {qvSold}</span>}
+                        </div>
+                      </DialogHeader>
+                      <div className="flex items-baseline gap-2.5 rounded-xl border border-zinc-200/70 bg-zinc-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/70">
+                        <span className="text-2xl font-bold text-blue-600 dark:text-blue-500">Rp{qvPrice.toLocaleString('id-ID')}</span>
+                        {qvDisc && <span className="text-sm text-zinc-400 line-through">Rp{qv.price.toLocaleString('id-ID')}</span>}
+                      </div>
+                      {qv.description && (
+                        <div className="space-y-1.5">
+                          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Deskripsi</h3>
+                          <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{qv.description}</p>
+                        </div>
+                      )}
+                      <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                        Harga sama dengan di kasir. Stok berkurang setelah admin menandai pesanan Dibayar.
+                      </p>
+                    </div>
+                    <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Jumlah Pembelian</span>
+                        <div className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty <= 1} onClick={() => setQuickViewQty(q => Math.max(1, q - 1))} className="h-full w-9 rounded-l-lg rounded-r-none" aria-label="Kurangi jumlah"><Minus className="h-3.5 w-3.5" /></Button>
+                          <span className="w-10 text-center text-xs font-bold">{quickViewQty}</span>
+                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty >= qv.stock} onClick={() => setQuickViewQty(q => Math.min(qv.stock, q + 1))} className="h-full w-9 rounded-l-none rounded-r-lg" aria-label="Tambah jumlah"><Plus className="h-3.5 w-3.5" /></Button>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-zinc-500 dark:text-zinc-400">Subtotal</span>
+                        <span className="font-bold">Rp{(qvPrice * quickViewQty).toLocaleString('id-ID')}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <Button
+                          variant="outline"
+                          disabled={qvOut}
+                          className="h-10 border-blue-600 text-sm font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/50"
+                          onClick={() => { addToCartQty(qv, quickViewQty); setQuickView(null); }}
+                        >
+                          <ShoppingBag className="mr-1.5 h-4 w-4" /> + Keranjang
+                        </Button>
+                        <Button
+                          disabled={qvOut}
+                          className="h-10 bg-blue-600 text-sm font-semibold hover:bg-blue-700"
+                          onClick={() => { addToCartQty(qv, quickViewQty); setQuickView(null); setCartOpen(true); }}
+                        >
+                          Beli Sekarang <ArrowRight className="ml-1.5 h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </>
             );
           })()}
         </DialogContent>
@@ -800,7 +976,9 @@ export default function PublicStore() {
                     const itemProduct = products.find(p => p.id === item.id);
                     return (
                       <div key={item.id} className="flex gap-3 rounded-xl border border-zinc-200 bg-zinc-50/50 p-3 dark:border-zinc-800 dark:bg-zinc-900/40">
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-2xl dark:bg-zinc-800" role="img" aria-label={item.name}>{itemProduct?.emoji || '📦'}</div>
+                        {productPhotoSrc(itemProduct)
+                          ? <img src={productPhotoSrc(itemProduct)} alt={item.name} className="h-16 w-16 shrink-0 rounded-lg bg-zinc-100 object-cover dark:bg-zinc-800" />
+                          : <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-2xl dark:bg-zinc-800" role="img" aria-label={item.name}>{itemProduct?.emoji || '📦'}</div>}
                         <div className="flex min-w-0 flex-1 flex-col justify-between">
                           <div>
                             <div className="flex items-start justify-between gap-2">

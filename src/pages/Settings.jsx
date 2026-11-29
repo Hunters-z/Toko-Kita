@@ -12,10 +12,20 @@ import { Button } from '../components/ui/button.jsx'
 import { Input } from '../components/ui/input.jsx'
 import { Badge } from '../components/ui/badge.jsx'
 import { ambilLokasi, fmtJarak } from '../lib/absen.js'
+import { processLogoFile } from '../lib/logo.js'
 import { toast } from '../components/ui/use-toast.jsx'
 
 export default function Settings() {
   const [db, setDb] = useState(loadDB())
+  // Mode Usaha staged (2026-11-29): klik mode hanya menandai pilihan
+  // sementara + parameternya; mode BENAR-BENAR berubah hanya setelah
+  // "Simpan pilihan". Selama belum disimpan, menu/fitur tetap mengikuti
+  // mode lama (set() tidak dipanggil, event tk:settings tidak dikirim).
+  const [pendingMode, setPendingMode] = useState(null) // null = tidak ada pilihan tertunda
+  const [pendingParams, setPendingParams] = useState({})
+  const MODE_NAMA = { retail: 'Retail', cafe: 'Cafe / Restoran', percetakan: 'Percetakan', rental: 'Sewa / Rental' }
+  const modeAktif = db.settings?.businessMode || 'retail'
+  const modeTampil = pendingMode ?? modeAktif
   const [msg, setMsg] = useState('')
   const [geoMsg, setGeoMsg] = useState('')
   // Form ganti PIN admin (PIN disimpan sebagai hash SHA-256, lihat session.js).
@@ -78,7 +88,7 @@ export default function Settings() {
     const timers = settingLogTimers.current
     if (timers[field]) clearTimeout(timers[field].timer)
     const firstBefore = timers[field]?.before ?? before
-    const show = v => (isSecretSetting(field) ? '(disembunyikan)' : v)
+    const show = v => (isSecretSetting(field) ? '(disembunyikan)' : (typeof v === 'string' && v.startsWith('data:') ? `(data, ${Math.round(v.length / 1024)} KB)` : v))
     timers[field] = {
       before: firstBefore,
       timer: setTimeout(() => {
@@ -120,6 +130,58 @@ export default function Settings() {
     try { window.dispatchEvent(new Event('tk:settings')) } catch { /* abaikan */ }
   }
   const flash = t => { setMsg(t); setTimeout(()=>setMsg(''),2000) }
+  // Logo usaha (2026-11-30): pengguna bisa mengganti logo sendiri. File
+  // dikecilkan di browser (processLogoFile: maks 512px, < ~200 KB) lalu
+  // disimpan sebagai data URL di settings.logo — ikut backup JSON, tapi
+  // TIDAK ikut sinkron Google Sheets (settings memang tidak ada di
+  // SHEET_TO_DB gas-adapter.js; sel Sheets juga tidak muat data URL).
+  const logoInputRef = useRef(null)
+  const unggahLogo = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const dataUrl = await processLogoFile(file)
+      set('logo', dataUrl)
+      toast({ title: 'Logo disimpan', description: `Ukuran logo ${Math.round(dataUrl.length / 1024)} KB — tampil di toko online, sidebar, dan favicon.` })
+    } catch (err) {
+      toast({ title: 'Logo gagal disimpan', description: err.message, variant: 'destructive' })
+    }
+  }
+  const hapusLogo = () => {
+    set('logo', '')
+    toast({ title: 'Logo dihapus', description: 'Kembali memakai tile default.' })
+  }
+  // --- Mode Usaha staged: pilih dulu, simpan belakangan ---
+  const pilihMode = (id) => {
+    if (id === modeAktif && pendingMode == null) return // sudah aktif, tidak ada yang diubah
+    if (id === modeAktif) { setPendingMode(null); setPendingParams({}); return } // kembali ke mode aktif
+    setPendingMode(id)
+    setPendingParams({
+      wholesaleMinQty: db.settings?.wholesaleMinQty ?? 10,
+      printMinArea: db.settings?.printMinArea ?? 1,
+      printMinSide: db.settings?.printMinSide ?? 0.5,
+      printRoundStep: db.settings?.printRoundStep ?? 0.5,
+    })
+  }
+  // Parameter per-mode ikut staged: bila ada pilihan tertunda, ubah state
+  // lokal saja; bila tidak ada, perilaku lama (langsung simpan via set()).
+  const ubahParamMode = (k, v) => {
+    if (pendingMode != null) setPendingParams(p => ({ ...p, [k]: v }))
+    else set(k, v)
+  }
+  const paramMode = (k, def) => pendingParams[k] ?? db.settings?.[k] ?? def
+  const simpanMode = () => {
+    if (pendingMode == null) return
+    const keys = pendingMode === 'retail' ? ['wholesaleMinQty']
+      : pendingMode === 'percetakan' ? ['printMinArea', 'printMinSide', 'printRoundStep'] : []
+    keys.forEach(k => { if (pendingParams[k] !== undefined && pendingParams[k] !== db.settings?.[k]) set(k, pendingParams[k]) })
+    set('businessMode', pendingMode) // set() kirim event tk:settings → menu ikut berubah
+    const nama = MODE_NAMA[pendingMode] || pendingMode
+    setPendingMode(null); setPendingParams({})
+    flash(`Mode usaha disimpan: ${nama}`)
+  }
+  const batalMode = () => { setPendingMode(null); setPendingParams({}) }
   const doReset = () => {
     logAction({
       action: 'reset', entity: 'pengaturan', entityId: 'reset-data',
@@ -198,6 +260,22 @@ export default function Settings() {
             <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Nama toko</label>
             <Input value={db.settings?.shopName||''} onChange={e=>set('shopName',e.target.value)}/>
           </div>
+          <div>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Logo Usaha</label>
+            <div className="flex items-center gap-3">
+              {db.settings?.logo ? (
+                <img src={db.settings.logo} alt="Logo usaha" className="h-16 w-16 rounded-xl border border-border bg-white object-contain p-1 shrink-0" />
+              ) : (
+                <div className="h-16 w-16 rounded-xl bg-blue-600 text-white grid place-items-center text-xl font-bold shrink-0">tk</div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" className="gap-2" onClick={() => logoInputRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> Unggah logo</Button>
+                {db.settings?.logo && <Button variant="outline" onClick={hapusLogo}>Hapus logo</Button>}
+                <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={unggahLogo} />
+              </div>
+            </div>
+            <p className="text-[11.5px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB. Logo dikecilkan otomatis sebelum disimpan (maks ~200 KB) dan tampil di toko online, sidebar admin, dan favicon browser. Tersimpan di perangkat ini &amp; ikut backup JSON; tidak ikut sinkron Google Sheets.</p>
+          </div>
           <label className="flex items-center gap-3 cursor-pointer">
             <div onClick={()=>set('ppnOn',!db.settings?.ppnOn)} className={'sw '+(db.settings?.ppnOn?'on':'')}><i/></div>
             <div><b className="text-[14px]">PPN {formatPpnRate(ppnRateOf(db.settings))}%</b><div className="text-[12px] text-muted-foreground">Tambahkan pajak di Kasir</div></div>
@@ -222,7 +300,8 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Store} size="md" className="text-hero" /> Mode Usaha</CardTitle></CardHeader>
         <CardContent>
         <div className="space-y-3">
-          <p className="text-[12.5px] text-muted-foreground">Mode usaha hanya mengubah tampilan &amp; perilaku kasir — data, stok, dan alur penjualan tetap sama. Mode Retail sama persis seperti sekarang.</p>
+          <p className="text-[12.5px] text-muted-foreground">Mode usaha hanya mengubah tampilan &amp; perilaku kasir — data, stok, dan alur penjualan tetap sama. Mode Retail sama persis seperti sekarang. Klik mode untuk memilih, lalu tekan <b>Simpan pilihan</b> — mode baru berlaku setelah disimpan; selama belum disimpan, menu &amp; fitur tetap mengikuti mode lama.</p>
+          <p className="text-[12.5px]">Mode aktif saat ini: <b>{MODE_NAMA[modeAktif] || modeAktif}</b>{pendingMode != null && <> · <span className="font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Pilihan belum disimpan: {MODE_NAMA[pendingMode]}</span></>}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             {[
               { id: 'retail', nama: 'Retail', ket: 'Toko biasa. Harga grosir otomatis saat qty mencapai batas di bawah.', icon: Store },
@@ -230,41 +309,47 @@ export default function Settings() {
               { id: 'percetakan', nama: 'Percetakan', ket: 'Produk bisa punya panjang × lebar (meter); Kasir menghitung luas m² & harga per m² otomatis.', icon: Printer },
               { id: 'rental', nama: 'Sewa / Rental', ket: 'Sewa harian + deposit; Kasir menghitung durasi, tanggal kembali & denda telat otomatis.', icon: KeyRound },
             ].map(p => (
-              <button key={p.id} type="button" onClick={() => set('businessMode', p.id)}
-                className={'text-left rounded-lg border px-3 py-2.5 ' + ((db.settings?.businessMode || 'retail') === p.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/50')}>
-                <div className="text-[13px] font-bold flex items-center gap-1.5"><Icon as={p.icon} size="sm" className="text-hero" />{p.nama}</div>
+              <button key={p.id} type="button" onClick={() => pilihMode(p.id)}
+                className={'text-left rounded-lg border px-3 py-2.5 ' + (modeTampil === p.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/50')}>
+                <div className="text-[13px] font-bold flex items-center gap-1.5"><Icon as={p.icon} size="sm" className="text-hero" />{p.nama}{pendingMode === p.id && <span className="ml-auto text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1 py-0.5">belum disimpan</span>}</div>
                 <div className="text-[11.5px] text-muted-foreground">{p.ket}</div>
               </button>
             ))}
           </div>
-          {(db.settings?.businessMode || 'retail') === 'retail' && (
+          {pendingMode != null && (
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={simpanMode}>Simpan pilihan</Button>
+              <Button variant="outline" onClick={batalMode}>Batalkan</Button>
+            </div>
+          )}
+          {modeTampil === 'retail' && (
             <div>
               <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Batas qty grosir otomatis (per baris keranjang)</label>
-              <Input type="number" min="0" value={db.settings?.wholesaleMinQty ?? 10} onChange={e => set('wholesaleMinQty', Math.max(0, Number(e.target.value) || 0))} className="w-32" />
+              <Input type="number" min="0" value={paramMode('wholesaleMinQty', 10)} onChange={e => ubahParamMode('wholesaleMinQty', Math.max(0, Number(e.target.value) || 0))} className="w-32" />
               <p className="text-[11.5px] text-muted-foreground mt-1.5">Bila qty satu produk di keranjang mencapai batas ini, harganya otomatis memakai pricelist Grosir (diskon pricelist yang sudah ada). Isi 0 untuk menonaktifkan.</p>
             </div>
           )}
-          {(db.settings?.businessMode || 'retail') === 'percetakan' && (
+          {modeTampil === 'percetakan' && (
             <div className="flex flex-wrap gap-2.5 items-end">
               <div>
                 <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Min. luas (m²)</label>
-                <Input type="number" min="0" step="0.1" value={db.settings?.printMinArea ?? 1} onChange={e => set('printMinArea', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
+                <Input type="number" min="0" step="0.1" value={paramMode('printMinArea', 1)} onChange={e => ubahParamMode('printMinArea', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
               </div>
               <div>
                 <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Min. sisi (meter)</label>
-                <Input type="number" min="0" step="0.1" value={db.settings?.printMinSide ?? 0.5} onChange={e => set('printMinSide', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
+                <Input type="number" min="0" step="0.1" value={paramMode('printMinSide', 0.5)} onChange={e => ubahParamMode('printMinSide', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
               </div>
               <div>
                 <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pembulatan luas (m²)</label>
-                <Input type="number" min="0" step="0.1" value={db.settings?.printRoundStep ?? 0.5} onChange={e => set('printRoundStep', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
+                <Input type="number" min="0" step="0.1" value={paramMode('printRoundStep', 0.5)} onChange={e => ubahParamMode('printRoundStep', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
               </div>
               <p className="text-[11.5px] text-muted-foreground w-full">Harga produk dibaca sebagai harga per m². Luas dihitung panjang × lebar, dibatasi min. luas &amp; min. sisi, lalu dibulatkan ke atas per langkah pembulatan. Contoh: 3m × 1,5m = 4,5 m².</p>
             </div>
           )}
-          {(db.settings?.businessMode || 'retail') === 'cafe' && (
+          {modeTampil === 'cafe' && (
             <p className="text-[12.5px] text-muted-foreground">Kelola daftar meja di halaman <b>Meja</b> (menu Penjualan). Setiap meja punya QR ke toko online (<span className="font-mono">/?meja=…</span>) untuk self-order pelanggan.</p>
           )}
-          {(db.settings?.businessMode || 'retail') === 'rental' && (
+          {modeTampil === 'rental' && (
             <p className="text-[12.5px] text-muted-foreground">Kelola penyewaan di halaman <b>Penyewaan</b> (menu Penjualan). Produk perlu tarif sewa per hari &amp; deposit — isi di Inventaris (kolom Sewa). Kasir menyewakan (bukan menjual): durasi, tanggal kembali, dan denda telat dihitung otomatis.</p>
           )}
         </div>

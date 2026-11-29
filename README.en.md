@@ -15,9 +15,9 @@ free**. A simple Odoo alternative, built with React + Vite + Tailwind +
 ## ✨ Features
 
 **Sales**
-- 🛒 **Cashier (POS)** — catalog + fast search, cart, **automatic per-product discounts**, **VAT rate configurable** (default 11%, decimals allowed, in Settings) + on/off toggle, **flexible split payment** across multiple methods (up to 4 rows, live remainder, change from cash tendered), **4 payment methods** (Cash / QRIS / Transfer / Debit), **change calculation**, compact receipt after payment, **real-time low/out-of-stock toast warnings**, **cashier sessions** (open/close, cash difference), **camera barcode scanning** in search, coupons / loyalty points / gift cards, **pay later**, **held orders**, returns
+- 🛒 **Cashier (POS)** — catalog + fast search (the search box matches name, code, barcode, and SKU — case-insensitive, not just name), cart, **automatic per-product discounts**, **VAT rate configurable** (default 11%, decimals allowed, in Settings) + on/off toggle, **flexible split payment** across multiple methods (up to 4 rows, live remainder, change from cash tendered), **4 payment methods** (Cash / QRIS / Transfer / Debit), **change calculation**, compact receipt after payment — printable neatly at 80mm wide (when printing, only the receipt comes out, not the whole page) — plus a **Session Closing Receipt** when closing a session (opening cash, cash, non-cash, total, returns, expected cash, closing cash, difference, transaction count + a Print button), **real-time low/out-of-stock toast warnings**, **cashier sessions** (open/close, cash difference), **camera barcode scanning** in search — a scan matches a product's barcode / code / SKU, coupons / loyalty points / gift cards, **pay later**, **held orders**, returns. Limit: a physical thermal printer has not been tested (the printed PDF is a proxy); direct thermal printing (ESC/POS) does not exist yet
 - 🧾 **Full sales flow** — Quotation → Sales Order → Delivery → Invoice → Payment, receivables tracked, **CRM** customer pipeline
-- 📦 **Inventory** — real-time stock, **low-stock panel on the Dashboard**, set product discounts, **Stock Log** (in/out/sale/return/opname/transfer, actor + old → new stock, filters + CSV download), **stock opname**
+- 📦 **Inventory** — real-time stock, **low-stock panel on the Dashboard**, set product discounts, products have a **photo, barcode, SKU, category, description, and unit** (default `pcs`; photo PNG/JPG/WebP/SVG up to 2 MB, auto-shrunk to < ~200 KB; search also matches barcode/SKU/category/description), **Stock Log** (in/out/sale/return/opname/transfer, actor + old → new stock, filters + CSV download), **stock opname**. Older products keep working: no photo falls back to an emoji, no SKU falls back to the product id
 - 🎁 **Production & Bundles** — combine products into one bundle (e.g. Coffee+Tea Hampers); components **leave stock automatically**; bundles appear in the Cashier right away
 
 **Purchasing & Relations**
@@ -34,10 +34,10 @@ free**. A simple Odoo alternative, built with React + Vite + Tailwind +
 - 📅 **Leave** — leave requests with quotas; **payslips** and employee **claims**
 
 **Other**
-- ⚙️ **Settings** — store name, VAT, shift start time, **attendance location & radius**, **backup & restore data (JSON)**, reset
+- ⚙️ **Settings** — store name, **a changeable store logo** (Store card: PNG/JPG/WebP/SVG up to 2 MB, auto-shrunk to max 512px + WebP, target < 200 KB; shown in the online-store header, admin sidebar, mobile drawer, and favicon; deleting it restores the "tk" tile; not synced to Sheets/GAS, not used on receipts yet, stored per device), VAT, shift start time, **attendance location & radius**, **backup & restore data (JSON)**, reset
 - 📱 **Fully responsive** — desktop, tablet, phone (floating bottom nav like a native app)
 - 🌙 **Dark mode** — dark theme across the app, white sidebar, original drawer + mobile bottom nav
-- ⌨️ **Command palette** — press Ctrl+K to search menus, products, and employees; search pill with a fixed width
+- ⌨️ **Command palette** — press Ctrl+K to search menus, products, and employees; search pill with a fixed width; a **Scan Barcode** button next to the search box — a scan matches barcode / code / SKU exactly, then opens Inventory when the role is allowed to view it, or adds the product to the Cashier cart when it is not (product not found → toast, palette stays open so you can try again). Limit: live camera on a real phone has not been tested yet (only image decoding in headless)
 - 🛍️ **Online store** — customer catalog, cart, checkout (see the Online Store section below)
 - 💾 **No server** — data stays local on the device (localStorage)
 
@@ -45,7 +45,7 @@ free**. A simple Odoo alternative, built with React + Vite + Tailwind +
 
 ## 🏪 Business Modes
 
-One app, four ways to sell. Pick one in **Settings → Business Mode** — switching applies immediately, menus change without a reload.
+One app, four ways to sell. Pick one in **Settings → Business Mode** — clicking a mode only stages it (a "not saved yet" badge); press **Save choice** for the new mode to apply and the menus to change. Until saved, menus and features keep following the old mode; **Cancel** discards the choice. Per-mode parameters (e.g. the Retail wholesale minimum, Printing area limits) are staged along with it.
 
 | Mode | What changes |
 |---|---|
@@ -60,7 +60,11 @@ Note: renting via the online store is not available yet — the online store sti
 
 ## 🛍️ Online Store
 
-The customer-facing store at `/belanja` — catalog, cart, checkout, "Frequently bought together", coupons, and table self-order (Cafe/Restaurant mode). Rebuilt with **shadcn/ui** components: product cards (Card), discount/stock badges (Badge), all buttons (Button), the cart as a **Sheet** sliding in from the right, and a shadcn checkout form (Input, Label, Textarea, Select). The logic is unchanged: effective price + struck-through base price, cross-sell, coupons, and the table parameter all work the same. Dark-mode fix: product names used to be invisible because cards used hardcoded white — they now use theme tokens and read in both modes.
+The customer-facing store at `/belanja` — catalog, cart, checkout, "Frequently bought together", coupons, and table self-order (Cafe/Restaurant mode).
+
+Marketplace-style product cards: a dominant photo (Drive photo preferred over the local data URL; no photo falls back to a soft gradient + big emoji), a discount % badge (only when discount > 0), a large effective price + struck-through base price, a stock indicator ("Low stock" at or below minimum stock, "N <unit> left"), a category chip, "Sold N" (only when there are real sales), and a clear Add to Cart button; clicking a card opens Quick View (a wide dialog with a "Preview Produk • Kategori" top bar, a single photo with hover zoom on desktop / tap zoom on mobile, a price box, a Description section only, a quantity stepper + Subtotal, "+ Keranjang" and "Beli Sekarang" buttons — the latter opens the cart directly; no photo gallery, ratings, reviews, or variants — the data does not exist). The **Best Sellers** section is computed from real transactions (total quantity sold per product) — it does not appear at all when there are no transactions. What is **not there** (honestly, because the data does not exist): ratings/stars, reviews, store location, and flash sales.
+
+Rebuilt with **shadcn/ui** components: product cards (Card), discount/stock badges (Badge), all buttons (Button), the cart as a **Sheet** sliding in from the right, and a shadcn checkout form (Input, Label, Textarea, Select). The logic is unchanged: effective price + struck-through base price, cross-sell, coupons, and the table parameter all work the same. Dark-mode fix: product names used to be invisible because cards used hardcoded white — they now use theme tokens and read in both modes.
 
 ---
 
@@ -141,6 +145,9 @@ You can **add/edit rows directly in Google Sheets** — the API reads the latest
 In the Toko Kita app (Vercel mode), open **Settings → Google Sheets Sync** and paste the `/exec` URL above.
 Then **connect with the GAS admin PIN** (the PIN field on the same card, "Connect" button) — since the 29 Nov 2026 security fix, sync **requires login**: without an admin session token, the server refuses to pull/push data. Sessions last 12 hours; if one expires, reconnect (local data is unchanged when sync is refused).
 **IMPORTANT — deploy together:** after updating `Code.gs`, redeploy the Web App (Deploy → Manage deployments → ✏️ → New version) **at the same time** as the new React app. The old GAS deployment rejects sync from the new app, and the old app (no token) is rejected by the new GAS deployment.
+
+**Product photos via Google Drive (photo sync):** when a product is saved in Inventory and GAS is connected (URL + admin session token), a new photo is uploaded to Drive via the `doPost` `upload` action (`uploadFotoGas` in `src/lib/gas-adapter.js`) and its direct image URL is stored in the `p.photoUrl` column — a short URL that syncs with Sheets, while the local data URL (`p.photo`, ~200 KB) never enters Sheets (one cell holds at most 50,000 characters) and stays saved as a fallback. Display uses `p.photoUrl` first, then `p.photo` (`productPhotoSrc` in `src/lib/productPhoto.js`). **Requirement:** the new `Code.gs` MUST be redeployed as a Web App together with the new React app — the old GAS deployment has no `upload` action. Photo files on Drive are shared as "anyone with the link can view" so images load without a Google login (product photos only; attendance selfies & receipts stay private). When GAS is not connected, the photo stays stored locally and the app shows a "Photo saved locally only" toast warning. **Honest limit:** the real Drive upload has not been tested live (mock only); a failed upload never blocks saving the product.
+
 For now you can also use the Sheet as a data source for:
 - **Looker Studio** (Google's free dashboard) → Data source: the `?action=all` URL — **no longer possible without a token since 29 Nov 2026** (needs `?action=all&token=<admin session token>`, token expires after 12 hours; for a permanent dashboard, use the Sheets connector directly, not this URL)
 - **Google Form** for quick input from your phone (Form → Responses → the same Spreadsheet)
@@ -281,6 +288,11 @@ and [`docs/data-layer.md`](docs/data-layer.md).
 - [x] Stock Log (in/out/sale/return/opname/transfer)
 - [x] Business Modes: Retail, Cafe/Restaurant, Printing, Rental
 - [x] Online store rebuilt with shadcn
+- [x] Marketplace-style online-store product cards + Best Sellers section from real transactions (no ratings/reviews/store location/flash sale — the data does not exist)
+- [x] Product photos (photo/barcode/SKU/category/description/unit) + photo sync to Google Drive via `photoUrl` (real Drive upload not tested live yet, mock only)
+- [x] Changeable store logo (Settings → Store card)
+- [x] Neat 80mm receipt printing (@media print, only the receipt prints) + Session Closing Receipt (physical thermal printer not tested)
+- [x] Business Mode locked behind Save choice (clicking only stages it, Cancel discards the choice)
 - [x] Two-way Google Sheets sync from the UI (in the UI, not yet tested on a real deployment)
 - [ ] Thermal receipt printing (ESC/POS)
 - [ ] Multi-outlet & multi-cashier

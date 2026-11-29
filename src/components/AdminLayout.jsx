@@ -60,6 +60,7 @@ export default function AdminLayout() {
       kasirPath={canAccess(role, 'pos', 'lihat') ? '/admin/pos' : null}
       paletteMenus={flat}
       paletteRoleLabel={roleLabel}
+      paletteCanViewInventory={canAccess(role, 'inventori', 'lihat')}
       showEmployeesInPalette={canAccess(role, 'hr', 'lihat')}
     />
   )

@@ -11,9 +11,9 @@ ERP + kasir lengkap untuk UMKM Indonesia — **ringan, tanpa server, gratis**. A
 ## ✨ Fitur
 
 **Penjualan**
-- 🛒 **Kasir (POS)** — katalog + pencarian cepat, keranjang, **diskon per produk otomatis**, **PPN bisa diatur persennya** (default 11%, boleh desimal, di Pengaturan) + toggle on/off, **split payment fleksibel** multi-metode (maks 4 baris, sisa live, kembalian dari uang diserahkan), **4 metode bayar** (Tunai / QRIS / Transfer / Debit), hitung **kembalian**, struk ringkas setelah bayar, **toast peringatan stok menipis/habis real-time**, **sesi kasir** (buka/tutup, selisih kas), **scan barcode kamera** di pencarian, kupon / poin loyalitas / gift card, **bayar nanti**, **tahan order**, retur
+- 🛒 **Kasir (POS)** — katalog + pencarian cepat (kolom cari cocok ke nama, kode, barcode, dan SKU — tidak peka huruf besar/kecil, bukan cuma nama), keranjang, **diskon per produk otomatis**, **PPN bisa diatur persennya** (default 11%, boleh desimal, di Pengaturan) + toggle on/off, **split payment fleksibel** multi-metode (maks 4 baris, sisa live, kembalian dari uang diserahkan), **4 metode bayar** (Tunai / QRIS / Transfer / Debit), hitung **kembalian**, struk ringkas setelah bayar — bisa dicetak rapi lebar 80mm (saat print, hanya struk yang keluar, bukan seluruh halaman) — plus **Struk Penutup Sesi** saat tutup sesi (kas awal, tunai, non-tunai, total, retur, kas seharusnya, kas akhir, selisih, jumlah transaksi + tombol Cetak), **toast peringatan stok menipis/habis real-time**, **sesi kasir** (buka/tutup, selisih kas), **scan barcode kamera** di pencarian — scan cocok ke barcode / kode / SKU produk, kupon / poin loyalitas / gift card, **bayar nanti**, **tahan order**, retur. Batas: printer thermal fisik belum dites (PDF hasil print adalah proksi); cetak thermal langsung (ESC/POS) belum ada
 - 🧾 **Penjualan lengkap** — Quotation → Sales Order → Delivery → Invoice → Bayar, piutang terlacak, **CRM** pipeline pelanggan
-- 📦 **Inventori** — stok real-time, **panel stok menipis di Dashboard**, atur diskon produk, **Log Barang** (masuk/keluar/jual/retur/opname/transfer, pelaku + stok lama → baru, filter + unduh CSV), **stok opname**
+- 📦 **Inventori** — stok real-time, **panel stok menipis di Dashboard**, atur diskon produk, produk punya **foto, barcode, SKU, kategori, deskripsi, dan satuan** (bawaan `pcs`; foto PNG/JPG/WebP/SVG maks 2 MB, dikecilkan otomatis < ~200 KB; pencarian juga cocok ke barcode/SKU/kategori/deskripsi), **Log Barang** (masuk/keluar/jual/retur/opname/transfer, pelaku + stok lama → baru, filter + unduh CSV), **stok opname**. Produk lama tetap jalan: tanpa foto memakai emoji, tanpa SKU memakai id sebagai SKU
 - 🎁 **Produksi & Paket** — gabungkan produk jadi 1 paket (mis. Hampers Kopi+Teh); komponen **otomatis keluar dari stok**; paket langsung muncul di Kasir
 
 **Pembelian & Relasi**
@@ -30,10 +30,10 @@ ERP + kasir lengkap untuk UMKM Indonesia — **ringan, tanpa server, gratis**. A
 - 📅 **Izin/Cuti** — pengajuan izin/cuti dengan kuota; **Slip gaji** dan **klaim** karyawan
 
 **Lainnya**
-- ⚙️ **Pengaturan** — nama toko, PPN, jam mulai shift, **lokasi & radius absensi**, **backup & pulihkan data (JSON)**, reset
+- ⚙️ **Pengaturan** — nama toko, **logo usaha bisa diganti** (kartu Toko: PNG/JPG/WebP/SVG maks 2 MB, dikecilkan otomatis maks 512px + WebP, target < 200 KB; tampil di header toko online, sidebar admin, drawer mobile, dan favicon; hapus → kembali tile "tk"; tidak ikut sinkron Sheets/GAS, belum dipakai di struk, tersimpan per perangkat), PPN, jam mulai shift, **lokasi & radius absensi**, **backup & pulihkan data (JSON)**, reset
 - 📱 **Responsif penuh** — desktop, tablet, HP (bottom-nav mengambang ala aplikasi native)
 - 🌙 **Mode gelap** — tema gelap di seluruh aplikasi, sidebar tetap putih, drawer asli + bottom nav mobile
-- ⌨️ **Command palette** — tekan Ctrl+K untuk mencari menu, produk, dan karyawan; kolom pencarian dengan lebar tetap
+- ⌨️ **Command palette** — tekan Ctrl+K untuk mencari menu, produk, dan karyawan; kolom pencarian dengan lebar tetap; tombol **Scan Barcode** di samping kolom cari — scan cocok persis ke barcode / kode / SKU, lalu buka Inventaris bila peran boleh melihatnya, atau tambah produk ke keranjang Kasir bila tidak (produk tidak ketemu → toast, palette tetap terbuka supaya bisa coba lagi). Batas: kamera live di HP sungguhan belum dites (baru decode gambar di headless)
 - 🛍️ **Toko online** — katalog untuk pembeli, keranjang, checkout (lihat bagian Toko Online di bawah)
 - 💾 **Tanpa server** — data tersimpan lokal di perangkat (localStorage)
 
@@ -41,7 +41,7 @@ ERP + kasir lengkap untuk UMKM Indonesia — **ringan, tanpa server, gratis**. A
 
 ## 🏪 Mode Usaha
 
-Satu aplikasi, empat cara jualan. Pilih di **Pengaturan → Mode Usaha** — ganti mode langsung berlaku, menu berubah tanpa reload.
+Satu aplikasi, empat cara jualan. Pilih di **Pengaturan → Mode Usaha** — klik mode hanya memilih (badge "belum disimpan"); tekan **Simpan pilihan** baru mode berlaku dan menu berubah. Selama belum disimpan, menu dan fitur tetap mengikuti mode lama; **Batalkan** membuang pilihan. Parameter per-mode (mis. min. grosir Retail, batas luas Percetakan) ikut staged sampai disimpan.
 
 | Mode | Yang berubah |
 |---|---|
@@ -56,7 +56,11 @@ Catatan: sewa via toko online belum ada — toko online tetap jual biasa.
 
 ## 🛍️ Toko Online
 
-Toko untuk pembeli di `/belanja` — katalog, keranjang, checkout, "Sering dibeli bersama", kupon, dan self-order meja (mode Cafe/Restoran). Dibangun ulang dengan komponen **shadcn/ui**: kartu produk (Card), badge diskon/stok (Badge), semua tombol (Button), keranjang sebagai **Sheet** slide-over dari kanan, dan form checkout shadcn (Input, Label, Textarea, Select). Logika tidak berubah: harga efektif + harga dasar dicoret, cross-sell, kupon, dan parameter meja tetap sama. Perbaikan mode gelap: sebelumnya nama produk tidak terlihat karena kartu memakai warna putih hardcoded — kini memakai token tema sehingga terbaca di kedua mode.
+Toko untuk pembeli di `/belanja` — katalog, keranjang, checkout, "Sering dibeli bersama", kupon, dan self-order meja (mode Cafe/Restoran).
+
+Kartu produk gaya marketplace: foto dominan (foto Drive diutamakan atas data URL lokal; tanpa foto memakai gradasi + emoji besar), badge diskon % (hanya bila diskon > 0), harga efektif besar + harga dasar dicoret, indikator stok ("Stok menipis" bila ≤ min. stok, "Sisa N <satuan>"), chip kategori, "Terjual N" (hanya bila ada penjualan nyata), dan tombol Keranjang yang jelas; klik kartu membuka Quick View (dialog lebar, bar atas "Preview Produk • Kategori", satu foto dengan zoom saat hover di desktop / ketuk di HP, kotak harga, bagian Deskripsi saja, stepper jumlah + Subtotal, tombol "+ Keranjang" dan "Beli Sekarang" yang langsung membuka keranjang; tanpa galeri foto, rating, ulasan, atau varian — datanya memang tidak ada). Seksi **Terlaris** dihitung dari transaksi nyata (total qty terjual per produk) — tidak tampil sama sekali bila belum ada transaksi. Yang **tidak ada** (jujur, karena datanya memang tidak ada): rating/bintang, ulasan, lokasi toko, dan flash sale.
+
+Dibangun ulang dengan komponen **shadcn/ui**: kartu produk (Card), badge diskon/stok (Badge), semua tombol (Button), keranjang sebagai **Sheet** slide-over dari kanan, dan form checkout shadcn (Input, Label, Textarea, Select). Logika tidak berubah: harga efektif + harga dasar dicoret, cross-sell, kupon, dan parameter meja tetap sama. Perbaikan mode gelap: sebelumnya nama produk tidak terlihat karena kartu memakai warna putih hardcoded — kini memakai token tema sehingga terbaca di kedua mode.
 
 ---
 
@@ -141,6 +145,9 @@ Sesi berlaku 12 jam; bila kedaluwarsa, hubungkan ulang (data lokal tidak berubah
 **PENTING — deploy bersamaan:** setelah memperbarui `Code.gs`, deploy ulang Web App-nya (Deploy → Kelola
 deployment → ✏️ → Versi baru) **bersamaan** dengan deploy aplikasi React yang baru. Deployment GAS lama menolak
 sync aplikasi baru, dan aplikasi lama (tanpa token) ditolak deployment GAS baru.
+
+**Foto produk via Google Drive (sinkron foto):** saat produk disimpan di Inventaris dan GAS terhubung (URL + token sesi admin), foto baru diunggah ke Drive lewat `doPost` aksi `upload` (`uploadFotoGas` di `src/lib/gas-adapter.js`) dan URL gambar langsung-nya disimpan di kolom `p.photoUrl` — URL pendek yang ikut sinkron Sheets, sementara data URL lokal (`p.photo`, ~200 KB) tidak pernah masuk Sheets (satu sel maks 50.000 karakter) dan tetap disimpan sebagai fallback. Tampilan memakai `p.photoUrl` dulu, baru `p.photo` (`productPhotoSrc` di `src/lib/productPhoto.js`). **Syarat:** `Code.gs` yang baru HARUS di-redeploy sebagai Web App bersamaan dengan aplikasi React yang baru — deployment GAS lama tidak punya aksi `upload`. File foto di Drive di-sharing "siapa pun yang punya link bisa lihat" supaya gambar tampil tanpa login Google (hanya foto produk; selfie absensi & kwitansi tetap privat). Bila GAS tidak terhubung, foto tetap tersimpan lokal dan aplikasi menampilkan peringatan toast "Foto hanya tersimpan lokal". **Batas jujur:** unggah Drive asli belum dites live (baru lewat mock); gagal unggah tidak pernah menggagalkan penyimpanan produk.
+
 Untuk saat ini kamu juga bisa memakai Sheet sebagai sumber data untuk:
 - **Looker Studio** (dashboard gratis dari Google) → Data source: URL `?action=all` — **tidak lagi bisa tanpa
   token sejak 29 Nov 2026** (butuh `?action=all&token=<token sesi admin>`, token kedaluwarsa 12 jam; untuk
@@ -286,6 +293,11 @@ lengkap (env server, endpoint, skema) ada di `server/README.md` dan
 - [x] Log Barang (masuk/keluar/jual/retur/opname/transfer)
 - [x] Mode Usaha: Retail, Cafe/Restoran, Percetakan, Sewa/Rental
 - [x] Toko online dibangun ulang dengan shadcn
+- [x] Kartu produk toko online gaya marketplace + seksi Terlaris dari transaksi nyata (tanpa rating/ulasan/lokasi toko/flash sale — memang tidak ada datanya)
+- [x] Foto produk (foto/barcode/SKU/kategori/deskripsi/satuan) + sinkron foto ke Google Drive via `photoUrl` (unggah Drive asli belum dites live, baru mock)
+- [x] Logo usaha bisa diganti pengguna (Pengaturan → kartu Toko)
+- [x] Cetak struk rapi 80mm (@media print, hanya struk yang tercetak) + Struk Penutup Sesi (printer thermal fisik belum dites)
+- [x] Mode Usaha dikunci pakai Simpan pilihan (klik hanya staged, Batalkan membuang pilihan)
 - [x] Sinkron dua arah Google Sheets dari UI (ada di UI, belum dites di deployment sungguhan)
 - [ ] Cetak struk thermal (ESC/POS)
 - [ ] Multi-outlet & multi-kasir

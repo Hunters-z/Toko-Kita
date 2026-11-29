@@ -38,7 +38,7 @@ const seed = {
   attendance: [], suppliers: [], expenses: [],
   purchases: [], bundles: [], payments: [],
   opname: [], rentals: [],
-  settings: { ppn: 0, ppnOn: false, ppnRate: 11, shopName: 'Toko Kita', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00',
+  settings: { ppn: 0, ppnOn: false, ppnRate: 11, shopName: 'Toko Kita', logo: '', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00',
     businessMode: 'retail', wholesaleMinQty: 10, printMinArea: 1, printMinSide: 0.5, printRoundStep: 0.5 },
   tables: Array.from({ length: 10 }, (_, i) => ({ id: `meja-${i + 1}`, name: `Meja ${i + 1}`, seats: 4, active: true })),
 }
@@ -59,7 +59,7 @@ function migrate(db) {
   }
   if (!db.settings) db.settings = structuredClone(seed.settings)
   else {
-    for (const k of ['ppn','ppnOn','ppnRate','shopName','officeLat','officeLng','officeRadius','shiftStart','roles','businessMode','wholesaleMinQty','printMinArea','printMinSide','printRoundStep']) {
+    for (const k of ['ppn','ppnOn','ppnRate','shopName','logo','officeLat','officeLng','officeRadius','shiftStart','roles','businessMode','wholesaleMinQty','printMinArea','printMinSide','printRoundStep']) {
       if (db.settings[k] === undefined) db.settings[k] = seed.settings[k]
     }
   }
@@ -68,6 +68,7 @@ function migrate(db) {
   db.products?.forEach(p => {
     if (p.discount == null) p.discount = 0
     if (p.minStock == null) p.minStock = 5
+    if (p.unit == null) p.unit = 'pcs'
   })
   return db
 }

@@ -61,6 +61,7 @@ export default function KaryawanLayout() {
       kasirPath={bolehPos ? '/karyawan/pos' : null}
       paletteMenus={flat}
       paletteRoleLabel={roleLabel}
+      paletteCanViewInventory={canAccess(role, 'inventori', 'lihat')}
       showEmployeesInPalette={false}
     />
   )

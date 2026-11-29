@@ -46,9 +46,22 @@
  *   - HTTP (N1, 2026-11-29): doGet ?action=all / ?action=<sheet> dan SEMUA
  *     mutasi doPost (replace + append) WAJIB token sesi ADMIN; ?action=ping
  *     tetap terbuka. Token diperoleh via doPost {action:'login', pin}.
- *     gasUploadDrive TIDAK diubah: ia tidak bisa dipanggil lewat HTTP
- *     (hanya google.script.run dari halaman Absen/KaryawanAbsen yang sudah
- *     login di Web App) — lihat API-SERVER.md §1 "Sisa yang belum digembok".
+ *     gasUploadDrive TIDAK diubah perilakunya untuk pemanggil lama: ia
+ *     tetap dipanggil lewat google.script.run dari halaman Absen/
+ *     KaryawanAbsen yang sudah login di Web App, dan file yang diunggah
+ *     lewat jalur itu tetap PRIVAT (tidak di-sharing). Yang baru
+ *     (2026-11-30): doPost punya aksi 'upload' (WAJIB token sesi ADMIN,
+ *     seperti mutasi lain) khusus foto produk — aksi inilah yang memanggil
+ *     gasUploadDrive(..., sharePublic=true) dan mengembalikan URL gambar
+ *     LANGSUNG (thumbnail Drive) untuk disimpan di kolom produk.photoUrl.
+ *     Hanya file lewat aksi 'upload' yang di-sharing "siapa pun yang punya
+ *     link bisa lihat", supaya <img> toko online/kasir bisa memuatnya tanpa
+ *     login Google; selfie absensi & kwitansi TIDAK ikut dibuka.
+ *     Kolom produk.photoUrl ditambahkan di AKHIR SHEETS.produk (kolom awal
+ *     beku tidak berubah; ensureSheets_ menambahkan kolom baru ke sheet
+ *     lama). Data URL foto (p.photo) TIDAK PERNAH jadi kolom Sheets —
+ *     satu sel Sheets maks 50.000 karakter; photoUrl (teks pendek) yang
+ *     ikut sinkron. Lihat API-SERVER.md §1 "Sisa yang belum digembok".
  *   - Jurnal HANYA lewat postJournal_ (validasi debit=kredit, akun aktif di CoA).
  *   - Throttle server-side: 5 gagal -> kunci 5 menit (sheet tk_login_attempts).
  *   - Sesi 12 jam, token acak, yang disimpan hanya HASH token (sheet tk_sessions).
@@ -83,6 +96,9 @@ const LOCK_MS_ = 5 * 60 * 1000;               // kunci login 5 menit
 const MAX_LOGIN_ATTEMPTS_ = 5;
 const PPN_RATE_ = 0.11;
 const DRIVE_FOLDER_ = 'Toko Kita';
+// Mime gambar yang boleh diunggah lewat aksi HTTP 'upload' (foto produk) —
+// sama seperti batas di src/lib/productPhoto.js (PNG/JPG/WebP/SVG).
+const ALLOWED_IMAGE_MIME_ = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 
 /* ------------------------------------------------------------------ */
 /* SHEETS — daftar lengkap sheet + kolom.                              */
@@ -91,7 +107,7 @@ const DRIVE_FOLDER_ = 'Toko Kita';
 /* ------------------------------------------------------------------ */
 const SHEETS = {
   // --- 10 sheet sinkron gas-adapter.js (kolom awal BEKU) ---
-  produk:      ['id','name','emoji','price','stock','minStock','discount','barcode','code','sku','buyPrice','cost'],
+  produk:      ['id','name','emoji','price','stock','minStock','discount','barcode','code','sku','buyPrice','cost','photoUrl'],
   transaksi:   ['id','date','items','sub','disc','tax','total','method','customerId','customerName','cashier','sessionId','hpp','payLater','couponCode','couponDiscount','loyaltyDiscount','loyaltyPointsUsed','loyaltyEarned','giftCardCode','giftCardUsed','status','onlineOrderId','shippingCost'],
   pelanggan:   ['id','name','phone','note','email','pricelistId'],
   invoice:     ['id','customerId','date','due','total','status','number','customer','desc','at','dueDate','paidAmount','isDP','journalId','journalPosted','salesOrderId','source','payments','lines','subtotal','tax','dpAmount'],
@@ -623,6 +639,35 @@ function doPost(e) {
 
   // Aksi tulis massal untuk sinkron dua arah dari aplikasi React
   // (lihat src/lib/gas-adapter.js): ganti SELURUH isi sheet dengan rows.
+  // Foto produk ke Drive (2026-11-30): unggah base64/data URL -> Drive,
+  // kembalikan URL gambar LANGSUNG untuk disimpan di produk.photoUrl.
+  //   - WAJIB token admin (cek requireHttpAdmin_ di atas) — tidak ada
+  //     jalur anonim; token pegawai/portal ditolak FORBIDDEN.
+  //   - Hanya mime gambar (ALLOWED_IMAGE_MIME_), maks 2 MB (perkiraan
+  //     dari panjang base64; sama seperti src/lib/productPhoto.js).
+  //   - File di-sharing "siapa pun yang punya link bisa lihat" HANYA di
+  //     jalur ini (gasUploadDrive(..., true)) supaya <img> toko online /
+  //     kasir bisa memuatnya tanpa login Google; selfie absensi &
+  //     kwitansi yang lewat gasUploadDrive tanpa flag tetap privat.
+  //   - url yang dikembalikan BUKAN /file/d/<id>/view (itu halaman HTML,
+  //     <img> tidak akan tampil), melainkan thumbnail Drive yang
+  //     mengembalikan bytes gambar langsung.
+  if (body.action === 'upload') {
+    if (!body.dataBase64 || !body.namaFile) return json_({ ok: false, error: 'Data file dan nama file wajib diisi.' });
+    let b64 = String(body.dataBase64);
+    let mime = body.mimeType || '';
+    const dm = b64.match(/^data:([^;]+);base64,(.*)$/);
+    if (dm) { mime = mime || dm[1]; b64 = dm[2]; }
+    if (ALLOWED_IMAGE_MIME_.indexOf(mime) === -1) return json_({ ok: false, error: 'File harus gambar PNG, JPG, WebP, atau SVG.' });
+    const approxBytes = Math.floor(b64.replace(/\s/g, '').length * 3 / 4);
+    if (approxBytes > 2 * 1024 * 1024) return json_({ ok: false, error: 'File terlalu besar (maks 2 MB).' });
+    const up = gasUploadDrive(b64, body.namaFile, mime, true);
+    if (!up.ok) return json_(up);
+    return json_({ ok: true, fileId: up.fileId,
+      url: 'https://drive.google.com/thumbnail?id=' + up.fileId + '&sz=w1000',
+      viewUrl: up.url });
+  }
+
   if (body.action === 'replace') {
     if (!body.table || !Array.isArray(body.rows)) return json_({ error: 'Missing table or rows field' });
     if (TABLES_FOR_POST.indexOf(body.table) === -1) return json_({ error: 'Unknown table: ' + body.table });
@@ -841,7 +886,11 @@ function gasReplace(token, table, rows) {
 // Upload file (foto produk / selfie absensi / kwitansi) ke Drive.
 // Sheet HANYA menyimpan fileId/url — JANGAN data URL/base64.
 // dataBase64 boleh berupa base64 murni atau data URL lengkap.
-function gasUploadDrive(dataBase64, namaFile, mimeType) {
+// sharePublic=true HANYA dipakai aksi HTTP 'upload' (foto produk): file
+// di-sharing "siapa pun yang punya link bisa lihat" supaya URL gambarnya
+// bisa dimuat <img> tanpa login Google. Pemanggil lama (selfie absensi /
+// kwitansi) tidak mengoper flag ini -> file tetap privat seperti semula.
+function gasUploadDrive(dataBase64, namaFile, mimeType, sharePublic) {
   if (!dataBase64 || !namaFile) return { ok: false, error: 'Data file dan nama file wajib diisi.' };
   let b64 = String(dataBase64);
   const m = b64.match(/^data:([^;]+);base64,(.*)$/);
@@ -850,6 +899,7 @@ function gasUploadDrive(dataBase64, namaFile, mimeType) {
   const folder = getOrCreateDriveFolder_(DRIVE_FOLDER_);
   const file = folder.createFile(blob);
   const id = file.getId();
+  if (sharePublic) file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   return { ok: true, fileId: id, url: 'https://drive.google.com/file/d/' + id + '/view' };
 }
 

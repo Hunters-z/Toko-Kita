@@ -25,6 +25,7 @@ export default function AppShell({
   paletteMenus = null,
   paletteRoleLabel = 'Admin',
   showEmployeesInPalette = true,
+  paletteCanViewInventory = true,
 }) {
   const location = useLocation()
   const navigate = useNavigate()
@@ -107,6 +108,13 @@ export default function AppShell({
     try { return loadDB().settings?.shopName || 'Toko Kita' } catch { return 'Toko Kita' }
   })()
 
+  // Logo usaha (2026-11-30): dari db.settings.logo; kosong = ikon Store / "TK".
+  // AdminLayout me-render ulang saat event 'tk:settings', jadi logo ikut
+  // berubah tepat setelah disimpan di Pengaturan tanpa reload halaman.
+  const logo = (() => {
+    try { return loadDB().settings?.logo || '' } catch { return '' }
+  })()
+
   const handleLogout = () => {
     try {
       logAction({ action: 'logout', entity: 'sesi', entityId: userName, detail: `${userName} (${userRoleLabel}) keluar dari aplikasi`, before: null, after: null })
@@ -137,9 +145,13 @@ export default function AppShell({
 
   const brand = (
     <div className="flex items-center gap-2.5">
-      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white grid place-items-center shadow-[0_4px_14px_rgba(37,99,235,0.35)] shrink-0">
-        <StoreIcon className="w-4 h-4" />
-      </div>
+      {logo ? (
+        <img src={logo} alt="Logo usaha" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 border border-slate-200 dark:border-slate-700 shadow-[0_4px_14px_rgba(37,99,235,0.35)] shrink-0" />
+      ) : (
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white grid place-items-center shadow-[0_4px_14px_rgba(37,99,235,0.35)] shrink-0">
+          <StoreIcon className="w-4 h-4" />
+        </div>
+      )}
       {!collapsed && (
         <div className="min-w-0 leading-tight">
           <p className="font-disp font-extrabold text-[15px] text-slate-900 dark:text-white truncate">Toko Kita</p>
@@ -313,7 +325,11 @@ export default function AppShell({
           <aside className="w-64 bg-white dark:bg-slate-900 h-full flex flex-col shadow-xl relative">
             <div className="h-[52px] flex items-center justify-between px-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">TK</div>
+                {logo ? (
+                  <img src={logo} alt="Logo usaha" className="w-7 h-7 rounded-lg bg-white object-contain p-0.5 border border-slate-200 dark:border-slate-700" />
+                ) : (
+                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">TK</div>
+                )}
                 <span className="font-bold text-sm text-slate-900 dark:text-white">Toko Kita</span>
               </div>
               <button onClick={() => setDrawerOpen(false)} aria-label="Tutup menu" className="w-8 h-8 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
@@ -417,7 +433,7 @@ export default function AppShell({
         </nav>
       </div>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} menuItems={paletteMenus} roleLabel={paletteRoleLabel} posPath={kasirPath || '/admin/pos'} showEmployees={showEmployeesInPalette} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} menuItems={paletteMenus} roleLabel={paletteRoleLabel} posPath={kasirPath || '/admin/pos'} showEmployees={showEmployeesInPalette} canViewInventory={paletteCanViewInventory} />
     </div>
   )
 }
