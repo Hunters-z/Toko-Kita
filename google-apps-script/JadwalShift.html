@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Jadwal Kerja / Shift</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+</style>
+<style>
+
+.nav-group{color:var(--muted);font-size:12px;font-weight:700;align-self:center;margin:0 2px 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:12px;color:var(--muted)}
+.row-flex{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-family:'Sora';font-weight:800;font-size:18px;flex:none}
+.emp-card{display:flex;gap:14px;align-items:flex-start}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tab{background:var(--card);border:1px solid var(--card-border);color:var(--foreground);border-radius:999px;padding:8px 18px;font-weight:700;cursor:pointer;font-family:'Plus Jakarta Sans';font-size:13px}
+.tab.active{border-color:var(--primary);color:var(--primary)}
+.btn.danger{background:var(--red);color:#fff}
+.btn.sm{padding:8px 12px;font-size:13px}
+input[type=checkbox]{width:auto;margin:0 6px 0 0}
+.checks label{display:inline-flex;align-items:center;margin:0 14px 8px 0;color:var(--foreground);font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+textarea{width:100%;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);color:var(--foreground);padding:11px 12px;font-family:'Plus Jakarta Sans';font-size:14px;margin-bottom:14px;min-height:70px}
+.table-wrap{overflow-x:auto}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"></div>
+</header>
+<nav class="nav-links" id="main-nav">
+  <span class="nav-group">Utama:</span>
+  <a href="?page=dashboard">Dasbor</a>
+  <a href="?page=pos">Kasir</a>
+  <a href="?page=website">Toko Online</a>
+  <span class="nav-group">Penjualan:</span>
+  <a href="?page=leads">Leads</a>
+  <a href="?page=quotation">Quotation</a>
+  <a href="?page=sales-order">Sales Order</a>
+  <a href="?page=delivery">Delivery</a>
+  <a href="?page=sales">Sales CRM</a>
+  <a href="?page=portal-pelanggan">Portal Pelanggan</a>
+  <a href="?page=pesanan-online">Pesanan Online</a>
+  <a href="?page=keranjang-terbengkalai">Keranjang Terbengkalai</a>
+  <span class="nav-group">Operasional:</span>
+  <a href="?page=inventori">Inventori</a>
+  <a href="?page=gudang">Gudang</a>
+  <a href="?page=lot">Lot</a>
+  <a href="?page=jejak-stok">Jejak Stok</a>
+  <a href="?page=stock-opname">Stock Opname</a>
+  <a href="?page=pembelian">Pembelian</a>
+  <a href="?page=rfq">RFQ</a>
+  <a href="?page=harga-pemasok">Harga Pemasok</a>
+  <a href="?page=tagihan-pemasok">Tagihan Pemasok</a>
+  <a href="?page=pemasok">Pemasok</a>
+  <a href="?page=supply-chain">Supply Chain</a>
+  <a href="?page=produksi">Produksi</a>
+  <a href="?page=manufaktur">Manufaktur</a>
+  <span class="nav-group">Keuangan:</span>
+  <a href="?page=invoice">Invoice</a>
+  <a href="?page=akuntansi">Akuntansi</a>
+  <a href="?page=laporan-keuangan">Laporan Keuangan</a>
+  <a href="?page=aging-piutang">Aging Piutang</a>
+  <a href="?page=rekonsiliasi-bank">Rekonsiliasi Bank</a>
+  <a href="?page=pengeluaran">Pengeluaran</a>
+  <a href="?page=keuangan">Keuangan</a>
+  <a href="?page=laporan">Laporan</a>
+  <span class="nav-group">HR:</span>
+  <a href="?page=pegawai">Pegawai</a>
+  <a href="?page=absen">HR & Absensi</a>
+  <a href="?page=hr">HR Modul</a>
+  <a href="?page=kontrak">Kontrak</a>
+  <a href="?page=rekrutmen">Rekrutmen</a>
+  <a href="?page=jadwal-shift" class="active">Jadwal/Shift</a>
+  <a href="?page=izin-cuti">Izin & Cuti</a>
+  <a href="?page=slip-gaji">Slip Gaji</a>
+  <a href="?page=klaim-pengeluaran">Klaim Pengeluaran</a>
+  <span class="nav-group">Toko:</span>
+  <a href="?page=pelanggan">Pelanggan</a>
+  <a href="?page=website">Website</a>
+  <a href="?page=outlet">Outlet</a>
+  <span class="nav-group">Sistem:</span>
+  <a href="?page=proyek">Proyek</a>
+  <a href="?page=timesheet">Timesheet</a>
+  <a href="?page=perawatan">Perawatan</a>
+  <a href="?page=perbaikan">Perbaikan</a>
+  <a href="?page=armada">Armada</a>
+  <a href="?page=helpdesk">Helpdesk</a>
+  <a href="?page=jejak-audit">Jejak Audit</a>
+  <a href="?page=pengaturan">Pengaturan</a>
+</nav>
+
+<h1>Jadwal Kerja / Shift</h1>
+<p class="muted" style="margin-bottom:20px">Definisi shift, penugasan shift per pegawai per minggu, dan kalender mingguan. Jam mulai shift dipakai absensi untuk menghitung keterlambatan; durasi shift dipakai slip gaji untuk menghitung lembur.</p>
+
+<div class="grid2">
+<div class="panel">
+  <h2>Buat Shift</h2>
+  <label>Nama shift *</label><input id="sh-nama" placeholder="cth. Pagi">
+  <label>Jam mulai</label><input id="sh-start" type="time" value="08:00">
+  <label>Jam selesai</label><input id="sh-end" type="time" value="16:00">
+  <label>Hari kerja</label>
+  <div class="checks" id="sh-days">
+    <label><input type="checkbox" value="0" checked>Senin</label><label><input type="checkbox" value="1" checked>Selasa</label><label><input type="checkbox" value="2" checked>Rabu</label><label><input type="checkbox" value="3" checked>Kamis</label><label><input type="checkbox" value="4" checked>Jumat</label><label><input type="checkbox" value="5">Sabtu</label><label><input type="checkbox" value="6">Minggu</label>
+  </div>
+  <button class="btn" onclick="simpanShift()">Simpan Shift</button>
+</div>
+<div class="panel">
+  <h2>Tetapkan Shift (per Minggu)</h2>
+  <label>Pegawai (aktif)</label><select id="asg-emp"></select>
+  <label>Shift</label><select id="asg-shift"></select>
+  <label>Tanggal apa pun di minggu itu</label><input id="asg-date" type="date">
+  <p class="small">Satu pegawai satu shift per minggu — menetapkan lagi untuk minggu yang sama mengganti penugasan sebelumnya.</p>
+  <button class="btn" onclick="simpanPenugasan()">Tetapkan</button>
+</div>
+</div>
+
+<div class="panel">
+  <h2>Daftar Shift</h2>
+  <div id="daftar-shift"></div>
+</div>
+<div class="panel">
+  <h2>Penugasan Shift</h2>
+  <div id="daftar-penugasan"></div>
+</div>
+<div class="panel">
+  <h2>Kalender Mingguan</h2>
+  <div class="row-flex" style="margin-bottom:12px">
+    <button class="btn secondary" onclick="geserMinggu(-1)">‹ Minggu Lalu</button>
+    <button class="btn secondary" onclick="mingguIni()">Minggu Ini</button>
+    <button class="btn secondary" onclick="geserMinggu(1)">Minggu Depan ›</button>
+    <b id="label-minggu"></b>
+  </div>
+  <div id="kalender"></div>
+</div>
+
+<script>
+
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- helper tambahan halaman HR ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+function num(v,d){ var n=Number(v); return isNaN(n)?(d||0):n; }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function curMonth(){ return todayStr().slice(0,7); }
+function fmtTgl(s){ if(!s) return '-'; s=String(s).slice(0,10); var p=s.split('-'); return p.length===3 ? p[2]+'/'+p[1]+'/'+p[0] : s; }
+function fmtJam(iso){ if(!iso) return '-'; var d=new Date(iso); if(isNaN(d.getTime())) return '-'; return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function durasi(a,b){ if(!a||!b) return '-'; var m=Math.round((new Date(b).getTime()-new Date(a).getTime())/60000); if(m<0) return '-'; return Math.floor(m/60)+'j '+(m%60)+'m'; }
+function haversineM(lat1,lng1,lat2,lng2){ var R=6371000, t=Math.PI/180; var dLa=(lat2-lat1)*t, dLo=(lng2-lng1)*t; var a=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(lat1*t)*Math.cos(lat2*t)*Math.sin(dLo/2)*Math.sin(dLo/2); return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)); }
+function navWithToken(){ if(!TOKEN) return; var links=document.querySelectorAll('#main-nav a'); for(var i=0;i<links.length;i++){ var href=links[i].getAttribute('href'); if(href && href.indexOf('?page=')===0 && href.indexOf('token=')===-1){ links[i].setAttribute('href', href+'&token='+encodeURIComponent(TOKEN)); } } }
+function doLogout(){ gas('logout',TOKEN).then(function(){ location.href='?page=login'; }).catch(function(){ location.href='?page=login'; }); }
+function probeAuth(){ if(!TOKEN){ location.href='?page=login'; return Promise.reject(new Error('tanpa token')); } return gas('gasGetSettings',TOKEN).then(function(res){ if(!res || !res.ok){ location.href='?page=login'; throw new Error('sesi tidak valid'); } var ub=document.getElementById('user-box'); if(ub){ ub.innerHTML='<span class="muted" style="font-size:13px">Sesi aktif</span> <button class="btn secondary" style="padding:8px 14px" onclick="doLogout()">Keluar</button>'; } return res.settings||{}; }).catch(function(e){ if(e && e.message==='sesi tidak valid') throw e; location.href='?page=login'; throw e; }); }
+function getGPS(){ return new Promise(function(resolve,reject){ if(!navigator.geolocation){ reject(new Error('Perangkat tidak mendukung GPS.')); return; } navigator.geolocation.getCurrentPosition(function(pos){ resolve({lat:pos.coords.latitude, lng:pos.coords.longitude, accuracy:pos.coords.accuracy}); }, function(err){ reject(new Error('Lokasi gagal didapat: '+err.message+' — izinkan akses lokasi di browser.')); }, {enableHighAccuracy:true, timeout:12000, maximumAge:0}); }); }
+function compressImage(dataUrl, cb){ var img=new Image(); img.onload=function(){ var max=1024; var w=img.width, h=img.height; var s=Math.min(1, max/Math.max(w,h)); var c=document.createElement('canvas'); c.width=Math.round(w*s); c.height=Math.round(h*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); cb(c.toDataURL('image/jpeg',0.7)); }; img.onerror=function(){ cb(null); }; img.src=dataUrl; }
+function fileToDataURL(file, cb){ var r=new FileReader(); r.onload=function(){ compressImage(r.result, cb); }; r.onerror=function(){ cb(null); }; r.readAsDataURL(file); }
+function isActive(p){ return !(p.active===false || String(p.active).toLowerCase()==='false'); }
+function badgeStatusAbsen(st){ if(st==='hadir') return '<span class="badge green">Hadir</span>'; if(st==='terlambat') return '<span class="badge amber">Terlambat</span>'; if(st==='izin') return '<span class="badge amber">Izin</span>'; return '<span class="badge">'+esc(st||'-')+'</span>'; }
+function driveLink(fileId){ return fileId ? 'https://drive.google.com/file/d/'+encodeURIComponent(fileId)+'/view' : ''; }
+function mapsLink(lat,lng){ return 'https://maps.google.com/?q='+encodeURIComponent(lat+','+lng); }
+
+
+var SHIFTS=[], ASG=[], PEGAWAI=[], WEEK_START=null;
+var NAMA_HARI=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+function mondayOf(d){ var x=new Date(d.getFullYear(), d.getMonth(), d.getDate()); var dow=(x.getDay()+6)%7; x.setDate(x.getDate()-dow); return x; }
+function fmtISO(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function muatJadwal(){ return Promise.all([gas('gasGet','tk_shifts'), gas('gasGet','tk_shift_assignments'), gas('gasGet','pegawai')]).then(function(rs){ SHIFTS=rs[0].rows||[]; ASG=rs[1].rows||[]; PEGAWAI=rs[2].rows||[]; var sel=document.getElementById('asg-emp'); sel.innerHTML=PEGAWAI.filter(isActive).map(function(p){ return '<option value="'+esc(p.id)+'">'+esc(p.name)+' ('+esc(p.role||'')+')</option>'; }).join(''); document.getElementById('asg-shift').innerHTML=SHIFTS.map(function(s){ return '<option value="'+esc(s.id)+'">'+esc(s.name)+' ('+esc(s.start)+'–'+esc(s.end)+')</option>'; }).join(''); renderShift(); renderPenugasan(); renderKalender(); }); }
+function daysOf(s){ var d=s.days; if(Array.isArray(d)) return d.map(Number); if(typeof d==='string'&&d){ try{ return JSON.parse(d).map(Number); }catch(e){ return []; } } return []; }
+function renderShift(){ var el=document.getElementById('daftar-shift'); if(!SHIFTS.length){ el.innerHTML='<div class="empty">Belum ada shift.</div>'; return; } el.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nama</th><th>Jam</th><th>Hari</th><th></th></tr></thead><tbody>'+SHIFTS.map(function(s){ var days=daysOf(s).map(function(i){ return NAMA_HARI[i]; }).join(', '); return '<tr><td>'+esc(s.name)+'</td><td>'+esc(s.start)+' – '+esc(s.end)+'</td><td>'+esc(days||'-')+'</td><td><button class="btn sm danger" onclick="hapusShift(\''+esc(s.id)+'\')">Hapus</button></td></tr>'; }).join('')+'</tbody></table></div>'; }
+function renderPenugasan(){ var el=document.getElementById('daftar-penugasan'); if(!ASG.length){ el.innerHTML='<div class="empty">Belum ada penugasan.</div>'; return; } var rows=ASG.slice().sort(function(a,b){ return String(b.weekStart).localeCompare(String(a.weekStart)); }); el.innerHTML='<div class="table-wrap"><table><thead><tr><th>Minggu</th><th>Pegawai</th><th>Shift</th><th></th></tr></thead><tbody>'+rows.map(function(a){ var p=PEGAWAI.filter(function(x){ return String(x.id)===String(a.employeeId); })[0]; var s=SHIFTS.filter(function(x){ return String(x.id)===String(a.shiftId); })[0]; return '<tr><td>'+fmtTgl(a.weekStart)+'</td><td>'+esc(p?p.name:a.employeeId)+'</td><td>'+esc(s?s.name+' ('+s.start+'–'+s.end+')':a.shiftId)+'</td><td><button class="btn sm danger" onclick="hapusPenugasan(\''+esc(a.id)+'\')">Hapus</button></td></tr>'; }).join('')+'</tbody></table></div>'; }
+function renderKalender(){ if(!WEEK_START) WEEK_START=mondayOf(new Date()); var end=new Date(WEEK_START); end.setDate(end.getDate()+6); document.getElementById('label-minggu').textContent=fmtTgl(fmtISO(WEEK_START))+' – '+fmtTgl(fmtISO(end)); var aktif=PEGAWAI.filter(isActive); var el=document.getElementById('kalender'); if(!aktif.length){ el.innerHTML='<div class="empty">Belum ada pegawai aktif.</div>'; return; } var head='<tr><th>Pegawai</th>'+NAMA_HARI.map(function(h,i){ var d=new Date(WEEK_START); d.setDate(d.getDate()+i); return '<th>'+h+'<br><span class="small">'+fmtTgl(fmtISO(d))+'</span></th>'; }).join('')+'</tr>'; var body=aktif.map(function(p){ var cells=''; for(var i=0;i<7;i++){ var asg=ASG.filter(function(a){ return String(a.employeeId)===String(p.id) && String(a.weekStart)===fmtISO(WEEK_START); })[0]; var isi='—'; if(asg){ var s=SHIFTS.filter(function(x){ return String(x.id)===String(asg.shiftId); })[0]; if(s && daysOf(s).indexOf(i)!==-1) isi='<b>'+esc(s.name)+'</b><br><span class="small">'+esc(s.start)+'–'+esc(s.end)+'</span>'; } cells+='<td>'+isi+'</td>'; } return '<tr><td>'+esc(p.name)+'</td>'+cells+'</tr>'; }).join(''); el.innerHTML='<div class="table-wrap"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'; }
+function geserMinggu(n){ WEEK_START=new Date(WEEK_START); WEEK_START.setDate(WEEK_START.getDate()+7*n); renderKalender(); }
+function mingguIni(){ WEEK_START=mondayOf(new Date()); renderKalender(); }
+function simpanShift(){ var nama=document.getElementById('sh-nama').value.trim(); var start=document.getElementById('sh-start').value; var end=document.getElementById('sh-end').value; var days=[]; document.querySelectorAll('#sh-days input:checked').forEach(function(c){ days.push(Number(c.value)); }); if(!nama){ toast('Nama shift wajib diisi.'); return; } if(!start||!end){ toast('Jam mulai & selesai wajib diisi.'); return; } if(end<=start){ toast('Jam selesai harus setelah jam mulai.'); return; } if(!days.length){ toast('Pilih minimal 1 hari kerja.'); return; } gas('gasSave',TOKEN,'tk_shifts',{id:'sh_'+Date.now(), name:nama, start:start, end:end, days:days}).then(function(res){ if(!res.ok){ toast(res.error||'Gagal menyimpan shift.'); return; } toast('Shift disimpan.'); document.getElementById('sh-nama').value=''; return muatJadwal(); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function hapusShift(id){ var dipakai=ASG.some(function(a){ return String(a.shiftId)===String(id); }); if(dipakai){ toast('Shift masih dipakai penugasan — hapus penugasannya dulu.'); return; } if(!confirm('Hapus shift ini?')) return; gas('gasDelete',TOKEN,'tk_shifts',id).then(function(){ toast('Shift dihapus.'); return muatJadwal(); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function simpanPenugasan(){ var emp=document.getElementById('asg-emp').value; var shift=document.getElementById('asg-shift').value; var tgl=document.getElementById('asg-date').value; if(!emp||!shift||!tgl){ toast('Pegawai, shift, dan tanggal wajib diisi.'); return; } var weekStart=fmtISO(mondayOf(new Date(tgl+'T00:00:00'))); var lama=ASG.filter(function(a){ return String(a.employeeId)===String(emp) && String(a.weekStart)===weekStart; })[0]; gas('gasSave',TOKEN,'tk_shift_assignments',{id:lama?lama.id:'asg_'+Date.now(), employeeId:emp, shiftId:shift, weekStart:weekStart}).then(function(res){ if(!res.ok){ toast(res.error||'Gagal menetapkan shift.'); return; } toast('Shift ditetapkan untuk minggu '+fmtTgl(weekStart)+'.'); return muatJadwal(); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function hapusPenugasan(id){ if(!confirm('Hapus penugasan ini?')) return; gas('gasDelete',TOKEN,'tk_shift_assignments',id).then(function(){ toast('Penugasan dihapus.'); return muatJadwal(); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+probeAuth().then(function(){ navWithToken(); WEEK_START=mondayOf(new Date()); document.getElementById('asg-date').value=todayStr(); return muatJadwal(); }).catch(function(){});
+
+</script>
+</body>
+</html>

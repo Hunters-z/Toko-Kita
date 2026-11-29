@@ -4,125 +4,563 @@
 <base target="_top">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Toko Kita — Belanja Online (Customer Storefront)</title>
+<title>Toko Kita — Belanja Online</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-</head>
-<body>
-<div class="bar">
-  <div class="brand"><div class="logo">T</div><span style="font-family:Sora;font-weight:700">Toko<b>Kita</b> Storefront</span></div>
-  <div class="cart-badge" onclick="toggleCart()">🛒 Keranjang (<span id="cart-count">0</span>)</div>
-</div>
-
-<div class="panel" style="background:linear-gradient(135deg,rgba(249,115,22,.15),var(--card));border-color:rgba(249,115,22,.3)">
-  <h1 id="store-title" style="font-size:24px;margin-bottom:8px">Selamat Datang di Toko Kami</h1>
-  <p id="store-subtitle" style="color:var(--muted)">Belanja mudah, cepat, dan otomatis masuk ke sistem kasir toko.</p>
-</div>
-
-<h2 style="font-size:18px;margin-bottom:14px">Katalog Produk</h2>
-<div class="grid" id="product-grid">
-  <div class="empty">Memuat produk toko…</div>
-</div>
-
-<div id="cart-panel" class="panel" style="display:none">
-  <h2>Keranjang Belanja Anda</h2>
-  <div id="cart-items" style="margin:14px 0">Keranjang masih kosong.</div>
-  <div style="border-top:1px solid var(--border);padding-top:14px;margin-bottom:14px;display:flex;justify-content:space-between;font-family:Sora;font-size:18px">
-    <span>Total Belanja:</span>
-    <span id="cart-total" style="color:var(--primary)">Rp0</span>
-  </div>
-  <label>Nama Pemesan / Pelanggan</label>
-  <input id="buyer-name" placeholder="Nama lengkap">
-  <label>No. HP / WhatsApp</label>
-  <input id="buyer-phone" placeholder="08xxxxxxxxxx">
-  <button class="btn" onclick="checkout()">🚀 Checkout & Kirim ke POS</button>
-</div>
-
-<script>
-var allData = {};
-var cart = [];
-
-function rp(n){return 'Rp'+Number(n||0).toLocaleString('id-ID')}
-function esc(s){return String(s==null?'':s).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'})[c])}
-
-google.script.run.withSuccessHandler(function(d){
-  allData = d;
-  if(d.website && d.website.length){
-    var w = d.website[0];
-    if(w.title) document.getElementById('store-title').textContent = w.title;
-    if(w.subtitle) document.getElementById('store-subtitle').textContent = w.subtitle;
-  }
-  renderProduk();
-}).all();
-
-function renderProduk(){
-  var prods = (allData.produk||[]).filter(function(p){return Number(p.stock||0)>0});
-  var grid = document.getElementById('product-grid');
-  if(!prods.length){ grid.innerHTML='<div class="empty">Belum ada produk tersedia.</div>'; return; }
-  grid.innerHTML = prods.map(function(p){
-    return '<div class="card"><div><h3>'+esc(p.name)+'</h3><div class="price">'+rp(p.price)+'</div><div style="font-size:12px;color:var(--muted);margin-bottom:14px">Stok tersedia: '+p.stock+'</div></div><button class="btn" onclick="addToCart(\''+esc(p.id)+'\',\''+esc(p.name+' - '+rp(p.price))+'\','+p.price+','+p.stock+')">+ Masukkan Keranjang</button></div>';
-  }).join('');
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
 }
 
-function addToCart(id, name, price, stock){
-  var ex = cart.find(function(i){return i.id===id});
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+</style>
+<style>
+textarea{width:100%;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);color:var(--foreground);padding:11px 12px;font-family:'Plus Jakarta Sans';font-size:14px;margin-bottom:14px;min-height:90px;resize:vertical}
+input[type=checkbox]{width:auto;margin-bottom:0;accent-color:var(--primary)}
+.muted{color:var(--muted);font-size:13px}
+.warn{background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;font-size:13px}
+.store-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.cart-badge{background:var(--card);border:1px solid var(--card-border);border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer;font-size:13px}
+.cart-badge:hover{border-color:var(--primary);color:var(--primary)}
+.hero-img{width:100%;max-height:224px;object-fit:cover;border-radius:var(--radius-ctl);margin-bottom:16px}
+.promo-bar{background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--radius-ctl);padding:10px;text-align:center;font-weight:700;color:#FBBF24;font-size:13px;margin-bottom:20px}
+.prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:24px}
+.prod-card{display:flex;flex-direction:column}
+.prod-card.featured{border-color:var(--amber)}
+.prod-card .price{color:var(--primary);font-family:'Sora';font-weight:800;font-size:18px}
+.prod-card .stock{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:600;margin-bottom:14px}
+.cart-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);margin-bottom:8px;flex-wrap:wrap}
+.qty-btn{background:var(--card-border);color:var(--foreground);border:none;border-radius:8px;width:28px;height:28px;font-weight:800;cursor:pointer;font-size:15px}
+.tot-row{display:flex;justify-content:space-between;font-size:13px;padding:4px 0}
+.success-wrap{max-width:480px;margin:60px auto;text-align:center}
+.success-wrap .check{font-size:56px;line-height:1}
+</style>
+</head>
+<body>
+
+<div id="store-view">
+  <div class="store-bar">
+    <div class="brand"><div class="logo">T</div><span id="store-brand">Toko<b>Kita</b></span></div>
+    <div class="cart-badge" onclick="scrollToCart()">Keranjang (<span id="cart-count">0</span>)</div>
+  </div>
+
+  <div id="closed-view" style="display:none">
+    <div class="panel" style="text-align:center;padding:48px 24px">
+      <div style="font-size:40px;margin-bottom:12px">🏬</div>
+      <h1 style="font-size:24px" id="closed-name">Toko Kita</h1>
+      <p class="muted" style="margin-top:8px" id="closed-msg">Toko online sedang tidak aktif. Silakan kembali lagi nanti.</p>
+    </div>
+  </div>
+
+  <div id="open-view" style="display:none">
+    <div class="hero" style="background:linear-gradient(135deg,rgba(249,115,22,.15),var(--card));border-color:rgba(249,115,22,.3)">
+      <img id="hero-img" class="hero-img" src="" alt="" style="display:none" onerror="this.style.display='none'">
+      <h1 style="font-size:28px" id="hero-title">Toko Kita</h1>
+      <p class="muted" style="margin-top:8px" id="hero-sub"></p>
+      <p class="muted" style="margin-top:8px;font-size:12px" id="hero-contact"></p>
+    </div>
+
+    <div class="promo-bar" id="promo-bar" style="display:none"></div>
+
+    <div id="featured-wrap" style="display:none">
+      <h2 style="font-size:18px;margin-bottom:14px">Produk Unggulan</h2>
+      <div class="prod-grid" id="featured-grid"></div>
+    </div>
+
+    <h2 style="font-size:18px;margin-bottom:14px">Katalog Produk</h2>
+    <div class="prod-grid" id="catalog-grid"><div class="empty">Memuat produk…</div></div>
+
+    <div id="cross-wrap" style="display:none">
+      <h2 style="font-size:18px;margin-bottom:4px">Sering dibeli bersama</h2>
+      <p class="muted" style="margin-bottom:14px;font-size:12px">Berdasarkan riwayat transaksi toko ini.</p>
+      <div class="prod-grid" id="cross-grid"></div>
+    </div>
+
+    <div class="panel" id="cart-panel" style="display:none">
+      <h2>Keranjang Belanja</h2>
+      <div id="cart-items" style="margin:14px 0"></div>
+      <div style="border-top:1px solid var(--card-border);padding-top:16px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label>Nama Pelanggan</label><input id="buyer-name" placeholder="Nama Pelanggan"></div>
+          <div><label>No. WhatsApp</label><input id="buyer-phone" placeholder="No. WhatsApp (08xx...)"></div>
+        </div>
+        <label>Alamat pengiriman (wajib bila dikirim kurir)</label>
+        <input id="buyer-address" placeholder="Alamat pengiriman (wajib bila dikirim kurir)">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label>Pengiriman</label><select id="courier-id" onchange="updateTotals()"></select><p class="muted" id="courier-note" style="display:none;margin-top:6px">Belum ada kurir yang diatur toko.</p></div>
+          <div><label>Pembayaran</label><select id="payment-method"><option value="COD">COD (bayar di tempat)</option><option value="Transfer">Transfer bank</option><option value="QRIS">QRIS</option></select><p class="muted" style="margin-top:6px">Pembayaran hanya dicatat. Tidak ada payment gateway otomatis.</p></div>
+        </div>
+        <label>Kode kupon</label>
+        <div style="display:flex;gap:8px">
+          <input id="coupon-code" placeholder="Masukkan kode kupon (bila ada)" style="margin-bottom:0">
+          <button class="btn secondary" onclick="applyCoupon()">Pakai</button>
+        </div>
+        <p id="coupon-msg" style="font-size:12px;margin-top:6px"></p>
+        <div style="border-top:1px solid var(--card-border);margin-top:16px;padding-top:12px">
+          <div class="tot-row"><span class="muted">Subtotal</span><span id="tot-sub">Rp 0</span></div>
+          <div class="tot-row" id="tot-disc-row" style="display:none;color:#4ADE80"><span>Diskon kupon <span id="tot-disc-code"></span></span><span id="tot-disc">− Rp 0</span></div>
+          <div class="tot-row"><span class="muted">Ongkir (<span id="tot-courier">Ambil di toko</span>)</span><span id="tot-ship">Gratis</span></div>
+          <div class="tot-row" style="padding-top:8px"><span class="muted" style="font-weight:600">Total Belanja</span><span style="font-family:Sora;font-weight:800;font-size:20px" id="tot-total">Rp 0</span></div>
+        </div>
+        <button class="btn" style="width:100%;margin-top:16px;padding:14px" onclick="checkout()">Buat Pesanan</button>
+        <p class="muted" style="text-align:center;margin-top:10px;font-size:12px">Pesanan dibuat dengan status “Menunggu Bayar”. Stok baru berkurang setelah admin menandai pesanan Dibayar.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="success-view" class="success-wrap" style="display:none">
+  <div class="panel" style="padding:32px 24px">
+    <div class="check">✅</div>
+    <h1 style="font-size:24px;margin-top:12px">Pesanan Diterima!</h1>
+    <p class="muted" style="margin-top:12px;line-height:1.8">
+      Nomor Pesanan: <b style="color:var(--foreground);font-family:monospace" id="ok-number"></b><br>
+      Status: <b style="color:#FBBF24">Menunggu Bayar</b><br>
+      Total: <b style="color:var(--foreground)" id="ok-total"></b>
+      <span id="ok-ship"></span>
+    </p>
+    <p class="muted" style="margin-top:12px;font-size:12px" id="ok-pay-note"></p>
+    <button class="btn secondary" style="width:100%;margin-top:20px" onclick="location.reload()">Belanja Lagi</button>
+  </div>
+</div>
+
+<p class="muted" style="text-align:center;font-size:12px;margin-top:24px">Tidak ada pencarian / filter kategori / sortir produk di toko ini — katalog tampil semua (produk dengan stok &gt; 0). Tanpa login; pembayaran hanya dicatat, tidak ada payment gateway otomatis.</p>
+
+<script>
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+var store = null, products = [], txs = [], coupons = [];
+var cart = [];
+var coupon = null; // { code, discount }
+var draftId = 'AC-' + Date.now().toString(36).toUpperCase();
+
+loadStore();
+
+function loadStore(){
+  Promise.all([gas('gasGetPublicStore'), gas('gasGet','transaksi'), gas('gasGet','tk_coupons')])
+    .then(function(rs){
+      if(!rs[0].ok){ document.getElementById('catalog-grid').innerHTML = '<div class="empty">Gagal memuat toko: ' + esc(rs[0].error || '') + '</div>'; return; }
+      store = rs[0];
+      products = (store.products || []).filter(function(p){ return Number(p.stock) > 0; });
+      txs = (rs[1].ok ? rs[1].rows : []) || [];
+      coupons = (rs[2].ok ? rs[2].rows : []) || [];
+      // Tracking klik kampanye: ?ref=<kode>
+      var ref = new URLSearchParams(location.search).get('ref');
+      if(ref){ gas('gasRecordClick', ref).catch(function(){}); }
+      document.title = store.seoTitle || store.storeName || 'Toko Kita';
+      renderStore();
+    })
+    .catch(function(e){
+      document.getElementById('catalog-grid').innerHTML = '<div class="empty">Gagal memuat toko: ' + esc(e && e.message || e) + '</div>';
+    });
+}
+
+function renderStore(){
+  var storeName = store.storeName || 'Toko Kita';
+  document.getElementById('store-brand').innerHTML = esc(storeName.charAt(0)) + '<b>' + esc(storeName.slice(1)) + '</b>';
+  if(!store.isOnlineStoreActive){
+    document.getElementById('closed-view').style.display = 'block';
+    document.getElementById('closed-name').textContent = storeName;
+    document.getElementById('closed-msg').textContent = 'Toko online sedang tidak aktif. Silakan kembali lagi nanti'
+      + (store.openingHours ? '. Jam buka: ' + store.openingHours : '.')
+      + (store.contactPhone ? ' Hubungi kami via WhatsApp: ' + store.contactPhone + '.' : '');
+    return;
+  }
+  document.getElementById('open-view').style.display = 'block';
+  if(store.heroImageUrl){
+    var img = document.getElementById('hero-img');
+    img.src = store.heroImageUrl; img.style.display = 'block';
+  }
+  document.getElementById('hero-title').textContent = store.heroTitle || storeName;
+  document.getElementById('hero-sub').textContent = store.heroSubtitle || 'Belanja kebutuhan harian jadi lebih gampang.';
+  document.getElementById('hero-contact').textContent =
+    (store.contactPhone ? 'WhatsApp: ' + store.contactPhone : '')
+    + (store.openingHours ? ' · Jam buka: ' + store.openingHours : '');
+  if(store.promoBannerActive && store.promoBanner){
+    var pb = document.getElementById('promo-bar');
+    pb.textContent = store.promoBanner; pb.style.display = 'block';
+  }
+  var featuredIds = store.featuredProductIds || [];
+  var featured = featuredIds.map(function(id){ return products.find(function(p){ return p.id === id; }); })
+    .filter(function(p){ return p && Number(p.stock) > 0; });
+  var regular = products.filter(function(p){ return featuredIds.indexOf(p.id) === -1; });
+  if(featured.length){
+    document.getElementById('featured-wrap').style.display = 'block';
+    document.getElementById('featured-grid').innerHTML = featured.map(function(p){ return productCard(p, true); }).join('');
+  }
+  document.getElementById('catalog-grid').innerHTML = (regular.length || featured.length)
+    ? regular.map(function(p){ return productCard(p, false); }).join('')
+    : '<div class="empty">Belum ada produk yang tersedia.</div>';
+  var couriers = store.couriers || [];
+  document.getElementById('courier-id').innerHTML = '<option value="ambil">Ambil di toko (gratis)</option>'
+    + couriers.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + ' — ' + rp(c.cost) + '</option>'; }).join('');
+  document.getElementById('courier-note').style.display = couriers.length ? 'none' : 'block';
+  updateCartUI();
+}
+
+function productCard(p, isFeatured){
+  return '<div class="card prod-card' + (isFeatured ? ' featured' : '') + '">'
+    + '<b style="font-size:14px">' + esc(p.name) + '</b>'
+    + '<div class="price" style="margin-top:8px">' + rp(p.price) + '</div>'
+    + '<div class="stock">Stok: ' + (Number(p.stock) || 0) + ' tersedia</div>'
+    + '<button class="btn" style="margin-top:auto" onclick="addToCart(\'' + esc(p.id) + '\')">+ Keranjang</button>'
+    + '</div>';
+}
+
+function findProduct(id){ return products.find(function(p){ return p.id === id; }); }
+
+function addToCart(id){
+  var p = findProduct(id);
+  if(!p) return;
+  var ex = cart.find(function(i){ return i.id === id; });
   if(ex){
-    if(ex.qty >= stock){ alert('Stok produk tidak mencukupi!'); return; }
+    if(ex.qty >= Number(p.stock)){ alert('Stok tidak cukup!'); return; }
     ex.qty++;
   } else {
-    cart.push({id: id, name: name, price: price, qty: 1, stock: stock});
+    cart.push({ id: p.id, name: p.name, price: Number(p.price) || 0, qty: 1 });
   }
   updateCartUI();
 }
 
-function updateCartUI(){
-  var count = cart.reduce(function(s,i){return s+i.qty},0);
-  document.getElementById('cart-count').textContent = count;
-  var panel = document.getElementById('cart-panel');
-  panel.style.display = cart.length>0?'block':'none';
-  var itemsEl = document.getElementById('cart-items');
-  var total = cart.reduce(function(s,i){return s+(i.price*i.qty)},0);
-  itemsEl.innerHTML = cart.map(function(i){
-    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)"><div><b>'+esc(i.name)+'</b><br><span style="font-size:12px;color:var(--muted)">'+i.qty+' x '+rp(i.price)+'</span></div><div style="font-weight:700">'+rp(i.price*i.qty)+'</div></div>';
-  }).join('') || 'Keranjang masih kosong.';
-  document.getElementById('cart-total').textContent = rp(total);
+function changeQty(id, delta){
+  cart = cart.map(function(item){
+    if(item.id !== id) return item;
+    var next = item.qty + delta;
+    if(next <= 0) return item;
+    var p = findProduct(id);
+    if(p && next > Number(p.stock)){ alert('Stok tidak cukup!'); return item; }
+    return { id: item.id, name: item.name, price: item.price, qty: next };
+  });
+  updateCartUI();
 }
 
-function toggleCart(){
+function removeFromCart(id){
+  cart = cart.filter(function(i){ return i.id !== id; });
+  updateCartUI();
+}
+
+function subtotal(){ return cart.reduce(function(s,i){ return s + i.price * i.qty; }, 0); }
+function discount(){ return coupon ? coupon.discount : 0; }
+function selectedCourier(){
+  var cid = document.getElementById('courier-id').value;
+  if(cid === 'ambil') return { id: 'ambil', name: 'Ambil di toko', cost: 0 };
+  var c = (store.couriers || []).find(function(x){ return x.id === cid; });
+  return c || { id: cid, name: 'Kurir', cost: 0 };
+}
+function shippingCost(){
+  return document.getElementById('courier-id').value === 'ambil' ? 0 : (Number(selectedCourier().cost) || 0);
+}
+function total(){ return Math.max(0, subtotal() - discount() + shippingCost()); }
+
+function updateTotals(){
+  document.getElementById('tot-sub').textContent = rp(subtotal());
+  var dr = document.getElementById('tot-disc-row');
+  if(discount() > 0){
+    dr.style.display = 'flex';
+    document.getElementById('tot-disc-code').textContent = '(' + coupon.code + ')';
+    document.getElementById('tot-disc').textContent = '− ' + rp(discount());
+  } else { dr.style.display = 'none'; }
+  var sc = selectedCourier();
+  document.getElementById('tot-courier').textContent = sc.name;
+  document.getElementById('tot-ship').textContent = shippingCost() === 0 ? 'Gratis' : rp(shippingCost());
+  document.getElementById('tot-total').textContent = rp(total());
+}
+
+function crossSell(){
+  if(!cart.length || !txs.length) return [];
+  var cartIds = {};
+  cart.forEach(function(i){ cartIds[i.id] = true; });
+  var counts = {};
+  txs.forEach(function(t){
+    var items = [];
+    try { items = typeof t.items === 'string' ? JSON.parse(t.items) : (t.items || []); } catch(e){ items = []; }
+    var ids = items.map(function(i){ return i.id; }).filter(Boolean);
+    var hit = ids.some(function(id){ return cartIds[id]; });
+    if(!hit) return;
+    ids.forEach(function(id){ if(!cartIds[id]) counts[id] = (counts[id] || 0) + 1; });
+  });
+  return Object.keys(counts).sort(function(a,b){ return counts[b] - counts[a]; }).slice(0, 4)
+    .map(function(id){ return findProduct(id); })
+    .filter(function(p){ return p && Number(p.stock) > 0; });
+}
+
+function updateCartUI(){
+  var count = cart.reduce(function(s,i){ return s + i.qty; }, 0);
+  document.getElementById('cart-count').textContent = count;
   var panel = document.getElementById('cart-panel');
-  panel.style.display = panel.style.display==='none'?'block':'none';
+  panel.style.display = cart.length ? 'block' : 'none';
+  if(!cart.length){
+    document.getElementById('cross-wrap').style.display = 'none';
+    return;
+  }
+  document.getElementById('cart-items').innerHTML = cart.map(function(i){
+    return '<div class="cart-row"><div><b style="font-size:13px">' + esc(i.name) + '</b><br><span class="muted" style="font-size:12px">' + i.qty + ' x ' + rp(i.price) + '</span></div>'
+      + '<div style="display:flex;align-items:center;gap:10px">'
+      + '<button class="qty-btn" onclick="changeQty(\'' + esc(i.id) + '\',-1)">−</button><b>' + i.qty + '</b><button class="qty-btn" onclick="changeQty(\'' + esc(i.id) + '\',1)">+</button>'
+      + '<b style="min-width:90px;text-align:right">' + rp(i.price * i.qty) + '</b>'
+      + '<button class="btn secondary" style="padding:6px 10px;color:#F87171;border-color:var(--red)" onclick="removeFromCart(\'' + esc(i.id) + '\')">Hapus</button>'
+      + '</div></div>';
+  }).join('');
+  var cs = crossSell();
+  var cw = document.getElementById('cross-wrap');
+  if(cs.length){
+    cw.style.display = 'block';
+    document.getElementById('cross-grid').innerHTML = cs.map(function(p){ return productCard(p, false); }).join('');
+  } else { cw.style.display = 'none'; }
+  updateTotals();
+}
+
+function scrollToCart(){
+  var panel = document.getElementById('cart-panel');
+  if(cart.length) panel.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Validasi kupon di klien (pratinjau) — mengikuti aturan server gasStoreCheckout:
+// kupon harus ada, aktif, belum kedaluwarsa (expiresAt), dan belum mencapai
+// batas pemakaian (usageLimit/maxUses). Server yang menghitung potongan final.
+function applyCoupon(){
+  var code = document.getElementById('coupon-code').value.trim();
+  var msg = document.getElementById('coupon-msg');
+  var sub = subtotal();
+  function fail(m){ coupon = null; msg.textContent = m; msg.style.color = '#F87171'; updateTotals(); }
+  if(!code){ fail('Masukkan kode kupon dulu.'); return; }
+  var c = coupons.find(function(x){ return String(x.code || '').trim().toLowerCase() === code.toLowerCase(); });
+  if(!c){ fail('Kode kupon tidak ditemukan.'); return; }
+  if(!c.active || String(c.active).toLowerCase() === 'false'){ fail('Kupon sudah tidak aktif.'); return; }
+  if(c.expiresAt && new Date().toISOString().slice(0, 10) > String(c.expiresAt).slice(0, 10)){ fail('Kupon sudah kedaluwarsa.'); return; }
+  var maxUses = (c.usageLimit != null && c.usageLimit !== '') ? Number(c.usageLimit) : Number(c.maxUses);
+  if(maxUses > 0 && (Number(c.usedCount) || 0) >= maxUses){ fail('Kupon sudah mencapai batas pemakaian.'); return; }
+  var type = String(c.type || '').toLowerCase();
+  var disc = (type === 'percent' || type === 'persen' || type === '%')
+    ? Math.round(sub * (Number(c.value) || 0) / 100)
+    : Math.round(Number(c.value) || 0);
+  disc = Math.max(0, Math.min(disc, sub));
+  if(disc <= 0){ fail('Kupon ini tidak memberi potongan untuk belanja ini.'); return; }
+  coupon = { code: c.code, discount: disc };
+  msg.textContent = 'Kupon dipakai: potongan ' + rp(disc) + '.';
+  msg.style.color = '#4ADE80';
+  updateTotals();
 }
 
 function checkout(){
   var name = document.getElementById('buyer-name').value.trim();
   var phone = document.getElementById('buyer-phone').value.trim();
-  if(!name || !phone){ alert('Mohon isi nama dan no HP Anda!'); return; }
-  if(!cart.length){ alert('Keranjang masih kosong!'); return; }
-  
-  var total = cart.reduce(function(s,i){return s+(i.price*i.qty)},0);
-  var txId = 'TX-' + Date.now();
-  var txRow = {
-    id: txId,
-    date: new Date().toISOString(),
-    items: JSON.stringify(cart),
-    sub: total,
-    disc: 0,
-    tax: 0,
-    total: total,
-    method: 'Online Store (' + name + ' - ' + phone + ')'
+  var address = document.getElementById('buyer-address').value.trim();
+  var courierId = document.getElementById('courier-id').value;
+  var paymentMethod = document.getElementById('payment-method').value;
+  if(!name || !phone){ alert('Mohon isi nama dan nomor HP Anda.'); return; }
+  if(!address && courierId !== 'ambil'){ alert('Mohon isi alamat pengiriman.'); return; }
+  if(!cart.length){ alert('Keranjang masih kosong.'); return; }
+  var order = {
+    customerName: name, phone: phone, address: address,
+    items: cart.map(function(i){ return { id: i.id, qty: i.qty }; }),
+    couponCode: coupon ? coupon.code : '',
+    courierId: courierId, paymentMethod: paymentMethod,
+    draftId: draftId
   };
-  
-  google.script.run.withSuccessHandler(function(){
-    alert('🎉 Pesanan berhasil dibuat! Nomor Transaksi: ' + txId + '\nData telah masuk otomatis ke POS & laporan.');
-    cart = [];
-    updateCartUI();
-    document.getElementById('buyer-name').value = '';
-    document.getElementById('buyer-phone').value = '';
-  }).withFailureHandler(function(e){
-    alert('Gagal memproses pesanan: ' + e.message);
-  }).doPost({table:'transaksi', row: txRow});
+  gas('gasStoreCheckout', order).then(function(res){
+    if(!res.ok){ alert(res.error || 'Gagal membuat pesanan.'); return; }
+    var o = res.order;
+    document.getElementById('store-view').style.display = 'none';
+    var sv = document.getElementById('success-view');
+    sv.style.display = 'block';
+    document.getElementById('ok-number').textContent = o.number;
+    document.getElementById('ok-total').textContent = rp(o.total);
+    document.getElementById('ok-ship').innerHTML = (Number(o.shippingCost) > 0)
+      ? '<br>Termasuk ongkir ' + esc(o.courierName || '') + ': ' + rp(o.shippingCost) : '';
+    document.getElementById('ok-pay-note').textContent =
+      o.paymentMethod === 'COD' ? 'Pembayaran COD: bayar saat pesanan diterima.'
+      : o.paymentMethod === 'Transfer' ? 'Pembayaran dicatat sebagai Transfer. Admin akan mengonfirmasi pembayaran Anda sebelum pesanan dikirim. Tidak ada payment gateway otomatis.'
+      : 'Pembayaran dicatat sebagai QRIS. Admin akan mengonfirmasi pembayaran Anda sebelum pesanan dikirim. Tidak ada payment gateway otomatis.';
+    cart = []; coupon = null;
+  }).catch(function(e){ alert('Gagal membuat pesanan: ' + (e && e.message || e)); });
 }
+
+// Keranjang terbengkalai: simpan draf ke Sheet saat pengunjung meninggalkan
+// halaman dengan isi keranjang. Tanpa penyimpanan sesi browser (dilarang SHARED-UI):
+// satu draf per pemuatan halaman (ID dibuat saat halaman dimuat).
+function saveAbandoned(){
+  if(!cart.length) return;
+  google.script.run.withFailureHandler(function(){}).gasSaveAbandonedCart({
+    id: draftId,
+    customerName: document.getElementById('buyer-name').value.trim(),
+    phone: document.getElementById('buyer-phone').value.trim(),
+    items: cart.map(function(i){ return { id: i.id, name: i.name, price: i.price, qty: i.qty }; }),
+    subtotal: subtotal(),
+    followedUp: false
+  });
+}
+window.addEventListener('beforeunload', saveAbandoned);
+window.addEventListener('pagehide', saveAbandoned);
 </script>
 </body>
 </html>

@@ -4,68 +4,208 @@
 <base target="_top">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Toko Kita — CMS & Website</title>
+<meta http-equiv="refresh" content="0;url=?page=website">
+<title>Toko Kita — Membuka…</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
 
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+</style>
+<script>
+(function(){
+  var token = new URLSearchParams(location.search).get('token');
+  var target = '?page=website' + (token ? '&token=' + encodeURIComponent(token) : '');
+  try { location.replace(target); } catch(e){ location.href = target; }
+})();
+</script>
 </head>
 <body>
-<div class="bar">
-  <div class="brand"><div class="logo">T</div><span style="font-family:Sora;font-weight:700">Toko<b>Kita</b></span></div>
-  <div class="nav">
-    <a href="?page=admin">Admin</a>
-    <a href="?page=pos">POS</a>
-    <a href="?page=absen">Absen</a>
-    <a href="?page=inventory">Website</a>
-  </div>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+</header>
+<div class="panel" style="text-align:center;padding:48px 24px">
+  <h1 style="font-size:22px">Membuka…</h1>
+  <p style="color:var(--muted);margin-top:10px">Halaman CMS sudah pindah ke Website &amp; Online Store.</p>
+  <p style="margin-top:20px"><a class="btn" id="go-link" href="?page=website">Buka Website</a></p>
 </div>
-
-<h1>CMS & Website Toko</h1>
-<p style="color:var(--muted);margin-bottom:20px">Kelola tampilan website toko online Anda dari sini.</p>
-
-<div class="hero">
-  <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:12px">
-    <div>
-      <h2 id="preview-title">Selamat Datang di Toko Kita</h2>
-      <p id="preview-sub">Temukan berbagai kebutuhan belanja Anda bersama kami.</p>
-    </div>
-    <span class="badge-sm green" id="site-status">🟢 Online Aktif</span>
-  </div>
-</div>
-
-<div class="panel">
-  <h2>Edit Konten Website</h2>
-  <label>Judul Utama (Hero Title)</label>
-  <input id="c-title" placeholder="Masukkan judul website" value="Selamat Datang di Toko Kita">
-  <label>Sub-judul</label>
-  <textarea id="c-sub" placeholder="Deskripsi singkat toko online">Temukan berbagai kebutuhan belanja Anda bersama kami.</textarea>
-  <label>Status Website</label>
-  <select id="c-status">
-    <option value="online">🟢 Online — Terlihat Publik</option>
-    <option value="offline">🔴 Offline — Sedang Maintenance</option>
-    <option value="launching">🚀 Launching Soon</option>
-  </select>
-  <button class="btn" onclick="simpanCMS()">💾 Simpan Perubahan</button>
-</div>
-
-<div class="panel">
-  <h2>Pengaturan SEO Sederhana</h2>
-  <label>Meta Title</label>
-  <input id="seo-title" placeholder="Judul untuk mesin pencari">
-  <label>Meta Description</label>
-  <textarea id="seo-desc" placeholder="Deskripsi singkat akan muncul di hasil pencarian"></textarea>
-  <button class="btn gray" onclick="alert('Pengaturan SEO tersimpan!')">📝 Simpan SEO</button>
-</div>
-
 <script>
-function esc(s){return String(s||'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'})[c])}
-function simpanCMS(){
-  var d={id:'cms_main',title:document.getElementById('c-title').value,subtitle:document.getElementById('c-sub').value,status:document.getElementById('c-status').value};
-  document.getElementById('preview-title').textContent=d.title;
-  document.getElementById('preview-sub').textContent=d.subtitle;
-  document.getElementById('site-status').textContent=d.status==='online'?'🟢 Online Aktif':d.status==='offline'?'🔴 Offline':'🚀 Launching Soon';
-  google.script.run.withSuccessHandler(function(){alert('✅ CMS berhasil disimpan ke Google Sheets!')}).all();
-}
+(function(){
+  var token = new URLSearchParams(location.search).get('token');
+  if(token){
+    var a = document.getElementById('go-link');
+    a.href = '?page=website&token=' + encodeURIComponent(token);
+  }
+})();
 </script>
 </body>
 </html>

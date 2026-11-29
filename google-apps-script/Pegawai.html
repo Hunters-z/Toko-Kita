@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Pegawai</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+</style>
+<style>
+
+.nav-group{color:var(--muted);font-size:12px;font-weight:700;align-self:center;margin:0 2px 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:12px;color:var(--muted)}
+.row-flex{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-family:'Sora';font-weight:800;font-size:18px;flex:none}
+.emp-card{display:flex;gap:14px;align-items:flex-start}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tab{background:var(--card);border:1px solid var(--card-border);color:var(--foreground);border-radius:999px;padding:8px 18px;font-weight:700;cursor:pointer;font-family:'Plus Jakarta Sans';font-size:13px}
+.tab.active{border-color:var(--primary);color:var(--primary)}
+.btn.danger{background:var(--red);color:#fff}
+.btn.sm{padding:8px 12px;font-size:13px}
+input[type=checkbox]{width:auto;margin:0 6px 0 0}
+.checks label{display:inline-flex;align-items:center;margin:0 14px 8px 0;color:var(--foreground);font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+textarea{width:100%;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);color:var(--foreground);padding:11px 12px;font-family:'Plus Jakarta Sans';font-size:14px;margin-bottom:14px;min-height:70px}
+.table-wrap{overflow-x:auto}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"></div>
+</header>
+<nav class="nav-links" id="main-nav">
+  <span class="nav-group">Utama:</span>
+  <a href="?page=dashboard">Dasbor</a>
+  <a href="?page=pos">Kasir</a>
+  <a href="?page=website">Toko Online</a>
+  <span class="nav-group">Penjualan:</span>
+  <a href="?page=leads">Leads</a>
+  <a href="?page=quotation">Quotation</a>
+  <a href="?page=sales-order">Sales Order</a>
+  <a href="?page=delivery">Delivery</a>
+  <a href="?page=sales">Sales CRM</a>
+  <a href="?page=portal-pelanggan">Portal Pelanggan</a>
+  <a href="?page=pesanan-online">Pesanan Online</a>
+  <a href="?page=keranjang-terbengkalai">Keranjang Terbengkalai</a>
+  <span class="nav-group">Operasional:</span>
+  <a href="?page=inventori">Inventori</a>
+  <a href="?page=gudang">Gudang</a>
+  <a href="?page=lot">Lot</a>
+  <a href="?page=jejak-stok">Jejak Stok</a>
+  <a href="?page=stock-opname">Stock Opname</a>
+  <a href="?page=pembelian">Pembelian</a>
+  <a href="?page=rfq">RFQ</a>
+  <a href="?page=harga-pemasok">Harga Pemasok</a>
+  <a href="?page=tagihan-pemasok">Tagihan Pemasok</a>
+  <a href="?page=pemasok">Pemasok</a>
+  <a href="?page=supply-chain">Supply Chain</a>
+  <a href="?page=produksi">Produksi</a>
+  <a href="?page=manufaktur">Manufaktur</a>
+  <span class="nav-group">Keuangan:</span>
+  <a href="?page=invoice">Invoice</a>
+  <a href="?page=akuntansi">Akuntansi</a>
+  <a href="?page=laporan-keuangan">Laporan Keuangan</a>
+  <a href="?page=aging-piutang">Aging Piutang</a>
+  <a href="?page=rekonsiliasi-bank">Rekonsiliasi Bank</a>
+  <a href="?page=pengeluaran">Pengeluaran</a>
+  <a href="?page=keuangan">Keuangan</a>
+  <a href="?page=laporan">Laporan</a>
+  <span class="nav-group">HR:</span>
+  <a href="?page=pegawai" class="active">Pegawai</a>
+  <a href="?page=absen">HR & Absensi</a>
+  <a href="?page=hr">HR Modul</a>
+  <a href="?page=kontrak">Kontrak</a>
+  <a href="?page=rekrutmen">Rekrutmen</a>
+  <a href="?page=jadwal-shift">Jadwal/Shift</a>
+  <a href="?page=izin-cuti">Izin & Cuti</a>
+  <a href="?page=slip-gaji">Slip Gaji</a>
+  <a href="?page=klaim-pengeluaran">Klaim Pengeluaran</a>
+  <span class="nav-group">Toko:</span>
+  <a href="?page=pelanggan">Pelanggan</a>
+  <a href="?page=website">Website</a>
+  <a href="?page=outlet">Outlet</a>
+  <span class="nav-group">Sistem:</span>
+  <a href="?page=proyek">Proyek</a>
+  <a href="?page=timesheet">Timesheet</a>
+  <a href="?page=perawatan">Perawatan</a>
+  <a href="?page=perbaikan">Perbaikan</a>
+  <a href="?page=armada">Armada</a>
+  <a href="?page=helpdesk">Helpdesk</a>
+  <a href="?page=jejak-audit">Jejak Audit</a>
+  <a href="?page=pengaturan">Pengaturan</a>
+</nav>
+
+<h1>Pegawai</h1>
+<p class="muted" style="margin-bottom:20px">Master data pegawai, peran, dan akses login. PIN tidak pernah ditampilkan — atur/ganti PIN hanya lewat tombol “Akses Login”.</p>
+<div class="grid" id="stat-pegawai"></div>
+
+<div class="panel">
+  <h2 id="form-title">Tambah Pegawai</h2>
+  <div class="grid2">
+    <div>
+      <label>Nama lengkap *</label><input id="f-nama" placeholder="Nama pegawai">
+      <label>Jabatan / Peran *</label><select id="f-role"></select>
+      <label>Departemen</label><input id="f-dept" list="dept-list" placeholder="cth. Operasional"><datalist id="dept-list"></datalist>
+      <label>Tanggal masuk</label><input id="f-hire" type="date">
+      <label>Tipe kontrak</label><select id="f-contract"><option>Tetap</option><option>Kontrak</option><option>Magang</option></select>
+    </div>
+    <div>
+      <label>Gaji pokok (Rp/bulan)</label><input id="f-base" type="number" min="0" value="0">
+      <label>Tunjangan (Rp/bulan)</label><input id="f-allow" type="number" min="0" value="0">
+      <label>No. HP</label><input id="f-phone" placeholder="08xxxxxxxxxx">
+      <label>Alamat</label><input id="f-addr" placeholder="Alamat pegawai">
+      <label>Username login (min. 3 karakter: huruf, angka, . _ -)</label><input id="f-user" placeholder="cth. budi.santoso">
+      <label>PIN awal 4–6 angka (kosongkan bila belum diatur; bukan 1234)</label><input id="f-pin" type="password" maxlength="6" inputmode="numeric" placeholder="••••">
+      <p class="small">Pegawai tanpa PIN tidak bisa login sampai admin mengatur PIN-nya.</p>
+    </div>
+  </div>
+  <div class="row-flex">
+    <button class="btn" onclick="simpanPegawai()">Simpan Pegawai</button>
+    <button class="btn secondary" onclick="resetFormPegawai()">Batal / Form Baru</button>
+  </div>
+  <div class="row-flex" style="margin-top:16px">
+    <input id="f-role-baru" placeholder="Nama peran baru, cth. Supervisor" style="max-width:260px;margin-bottom:0">
+    <button class="btn secondary" onclick="tambahPeran()">Tambah Peran</button>
+  </div>
+</div>
+
+<div class="panel" id="panel-pin" style="display:none">
+  <h2>Akses Login — <span id="pin-nama"></span></h2>
+  <p class="small" id="pin-ket"></p>
+  <div id="pin-lama-wrap"><label>PIN lama</label><input id="pin-lama" type="password" maxlength="6" inputmode="numeric" placeholder="••••"></div>
+  <label id="pin-baru-label">PIN baru (4–6 angka, bukan 1234)</label><input id="pin-baru" type="password" maxlength="6" inputmode="numeric" placeholder="••••">
+  <div class="row-flex"><button class="btn" onclick="simpanPin()">Simpan PIN</button><button class="btn secondary" onclick="tutupPanelPin()">Batal</button></div>
+</div>
+
+<div class="panel" id="panel-wajah" style="display:none">
+  <h2>Daftar Wajah — <span id="wajah-nama"></span></h2>
+  <p class="small">Ambil foto wajah pegawai dari depan, seluruh wajah terlihat jelas dan cukup cahaya. Foto dipakai sekali untuk menghitung deskriptor wajah (128 angka) lalu tidak disimpan — yang tersimpan di sheet tk_wajah hanya deskriptornya. Pegawai tanpa wajah terdaftar tidak bisa absen.</p>
+  <video id="wajah-video" autoplay playsinline style="display:none;width:100%;max-width:420px;border-radius:12px"></video>
+  <canvas id="wajah-canvas" style="display:none"></canvas>
+  <img id="wajah-preview" alt="Pratinjau foto wajah" style="display:none;width:100%;max-width:420px;border-radius:12px;margin-top:10px">
+  <div class="row-flex" style="margin-top:12px">
+    <button class="btn secondary" type="button" onclick="bukaKameraWajah()">Buka Kamera</button>
+    <button class="btn secondary" type="button" id="btn-ambil-wajah" onclick="ambilFotoWajah()" disabled>Ambil Foto</button>
+    <label class="btn secondary" style="cursor:pointer">Unggah Foto<input type="file" accept="image/*" capture="user" style="display:none" onchange="unggahFotoWajah(this)"></label>
+  </div>
+  <p class="small" id="wajah-status" style="margin-top:8px"></p>
+  <div class="row-flex" style="margin-top:12px"><button class="btn" id="btn-simpan-wajah" onclick="simpanWajah()" disabled>Simpan Wajah</button><button class="btn secondary" onclick="tutupPanelWajah()">Batal</button></div>
+</div>
+
+<div class="panel">
+  <h2>Daftar Pegawai</h2>
+  <div class="row-flex" style="margin-bottom:12px"><input id="cari-pegawai" placeholder="Cari nama / jabatan / username…" style="max-width:320px;margin-bottom:0" oninput="renderPegawai()"></div>
+  <div id="daftar-pegawai"></div>
+</div>
+
+<div class="panel">
+  <h2>Riwayat Absensi Terbaru</h2>
+  <div id="riwayat-absen"></div>
+</div>
+
+<p class="small">Absensi memakai verifikasi wajah + selfie + GPS (bukan sidik jari / fingerprint — WebAuthn tidak tersedia di versi GAS dan sudah dihapus dari project utama). Daftarkan wajah tiap pegawai lewat tombol "Daftar wajah" di kartunya. Hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah.</p>
+
+<script>
+
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- helper tambahan halaman HR ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+function num(v,d){ var n=Number(v); return isNaN(n)?(d||0):n; }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function curMonth(){ return todayStr().slice(0,7); }
+function fmtTgl(s){ if(!s) return '-'; s=String(s).slice(0,10); var p=s.split('-'); return p.length===3 ? p[2]+'/'+p[1]+'/'+p[0] : s; }
+function fmtJam(iso){ if(!iso) return '-'; var d=new Date(iso); if(isNaN(d.getTime())) return '-'; return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function durasi(a,b){ if(!a||!b) return '-'; var m=Math.round((new Date(b).getTime()-new Date(a).getTime())/60000); if(m<0) return '-'; return Math.floor(m/60)+'j '+(m%60)+'m'; }
+function haversineM(lat1,lng1,lat2,lng2){ var R=6371000, t=Math.PI/180; var dLa=(lat2-lat1)*t, dLo=(lng2-lng1)*t; var a=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(lat1*t)*Math.cos(lat2*t)*Math.sin(dLo/2)*Math.sin(dLo/2); return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)); }
+function navWithToken(){ if(!TOKEN) return; var links=document.querySelectorAll('#main-nav a'); for(var i=0;i<links.length;i++){ var href=links[i].getAttribute('href'); if(href && href.indexOf('?page=')===0 && href.indexOf('token=')===-1){ links[i].setAttribute('href', href+'&token='+encodeURIComponent(TOKEN)); } } }
+function doLogout(){ gas('logout',TOKEN).then(function(){ location.href='?page=login'; }).catch(function(){ location.href='?page=login'; }); }
+function probeAuth(){ if(!TOKEN){ location.href='?page=login'; return Promise.reject(new Error('tanpa token')); } return gas('gasGetSettings',TOKEN).then(function(res){ if(!res || !res.ok){ location.href='?page=login'; throw new Error('sesi tidak valid'); } var ub=document.getElementById('user-box'); if(ub){ ub.innerHTML='<span class="muted" style="font-size:13px">Sesi aktif</span> <button class="btn secondary" style="padding:8px 14px" onclick="doLogout()">Keluar</button>'; } return res.settings||{}; }).catch(function(e){ if(e && e.message==='sesi tidak valid') throw e; location.href='?page=login'; throw e; }); }
+function getGPS(){ return new Promise(function(resolve,reject){ if(!navigator.geolocation){ reject(new Error('Perangkat tidak mendukung GPS.')); return; } navigator.geolocation.getCurrentPosition(function(pos){ resolve({lat:pos.coords.latitude, lng:pos.coords.longitude, accuracy:pos.coords.accuracy}); }, function(err){ reject(new Error('Lokasi gagal didapat: '+err.message+' — izinkan akses lokasi di browser.')); }, {enableHighAccuracy:true, timeout:12000, maximumAge:0}); }); }
+function compressImage(dataUrl, cb){ var img=new Image(); img.onload=function(){ var max=1024; var w=img.width, h=img.height; var s=Math.min(1, max/Math.max(w,h)); var c=document.createElement('canvas'); c.width=Math.round(w*s); c.height=Math.round(h*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); cb(c.toDataURL('image/jpeg',0.7)); }; img.onerror=function(){ cb(null); }; img.src=dataUrl; }
+function fileToDataURL(file, cb){ var r=new FileReader(); r.onload=function(){ compressImage(r.result, cb); }; r.onerror=function(){ cb(null); }; r.readAsDataURL(file); }
+function isActive(p){ return !(p.active===false || String(p.active).toLowerCase()==='false'); }
+function badgeStatusAbsen(st){ if(st==='hadir') return '<span class="badge green">Hadir</span>'; if(st==='terlambat') return '<span class="badge amber">Terlambat</span>'; if(st==='izin') return '<span class="badge amber">Izin</span>'; if(st==='verifikasi') return '<span class="badge amber">Perlu verifikasi</span>'; return '<span class="badge">'+esc(st||'-')+'</span>'; }
+function driveLink(fileId){ return fileId ? 'https://drive.google.com/file/d/'+encodeURIComponent(fileId)+'/view' : ''; }
+function mapsLink(lat,lng){ return 'https://maps.google.com/?q='+encodeURIComponent(lat+','+lng); }
+
+// --- verifikasi wajah (face-api.js @vladmandic via CDN jsDelivr) ---
+// Model (tinyFaceDetector + faceLandmark68Net + faceRecognitionNet) dimuat
+// dari CDN yang sama — GAS tidak bisa bundle file model. Yang disimpan per
+// pegawai hanya deskriptor 128 angka (sheet tk_wajah), BUKAN foto mentah.
+// Cocok bila jarak Euclidean < 0,6 (sama seperti project utama, src/lib/face.js).
+var FACE_API_LIB_URL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
+var FACE_API_MODEL_URL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
+var FACE_MATCH_THRESHOLD=0.6;
+var FACE_MODELS_LOADED=false, FACE_MODELS_LOADING=null;
+function muatFaceApiLib(){ if(window.faceapi) return Promise.resolve(); return new Promise(function(resolve,reject){ var s=document.createElement('script'); s.src=FACE_API_LIB_URL; s.onload=function(){ resolve(); }; s.onerror=function(){ reject(new Error('Library pengenalan wajah gagal dimuat dari CDN. Periksa koneksi internet lalu coba lagi.')); }; document.head.appendChild(s); }); }
+function muatModelWajah(){ if(FACE_MODELS_LOADED) return Promise.resolve(); if(FACE_MODELS_LOADING) return FACE_MODELS_LOADING; FACE_MODELS_LOADING=muatFaceApiLib().then(function(){ return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(FACE_API_MODEL_URL), faceapi.nets.faceLandmark68Net.loadFromUri(FACE_API_MODEL_URL), faceapi.nets.faceRecognitionNet.loadFromUri(FACE_API_MODEL_URL)]); }).then(function(){ FACE_MODELS_LOADED=true; }).catch(function(e){ FACE_MODELS_LOADING=null; throw e; }); return FACE_MODELS_LOADING; }
+function jarakWajah(a,b){ if(!a||!b||a.length!==b.length) return Infinity; var s=0; for(var i=0;i<a.length;i++){ var d=a[i]-b[i]; s+=d*d; } return Math.sqrt(s); }
+function bulat2(n){ return n==null||!isFinite(n)?null:Math.round(n*100)/100; }
+// Deskriptor 128 angka dari satu foto, atau null bila tidak ada wajah terdeteksi.
+function descriptorDariFoto(src){ return muatModelWajah().then(function(){ return new Promise(function(resolve,reject){ var img=new Image(); img.onload=function(){ resolve(img); }; img.onerror=function(){ reject(new Error('Foto tidak bisa dibaca. Ambil ulang fotonya.')); }; img.src=src; }); }).then(function(img){ return faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({inputSize:320, scoreThreshold:0.5})).withFaceLandmarks().withFaceDescriptor(); }).then(function(det){ return det ? Array.from(det.descriptor) : null; }); }
+// Bandingkan foto dengan deskriptor terdaftar. {cocok, distance, pesan, gagalMuat}
+// gagalMuat=true berarti library/model gagal dimuat (bukan wajah tidak cocok):
+// pemanggil TIDAK boleh mencatatnya sebagai percobaan ditolak.
+function verifikasiWajah(src, terdaftar){ if(!terdaftar||!terdaftar.length){ return Promise.resolve({cocok:false, distance:null, pesan:'Wajah pegawai ini belum didaftarkan. Minta admin mendaftarkan wajah di menu Pegawai.'}); } return descriptorDariFoto(src).then(function(desc){ if(!desc){ return {cocok:false, distance:null, pesan:'Tidak ada wajah terdeteksi di foto. Pastikan seluruh wajah terlihat jelas dan cukup cahaya, lalu ambil ulang.'}; } var d=jarakWajah(desc, terdaftar); if(d<FACE_MATCH_THRESHOLD) return {cocok:true, distance:bulat2(d), pesan:''}; return {cocok:false, distance:bulat2(d), pesan:'Wajah tidak cocok dengan yang terdaftar (jarak '+d.toFixed(2)+', batas '+FACE_MATCH_THRESHOLD.toFixed(2)+'). Absen ditolak — pastikan yang absen adalah pegawai yang bersangkutan.'}; }).catch(function(err){ return {cocok:false, distance:null, gagalMuat:true, pesan:'Pengenalan wajah gagal dimuat. Periksa koneksi lalu coba lagi. ('+(err&&err.message?err.message:'model')+')'}; }); }
+
+
+var PEGAWAI=[], ABSEN=[], KONTRAK=[], ROLES=['Kasir','Gudang','Manager'], EDIT_ID=null, PIN_EMP=null, WAJAH_IDS=[];
+function rolesDariSettings(s){ try{ var r=JSON.parse(s.roles||'null'); if(Array.isArray(r)&&r.length) return r; }catch(e){} if(s.roles && typeof s.roles==='string' && s.roles.indexOf(',')!==-1) return s.roles.split(',').map(function(x){return x.trim();}).filter(Boolean); return ['Kasir','Gudang','Manager']; }
+function kontrakAktif(empId){ var t=todayStr(); return KONTRAK.filter(function(c){ return String(c.employeeId)===String(empId) && c.status==='aktif' && (!c.endDate || String(c.endDate).slice(0,10)>=t); })[0]||null; }
+function gajiEfektif(emp){ var c=kontrakAktif(emp.id); if(c) return {base:num(c.baseSalary), allow:num(c.allowance), sumber:'kontrak'}; return {base:num(emp.baseSalary), allow:num(emp.allowance), sumber:'pegawai'}; }
+function muatPegawai(){ return Promise.all([gas('gasGet','pegawai'), gas('gasGet','absen'), gas('gasGet','tk_contracts'), gas('gasWajahTerdaftar',TOKEN)]).then(function(rs){ if(!rs[0].ok) throw new Error(rs[0].error||'gagal memuat pegawai'); PEGAWAI=rs[0].rows||[]; ABSEN=rs[1].rows||[]; KONTRAK=rs[2].rows||[]; WAJAH_IDS=(rs[3]&&rs[3].ids)||[]; isiFormAwal(); renderPegawai(); renderRiwayatAbsen(); }); }
+function isiFormAwal(){ var sel=document.getElementById('f-role'); sel.innerHTML=ROLES.map(function(r){ return '<option>'+esc(r)+'</option>'; }).join(''); var depts={}; PEGAWAI.forEach(function(p){ if(p.department) depts[p.department]=1; }); document.getElementById('dept-list').innerHTML=Object.keys(depts).map(function(d){ return '<option value="'+esc(d)+'">'; }).join(''); }
+function renderPegawai(){ var q=(document.getElementById('cari-pegawai').value||'').toLowerCase(); var list=PEGAWAI.filter(function(p){ return !q || (p.name||'').toLowerCase().indexOf(q)!==-1 || (p.role||'').toLowerCase().indexOf(q)!==-1 || (p.username||'').toLowerCase().indexOf(q)!==-1; }); var aktif=PEGAWAI.filter(isActive); var t=todayStr(); var sudah={}; ABSEN.forEach(function(a){ if(String(a.date||String(a.in||'').slice(0,10))===t && a.checkIn) sudah[String(a.employeeId)]=a; }); var belum=aktif.filter(function(p){ return !sudah[String(p.id)]; }).length; document.getElementById('stat-pegawai').innerHTML='<div class="card"><div class="label">Total Pegawai</div><div class="val">'+PEGAWAI.length+'</div></div><div class="card g"><div class="label">Pegawai Aktif</div><div class="val">'+aktif.length+'</div></div><div class="card a"><div class="label">Belum Absen Hari Ini</div><div class="val">'+belum+'</div></div>'; var el=document.getElementById('daftar-pegawai'); if(!list.length){ el.innerHTML='<div class="empty">Belum ada pegawai.</div>'; return; } el.innerHTML=list.map(function(p){ var g=gajiEfektif(p); var rec=sudah[String(p.id)]; var status=isActive(p) ? (rec ? (rec.status==='terlambat' ? '<span class="badge amber">Terlambat '+fmtJam(rec.checkIn)+'</span>' : '<span class="badge green">Hadir '+fmtJam(rec.checkIn)+'</span>') : '<span class="badge amber">Belum absen</span>') : '<span class="badge red">Nonaktif</span>'; var pinBadge=p.mustChangePin ? ' <span class="badge amber">PIN default — minta ganti</span>' : ''; var tanpaPin=!p.pin ? ' <span class="badge red">Belum ada PIN</span>' : ''; var wajahBadge=WAJAH_IDS.indexOf(String(p.id))!==-1?'<span class="badge green">Wajah terdaftar</span>':'<span class="badge amber">Wajah belum terdaftar</span>'; var kontrakNote=kontrakAktif(p.id) ? '<div class="small">Gaji mengikuti kontrak aktif — ubah lewat menu Kontrak.</div>' : ''; return '<div class="panel emp-card"><div class="avatar">'+esc((p.name||'?').trim().charAt(0).toUpperCase())+'</div><div style="flex:1"><b>'+esc(p.name)+'</b> '+status+pinBadge+tanpaPin+' '+wajahBadge+'<div class="muted">'+esc(p.role||'-')+' · '+esc(p.department||'-')+' · masuk '+fmtTgl(p.hireDate)+'</div><div>Gaji efektif: <b>'+rp(g.base+g.allow)+' /bulan</b> <span class="small">('+g.sumber+': pokok '+rp(g.base)+' + tunjangan '+rp(g.allow)+')</span></div><div class="small">Username: '+(p.username?esc(p.username):'-')+' · HP: '+(p.phone?esc(p.phone):'-')+' · '+(p.address?esc(p.address):'')+'</div>'+kontrakNote+'<div class="row-flex" style="margin-top:10px"><button class="btn sm secondary" onclick="editPegawai(\''+esc(p.id)+'\')">Ubah</button><button class="btn sm secondary" onclick="bukaPanelPin(\''+esc(p.id)+'\')">Akses Login</button><button class="btn sm secondary" onclick="bukaPanelWajah(\''+esc(p.id)+'\')">'+(WAJAH_IDS.indexOf(String(p.id))!==-1?'Ubah wajah':'Daftar wajah')+'</button>'+(WAJAH_IDS.indexOf(String(p.id))!==-1?'<button class="btn sm secondary" onclick="hapusWajah(\''+esc(p.id)+'\')">Hapus wajah</button>':'')+'<button class="btn sm secondary" onclick="toggleAktif(\''+esc(p.id)+'\')">'+(isActive(p)?'Nonaktifkan':'Aktifkan')+'</button></div></div></div>'; }).join(''); }
+function renderRiwayatAbsen(){ var rows=ABSEN.slice().sort(function(a,b){ return String(b.date||b.in||'').localeCompare(String(a.date||a.in||'')); }).slice(0,15); var el=document.getElementById('riwayat-absen'); if(!rows.length){ el.innerHTML='<div class="empty">Belum ada absensi.</div>'; return; } el.innerHTML='<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Pegawai</th><th>Masuk</th><th>Keluar</th><th>Metode</th><th>Status</th></tr></thead><tbody>'+rows.map(function(a){ return '<tr><td>'+fmtTgl(a.date||a.in)+'</td><td>'+esc(a.name||'')+'</td><td>'+fmtJam(a.checkIn||a.in)+'</td><td>'+fmtJam(a.checkOut||a.out)+'</td><td>'+(a.method==='wajah'?'Wajah'+(a.faceDistance!=null&&a.faceDistance!==''?' · jarak '+a.faceDistance:''):'Selfie')+'</td><td>'+badgeStatusAbsen(a.status)+'</td></tr>'; }).join('')+'</tbody></table></div>'; }
+function bacaForm(){ return {name:document.getElementById('f-nama').value.trim(), role:document.getElementById('f-role').value, department:document.getElementById('f-dept').value.trim(), hireDate:document.getElementById('f-hire').value, contractType:document.getElementById('f-contract').value, baseSalary:num(document.getElementById('f-base').value), allowance:num(document.getElementById('f-allow').value), phone:document.getElementById('f-phone').value.trim(), address:document.getElementById('f-addr').value.trim(), username:document.getElementById('f-user').value.trim()}; }
+function simpanPegawai(){ /* PIN hash lama dipertahankan server bila update tanpa pin (putaran 2) — JANGAN delete row.pin. PIN baru hanya lewat setPegawaiPin. */ var v=bacaForm(); if(!v.name){ toast('Nama wajib diisi.'); return; } if(v.username && !/^[a-zA-Z0-9._-]{3,}$/.test(v.username)){ toast('Username min. 3 karakter (huruf, angka, . _ -).'); return; } var bentrok=PEGAWAI.filter(function(p){ return v.username && String(p.username||'').toLowerCase()===v.username.toLowerCase() && String(p.id)!==String(EDIT_ID); }); if(bentrok.length){ toast('Username sudah dipakai pegawai lain.'); return; } var pin=document.getElementById('f-pin').value.trim(); if(pin && !/^\d{4,6}$/.test(pin)){ toast('PIN harus 4–6 angka.'); return; } if(pin==='1234'){ toast('PIN tidak boleh 1234.'); return; } var row; if(EDIT_ID){ row=PEGAWAI.filter(function(p){ return String(p.id)===String(EDIT_ID); })[0]; if(!row){ toast('Pegawai tidak ditemukan.'); return; } Object.keys(v).forEach(function(k){ row[k]=v[k]; }); } else { row=Object.assign({id:'e'+Date.now(), active:true, mustChangePin:false}, v); } gas('gasSave',TOKEN,'pegawai',row).then(function(res){ if(!res.ok){ toast(res.error||'Gagal menyimpan.'); return; } var saved=res.row||row; if(pin){ return gas('setPegawaiPin', saved.id, pin, TOKEN).then(function(r2){ if(!r2.ok){ toast('Pegawai tersimpan, tapi PIN gagal: '+(r2.error||'')); } else { toast('Pegawai tersimpan + PIN diatur.'); } resetFormPegawai(); return muatPegawai(); }); } toast('Pegawai tersimpan.'); resetFormPegawai(); return muatPegawai(); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function editPegawai(id){ var p=PEGAWAI.filter(function(x){ return String(x.id)===String(id); })[0]; if(!p) return; EDIT_ID=id; document.getElementById('form-title').textContent='Ubah Pegawai — '+p.name; document.getElementById('f-nama').value=p.name||''; document.getElementById('f-role').value=p.role||ROLES[0]; document.getElementById('f-dept').value=p.department||''; document.getElementById('f-hire').value=String(p.hireDate||'').slice(0,10); document.getElementById('f-contract').value=p.contractType||'Kontrak'; document.getElementById('f-base').value=num(p.baseSalary); document.getElementById('f-allow').value=num(p.allowance); document.getElementById('f-phone').value=p.phone||''; document.getElementById('f-addr').value=p.address||''; document.getElementById('f-user').value=p.username||''; document.getElementById('f-pin').value=''; window.scrollTo(0,0); toast('PIN tidak diubah lewat form ini — pakai “Akses Login”.'); }
+function resetFormPegawai(){ EDIT_ID=null; document.getElementById('form-title').textContent='Tambah Pegawai'; ['f-nama','f-dept','f-hire','f-phone','f-addr','f-user','f-pin'].forEach(function(i){ document.getElementById(i).value=''; }); document.getElementById('f-base').value=0; document.getElementById('f-allow').value=0; }
+function toggleAktif(id){ var p=PEGAWAI.filter(function(x){ return String(x.id)===String(id); })[0]; if(!p) return; var row=Object.assign({}, p); row.active=!isActive(p); gas('gasSave',TOKEN,'pegawai',row).then(function(res){ if(!res.ok){ toast(res.error||'Gagal.'); return; } toast(isActive(row)?'Pegawai diaktifkan.':'Pegawai dinonaktifkan.'); return muatPegawai(); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function tambahPeran(){ var r=document.getElementById('f-role-baru').value.trim(); if(!r){ toast('Isi nama peran dulu.'); return; } if(ROLES.indexOf(r)!==-1){ toast('Peran sudah ada.'); return; } var baru=ROLES.concat([r]); gas('gasSetSetting',TOKEN,'roles',JSON.stringify(baru)).then(function(res){ if(!res.ok){ toast(res.error||'Gagal menyimpan peran.'); return; } ROLES=baru; isiFormAwal(); document.getElementById('f-role-baru').value=''; toast('Peran “'+r+'” ditambahkan.'); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function bukaPanelPin(id){ var p=PEGAWAI.filter(function(x){ return String(x.id)===String(id); })[0]; if(!p) return; PIN_EMP=p; document.getElementById('pin-nama').textContent=p.name; document.getElementById('pin-lama').value=''; document.getElementById('pin-baru').value=''; if(p.pin){ document.getElementById('pin-ket').textContent='Pegawai ini sudah punya PIN. Isi PIN lama + PIN baru (PIN tidak pernah ditampilkan).'; document.getElementById('pin-lama-wrap').style.display='block'; document.getElementById('pin-baru-label').textContent='PIN baru (4–6 angka, bukan 1234, berbeda dari PIN lama)'; } else { document.getElementById('pin-ket').textContent='Pegawai ini belum punya PIN — atur PIN awal agar bisa login.'; document.getElementById('pin-lama-wrap').style.display='none'; document.getElementById('pin-baru-label').textContent='PIN awal (4–6 angka, bukan 1234)'; } document.getElementById('panel-pin').style.display='block'; document.getElementById('panel-pin').scrollIntoView(); }
+function tutupPanelPin(){ PIN_EMP=null; document.getElementById('panel-pin').style.display='none'; }
+
+// --- pendaftaran wajah pegawai (admin) ---
+// Foto diambil dari kamera / unggah file, dihitung deskriptornya di browser
+// (face-api via CDN), lalu HANYA deskriptor 128 angka dikirim ke server
+// (gasSimpanWajah). Foto tidak pernah dikirim atau disimpan.
+var WAJAH_EMP=null, WAJAH_FOTO=null, WAJAH_STREAM=null;
+function bukaPanelWajah(id){ var p=PEGAWAI.filter(function(x){ return String(x.id)===String(id); })[0]; if(!p) return; WAJAH_EMP=p; WAJAH_FOTO=null; document.getElementById('wajah-nama').textContent=p.name; document.getElementById('wajah-status').textContent=WAJAH_IDS.indexOf(String(p.id))!==-1?'Wajah sudah terdaftar — menyimpan foto baru akan menggantinya.':'Wajah belum terdaftar — pegawai ini belum bisa absen.'; var pv=document.getElementById('wajah-preview'); pv.style.display='none'; pv.src=''; document.getElementById('btn-simpan-wajah').disabled=true; document.getElementById('panel-wajah').style.display='block'; document.getElementById('panel-wajah').scrollIntoView(); }
+function tutupPanelWajah(){ WAJAH_EMP=null; WAJAH_FOTO=null; if(WAJAH_STREAM){ WAJAH_STREAM.getTracks().forEach(function(t){ t.stop(); }); WAJAH_STREAM=null; } var v=document.getElementById('wajah-video'); if(v) v.style.display='none'; document.getElementById('panel-wajah').style.display='none'; }
+function bukaKameraWajah(){ var v=document.getElementById('wajah-video'); if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ toast('Kamera tidak tersedia — pakai Unggah Foto.'); return; } navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:false}).then(function(s){ WAJAH_STREAM=s; v.srcObject=s; v.style.display='block'; document.getElementById('btn-ambil-wajah').disabled=false; }).catch(function(e){ toast('Kamera gagal: '+e.message+' — pakai Unggah Foto.'); }); }
+function ambilFotoWajah(){ var v=document.getElementById('wajah-video'); if(!v.srcObject){ toast('Buka kamera dulu.'); return; } var c=document.getElementById('wajah-canvas'); var w=v.videoWidth||640, h=v.videoHeight||480; var s=Math.min(1,1024/Math.max(w,h)); c.width=Math.round(w*s); c.height=Math.round(h*s); c.getContext('2d').drawImage(v,0,0,c.width,c.height); WAJAH_FOTO=c.toDataURL('image/jpeg',0.7); tampilFotoWajah(); if(WAJAH_STREAM){ WAJAH_STREAM.getTracks().forEach(function(t){ t.stop(); }); WAJAH_STREAM=null; } v.style.display='none'; }
+function unggahFotoWajah(input){ var f=input.files&&input.files[0]; if(!f) return; fileToDataURL(f, function(d){ if(!d){ toast('Foto gagal dibaca.'); return; } WAJAH_FOTO=d; tampilFotoWajah(); }); }
+function tampilFotoWajah(){ var p=document.getElementById('wajah-preview'); if(p&&WAJAH_FOTO){ p.src=WAJAH_FOTO; p.style.display='block'; } document.getElementById('btn-simpan-wajah').disabled=!WAJAH_FOTO; document.getElementById('wajah-status').textContent='Foto siap — tekan "Simpan Wajah" untuk menghitung deskriptor dan menyimpannya.'; }
+function simpanWajah(){ if(!WAJAH_EMP||!WAJAH_FOTO) return; var btn=document.getElementById('btn-simpan-wajah'); btn.disabled=true; document.getElementById('wajah-status').textContent='Menghitung deskriptor wajah… (model dimuat dari CDN bila belum ada)'; descriptorDariFoto(WAJAH_FOTO).then(function(desc){ if(!desc){ document.getElementById('wajah-status').textContent='Tidak ada wajah terdeteksi di foto. Pastikan seluruh wajah terlihat jelas dan cukup cahaya, lalu ambil ulang.'; btn.disabled=false; return null; } return gas('gasSimpanWajah', TOKEN, WAJAH_EMP.id, desc); }).then(function(res){ if(!res) return; btn.disabled=false; if(!res.ok){ document.getElementById('wajah-status').textContent=res.error||'Gagal menyimpan wajah.'; toast(res.error||'Gagal menyimpan wajah.'); return; } toast('Wajah terdaftar untuk '+WAJAH_EMP.name+'. Ia kini bisa absen dengan verifikasi wajah.'); tutupPanelWajah(); return muatPegawai(); }).catch(function(e){ btn.disabled=false; document.getElementById('wajah-status').textContent='Gagal: '+e.message; toast('Gagal: '+e.message); }); }
+function hapusWajah(id){ var p=PEGAWAI.filter(function(x){ return String(x.id)===String(id); })[0]; if(!p) return; if(!confirm('Hapus wajah terdaftar untuk '+p.name+'? Pegawai ini tidak bisa absen wajah sampai didaftarkan ulang.')) return; gas('gasHapusWajah', TOKEN, id).then(function(res){ if(!res.ok){ toast(res.error||'Gagal menghapus wajah.'); return; } toast('Wajah '+p.name+' dihapus.'); return muatPegawai(); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function simpanPin(){ if(!PIN_EMP) return; var baru=document.getElementById('pin-baru').value.trim(); if(!/^\d{4,6}$/.test(baru)){ toast('PIN baru harus 4–6 angka.'); return; } if(baru==='1234'){ toast('PIN tidak boleh 1234.'); return; } if(PIN_EMP.pin){ var lama=document.getElementById('pin-lama').value.trim(); if(!lama){ toast('Isi PIN lama.'); return; } if(lama===baru){ toast('PIN baru tidak boleh sama dengan PIN lama.'); return; } gas('changePegawaiPin', PIN_EMP.id, lama, baru, TOKEN).then(function(res){ if(!res.ok){ toast(res.error||'Gagal ganti PIN.'); return; } toast('PIN berhasil diganti.'); tutupPanelPin(); return muatPegawai(); }).catch(function(e){ toast('Gagal: '+e.message); }); } else { gas('setPegawaiPin', PIN_EMP.id, baru, TOKEN).then(function(res){ if(!res.ok){ toast(res.error||'Gagal mengatur PIN.'); return; } toast('PIN awal berhasil diatur.'); tutupPanelPin(); return muatPegawai(); }).catch(function(e){ toast('Gagal: '+e.message); }); } }
+probeAuth().then(function(s){ ROLES=rolesDariSettings(s||{}); navWithToken(); return muatPegawai(); }).catch(function(){});
+
+</script>
+</body>
+</html>

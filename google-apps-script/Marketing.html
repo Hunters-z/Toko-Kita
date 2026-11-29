@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Pemasaran &amp; Kampanye</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+</style>
+<style>
+textarea{width:100%;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);color:var(--foreground);padding:11px 12px;font-family:'Plus Jakarta Sans';font-size:14px;margin-bottom:14px;min-height:90px;resize:vertical}
+input[type=checkbox]{width:auto;margin-bottom:0;accent-color:var(--primary)}
+.muted{color:var(--muted);font-size:13px}
+.warn{background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;font-size:13px}
+.nav-links{flex-direction:column;align-items:stretch;gap:10px}
+.nav-group{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.nav-group b{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;min-width:96px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"><button class="btn secondary" onclick="logout()">Keluar</button></div>
+</header>
+<nav class="nav-links" id="main-nav"></nav>
+
+<h1 style="font-size:24px;margin-bottom:8px">Pemasaran &amp; Kampanye</h1>
+<p class="muted" style="margin-bottom:20px">Lacak kampanye promo dan seberapa efektif salurannya.</p>
+
+<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">
+  <div class="card"><div class="label">Total lead (CRM)</div><div class="val" id="stat-leads">—</div><p class="muted" style="font-size:12px;margin-top:6px">Dihitung dari data lead CRM nyata (tk_crm_leads). Lead tidak lagi diisi manual per kampanye.</p></div>
+  <div class="card"><div class="label">Kampanye aktif</div><div class="val" id="stat-aktif">—</div></div>
+  <div class="card"><div class="label">Total anggaran</div><div class="val" id="stat-budget">—</div></div>
+</div>
+
+<div class="panel" id="no-lead-note" style="display:none">
+  <p class="muted">Belum ada lead di CRM, jadi angka lead menampilkan 0. Lead tercatat saat tim Sales &amp; CRM menambahkannya (misalnya dari pembeli toko online atau kontak masuk), dan lead yang membawa kode kampanye akan terhitung di kampanyenya.</p>
+</div>
+
+<div class="panel">
+  <h2>Luncurkan Kampanye Baru</h2>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+    <div style="flex:2;min-width:180px"><label>Nama Kampanye</label><input id="f-name" placeholder="Nama Kampanye" style="margin-bottom:0"></div>
+    <div style="flex:1;min-width:140px"><label>Saluran</label><select id="f-channel" style="margin-bottom:0"><option>WhatsApp</option><option>SMS</option><option>Sosial Media</option><option>Email</option></select></div>
+    <div style="flex:1;min-width:140px"><label>Anggaran (Rp)</label><input id="f-budget" type="number" min="0" placeholder="Anggaran (Rp)" style="margin-bottom:0"></div>
+    <button class="btn" onclick="addCampaign()">+ Mulai</button>
+  </div>
+  <p class="muted" style="margin-top:12px">Pengiriman pesan kampanye (WhatsApp / email) dikelola di halaman Kampanye. Pengiriman massal lewat SMS/email butuh layanan pengiriman (API) yang belum terhubung.</p>
+</div>
+
+<div class="panel">
+  <h2>Daftar Kampanye &amp; Metrik</h2>
+  <div id="camp-body"><div class="empty">Memuat kampanye…</div></div>
+</div>
+
+<p class="muted">Tidak tersedia di versi GAS: ubah nama/anggaran/saluran kampanye dan hapus kampanye — sama seperti aplikasi utama (hanya buat dan toggle status Aktif/Selesai).</p>
+
+<script>
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- token lewat URL + navigasi (SHARED-UI Aturan 2 & 4) ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+var NAV_GROUPS = [
+  { label: 'Utama', links: [['dashboard','Dasbor'],['pos','Kasir'],['website','Toko Online']] },
+  { label: 'Penjualan', links: [['leads','Leads'],['quotation','Quotation'],['sales-order','Sales Order'],['delivery','Delivery'],['sales','Sales CRM'],['portal-pelanggan','Portal Pelanggan'],['pesanan-online','Pesanan Online'],['keranjang-terbengkalai','Keranjang Terbengkalai']] },
+  { label: 'Operasional', links: [['inventori','Inventori'],['gudang','Gudang'],['lot','Lot'],['jejak-stok','Jejak Stok'],['stock-opname','Stock Opname'],['pembelian','Pembelian'],['rfq','RFQ'],['harga-pemasok','Harga Pemasok'],['tagihan-pemasok','Tagihan Pemasok'],['pemasok','Pemasok'],['supply-chain','Supply Chain'],['produksi','Produksi'],['manufaktur','Manufaktur']] },
+  { label: 'Keuangan', links: [['invoice','Invoice'],['akuntansi','Akuntansi'],['laporan-keuangan','Laporan Keuangan'],['aging-piutang','Aging Piutang'],['rekonsiliasi-bank','Rekonsiliasi Bank'],['pengeluaran','Pengeluaran'],['keuangan','Keuangan'],['laporan','Laporan']] },
+  { label: 'HR', links: [['pegawai','Pegawai'],['absen','HR & Absensi'],['hr','HR Modul'],['kontrak','Kontrak'],['rekrutmen','Rekrutmen'],['jadwal-shift','Jadwal/Shift'],['izin-cuti','Izin & Cuti'],['slip-gaji','Slip Gaji'],['klaim-pengeluaran','Klaim Pengeluaran']] },
+  { label: 'Toko', links: [['pelanggan','Pelanggan'],['website','Website'],['outlet','Outlet']] },
+  { label: 'Sistem', links: [['proyek','Proyek'],['timesheet','Timesheet'],['perawatan','Perawatan'],['perbaikan','Perbaikan'],['armada','Armada'],['helpdesk','Helpdesk'],['jejak-audit','Jejak Audit'],['pengaturan','Pengaturan']] }
+];
+function buildNav(active){
+  var nav = document.getElementById('main-nav'); if(!nav) return;
+  nav.innerHTML = NAV_GROUPS.map(function(g){
+    return '<div class="nav-group"><b>' + esc(g.label) + '</b>' + g.links.map(function(l){
+      var href = '?page=' + l[0] + (TOKEN ? '&token=' + encodeURIComponent(TOKEN) : '');
+      return '<a href="' + href + '"' + (l[0] === active ? ' class="active"' : '') + '>' + esc(l[1]) + '</a>';
+    }).join('') + '</div>';
+  }).join('');
+}
+function logout(){ if(TOKEN){ gas('logout', TOKEN).catch(function(){}); } location.href = '?page=login'; }
+// Probe sesi: halaman terproteksi wajib login; bila sesi tidak valid -> login.
+function authProbe(okFn){
+  if(!TOKEN){ location.href = '?page=login'; return; }
+  gas('gasGetSettings', TOKEN).then(function(res){
+    if(!res || !res.ok){ location.href = '?page=login'; return; }
+    okFn();
+  }).catch(function(){ location.href = '?page=login'; });
+}
+var campaigns = [], leads = [];
+
+buildNav('marketing');
+authProbe(loadAll);
+
+function loadAll(){
+  Promise.all([gas('gasGet','tk_campaigns'), gas('gasGet','tk_crm_leads')])
+    .then(function(rs){
+      if(!rs[0].ok){ toast(rs[0].error || 'Gagal memuat kampanye.'); return; }
+      campaigns = rs[0].rows || [];
+      leads = (rs[1].ok ? rs[1].rows : []) || [];
+      renderAll();
+    })
+    .catch(function(e){ toast('Gagal memuat data: ' + (e && e.message || e)); });
+}
+
+function leadsByCampaign(){
+  var map = {};
+  leads.forEach(function(l){ if(l.campaignId) map[l.campaignId] = (map[l.campaignId] || 0) + 1; });
+  return map;
+}
+
+function renderAll(){
+  document.getElementById('stat-leads').textContent = leads.length;
+  var aktif = campaigns.filter(function(c){ return c.status === 'Aktif'; }).length;
+  document.getElementById('stat-aktif').textContent = aktif + ' dari ' + campaigns.length;
+  var total = campaigns.reduce(function(s,c){ return s + (Number(c.budget) || 0); }, 0);
+  document.getElementById('stat-budget').textContent = rp(total);
+  document.getElementById('no-lead-note').style.display = leads.length === 0 ? 'block' : 'none';
+  var body = document.getElementById('camp-body');
+  if(!campaigns.length){ body.innerHTML = '<p class="muted">Belum ada kampanye. Buat kampanye pertama lewat formulir di atas.</p>'; return; }
+  var lbc = leadsByCampaign();
+  body.innerHTML = '<table><thead><tr><th>ID / Nama Kampanye</th><th>Saluran</th><th>Anggaran</th><th>Status</th><th>Leads (dari CRM)</th><th style="text-align:center">Aksi</th></tr></thead><tbody>'
+    + campaigns.map(function(c){
+      return '<tr><td><span style="font-family:monospace;font-size:12px">' + esc(c.id) + '</span> - <strong>' + esc(c.name) + '</strong></td>'
+        + '<td>' + esc(c.channel || '') + '</td>'
+        + '<td class="num">' + rp(c.budget) + '</td>'
+        + '<td><span class="badge ' + (c.status === 'Aktif' ? 'green' : 'amber') + '">' + esc(c.status || '') + '</span></td>'
+        + '<td><b style="color:var(--primary)">' + (lbc[c.id] || 0) + ' Leads</b></td>'
+        + '<td style="text-align:center"><button class="btn secondary" onclick="toggleStatus(\'' + esc(c.id) + '\')">' + (c.status === 'Aktif' ? 'Tandai Selesai' : 'Aktifkan lagi') + '</button></td></tr>';
+    }).join('') + '</tbody></table>';
+}
+
+function addCampaign(){
+  var name = document.getElementById('f-name').value.trim();
+  var channel = document.getElementById('f-channel').value;
+  var budget = parseInt(document.getElementById('f-budget').value, 10) || 0;
+  if(!name){ toast('Nama kampanye wajib diisi.'); return; }
+  var row = { id: 'CAM-' + Date.now().toString(36).toUpperCase(), name: name, channel: channel, budget: budget, status: 'Aktif' };
+  gas('gasSave',TOKEN,'tk_campaigns',row).then(function(res){
+    if(!res.ok){ toast(res.error || 'Gagal menyimpan kampanye.'); return; }
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-budget').value = '';
+    toast('Kampanye dibuat.');
+    loadAll();
+  }).catch(function(e){ toast('Gagal menyimpan: ' + (e && e.message || e)); });
+}
+
+function toggleStatus(id){
+  var c = campaigns.find(function(x){ return x.id === id; });
+  if(!c) return;
+  var row = { id: c.id, name: c.name, channel: c.channel, budget: c.budget, status: c.status === 'Aktif' ? 'Selesai' : 'Aktif' };
+  gas('gasSave',TOKEN,'tk_campaigns',row).then(function(res){
+    if(!res.ok){ toast(res.error || 'Gagal mengubah status.'); return; }
+    toast('Status kampanye diubah.');
+    loadAll();
+  }).catch(function(e){ toast('Gagal mengubah status: ' + (e && e.message || e)); });
+}
+</script>
+</body>
+</html>

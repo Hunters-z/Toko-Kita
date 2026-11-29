@@ -1,0 +1,302 @@
+# Data Layer — Toko Kita
+
+> **Status dokumen:** data layer ini **sudah diimplementasikan dan dites**
+> (2026-11-28): `src/lib/db.js`, `src/lib/adapters/supabase.js`,
+> `src/lib/adapters/mysql.js`, `supabase/schema.sql`, `server/`, dan kartu
+> "Backend Data" di Pengaturan semuanya ada. Yang sudah dites: `npx vite build`
+> bersih, smoke browser 56 route + 3 alur utama (kasir, invoice, PO) dengan
+> backend Lokal, dan pull/push/merge kedua adapter melawan **mock server
+> lokal** (mock HTTP kontrak MySQL + mock REST PostgREST). Yang **belum**
+> dites: project Supabase asli, server MySQL asli, dan RLS — butuh project +
+> kredensial milik pengguna (lihat §7).
+
+## 1. Arsitektur local-first
+
+Prinsipnya satu kalimat: **aplikasi tetap jalan penuh tanpa internet, dan
+backend jarak jauh hanya tempat sinkron di latar belakang.**
+
+| Lapisan | Peran |
+|---|---|
+| `localStorage` (`toko_kita_db_v1`) | Cache sekaligus **sumber kebenaran lokal**. Semua baca/tulis aplikasi lewat sini. |
+| `loadDB()` / `saveDB()` (`src/lib/store.js`) | Tetap **sinkron** (tanpa `await`, tanpa jaringan). Tidak ada halaman yang menunggu network saat buka atau simpan. |
+| `src/lib/db.js` (adapter sinkron) | Membungkus `saveDB()`/`loadDB()`: tiap simpan dijadwalkan dorong ke backend (debounce), tiap start aplikasi menarik data dari backend. |
+| Backend jarak jauh (Supabase / MySQL) | Cermin data antar perangkat. Bukan database utama aplikasi. |
+
+Alurnya:
+
+1. **Buka aplikasi** — `loadDB()` membaca `localStorage` seperti biasa,
+   aplikasi langsung bisa dipakai. Di latar belakang, `db.js` menarik data
+   dari backend lalu menggabungkannya ke data lokal (lihat §5).
+2. **Simpan (kasir, tambah produk, dsb.)** — `saveDB()` menulis ke
+   `localStorage` dan selesai. Dorong ke backend **tidak** menghambat simpan:
+   push dijadwalkan (debounce) beberapa saat setelah simpan terakhir.
+3. **Interval** — selama aplikasi terbuka, pull otomatis tiap **5 menit**.
+4. **Manual** — tombol **Sinkron Sekarang** di Pengaturan memaksa
+   pull + push saat itu juga.
+5. **Offline / backend mati** — aplikasi tetap jalan normal dengan data
+   lokal. Sinkron gagal dicatat di status sinkron (bukan disembunyikan) dan
+   dicoba lagi pada jadwal berikutnya. Tidak ada data lokal yang hilang
+   gara-gara sinkron gagal.
+
+Konsekuensi yang disengaja: kalau dua perangkat mengubah data yang sama
+sebelum sempat sinkron, salah satu perubahan akan kalah (lihat §5). Ini
+bukan bug yang terlewat — ini batas desain (§7).
+
+## 2. Memilih backend
+
+Ada tiga pilihan backend. Semuanya menyimpan **isi DB yang sama** (satu objek
+DB utuh), hanya tempatnya yang berbeda.
+
+| Backend | Nilai | Cocok untuk | Yang dibutuhkan |
+|---|---|---|---|
+| **Lokal** (bawaan) | `local` | Satu perangkat, tanpa setup apa pun | Tidak ada |
+| **Supabase** | `supabase` | Multi-perangkat, tanpa mengelola server sendiri | Project Supabase + URL + anon key |
+| **MySQL** | `mysql` | Data di server/MySQL sendiri | Server tipis `server/` yang sedang jalan + URL API + API key |
+
+### 2.1 Lewat Pengaturan (cara utama)
+
+Buka **Pengaturan → Backend data**, lalu:
+
+1. Pilih backend: **Lokal**, **Supabase**, atau **MySQL**.
+2. Isi kredensial backend yang dipilih (Supabase: URL + anon key;
+   MySQL: URL API + API key).
+3. Tekan **Uji Koneksi** untuk memastikan backend bisa dihubungi sebelum
+   dipakai.
+4. Tekan **Sinkron Sekarang** untuk pull + push pertama.
+5. Status sinkron terakhir (waktu + berhasil/gagal + pesan error) tampil di
+   halaman yang sama.
+
+Pilihan backend + kredensial tersimpan di `localStorage` dengan key
+`tk_db_backend` — **bukan** di dalam `db.settings`, supaya ganti backend
+tidak ikut tersinkron sebagai data toko. Mengganti backend tidak menghapus
+data lokal: data lokal tetap ada, dan sinkron berikutnya menggabungkannya
+dengan isi backend baru.
+
+### 2.2 Lewat env var `VITE_DB_ADAPTER`
+
+Env var ini hanya menentukan **backend awal** saat aplikasi pertama kali
+dibuka di perangkat yang belum pernah memilih backend:
+
+```bash
+VITE_DB_ADAPTER=local      # bawaan; boleh dikosongkan
+VITE_DB_ADAPTER=supabase
+VITE_DB_ADAPTER=mysql
+```
+
+Nilai tidak valid dianggap `local`. Setelah pengguna memilih backend di
+Pengaturan, pilihan di Pengaturan yang menang — env tidak lagi berpengaruh
+di perangkat itu. Env var Vite **dibekukan saat build**: mengganti env
+berarti build ulang + deploy ulang (lihat `docs` Deploy di README).
+
+## 3. Environment variables
+
+| Variabel | Dipakai saat | Wajib? |
+|---|---|---|
+| `VITE_DB_ADAPTER` | Backend awal (lihat §2.2). Nilai: `local` / `supabase` / `mysql`. | Tidak (default `local`) |
+| `VITE_SUPABASE_URL` | URL project Supabase, mis. `https://xyzcompany.supabase.co` | Hanya kalau backend awal Supabase |
+| `VITE_SUPABASE_ANON_KEY` | Anon/public key project Supabase | Hanya kalau backend awal Supabase |
+| `VITE_MYSQL_API_URL` | URL server tipis MySQL, mis. `https://api.tokomu.id` | Hanya kalau backend awal MySQL |
+
+Contoh `.env` (salin dari `.env.example` lalu isi):
+
+```bash
+VITE_DB_ADAPTER=supabase
+VITE_SUPABASE_URL=https://xyzcompany.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
+```
+
+### Env hanya DEFAULT — Pengaturan menimpa env
+
+Ini aturan yang paling sering disalahpahami, jadi ditegaskan:
+
+- **Env var hanya nilai awal.** Begitu aplikasi dibuka, `lib/db.js` membaca
+  config dari `localStorage` (`tk_db_backend`) dulu; env hanya dipakai kalau
+  config itu belum ada.
+- **Kredensial yang diisi di Pengaturan menimpa env.** Kalau env berisi
+  `VITE_SUPABASE_URL` A tapi di Pengaturan diisi URL B, yang dipakai adalah
+  B — tanpa rebuild, tanpa redeploy.
+- **Env tidak pernah dibaca ulang saat aplikasi jalan.** Env Vite disisipkan
+  ke dalam bundle JavaScript saat `vite build`. Mengganti env di dashboard
+  Vercel baru berlaku setelah deploy ulang.
+- Praktik yang disarankan: isi env untuk **backend awal** saja (supaya
+  perangkat baru langsung tersinkron), dan biarkan tiap perangkat mengatur
+  kredensialnya sendiri dari Pengaturan bila perlu.
+
+## 4. Skema backend
+
+Kedua backend jarak jauh memakai pola yang sama: **satu tabel key-value**
+yang menyimpan seluruh isi DB sebagai satu nilai JSON. Tidak ada satu tabel
+per entitas (produk, transaksi, dsb.) — seluruh objek DB yang sama dengan
+yang ada di `localStorage` disimpan utuh dalam satu baris.
+
+### 4.1 Supabase — tabel `toko_kita_kv`
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `key` | `text` (primary key) | Kunci baris. Seluruh DB toko disimpan di satu baris, mis. key `toko_kita_db_v1`. |
+| `value` | `jsonb` | Seluruh isi objek DB (produk, transaksi, pelanggan, settings, dst.). |
+| `updated_at` | `timestamptz` | Waktu terakhir baris ditulis. Dicatat server, bukan sumber konflik (lihat §5). |
+
+Skema lengkap beserta aturan RLS ada di `supabase/schema.sql`. Yang wajib
+ada di file itu:
+
+- `CREATE TABLE toko_kita_kv (...)` sesuai tabel di atas.
+- `ALTER TABLE toko_kita_kv ENABLE ROW LEVEL SECURITY;` — RLS **wajib
+  aktif**. Tanpa RLS, anon key bisa membaca/menulis tabel apa pun yang
+  diizinkan role `anon`.
+- Policy RLS yang membatasi akses ke baris milik aplikasi ini saja
+  (mis. hanya `key = 'toko_kita_db_v1'`).
+
+> Catatan: `src/lib/supabase.js` yang lama (client Supabase untuk log audit)
+> **sudah dihapus** 2026-11-28 karena tidak diimpor halaman mana pun. Data
+> layer baru memakai `src/lib/adapters/supabase.js` untuk tabel
+> `toko_kita_kv`. Log audit sendiri tersimpan lokal di key `tk_audit_log`
+> dan tidak ikut sinkron (lihat §7).
+
+### 4.2 MySQL — tabel `kv_store` + server tipis `server/`
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `key` | `VARCHAR` (primary key) | Kunci baris, mis. `toko_kita_db_v1`. |
+| `data` | `JSON` | Seluruh isi objek DB. |
+| `updated_at` | `TIMESTAMP` | Waktu terakhir baris ditulis. |
+
+Server tipis di `server/index.js` (Node stdlib `http` + `mysql2`, tanpa
+framework) mengekspos:
+
+| Endpoint | Fungsi |
+|---|---|
+| `GET /api/health` | Cek server hidup (tanpa auth, tanpa data). Dipakai tombol Uji Koneksi sebagai langkah pertama. |
+| `GET /api/db` | Ambil seluruh isi DB (butuh header `X-Api-Key`). Dipakai tombol Uji Koneksi sebagai langkah kedua — untuk memvalidasi API key (health saja publik, jadi kunci salah tetap lolos kalau hanya health yang dicek) — dan oleh sinkron (pull). |
+| `POST /api/db` | Simpan seluruh isi DB (butuh header `X-Api-Key`, body JSON). Dipakai sinkron (push). |
+
+Detail menjalankan server + env server (koneksi MySQL, API key) ada di
+`server/README.md`. Server ini **bukan** tempat logika bisnis — ia hanya
+menyimpan dan mengembalikan satu dokumen JSON, plus memeriksa API key.
+
+## 5. Aturan gabung & konflik
+
+Sinkron bekerja pada **seluruh DB sekaligus**, bukan per baris. Setiap pull
+menghasilkan satu objek DB remote utuh, lalu digabung dengan DB lokal:
+
+1. **Gabung per ID, remote menang.** Untuk setiap koleksi (produk,
+   transaksi, pelanggan, invoice, pegawai, absen, pemasok, pengeluaran,
+   pembelian, opname, dst.): baris yang `id`-nya sama di kedua sisi
+   dimenangkan versi **remote**; baris yang hanya ada di satu sisi
+   dipertahankan di kedua sisi.
+2. **Baris tanpa `id` dibuang.** Baris yang `id`-nya kosong/`null` tidak
+   bisa digabungkan secara aman, jadi tidak ikut sinkron.
+3. **`settings` digabung dangkal (shallow merge).** `settings` bukan
+   koleksi ber-ID, jadi digabung per kunci: kunci yang ada di remote
+   menimpa kunci lokal yang sama; kunci yang hanya ada di lokal tetap ada.
+4. **Push mengirim hasil gabungan.** Setelah pull + gabung, hasil gabungan
+   disimpan lokal (`saveDB`) lalu didorong utuh ke backend, supaya backend
+   juga mendapatkan baris-barisan yang tadinya hanya ada di lokal.
+5. **Tidak ada penanda "terakhir diubah" per baris.** Karena itu sinkron
+   **tidak bisa** memutuskan sisi mana yang lebih baru — remote selalu
+   menang bila `id` sama, berapa pun umur datanya. Jangan edit baris yang
+   sama di dua perangkat sebelum keduanya sempat sinkron.
+
+Aturan ini sengaja dibuat sama dengan sinkron Google Sheets (lihat §8),
+supaya perilaku gabung konsisten di semua jalur sinkron.
+
+## 6. Keamanan — baca sebelum memakai backend jarak jauh
+
+Jujur saja: aplikasi ini aplikasi browser statis. **Kredensial apa pun yang
+dipakai dari browser pada dasarnya terlihat** — ia ada di dalam bundle
+JavaScript / request yang bisa dibuka siapa pun yang membuka DevTools.
+Yang melindungi data bukan kerahasiaan kredensialnya, melainkan apa yang
+boleh dilakukan kredensial itu di sisi server.
+
+- **Supabase anon key terlihat di browser.** Anon key disisipkan ke bundle
+  saat build (env `VITE_...`) atau tersimpan di `localStorage` — keduanya
+  bisa dibaca siapa pun yang memakai browser itu. Ini **normal dan
+  memang didesain begitu** oleh Supabase. Perlindungan sebenarnya adalah
+  **Row Level Security (RLS)**: pastikan RLS aktif dan policy-nya hanya
+  mengizinkan akses ke baris `toko_kita_kv` milik aplikasi ini (lihat
+  §4.1). Jangan pernah memakai `service_role` key di aplikasi browser —
+  key itu melewati RLS dan setara password database.
+- **API key MySQL terlihat di browser.** Key dikirim sebagai header
+  `X-Api-Key` dari browser, jadi siapa pun yang punya akses ke browser
+  (atau mencegat request) bisa menyalinnya. Perlindungan sebenarnya ada di
+  **server**: periksa header di tiap request, batasi origin lewat CORS
+  (hanya domain aplikasi), pakai **HTTPS** (jangan HTTP polos), dan jangan
+  mengekspos server MySQL tipis ini langsung ke internet tanpa pembatas —
+  idealnya di belakang reverse proxy / pembatasan IP bila memungkinkan.
+  Siapa pun yang memegang API key bisa membaca **dan** menimpa seluruh DB.
+- **Hash PIN ikut tersinkron.** PIN pegawai/admin tidak disimpan plaintext
+  — yang tersimpan dan tersinkron adalah **hash SHA-256**-nya (lihat
+  `src/lib/session.js`). Mengganti PIN di satu perangkat akan tersinkron
+  ke perangkat lain lewat jalur yang sama dengan data lainnya.
+- **Jangan pakai backend yang tidak dipercaya.** Backend jarak jauh
+  menerima dan menyimpan **seluruh isi DB toko** — produk, transaksi,
+  pelanggan, pegawai, sampai hash PIN. Pakai hanya Supabase project milik
+  sendiri atau server MySQL milik sendiri. Jangan menempel URL/key dari
+  pihak ketiga yang tidak dikenal ke Pengaturan.
+- **Data lokal tetap milik perangkat.** Mengganti backend tidak menghapus
+  `localStorage`. Kalau backend dihapus datanya dari sisi server, data
+  lokal tetap ada sampai sinkron berikutnya menimpanya — karena itu
+  **ekspor JSON berkala tetap wajib** (lihat §7).
+
+## 7. Batas yang jujur
+
+- **Sinkron seluruh DB sekaligus, bukan per baris.** Setiap pull/push
+  mengangkut satu dokumen JSON berisi semua produk, transaksi, pelanggan,
+  dan seterusnya. Makin besar DB (ribuan transaksi, banyak foto absensi),
+  makin besar payload, makin lambat sinkron, dan makin besar kemungkinan
+  request ditolak karena batas ukuran (mis. batas body JSON server atau
+  batas ukuran baris `jsonb`/`JSON`). Untuk toko kecil-menengah ini cukup;
+  untuk DB yang sudah sangat besar, sinkron akan terasa berat sebelum
+  fungsionalitas lain bermasalah.
+- **Tanpa penanda waktu per baris, konflik tidak bisa dimenangkan sisi
+  yang lebih baru.** Kolom `updated_at` hanya mencatat kapan *seluruh*
+  dokumen terakhir ditulis, bukan kapan tiap baris diubah. Dua perangkat
+  yang mengedit produk yang sama secara bersamaan: yang tersinkron
+  belakangan kalah, tanpa peringatan. Pola kerja yang aman: satu perangkat
+  aktif mengedit dalam satu waktu, atau sinkronkan dulu sebelum pindah
+  perangkat.
+- **Sinkron bukan pengganti backup.** Sinkron menyebarkan data — termasuk
+  data yang terhapus atau tertimpa secara tidak sengaja — ke semua
+  perangkat. Kalau data terhapus lalu tersinkron, penghapusan itu ikut
+  menyebar. Tetap **ekspor JSON berkala** dari Pengaturan → Backup &
+  pulihkan data (JSON), dan simpan file backup di luar perangkat.
+- **Supabase/MySQL baru dites melawan mock lokal, belum dengan layanan
+  asli.** Pull/push/merge kedua adapter sudah terbukti jalan melawan mock
+  HTTP di `localhost` (mock kontrak `server/` untuk MySQL; mock REST
+  PostgREST untuk Supabase — keduanya meniru bentuk request yang dikirim
+  adapter, termasuk header `X-Api-Key` dan `Prefer: resolution=merge-duplicates`).
+  Yang belum dites: project Supabase sungguhan, server MySQL sungguhan
+  (dengan tabel `kv_store` beneran), dan RLS. Sebelum mengandalkan backend
+  ini untuk data toko yang sebenarnya: buat project/kredensial, jalankan
+  Uji Koneksi, lakukan sinkron pertama dengan data contoh, dan verifikasi
+  isinya di sisi server (dashboard Supabase / tabel `kv_store`). Catatan
+  khusus RLS: policy **AUTH-WAJIB** di `supabase/schema.sql` (butuh login)
+  tidak bisa dipakai apa adanya — aplikasi ini **belum punya alur login
+  Supabase Auth**, jadi untuk sekarang pakai policy **dev-terbuka** (atau
+  biarkan tanpa policy = semua ditolak) sampai alur Auth dibuat.
+- **Hanya satu backend aktif dalam satu waktu.** Tidak ada sinkron
+  Supabase + MySQL sekaligus; ganti backend berarti sinkron berikutnya
+  memakai backend baru.
+- **Data di luar DB utama tidak ikut sinkron.** Key `localStorage` yang
+  dibaca langsung (bukan lewat objek DB utama) tidak tersinkron lewat jalur
+  ini: izin/cuti `tk_leaves`, gaji `tk_salaries`, absensi `tk_attendance`,
+  dan log audit `tk_audit_log`. Sebaliknya, konfigurasi website
+  (`tk_website`) **ikut** tersinkron karena ia tersimpan di dalam objek DB
+  utama (lewat `erpModulesStore`), sama seperti sesi kasir, vendor bill,
+  dan modul-modul `tk_*` lainnya.
+
+## 8. Sinkron Google Sheets — fitur terpisah, BUKAN backend data layer
+
+Sinkron Google Sheets **bukan** salah satu backend di §2 dan **tidak**
+melewati `lib/db.js`. Ia adalah fitur tersendiri yang sudah jalan hari ini:
+aplikasi terhubung ke Web App Google Apps Script milik pengguna (URL
+`/exec` diisi di Pengaturan → Koneksi Google Sheets), lalu
+`src/lib/gas-adapter.js` menarik semua sheet (`?action=all`), menggabungkan
+per ID dengan data lokal (konflik dimenangkan data Sheets), dan mendorong
+hasil gabungan kembali ke Sheets (`action: 'replace'`). Status sinkronnya
+dicatat terpisah di `localStorage` key `tk_gas_sync_status`. Kontrak
+lengkapnya — termasuk daftar sheet, normalisasi tipe, dan batas-batasnya —
+ada di komentar atas `src/lib/gas-adapter.js` dan di README bagian
+Instalasi B. Jangan mencampuradukkan keduanya saat debugging: masalah
+sinkron Sheets diperbaiki di `gas-adapter.js`/`google-apps-script/Code.gs`,
+masalah sinkron Supabase/MySQL di `db.js` + backend masing-masing.

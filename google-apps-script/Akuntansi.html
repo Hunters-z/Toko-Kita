@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Akuntansi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+
+
+.nav-group{color:var(--muted);font-size:12px;font-weight:700;align-self:center;margin-left:8px}
+.muted{color:var(--muted);font-size:12px}
+.rowbtn{cursor:pointer}
+.detailrow{display:none}
+.detailrow td{background:#14161c;font-size:12px}
+input[type=date]{width:auto}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+.formgrid>div{margin-bottom:0}
+.tabbtn{margin-right:8px;margin-bottom:8px}
+.bar{height:10px;border-radius:6px;background:var(--card-border);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--primary)}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"></div>
+</header>
+<nav class="nav-links" id="main-nav">
+  <span class="nav-group">Utama:</span>
+  <a href="?page=dashboard" data-slug="dashboard">Dasbor</a>
+  <a href="?page=pos" data-slug="pos">Kasir</a>
+  <a href="?page=website" data-slug="website">Toko Online</a>
+  <span class="nav-group">Penjualan:</span>
+  <a href="?page=leads" data-slug="leads">Leads</a>
+  <a href="?page=quotation" data-slug="quotation">Quotation</a>
+  <a href="?page=sales-order" data-slug="sales-order">Sales Order</a>
+  <a href="?page=delivery" data-slug="delivery">Delivery</a>
+  <a href="?page=sales" data-slug="sales">Sales CRM</a>
+  <a href="?page=portal-pelanggan" data-slug="portal-pelanggan">Portal Pelanggan</a>
+  <a href="?page=pesanan-online" data-slug="pesanan-online">Pesanan Online</a>
+  <a href="?page=keranjang-terbengkalai" data-slug="keranjang-terbengkalai">Keranjang Terbengkalai</a>
+  <span class="nav-group">Operasional:</span>
+  <a href="?page=inventori" data-slug="inventori">Inventori</a>
+  <a href="?page=gudang" data-slug="gudang">Gudang</a>
+  <a href="?page=lot" data-slug="lot">Lot</a>
+  <a href="?page=jejak-stok" data-slug="jejak-stok">Jejak Stok</a>
+  <a href="?page=stock-opname" data-slug="stock-opname">Stock Opname</a>
+  <a href="?page=pembelian" data-slug="pembelian">Pembelian</a>
+  <a href="?page=rfq" data-slug="rfq">RFQ</a>
+  <a href="?page=harga-pemasok" data-slug="harga-pemasok">Harga Pemasok</a>
+  <a href="?page=tagihan-pemasok" data-slug="tagihan-pemasok">Tagihan Pemasok</a>
+  <a href="?page=pemasok" data-slug="pemasok">Pemasok</a>
+  <a href="?page=supply-chain" data-slug="supply-chain">Supply Chain</a>
+  <a href="?page=produksi" data-slug="produksi">Produksi</a>
+  <a href="?page=manufaktur" data-slug="manufaktur">Manufaktur</a>
+  <span class="nav-group">Keuangan:</span>
+  <a href="?page=invoice" data-slug="invoice">Invoice</a>
+  <a href="?page=akuntansi" data-slug="akuntansi" class="active">Akuntansi</a>
+  <a href="?page=laporan-keuangan" data-slug="laporan-keuangan">Laporan Keuangan</a>
+  <a href="?page=aging-piutang" data-slug="aging-piutang">Aging Piutang</a>
+  <a href="?page=rekonsiliasi-bank" data-slug="rekonsiliasi-bank">Rekonsiliasi Bank</a>
+  <a href="?page=pengeluaran" data-slug="pengeluaran">Pengeluaran</a>
+  <a href="?page=keuangan" data-slug="keuangan">Keuangan</a>
+  <a href="?page=laporan" data-slug="laporan">Laporan</a>
+  <span class="nav-group">HR:</span>
+  <a href="?page=pegawai" data-slug="pegawai">Pegawai</a>
+  <a href="?page=absen" data-slug="absen">HR & Absensi</a>
+  <a href="?page=hr" data-slug="hr">HR Modul</a>
+  <a href="?page=kontrak" data-slug="kontrak">Kontrak</a>
+  <a href="?page=rekrutmen" data-slug="rekrutmen">Rekrutmen</a>
+  <a href="?page=jadwal-shift" data-slug="jadwal-shift">Jadwal/Shift</a>
+  <a href="?page=izin-cuti" data-slug="izin-cuti">Izin & Cuti</a>
+  <a href="?page=slip-gaji" data-slug="slip-gaji">Slip Gaji</a>
+  <a href="?page=klaim-pengeluaran" data-slug="klaim-pengeluaran">Klaim Pengeluaran</a>
+  <span class="nav-group">Toko:</span>
+  <a href="?page=pelanggan" data-slug="pelanggan">Pelanggan</a>
+  <a href="?page=website" data-slug="website">Website</a>
+  <a href="?page=outlet" data-slug="outlet">Outlet</a>
+  <span class="nav-group">Sistem:</span>
+  <a href="?page=proyek" data-slug="proyek">Proyek</a>
+  <a href="?page=timesheet" data-slug="timesheet">Timesheet</a>
+  <a href="?page=perawatan" data-slug="perawatan">Perawatan</a>
+  <a href="?page=perbaikan" data-slug="perbaikan">Perbaikan</a>
+  <a href="?page=armada" data-slug="armada">Armada</a>
+  <a href="?page=helpdesk" data-slug="helpdesk">Helpdesk</a>
+  <a href="?page=jejak-audit" data-slug="jejak-audit">Jejak Audit</a>
+  <a href="?page=pengaturan" data-slug="pengaturan">Pengaturan</a>
+</nav>
+<h1>Akuntansi</h1>
+<p style="color:var(--muted);margin-bottom:20px">Chart of Accounts, jurnal umum double-entry, dan buku besar. Semuanya dari jurnal tk_journal yang sama dengan POS, Pembelian, dan Invoice. Jurnal bersifat append-only — tidak ada edit/hapus jurnal; koreksi hanya lewat jurnal penyesuaian baru.</p>
+
+<div class="panel"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+  <button class="btn tabbtn" id="tabbtn-jurnal" onclick="showTab('jurnal')">Jurnal Umum</button>
+  <button class="btn secondary tabbtn" id="tabbtn-coa" onclick="showTab('coa')">Chart of Accounts</button>
+  <button class="btn secondary tabbtn" id="tabbtn-ledger" onclick="showTab('ledger')">Buku Besar</button>
+  <span class="muted" style="margin-left:auto" id="trial-line">Neraca saldo: memuat…</span>
+</div>
+<div class="panel" id="trial-panel" style="margin-top:12px"><h2>Neraca Saldo</h2>
+<table><thead><tr><th>Kode</th><th>Akun</th><th>Jenis</th><th style="text-align:right">Debit</th><th style="text-align:right">Kredit</th></tr></thead>
+<tbody id="trial-body"><tr><td colspan="5" class="empty">Memuat…</td></tr></tbody></table>
+<p class="muted" id="trial-total"></p></div></div>
+
+<div id="tab-jurnal">
+<div class="panel"><h2>Tambah jurnal manual</h2>
+<form onsubmit="submitJournal(event)">
+<div class="formgrid">
+  <div><label>Tanggal</label><input type="date" id="j-date" required></div>
+  <div><label>Keterangan / memo</label><input id="j-memo" placeholder="cth: Jurnal penyesuaian"></div>
+  <div><label>Nomor berikutnya (dibuat server)</label><input id="j-next" readonly value="JU-… (otomatis)"></div>
+</div>
+<div id="j-lines" style="margin-top:12px"></div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px">
+  <button class="btn secondary" type="button" onclick="addJournalLine()">+ Tambah baris</button>
+  <span id="j-totals" style="font-weight:700"></span>
+  <button class="btn" type="submit" id="j-save" style="margin-left:auto" disabled>Simpan jurnal</button>
+</div>
+<p class="muted">Tombol Simpan aktif hanya bila total debit = total kredit dan &gt; Rp 0. Server memvalidasi ulang (postJournal_): minimal 2 baris, akun harus ada &amp; aktif, satu baris hanya debit ATAU kredit.</p>
+</form></div>
+<div class="panel"><h2>Daftar jurnal (<span id="j-count">0</span>)</h2>
+<div class="formgrid">
+  <div><label>Dari tanggal</label><input type="date" id="f-start"></div>
+  <div><label>Sampai tanggal</label><input type="date" id="f-end"></div>
+  <div><label>Akun</label><select id="f-account"><option value="">Semua akun</option></select></div>
+  <div><label>Sumber</label><select id="f-source"><option value="">Semua sumber</option><option>pos</option><option>pembelian</option><option>produksi</option><option>invoice</option><option>pembayaran-invoice</option><option>pengeluaran</option><option>buku-kas</option><option>gaji</option><option>manual</option><option>penyesuaian</option><option>klaim-pengeluaran</option></select></div>
+  <div><button class="btn" type="button" onclick="loadJournalList()">Terapkan filter</button></div>
+</div>
+<div id="journal-list" style="margin-top:12px"><p class="muted">Memuat…</p></div></div>
+</div>
+
+<div id="tab-coa" style="display:none">
+<div class="panel"><h2>Tambah akun baru</h2>
+<form onsubmit="submitAccount(event)"><div class="formgrid">
+  <div><label>Kode (4 digit)</label><input id="acc-code" placeholder="cth: 5400" required></div>
+  <div><label>Nama akun</label><input id="acc-name" placeholder="cth: Beban Iklan" required></div>
+  <div><label>Jenis</label><select id="acc-type"><option value="aset">Aset</option><option value="kewajiban">Kewajiban</option><option value="modal">Modal</option><option value="pendapatan">Pendapatan</option><option value="beban" selected>Beban</option></select></div>
+  <div><button class="btn" type="submit">Tambah akun</button></div>
+</div></form></div>
+<div class="panel"><h2>Daftar akun</h2>
+<table><thead><tr><th>Kode</th><th>Nama</th><th>Jenis</th><th>Status</th><th style="text-align:right">Aksi</th></tr></thead>
+<tbody id="coa-body"><tr><td colspan="5" class="empty">Memuat…</td></tr></tbody></table>
+<p class="muted">Akun yang sudah dipakai di jurnal tidak bisa dihapus — hanya bisa dinonaktifkan, supaya laporan lama tetap bisa ditelusur. Akun nonaktif tidak bisa dipakai di jurnal baru. Catatan: server saat ini juga menolak menonaktifkan akun yang sudah terpakai (lebih ketat dari aplikasi React); bila tombol ditolak, server menampilkan alasannya.</p></div>
+</div>
+
+<div id="tab-ledger" style="display:none">
+<div class="panel"><h2>Buku besar per akun</h2>
+<div class="formgrid">
+  <div><label>Akun</label><select id="lg-account"></select></div>
+  <div><label>Dari tanggal</label><input type="date" id="lg-start"></div>
+  <div><label>Sampai tanggal</label><input type="date" id="lg-end"></div>
+  <div><button class="btn" type="button" onclick="loadLedger()">Tampilkan</button></div>
+</div>
+<p style="margin-top:12px" id="lg-summary"></p>
+<table><thead><tr><th>Tanggal</th><th>Jurnal</th><th>Keterangan</th><th style="text-align:right">Debit</th><th style="text-align:right">Kredit</th><th style="text-align:right">Saldo</th></tr></thead>
+<tbody id="lg-body"><tr><td colspan="6" class="empty">Pilih akun lalu tekan Tampilkan.</td></tr></tbody></table></div>
+</div>
+
+<script>
+
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ // gas('gasGet','produk').then(res=>...); res = {ok:true/false, error?}
+  var args = Array.prototype.slice.call(arguments,1);
+  return new Promise(function(resolve,reject){
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[fn].apply(r,args);
+  });
+}
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- helper tambahan G3 ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+function num(v){ return Number(v)||0; }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function monthStart(){ return todayStr().slice(0,8)+'01'; }
+function daysAgo(n){ var d=new Date(); d.setDate(d.getDate()-n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function csvCell(v){ var s=String(v==null?'':v); if(/^[=+\-@|%]/.test(s)) s="'"+s; if(/[",\n]/.test(s)) s='"'+s.replace(/"/g,'""')+'"'; return s; }
+function downloadCsv(name, header, rows){
+  var csv='\ufeff'+header.map(csvCell).join(',')+'\n'+rows.map(function(r){ return r.map(csvCell).join(','); }).join('\n');
+  var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); },1000);
+}
+function navWithToken(){
+  var nav=document.getElementById('main-nav'); if(!nav) return;
+  var links=nav.getElementsByTagName('a');
+  for(var i=0;i<links.length;i++){
+    var slug=links[i].getAttribute('data-slug');
+    if(slug) links[i].setAttribute('href','?page='+slug+(TOKEN?('&token='+TOKEN):''));
+  }
+  var ub=document.getElementById('user-box');
+  if(ub) ub.innerHTML='<button class="btn secondary" onclick="logout()">Keluar</button>';
+}
+function logout(){ if(!TOKEN){ location.href='?page=login'; return; } gas('logout',TOKEN).then(function(){ location.href='?page=login'; }).catch(function(){ location.href='?page=login'; }); }
+function authProbe(){
+  if(!TOKEN){ location.href='?page=login'; return Promise.reject(new Error('tanpa token')); }
+  return gas('gasGetSettings',TOKEN).then(function(res){
+    if(!res||!res.ok){ location.href='?page=login'; throw new Error('sesi tidak valid'); }
+    return res;
+  }).catch(function(e){ location.href='?page=login'; throw e; });
+}
+function loadCoa(){ return gas('gasGet','tk_coa').then(function(res){ if(!res.ok) throw new Error(res.error||'gagal memuat CoA'); return res.rows||[]; }); }
+function loadJournal(){ return gas('gasGet','tk_journal').then(function(res){ if(!res.ok) throw new Error(res.error||'gagal memuat jurnal'); return res.rows||[]; }); }
+function journalTotal(e){ return (e.lines||[]).reduce(function(s,l){ return s+num(l.debit); },0); }
+function journalLinesHtml(e){
+  var h='';
+  if(e.ref) h+='<p>Referensi: <span style="font-family:monospace">'+esc(e.ref)+'</span></p>';
+  (e.lines||[]).forEach(function(l){
+    h+='<p style="display:flex;justify-content:space-between;gap:12px"><span>'+esc(l.account)+' — '+esc(l.accountName||'')+'</span><span>'
+      +(num(l.debit)>0?'<span style="color:#4ADE80">Debit '+rp(l.debit)+'</span>':'<span style="color:#F87171">Kredit '+rp(l.credit)+'</span>')
+      +'</span></p>';
+  });
+  return h;
+}
+function toggleDetail(id){ var el=document.getElementById(id); if(el) el.style.display=(el.style.display==='none'||!el.style.display)?'table-row':'none'; }
+
+
+var COA=[], JOURNAL=[];
+var JLINES=[{account:'1100',debit:'',credit:''},{account:'4100',debit:'',credit:''}];
+var TYPE_LABEL={aset:'Aset',kewajiban:'Kewajiban',modal:'Modal',pendapatan:'Pendapatan',beban:'Beban'};
+function showTab(t){
+  ['jurnal','coa','ledger'].forEach(function(k){
+    document.getElementById('tab-'+k).style.display=(k===t)?'block':'none';
+    var b=document.getElementById('tabbtn-'+k); if(b) b.className=(k===t?'btn tabbtn':'btn secondary tabbtn');
+  });
+  if(t==='ledger') loadLedger();
+}
+function activeCoaOptions(selected){
+  return COA.filter(function(a){ return a.active!==false; }).map(function(a){
+    return '<option value="'+esc(a.code)+'"'+(a.code===selected?' selected':'')+'>'+esc(a.code)+' — '+esc(a.name)+'</option>';
+  }).join('');
+}
+function renderJournalLines(){
+  var host=document.getElementById('j-lines');
+  host.innerHTML=JLINES.map(function(l,i){
+    return '<div class="formgrid" style="margin-bottom:10px"><div><label>Akun</label><select onchange="setLineAccount('+i+',this.value)">'+activeCoaOptions(l.account)+'</select></div>'
+      +'<div><label>Debit (Rp)</label><input type="number" min="0" step="1" value="'+esc(l.debit)+'" oninput="setLineAmount('+i+',\'debit\',this.value)"></div>'
+      +'<div><label>Kredit (Rp)</label><input type="number" min="0" step="1" value="'+esc(l.credit)+'" oninput="setLineAmount('+i+',\'credit\',this.value)"></div>'
+      +'<div><button class="btn secondary" type="button" '+(JLINES.length<=2?'disabled':'')+' onclick="removeJournalLine('+i+')">Hapus baris</button></div></div>';
+  }).join('');
+  updateJournalTotals();
+}
+function setLineAccount(i,v){ JLINES[i].account=v; }
+function setLineAmount(i,field,v){ JLINES[i][field]=v; if(v!==''&&num(v)>0) JLINES[i][field==='debit'?'credit':'debit']=''; renderJournalLines(); }
+function addJournalLine(){ JLINES.push({account:'5200',debit:'',credit:''}); renderJournalLines(); }
+function removeJournalLine(i){ if(JLINES.length<=2) return; JLINES.splice(i,1); renderJournalLines(); }
+function updateJournalTotals(){
+  var d=JLINES.reduce(function(s,l){ return s+num(l.debit); },0);
+  var c=JLINES.reduce(function(s,l){ return s+num(l.credit); },0);
+  var ok=d===c&&d>0;
+  var el=document.getElementById('j-totals');
+  el.textContent='Total debit '+rp(d)+' · Total kredit '+rp(c)+(ok?' · seimbang':' · belum seimbang');
+  el.style.color=ok?'#4ADE80':'#F87171';
+  document.getElementById('j-save').disabled=!ok;
+}
+function submitJournal(ev){
+  ev.preventDefault();
+  var d=JLINES.reduce(function(s,l){ return s+num(l.debit); },0);
+  var c=JLINES.reduce(function(s,l){ return s+num(l.credit); },0);
+  if(!(d===c&&d>0)){ toast('Jurnal belum seimbang'); return; }
+  var entry={ date:document.getElementById('j-date').value, memo:document.getElementById('j-memo').value.trim()||'Jurnal manual',
+    ref:'', lines:JLINES.map(function(l){ return {account:l.account, debit:Math.round(num(l.debit)), credit:Math.round(num(l.credit))}; }) };
+  gas('gasPostManualJournal',TOKEN,entry).then(function(res){
+    if(!res.ok){ toast(res.error||'Jurnal gagal disimpan'); return; }
+    document.getElementById('j-memo').value='';
+    JLINES=[{account:'1100',debit:'',credit:''},{account:'4100',debit:'',credit:''}]; renderJournalLines();
+    toast('Jurnal '+(res.id||'')+' tersimpan · debit = kredit');
+    refreshAll();
+  }).catch(function(e){ toast('Jurnal gagal disimpan: '+(e&&e.message?e.message:e)); });
+}
+function submitAccount(ev){
+  ev.preventDefault();
+  var code=document.getElementById('acc-code').value.trim();
+  var name=document.getElementById('acc-name').value.trim();
+  var type=document.getElementById('acc-type').value;
+  if(!/^\d{4}$/.test(code)){ toast('Kode akun harus 4 digit angka'); return; }
+  if(!name){ toast('Nama akun wajib diisi'); return; }
+  gas('gasCoaAdd',TOKEN,{code:code,name:name,type:type}).then(function(res){
+    if(!res.ok){ toast(res.error||'Gagal menambah akun'); return; }
+    document.getElementById('acc-code').value=''; document.getElementById('acc-name').value='';
+    toast('Akun '+code+' ditambahkan'); refreshAll();
+  }).catch(function(e){ toast('Gagal menambah akun: '+(e&&e.message?e.message:e)); });
+}
+function renameAccount(code){
+  var cur=COA.filter(function(a){ return a.code===code; })[0]||{};
+  var name=prompt('Nama baru untuk akun '+code+':', cur.name||'');
+  if(name===null) return;
+  name=String(name).trim();
+  if(!name){ toast('Nama tidak boleh kosong'); return; }
+  gas('gasSave',TOKEN,'tk_coa',{code:code,name:name,type:cur.type,active:cur.active!==false}).then(function(res){
+    if(!res.ok){ toast(res.error||'Gagal mengubah nama'); return; }
+    toast('Nama akun '+code+' diubah'); refreshAll();
+  }).catch(function(e){ toast('Gagal mengubah nama: '+(e&&e.message?e.message:e)); });
+}
+function toggleAccount(code){
+  var acc=COA.filter(function(a){ return a.code===code; })[0]||{};
+  var toActive=acc.active===false;
+  if(!toActive){
+    var used=JOURNAL.some(function(e){ return (e.lines||[]).some(function(l){ return String(l.account)===String(code); }); });
+    if(used) toast('Akun '+code+' sudah dipakai di jurnal. Hanya bisa dinonaktifkan, bukan dihapus. Akun nonaktif tidak bisa dipakai di jurnal baru.');
+  }
+  gas('gasCoaSetActive',TOKEN,code,toActive).then(function(res){
+    if(!res.ok){ toast(res.error||'Gagal mengubah status akun'); return; }
+    toast('Akun '+code+(toActive?' diaktifkan':' dinonaktifkan')); refreshAll();
+  }).catch(function(e){ toast('Gagal mengubah status akun: '+(e&&e.message?e.message:e)); });
+}
+function renderCoa(){
+  document.getElementById('coa-body').innerHTML=COA.map(function(a){
+    return '<tr><td class="num">'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(TYPE_LABEL[a.type]||a.type)+'</td>'
+      +'<td>'+(a.active===false?'<span class="badge red">Nonaktif</span>':'<span class="badge green">Aktif</span>')+'</td>'
+      +'<td style="text-align:right"><button class="btn secondary" onclick="renameAccount(\''+esc(a.code)+'\')">Ubah nama</button> '
+      +'<button class="btn secondary" onclick="toggleAccount(\''+esc(a.code)+'\')">'+(a.active===false?'Aktifkan':'Nonaktifkan')+'</button></td></tr>';
+  }).join('')||'<tr><td colspan="5" class="empty">Belum ada akun.</td></tr>';
+  var fa=document.getElementById('f-account');
+  fa.innerHTML='<option value="">Semua akun</option>'+COA.map(function(a){ return '<option value="'+esc(a.code)+'">'+esc(a.code)+' — '+esc(a.name)+'</option>'; }).join('');
+  var lg=document.getElementById('lg-account');
+  lg.innerHTML=COA.map(function(a){ return '<option value="'+esc(a.code)+'">'+esc(a.code)+' — '+esc(a.name)+'</option>'; }).join('');
+}
+function loadTrial(){
+  gas('gasTrialBalance',TOKEN).then(function(res){
+    if(!res.ok){ document.getElementById('trial-line').textContent='Neraca saldo: '+(res.error||'gagal'); return; }
+    document.getElementById('trial-line').textContent='Neraca saldo: debit '+rp(res.totalDebit)+' = kredit '+rp(res.totalCredit)+(res.balanced?' · seimbang':' · TIDAK SEIMBANG');
+    document.getElementById('trial-body').innerHTML=(res.rows||[]).map(function(r){
+      return '<tr><td class="num">'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td>'+esc(TYPE_LABEL[r.type]||r.type)+'</td>'
+        +'<td class="num" style="text-align:right">'+(num(r.debit)?rp(r.debit):'—')+'</td><td class="num" style="text-align:right">'+(num(r.credit)?rp(r.credit):'—')+'</td></tr>';
+    }).join('')||'<tr><td colspan="5" class="empty">Belum ada mutasi.</td></tr>';
+    document.getElementById('trial-total').textContent='Total debit '+rp(res.totalDebit)+' · Total kredit '+rp(res.totalCredit)+' · '+(res.balanced?'Seimbang':'TIDAK SEIMBANG — periksa jurnal');
+  }).catch(function(e){ document.getElementById('trial-line').textContent='Neraca saldo: gagal memuat'; });
+}
+function loadJournalList(){
+  var fs=document.getElementById('f-start').value, fe=document.getElementById('f-end').value;
+  var fa=document.getElementById('f-account').value, fso=document.getElementById('f-source').value;
+  var list=JOURNAL.filter(function(e){
+    return (!fs||e.date>=fs)&&(!fe||e.date<=fe)&&(!fso||e.source===fso)
+      &&(!fa||(e.lines||[]).some(function(l){ return String(l.account)===fa; }));
+  }).sort(function(a,b){ return String(b.date).localeCompare(String(a.date))||String(b.id).localeCompare(String(a.id)); });
+  document.getElementById('j-count').textContent=list.length;
+  document.getElementById('journal-list').innerHTML=list.length?list.map(function(e){
+    return '<div style="padding:12px 0;border-bottom:1px solid var(--card-border)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b style="font-family:monospace;font-size:12px">'+esc(e.id)+'</b><span class="muted">'+esc(e.date||'')+'</span><span class="badge">'+esc(e.source||'')+'</span>'
+      +(e.ref?'<span class="muted" style="font-family:monospace">'+esc(e.ref)+'</span>':'')
+      +'<span style="margin-left:auto;font-weight:700">'+rp(journalTotal(e))+'</span></div><p class="muted" style="margin-top:4px">'+esc(e.memo||'')+'</p>'
+      +'<div style="margin-top:4px;font-size:12px">'+journalLinesHtml(e)+'</div></div>';
+  }).join(''):'<p class="muted">Belum ada jurnal yang cocok dengan filter.</p>';
+}
+function loadLedger(){
+  var code=document.getElementById('lg-account').value;
+  var start=document.getElementById('lg-start').value, end=document.getElementById('lg-end').value;
+  if(!code) return;
+  gas('gasLedger',TOKEN,code,start||'',end||'').then(function(res){
+    if(!res.ok){ toast(res.error||'Gagal memuat buku besar'); return; }
+    document.getElementById('lg-summary').innerHTML='Saldo awal: <b>'+rp(res.opening)+'</b> · Saldo akhir: <b>'+rp(res.closing)+'</b>';
+    document.getElementById('lg-body').innerHTML=(res.rows||[]).length?(res.rows||[]).map(function(r){
+      return '<tr><td>'+esc(r.date||'')+'</td><td style="font-family:monospace;font-size:12px">'+esc(r.journalId||'')+'</td><td class="muted">'+esc(r.memo||'')+(r.ref?' ('+esc(r.ref)+')':'')+'</td>'
+        +'<td class="num" style="text-align:right">'+(num(r.debit)?rp(r.debit):'—')+'</td><td class="num" style="text-align:right">'+(num(r.credit)?rp(r.credit):'—')+'</td><td class="num" style="text-align:right">'+rp(r.balance)+'</td></tr>';
+    }).join(''):'<tr><td colspan="6" class="empty">Belum ada mutasi pada akun ini di periode tersebut.</td></tr>';
+  }).catch(function(e){ toast('Gagal memuat buku besar: '+(e&&e.message?e.message:e)); });
+}
+function refreshAll(){
+  loadCoa().then(function(coa){ COA=coa; renderCoa(); renderJournalLines(); });
+  loadJournal().then(function(j){ JOURNAL=j; loadJournalList(); });
+  loadTrial();
+  gas('gasNextDocNumber','JU',TOKEN).then(function(res){ if(res&&res.ok&&res.number) document.getElementById('j-next').value=res.number; }).catch(function(){});
+}
+function initPage(){
+  navWithToken();
+  document.getElementById('j-date').value=todayStr();
+  document.getElementById('lg-end').value=todayStr();
+  authProbe().then(function(){ refreshAll(); renderJournalLines(); }).catch(function(){});
+}
+initPage();
+
+</script>
+</body>
+</html>
