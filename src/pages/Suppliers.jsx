@@ -27,11 +27,14 @@ export default function Suppliers() {
     e.preventDefault()
     if (!form.name.trim()) return
     const supplier = { ...form, id: editingId || 's' + Date.now(), paymentTermDays: +form.paymentTermDays || 0 }
-    const before = editingId ? db.suppliers.find(s => s.id === editingId) : null
+    // Re-base ke DB segar (pola POS/Invoices): db state bisa basi —
+    // menyimpan snapshot mount-time akan menimpa perubahan modul lain.
+    const fresh = loadDB()
+    const before = editingId ? fresh.suppliers.find(s => s.id === editingId) : null
     const suppliers = editingId
-      ? db.suppliers.map(s => s.id === editingId ? supplier : s)
-      : [...db.suppliers, supplier]
-    const next = { ...db, suppliers }
+      ? fresh.suppliers.map(s => s.id === editingId ? supplier : s)
+      : [...fresh.suppliers, supplier]
+    const next = { ...fresh, suppliers }
     saveDB(next); setDb(next); setForm(EMPTY); setEditingId(null)
     logAction({
       action: editingId ? 'ubah' : 'buat', entity: 'pemasok', entityId: supplier.id,

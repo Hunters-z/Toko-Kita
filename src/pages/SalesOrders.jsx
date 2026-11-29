@@ -133,6 +133,10 @@ export default function SalesOrders() {
                     </label>
                   </div>
 
+                  {so.status === 'Quotation' && (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">SO masih berstatus Quotation — konfirmasi dulu dengan mengubah Status di atas menjadi Confirmed, baru tombol Buat Delivery dan Buat Invoice muncul.</p>
+                  )}
+
                   {canDeliver && (
                     <div className="border border-line rounded-xl p-3">
                       <b className="text-[12.5px]">Kirim sebagian / penuh</b>

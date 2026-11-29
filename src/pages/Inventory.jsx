@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { loadDB, saveDB, rp } from '../lib/store.js'
+import { loadDB, saveDB, rp, effPrice } from '../lib/store.js'
 import { logAction } from '../lib/audit.js'
 import { Card } from './Dashboard.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
@@ -146,7 +146,7 @@ export default function Inventory() {
               return (
                 <TableRow key={p.id}>
                   <TableCell><b>{p.name}</b></TableCell>
-                  <TableCell>{rp(p.price)}{p.lengthM && p.widthM ? <span className="text-muted-foreground text-[11px]"> /m²</span> : ''}</TableCell>
+                  <TableCell>{rp(effPrice(p))}{p.discount > 0 && <s className="text-muted-foreground text-[11px] ml-1.5">{rp(p.price)}</s>}{p.lengthM && p.widthM ? <span className="text-muted-foreground text-[11px]"> /m²</span> : ''}</TableCell>
                   {isPrint && <TableCell>{p.lengthM && p.widthM ? <span>{String(p.lengthM).replace('.', ',')} × {String(p.widthM).replace('.', ',')} m</span> : <span className="text-muted-foreground text-[12px]">—</span>}</TableCell>}
                   <TableCell>{p.stock}</TableCell>
                   <TableCell>

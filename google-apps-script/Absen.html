@@ -271,7 +271,7 @@ textarea{width:100%;background:var(--background);border:1px solid var(--card-bor
 </nav>
 
 <h1>HR &amp; Absensi</h1>
-<p class="muted" style="margin-bottom:20px">Absensi semua pegawai hari ini, catat izin, dan riwayat lengkap. Absen memakai verifikasi wajah + selfie + GPS — wajah dicocokkan dengan wajah terdaftar pegawai (jarak &lt; 0,60); tidak cocok berarti absen ditolak dan selfie masuk antrean verifikasi manual (badge "Perlu verifikasi"). Satu check-in per pegawai per hari.</p>
+<p class="muted" style="margin-bottom:20px">Absensi semua pegawai hari ini, catat izin, dan riwayat lengkap. Absen memakai verifikasi wajah + selfie + GPS — wajah dicocokkan dengan wajah terdaftar pegawai (jarak &lt; 0,25); tidak cocok berarti absen ditolak dan selfie masuk antrean verifikasi manual (badge "Perlu verifikasi"). Satu check-in per pegawai per hari.</p>
 <div class="panel"><h2>Status Lokasi</h2><div id="lokasi-status" class="muted">Memeriksa lokasi Anda…</div><button class="btn secondary" style="margin-top:10px" onclick="cekLokasi()">Periksa Ulang Lokasi</button></div>
 <div class="tabs"><button class="tab active" id="tab-hariini" onclick="pilihTab('hariini')">Hari Ini</button><button class="tab" id="tab-riwayat" onclick="pilihTab('riwayat')">Riwayat</button></div>
 
@@ -324,7 +324,7 @@ textarea{width:100%;background:var(--background);border:1px solid var(--card-bor
     <div id="tabel-riwayat"></div>
   </div>
 </div>
-<p class="small">Absensi memakai verifikasi wajah (jarak &lt; 0,60) + selfie + GPS. Sidik jari / fingerprint (WebAuthn) tidak tersedia di versi GAS — sudah dihapus dari project utama. Model pengenalan wajah dimuat dari CDN (butuh internet).</p>
+<p class="small">Absensi memakai verifikasi wajah (jarak &lt; 0,25) + selfie + GPS. Sidik jari / fingerprint (WebAuthn) tidak tersedia di versi GAS — sudah dihapus dari project utama. Model pengenalan wajah dimuat dari CDN (butuh internet).</p>
 
 <script>
 
@@ -357,10 +357,10 @@ function mapsLink(lat,lng){ return 'https://maps.google.com/?q='+encodeURICompon
 // Model (tinyFaceDetector + faceLandmark68Net + faceRecognitionNet) dimuat
 // dari CDN yang sama — GAS tidak bisa bundle file model. Yang disimpan per
 // pegawai hanya deskriptor 128 angka (sheet tk_wajah), BUKAN foto mentah.
-// Cocok bila jarak Euclidean < 0,6 (sama seperti project utama, src/lib/face.js).
+// Cocok bila jarak Euclidean < 0,25 (sama seperti project utama, src/lib/face.js).
 var FACE_API_LIB_URL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
 var FACE_API_MODEL_URL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
-var FACE_MATCH_THRESHOLD=0.6;
+var FACE_MATCH_THRESHOLD=0.25;
 var FACE_MODELS_LOADED=false, FACE_MODELS_LOADING=null;
 function muatFaceApiLib(){ if(window.faceapi) return Promise.resolve(); return new Promise(function(resolve,reject){ var s=document.createElement('script'); s.src=FACE_API_LIB_URL; s.onload=function(){ resolve(); }; s.onerror=function(){ reject(new Error('Library pengenalan wajah gagal dimuat dari CDN. Periksa koneksi internet lalu coba lagi.')); }; document.head.appendChild(s); }); }
 function muatModelWajah(){ if(FACE_MODELS_LOADED) return Promise.resolve(); if(FACE_MODELS_LOADING) return FACE_MODELS_LOADING; FACE_MODELS_LOADING=muatFaceApiLib().then(function(){ return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(FACE_API_MODEL_URL), faceapi.nets.faceLandmark68Net.loadFromUri(FACE_API_MODEL_URL), faceapi.nets.faceRecognitionNet.loadFromUri(FACE_API_MODEL_URL)]); }).then(function(){ FACE_MODELS_LOADED=true; }).catch(function(e){ FACE_MODELS_LOADING=null; throw e; }); return FACE_MODELS_LOADING; }
@@ -385,7 +385,7 @@ function pilihAbsen(empId, aksi){ PENDING={emp:empId, aksi:aksi}; var p=PEGAWAI.
 function ambilLokasi(){ document.getElementById('gps-info').textContent='Mengambil lokasi…'; getGPS().then(function(g){ GPS=g; var info='Lokasi: '+g.lat.toFixed(6)+', '+g.lng.toFixed(6)+' (akurasi ±'+Math.round(g.accuracy||0)+' m)'; var olat=num(SETTINGS.officeLat, NaN), olng=num(SETTINGS.officeLng, NaN), rad=num(SETTINGS.officeRadius,100); if(!isNaN(olat)&&!isNaN(olng)){ var d=Math.round(haversineM(olat,olng,g.lat,g.lng)); info+=' — jarak ke toko '+d+' m (batas '+rad+' m) '+(d<=rad?'· DALAM radius':'· DI LUAR radius — absen akan ditolak server'); } else { info+=' — lokasi toko belum diatur, absen tanpa cek radius.'; } document.getElementById('gps-info').textContent=info; }).catch(function(e){ document.getElementById('gps-info').textContent=e.message; toast(e.message); }); }
 function cekLokasi(){ var el=document.getElementById('lokasi-status'); el.textContent='Memeriksa lokasi Anda…'; getGPS().then(function(g){ var olat=num(SETTINGS.officeLat, NaN), olng=num(SETTINGS.officeLng, NaN), rad=num(SETTINGS.officeRadius,100); if(isNaN(olat)||isNaN(olng)){ el.innerHTML='Lokasi toko belum diatur — absen berjalan tanpa cek radius. Minta admin mengatur di Pengaturan → Lokasi absensi.'; return; } var d=Math.round(haversineM(olat,olng,g.lat,g.lng)); el.innerHTML='Lokasi OK — Anda <b>'+d+' m</b> dari toko (batas '+rad+' m, akurasi GPS ±'+Math.round(g.accuracy||0)+' m). '+(d<=rad?'Dalam radius.':'<b>Di luar radius — absen akan ditolak.</b>'); }).catch(function(e){ el.textContent='Lokasi tidak bisa dicek: '+e.message; }); }
 // Alur absen (admin mencatat untuk pegawai): selfie diverifikasi dulu
-// terhadap wajah terdaftar pegawai (face-api, jarak < 0,60), baru diunggah +
+// terhadap wajah terdaftar pegawai (face-api, jarak < 0,25), baru diunggah +
 // dicatat. Wajah tidak cocok / tidak ada wajah -> absen DITOLAK, selfie
 // disimpan sebagai rekaman status 'verifikasi' (gasCatatVerifikasiGagal).
 // Model gagal dimuat (CDN tidak terjangkau) -> TIDAK dicatat apa pun.

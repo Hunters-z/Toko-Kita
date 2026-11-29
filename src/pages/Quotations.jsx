@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { loadDB, rp } from '../lib/store.js'
+import { loadDB, rp, ppnRateOf, formatPpnRate } from '../lib/store.js'
 import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
@@ -98,7 +98,7 @@ export default function Quotations() {
             </label>
             <Input label="Berlaku sampai" type="date" value={validUntil} onChange={e => setValidUntil(e.target.value)} />
             <label className="flex items-center gap-2 text-[13px] h-9">
-              <input type="checkbox" checked={taxOn} onChange={e => setTaxOn(e.target.checked)} /> PPN 11%
+              <input type="checkbox" checked={taxOn} onChange={e => setTaxOn(e.target.checked)} /> PPN {formatPpnRate(ppnRateOf(db.settings))}%
             </label>
           </div>
 

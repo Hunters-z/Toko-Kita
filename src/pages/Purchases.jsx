@@ -12,6 +12,7 @@ import {
   normalizePO, derivePOStatus, receivePO, sendPO, cancelPO, completePO,
   cheapestPriceFor, listSalesOrders,
 } from '../lib/purchase.js'
+import { nextNumber } from '../lib/crm.js'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Input } from '@/components/ui/input.jsx'
 
@@ -56,25 +57,35 @@ export default function Purchases() {
 
   const saveDraft = () => {
     if (!lines.length) return
+    // Nomor PO dari counter persisten prefix 'PO' (terpisah dari QUO/SO/DO/INV).
+    // nextNumber menulis counter lewat saveDB — panggil DULU, baru re-base ke
+    // DB segar, supaya saveDB(db2) di bawah tidak menimpa counter yang baru naik.
+    const number = nextNumber('PO', loadDB().purchases)
     const po = {
-      id: uid('po'), supplierId, date: new Date().toISOString().slice(0, 10),
+      id: uid('po'), number, supplierId, date: new Date().toISOString().slice(0, 10),
       items: lines.map(l => ({ productId: l.productId, qty: +l.qty, cost: +l.cost, receivedQty: 0 })),
       total: lines.reduce((s, l) => s + l.qty * l.cost, 0),
       status: 'Draft', isDropship, salesOrderId: isDropship ? salesOrderId : '', notes: '',
     }
-    const db2 = { ...db, purchases: [...db.purchases, po] }
+    // Re-base ke DB segar (pola POS/Invoices): db state bisa basi —
+    // menyimpan snapshot mount-time akan menimpa perubahan modul lain.
+    const fresh = loadDB()
+    const db2 = { ...fresh, purchases: [...fresh.purchases, po] }
     saveDB(db2); setDb(db2); setLines([]); setIsDropship(false); setSalesOrderId('')
     logAction({
       action: 'buat', entity: 'pembelian', entityId: po.id,
-      detail: `PO Draft dibuat untuk ${sname(supplierId)}${isDropship ? ' (dropship)' : ''} · total ${rp(po.total)} · ${po.items.map(l => `${l.qty}× ${pname(l.productId)}`).join(', ')}`,
+      detail: `PO ${number} dibuat untuk ${sname(supplierId)}${isDropship ? ' (dropship)' : ''} · total ${rp(po.total)} · ${po.items.map(l => `${l.qty}× ${pname(l.productId)}`).join(', ')}`,
       before: null,
-      after: { pemasok: sname(supplierId), total: po.total, status: 'Draft', item: po.items.map(l => `${l.qty}× ${pname(l.productId)}`) },
+      after: { nomor: number, pemasok: sname(supplierId), total: po.total, status: 'Draft', item: po.items.map(l => `${l.qty}× ${pname(l.productId)}`) },
     })
   }
 
-  const doSend = poId => { const db2 = sendPO(db, poId); saveDB(db2); setDb(db2) }
-  const doCancel = poId => { const db2 = cancelPO(db, poId); saveDB(db2); setDb(db2) }
-  const doComplete = poId => { const db2 = completePO(db, poId); saveDB(db2); setDb(db2) }
+  // Re-base ke DB segar (pola POS/Invoices): sendPO/cancelPO/completePO
+  // menulis dari DB yang diterimanya — beri DB terbaru, bukan state
+  // mount-time, supaya perubahan modul lain tidak tertimpa.
+  const doSend = poId => { const fresh = loadDB(); const db2 = sendPO(fresh, poId); saveDB(db2); setDb(db2) }
+  const doCancel = poId => { const fresh = loadDB(); const db2 = cancelPO(fresh, poId); saveDB(db2); setDb(db2) }
+  const doComplete = poId => { const fresh = loadDB(); const db2 = completePO(fresh, poId); saveDB(db2); setDb(db2) }
 
   const openReceive = po => {
     const init = {}
@@ -84,7 +95,10 @@ export default function Purchases() {
   const doReceive = po => {
     try {
       const receivedLines = po.items.map(l => ({ productId: l.productId, qty: +receiveQty[l.productId] || 0 }))
-      const { db: db2 } = receivePO(db, po.id, receivedLines, { note: receiveNote })
+      // Re-base ke DB segar (pola POS/Invoices): receivePO menulis stok +
+      // stock move dari DB yang diterimanya — beri DB terbaru.
+      const fresh = loadDB()
+      const { db: db2 } = receivePO(fresh, po.id, receivedLines, { note: receiveNote })
       saveDB(db2); setDb(db2); setReceiveFor(null); setError('')
     } catch (e) { setError(e.message) }
   }
@@ -94,7 +108,7 @@ export default function Purchases() {
   const shownPurchases = db.purchases.filter(po => {
     const v = q.toLowerCase().trim()
     if (!v) return true
-    return [po.id, sname(po.supplierId), ...po.items.map(l => pname(l.productId))]
+    return [po.number, po.id, sname(po.supplierId), ...po.items.map(l => pname(l.productId))]
       .some(x => (x || '').toLowerCase().includes(v))
   })
   const soLabel = id => {
@@ -178,7 +192,7 @@ export default function Purchases() {
                 <div>
                   <b className="text-[13px]">{sname(po.supplierId)}</b>
                   {po.isDropship && <span className="pill bg-ocean-soft text-ocean-ink ml-2">Dropship{po.salesOrderId ? ` → ${soLabel(po.salesOrderId)}` : ''}</span>}
-                  <div className="text-[11.5px] text-muted-foreground">{po.date} · {po.items.length} item{po.rfqId ? ` · dari RFQ ${po.rfqId.slice(0, 10)}` : ''}</div>
+                  <div className="text-[11.5px] text-muted-foreground">{po.number || po.id.slice(0, 10)} · {po.date} · {po.items.length} item{po.rfqId ? ` · dari RFQ ${po.rfqId.slice(0, 10)}` : ''}</div>
                 </div>
                 <b className="ml-auto text-[13.5px]">{rp(po.total)}</b>
                 <Badge variant={STATUS_VARIANT[status] || 'outline'}>{status}</Badge>

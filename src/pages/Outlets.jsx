@@ -30,7 +30,10 @@ export default function Outlets() {
   }
 
   const pilihAktif = id => {
-    const next = { ...db, settings: { ...db.settings, activeOutletId: id } }
+    // Re-base ke DB segar (pola POS/Invoices): db state bisa basi —
+    // menyimpan snapshot mount-time akan menimpa perubahan modul lain.
+    const fresh = loadDB()
+    const next = { ...fresh, settings: { ...fresh.settings, activeOutletId: id } }
     saveDB(next)
     setDb(next)
   }

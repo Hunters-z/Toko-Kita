@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { loadDB, saveDB, resetDB } from '../lib/store.js'
+import { loadDB, saveDB, resetDB, ppnRateOf, formatPpnRate } from '../lib/store.js'
 import { logAction } from '../lib/audit.js'
 import { changeAdminPin, adminMustChangePin } from '../lib/session.js'
 import { getSyncStatus, syncGas, testGasConnection, loginGas, getGasSessionInfo, clearGasToken } from '../lib/gas-adapter.js'
@@ -190,7 +190,9 @@ export default function Settings() {
         <h1 className="font-disp text-lg md:text-xl font-extrabold">Pengaturan</h1>
       </div>
       {msg && <Badge variant="success" className="mb-3">{msg}</Badge>}
-      <Card title="Toko">
+      <Card className="card">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Store} size="md" className="text-hero" /> Toko</CardTitle></CardHeader>
+        <CardContent>
         <div className="space-y-3">
           <div>
             <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Nama toko</label>
@@ -198,8 +200,13 @@ export default function Settings() {
           </div>
           <label className="flex items-center gap-3 cursor-pointer">
             <div onClick={()=>set('ppnOn',!db.settings?.ppnOn)} className={'sw '+(db.settings?.ppnOn?'on':'')}><i/></div>
-            <div><b className="text-[14px]">PPN 11%</b><div className="text-[12px] text-muted-foreground">Tambahkan pajak di Kasir</div></div>
+            <div><b className="text-[14px]">PPN {formatPpnRate(ppnRateOf(db.settings))}%</b><div className="text-[12px] text-muted-foreground">Tambahkan pajak di Kasir</div></div>
           </label>
+          <div>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Tarif PPN (%)</label>
+            <Input type="number" min="0" max="100" step="0.1" value={ppnRateOf(db.settings)} onChange={e=>set('ppnRate', Math.min(100, Math.max(0, Number(e.target.value) || 0)))} className="w-32" />
+            <p className="text-[11.5px] text-muted-foreground mt-1.5">Tarif pajak penjualan yang dipakai Kasir &amp; Quotation. Isi 0–100 (boleh desimal, mis. 10,5). Tarif PPN vendor bill tidak ikut berubah.</p>
+          </div>
           <div>
             <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Jam mulai shift (absensi)</label>
             <Input type="time" value={db.settings?.shiftStart||'08:00'} onChange={e=>set('shiftStart',e.target.value)} className="w-32"/>
@@ -209,6 +216,7 @@ export default function Settings() {
             <p className="text-[11.5px] text-muted-foreground mt-1.5">Lihat toko online yang dilihat pelanggan (halaman /belanja, tab baru).</p>
           </div>
         </div>
+        </CardContent>
       </Card>
       <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Store} size="md" className="text-hero" /> Mode Usaha</CardTitle></CardHeader>
@@ -258,33 +266,39 @@ export default function Settings() {
         </div>
         </CardContent>
       </Card>
-      <Card title="Backup Data">
-        <div className="space-y-3">
-          <p className="text-[12.5px] text-muted-foreground">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="gap-2" onClick={exportJson}><Icon as={Download} size="md" strokeWidth={1.5} /> Unduh Backup (JSON)</Button>
-            <Button variant="outline" className="gap-2" onClick={() => fileRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> Pulihkan dari File</Button>
-            <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={importJson} />
-          </div>
-        </div>
-      </Card>
-      <Card title="Lokasi absensi">
-        <div className="space-y-3">
-          <p className="text-[12.5px] text-muted-foreground">Pegawai hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
-          <div className="flex flex-wrap items-end gap-2.5">
-            <div>
-              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Radius boleh absen (meter)</label>
-              <Input type="number" min="10" max="2000" value={radius ?? 100} onChange={e=>set('officeRadius', Math.max(10, Number(e.target.value)||100))} className="w-32"/>
+      <Card className="card">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Download} size="md" className="text-hero" /> Backup Data</CardTitle></CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <p className="text-[12.5px] text-muted-foreground">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" className="gap-2" onClick={exportJson}><Icon as={Download} size="md" strokeWidth={1.5} /> Unduh Backup (JSON)</Button>
+              <Button variant="outline" className="gap-2" onClick={() => fileRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> Pulihkan dari File</Button>
+              <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={importJson} />
             </div>
-            <Button variant="outline" className="gap-2" onClick={ambilLokasiToko}><Icon as={MapPin} size="md" strokeWidth={1.5}/> Ambil posisi toko sekarang</Button>
           </div>
-          {geoMsg && <p className="text-[12.5px] font-semibold">{geoMsg}</p>}
-          <p className="text-[11.5px] text-muted-foreground">
-            {db.settings?.officeLat != null
-              ? <>Posisi tersimpan: {db.settings.officeLat}, {db.settings.officeLng} · radius {fmtJarak(radius ?? 100)}</>
-              : <>Belum ada posisi toko. Tanpa posisi, pengecekan lokasi absen dilewati.</>}
-          </p>
-        </div>
+        </CardContent>
+      </Card>
+      <Card className="card">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={MapPin} size="md" className="text-hero" /> Lokasi absensi</CardTitle></CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <p className="text-[12.5px] text-muted-foreground">Pegawai hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
+            <div className="flex flex-wrap items-end gap-2.5">
+              <div>
+                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Radius boleh absen (meter)</label>
+                <Input type="number" min="10" max="2000" value={radius ?? 100} onChange={e=>set('officeRadius', Math.max(10, Number(e.target.value)||100))} className="w-32"/>
+              </div>
+              <Button variant="outline" className="gap-2" onClick={ambilLokasiToko}><Icon as={MapPin} size="md" strokeWidth={1.5}/> Ambil posisi toko sekarang</Button>
+            </div>
+            {geoMsg && <p className="text-[12.5px] font-semibold">{geoMsg}</p>}
+            <p className="text-[11.5px] text-muted-foreground">
+              {db.settings?.officeLat != null
+                ? <>Posisi tersimpan: {db.settings.officeLat}, {db.settings.officeLng} · radius {fmtJarak(radius ?? 100)}</>
+                : <>Belum ada posisi toko. Tanpa posisi, pengecekan lokasi absen dilewati.</>}
+            </p>
+          </div>
+        </CardContent>
       </Card>
       <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-hero"/> Keamanan — PIN Admin</CardTitle></CardHeader>

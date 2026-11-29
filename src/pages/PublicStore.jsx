@@ -6,7 +6,7 @@ import { getStore, setStore } from '../lib/erpModulesStore';
 import { nextNumber } from '../lib/crm.js';
 import { getWebsiteSettings } from '../lib/websiteSettings';
 import { recordClick } from '../lib/marketing';
-import { loadDB } from '../lib/store.js';
+import { loadDB, effPrice } from '../lib/store.js';
 import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
@@ -135,7 +135,7 @@ export default function PublicStore() {
       if (existing.qty >= p.stock) { alert('Stok tidak cukup!'); return; }
       setCart(cart.map(item => item.id === p.id ? { ...item, qty: item.qty + 1 } : item));
     } else {
-      setCart([...cart, { id: p.id, name: p.name, price: p.price, qty: 1, stock: p.stock }]);
+      setCart([...cart, { id: p.id, name: p.name, price: effPrice(p), qty: 1, stock: p.stock }]);
     }
   };
 
@@ -167,7 +167,9 @@ export default function PublicStore() {
     const cartIds = new Set(cart.map(i => i.id));
     const counts = {};
     txs.forEach(t => {
-      const ids = (t.items || []).map(i => i.id).filter(Boolean);
+      // Item transaksi POS memakai `productId`, pesanan online memakai `id` —
+      // baca keduanya supaya riwayat POS ikut dihitung cross-sell-nya.
+      const ids = (t.items || []).map(i => i.productId ?? i.id).filter(Boolean);
       if (!ids.some(id => cartIds.has(id))) return;
       ids.forEach(id => { if (!cartIds.has(id)) counts[id] = (counts[id] || 0) + 1; });
     });
@@ -316,7 +318,7 @@ export default function PublicStore() {
                     <CardTitle className="text-sm font-bold line-clamp-2">{p.name}</CardTitle>
                   </CardHeader>
                   <CardContent className="p-4 pt-2">
-                    <div className="text-orange-500 font-black text-lg">Rp{p.price.toLocaleString('id-ID')}</div>
+                    <div className="text-orange-500 font-black text-lg">Rp{effPrice(p).toLocaleString('id-ID')}{p.discount > 0 && <s className="text-gray-400 font-semibold text-sm ml-2">Rp{p.price.toLocaleString('id-ID')}</s>}</div>
                     <div className="text-[10px] text-gray-500 uppercase font-semibold mb-4">Stok: {p.stock} tersedia</div>
                     <Button size="sm" className="w-full bg-gray-900 hover:bg-orange-500 transition-colors" onClick={() => addToCart(p)}>
                       <ShoppingCart className="w-3.5 h-3.5 mr-1.5" /> Keranjang
@@ -341,7 +343,7 @@ export default function PublicStore() {
                       <CardTitle className="text-sm font-bold line-clamp-2">{p.name}</CardTitle>
                     </CardHeader>
                     <CardContent className="p-4 pt-2">
-                      <div className="text-orange-500 font-black text-lg">Rp{p.price.toLocaleString('id-ID')}</div>
+                      <div className="text-orange-500 font-black text-lg">Rp{effPrice(p).toLocaleString('id-ID')}{p.discount > 0 && <s className="text-gray-400 font-semibold text-sm ml-2">Rp{p.price.toLocaleString('id-ID')}</s>}</div>
                       <div className="text-[10px] text-gray-500 uppercase font-semibold mb-4">Stok: {p.stock} tersedia</div>
                       <Button size="sm" className="w-full bg-gray-900 hover:bg-orange-500 transition-colors" onClick={() => addToCart(p)}>
                         <ShoppingCart className="w-3.5 h-3.5 mr-1.5" /> Keranjang
@@ -365,7 +367,7 @@ export default function PublicStore() {
                     <CardTitle className="text-sm font-bold line-clamp-2">{p.name}</CardTitle>
                   </CardHeader>
                   <CardContent className="p-4 pt-2">
-                    <div className="text-orange-500 font-black text-lg">Rp{p.price.toLocaleString('id-ID')}</div>
+                    <div className="text-orange-500 font-black text-lg">Rp{effPrice(p).toLocaleString('id-ID')}{p.discount > 0 && <s className="text-gray-400 font-semibold text-sm ml-2">Rp{p.price.toLocaleString('id-ID')}</s>}</div>
                     <div className="text-[10px] text-gray-500 uppercase font-semibold mb-4">Stok: {p.stock} tersedia</div>
                     <Button size="sm" variant="outline" className="w-full" onClick={() => addToCart(p)}>
                       <ShoppingCart className="w-3.5 h-3.5 mr-1.5" /> Tambah

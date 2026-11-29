@@ -19,8 +19,13 @@ export default function Tables() {
   const [seats, setSeats] = useState('4')
   const tables = getTables(db)
 
-  const persist = next => {
-    const d = { ...loadDB(), tables: next }
+  // Re-base ke DB segar (pola POS/Invoices): daftar meja dihitung dari
+  // DB terbaru saat simpan, bukan dari state mount-time — perubahan modul
+  // lain (atau meja dari tab lain) tidak tertimpa.
+  const persist = updater => {
+    const fresh = loadDB()
+    const next = typeof updater === 'function' ? updater(getTables(fresh)) : updater
+    const d = { ...fresh, tables: next }
     saveDB(d); setDb(d)
   }
   const add = e => {
@@ -28,7 +33,7 @@ export default function Tables() {
     const nm = name.trim()
     if (!nm) return
     const t = { id: uid('meja-'), name: nm, seats: Math.max(1, Number(seats) || 4), active: true }
-    persist([...tables, t])
+    persist(prev => [...prev, t])
     logAction({ action: 'buat', entity: 'meja', entityId: t.id, detail: `Meja "${t.name}" ditambah (${t.seats} kursi)`, before: null, after: { nama: t.name, kursi: t.seats } })
     setName(''); setSeats('4')
     toast({ title: `Meja "${nm}" ditambah` })
@@ -36,11 +41,11 @@ export default function Tables() {
   const rename = (t, nm) => {
     const v = nm.trim()
     if (!v || v === t.name) return
-    persist(tables.map(x => (x.id === t.id ? { ...x, name: v } : x)))
+    persist(prev => prev.map(x => (x.id === t.id ? { ...x, name: v } : x)))
   }
   const remove = t => {
     if (!window.confirm(`Hapus ${t.name}? Pesanan yang sudah memakai meja ini tetap tersimpan (nama mejanya tercatat di pesanan).`)) return
-    persist(tables.filter(x => x.id !== t.id))
+    persist(prev => prev.filter(x => x.id !== t.id))
     logAction({ action: 'hapus', entity: 'meja', entityId: t.id, detail: `Meja "${t.name}" dihapus`, before: { nama: t.name }, after: null })
   }
   const copyUrl = async url => {

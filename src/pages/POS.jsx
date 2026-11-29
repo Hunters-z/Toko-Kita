@@ -1,8 +1,8 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { loadDB, saveDB, rp, effPrice, uid } from '../lib/store.js'
+import { loadDB, saveDB, rp, effPrice, uid, ppnRateOf, formatPpnRate } from '../lib/store.js'
 import { getStore, setStore } from '../lib/erpModulesStore.js'
-import { applyStockChanges, getStockMoves } from '../lib/stock.js'
+import { applyStockChanges, getStockMoves, recordStockMoves } from '../lib/stock.js'
 import { Card } from './Dashboard.jsx'
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
@@ -200,15 +200,28 @@ export default function POS({ mode } = {}) {
   }
 
   const [splitOn, setSplitOn] = useState(false)
-  const [splitMethod, setSplitMethod] = useState('qris')
-  const [splitAmount, setSplitAmount] = useState('')
+  // Split fleksibel: daftar baris { key, method, amount } — tiap baris satu
+  // metode (Tunai/QRIS/Transfer/Debit, unik per baris) + nominal isi-sendiri.
+  // Gift card & bayar-nanti tetap di luar split seperti sebelumnya.
+  const [splitRows, setSplitRows] = useState([])
+  const toggleSplit = on => {
+    setSplitOn(on)
+    if (on) {
+      const second = METHODS.find(([k]) => k !== method)?.[0] || 'qris'
+      setSplitRows([
+        { key: uid('sr'), method, amount: '' },
+        { key: uid('sr'), method: second, amount: '' },
+      ])
+    }
+  }
   const ppnOn = db.settings?.ppnOn
+  const ppnRate = ppnRateOf(db.settings)
   const sub = cart.reduce((s, l) => s + unitOf(l) * l.qty, 0)
   // Diskon produk: selisih harga jual vs harga satuan akhir per baris.
   // Baris berdimensi (percetakan) tidak dihitung sebagai diskon — harga
   // per m²-nya memang bisa di atas harga satuan produk.
   const disc = cart.reduce((s, l) => s + (isPrint && isDimensional(l.p) ? 0 : (l.p.price - unitOf(l)) * l.qty), 0)
-  const tax = ppnOn ? Math.round(sub * 0.11) : 0
+  const tax = ppnOn ? Math.round(sub * ppnRate / 100) : 0
   const couponDisc = appliedCoupon ? Math.min(appliedCoupon.discount, sub + tax) : 0
   const redeemPts = Math.min(
     Math.max(0, Math.floor(Number(redeemInput) || 0)),
@@ -218,14 +231,27 @@ export default function POS({ mode } = {}) {
   const totalAfterDisc = Math.max(0, sub + tax - couponDisc - loyaltyDisc)
   const giftPreview = giftCard ? Math.min(giftCard.balance, totalAfterDisc) : 0
   const total = totalAfterDisc - giftPreview // jumlah yang harus dibayar (setelah gift card)
-  const splitRest = Math.max(0, total - (Number(splitAmount) || 0))
+  // --- split fleksibel: jumlah & sisa live ---
+  const splitSum = splitRows.reduce((s, r) => s + (Number(r.amount) || 0), 0)
+  const splitNonCash = splitRows.filter(r => r.method !== 'cash').reduce((s, r) => s + (Number(r.amount) || 0), 0)
+  const splitHasCash = splitRows.some(r => r.method === 'cash')
+  const splitRest = Math.max(0, total - splitSum)
+  // Porsi tunai dari tagihan = total dikurangi porsi non-tunai. Bila nominal
+  // tunai yang diketik melebihi porsi ini, kelebihannya jadi kembalian
+  // (bukan bagian jurnal) — sama seperti uang tunai di pembayaran tunggal.
+  const splitAppliedCash = Math.max(0, total - splitNonCash)
   const change = !splitOn
     ? Math.max(0, (Number(paid) || 0) - total)
-    : (splitMethod === 'cash' ? Math.max(0, (Number(paid) || 0) - splitRest) : 0)
+    : splitHasCash ? Math.max(0, (Number(paid) || 0) - splitAppliedCash) : 0
   const paidValid = payLater
     ? !!customerId
     : splitOn
-      ? splitRest >= 0 && (splitMethod !== 'cash' || method !== 'cash' || (Number(paid) || 0) >= splitRest)
+      ? splitRows.length > 0
+        && splitRows.every(r => Number(r.amount) > 0)
+        && splitSum >= total
+        && splitNonCash <= total
+        && (splitHasCash || splitSum <= total)
+        && (!splitHasCash || (Number(paid) || 0) >= splitAppliedCash)
       : (method === 'cash' ? (Number(paid) || 0) >= total : true)
 
   const list = useMemo(() =>
@@ -334,7 +360,7 @@ export default function POS({ mode } = {}) {
   const doHoldOrder = () => {
     const res = holdOrder({ cart, customerId: customerId || null, customerName: customer?.name || '', note: heldNote })
     if (!res.ok) { toast({ title: 'Gagal menahan order', description: res.message, variant: 'destructive' }); return }
-    setCart([]); setHeldNote(''); setPaid(''); setSplitAmount(''); setSplitOn(false)
+    setCart([]); setHeldNote(''); setPaid(''); setSplitRows([]); setSplitOn(false)
     setAppliedCoupon(null); setCouponCode(''); setGiftCode(''); setRedeemInput(''); setPayLater(false)
     refreshPos()
     toast({ title: 'Order ditahan', description: 'Panggil lagi dari panel Order Tertahan.' })
@@ -361,8 +387,11 @@ export default function POS({ mode } = {}) {
     if (!cart.length) return
     if (!session) { toast({ title: 'Buka sesi kasir dulu', description: 'Kasir tidak bisa jualan sebelum sesi dibuka.', variant: 'destructive' }); return }
     if (payLater && !customerId) { toast({ title: 'Pilih pelanggan dulu', description: 'Bayar nanti hanya untuk pelanggan yang dipilih.', variant: 'destructive' }); return }
-    if (splitOn && !Number(splitAmount)) { toast({ title: 'Isi nominal split dulu', variant: 'destructive' }); return }
-    if (splitOn && Number(splitAmount) > total) { toast({ title: 'Nominal split melebihi total', variant: 'destructive' }); return }
+    if (splitOn && splitRows.some(r => !Number(r.amount) || Number(r.amount) <= 0)) { toast({ title: 'Isi nominal tiap baris split dulu', variant: 'destructive' }); return }
+    if (splitOn && splitNonCash > total) { toast({ title: 'Nominal non-tunai melebihi total', variant: 'destructive' }); return }
+    if (splitOn && !splitHasCash && splitSum > total) { toast({ title: 'Jumlah split melebihi total', description: 'Tanpa baris tunai tidak ada kembalian.', variant: 'destructive' }); return }
+    if (splitOn && splitHasCash && (Number(paid) || 0) < splitAppliedCash) { toast({ title: 'Uang tunai belum cukup', description: `Tunai yang harus diterima ${rp(splitAppliedCash)}.`, variant: 'destructive' }); return }
+    if (splitOn && splitSum < total) { toast({ title: 'Pembayaran belum cukup', description: `Masih kurang ${rp(total - splitSum)}.`, variant: 'destructive' }); return }
     if (!payLater && !paidValid) { toast({ title: 'Pembayaran belum cukup', variant: 'destructive' }); return }
 
     // Validasi akhir lawan DB SEGAR (2026-11-29, N2): stok bisa berubah
@@ -402,7 +431,13 @@ export default function POS({ mode } = {}) {
     const freshDb = freshForCheck
     let dbAfterStock = freshDb
     try {
-      dbAfterStock = applyStockChanges(freshDb, stockChanges)
+      // DEDUP 2026-11-29 (Temuan 6): { audit: false } — applyStockChanges
+      // tetap mencatat move per produk ke tk_stock_moves (Log Barang, stok
+      // lama → baru), tapi TIDAK menulis entri audit 'jual' per produk.
+      // Satu-satunya entri 'jual' transaksi ini adalah ringkasan di bawah
+      // (logAction 'jual' entity 'penjualan', 1 per transaksi apa pun
+      // jumlah itemnya). Sebelumnya: 1 item = 2 entri, 2 item = 3 entri.
+      dbAfterStock = applyStockChanges(freshDb, stockChanges, { audit: false })
     } catch (e) {
       console.warn('applyStockChanges gagal, pakai pengurangan stok manual:', e)
       const products = freshDb.products?.map(p => {
@@ -417,7 +452,10 @@ export default function POS({ mode } = {}) {
         })
       })
       dbAfterStock = { ...freshDb, products: prods }
-      // Jalur darurat ini tetap harus berjejak: catat per produk manual.
+      // Jalur darurat ini tetap harus berjejak, tapi TANPA entri audit
+      // 'jual' per produk (Temuan 6): catat move per produk ke Log Barang
+      // saja — entri 'jual' transaksi ini tetap hanya ringkasan di bawah.
+      const emergencyMoves = []
       cart.forEach(l => {
         const targets = l.p.isBundle
           ? (l.p.items || []).map(comp => ({ productId: comp.productId, qty: (comp.qty || 0) * l.qty }))
@@ -426,13 +464,10 @@ export default function POS({ mode } = {}) {
           const bp = freshDb.products.find(p => p.id === t.productId)
           const ap = prods.find(p => p.id === t.productId)
           if (!bp || !ap) return
-          logAction({
-            action: 'jual', entity: 'penjualan', entityId: txId,
-            detail: `Penjualan ${ap.name}: stok ${bp.stock} → ${ap.stock} (jalur darurat, applyStockChanges gagal)`,
-            before: { produk: ap.name, stok: bp.stock }, after: { produk: ap.name, stok: ap.stock },
-          })
+          emergencyMoves.push({ productId: t.productId, productName: ap.name, qty: -t.qty, type: 'sale', ref: txId, oldStock: bp.stock, newStock: ap.stock })
         })
       })
+      try { recordStockMoves(emergencyMoves) } catch { /* abaikan: ringkasan tetap tercatat */ }
     }
     const prods = dbAfterStock.products
     prods.filter(p => p.stock === 0 && db.products.find(x => x.id === p.id)?.stock > 0).forEach(p => {
@@ -443,7 +478,7 @@ export default function POS({ mode } = {}) {
     const tx = {
       id: txId, date: new Date().toISOString(),
       items: cart?.map(l => ({ productId: l.p.id, name: l.p.name, qty: l.qty, price: unitOf(l), disc: l.p.discount || 0, isBundle: !!l.p.isBundle, cost: hpp.perItem[l.p.id] || 0, dimDetail: dimOf(l) || undefined })),
-      sub, disc, tax, total: totalAfterDisc,
+      sub, disc, tax, ppnRate, total: totalAfterDisc,
       couponCode: appliedCoupon?.coupon.code || null, couponDiscount: couponDisc,
       loyaltyDiscount: loyaltyDisc, loyaltyPointsUsed: redeemPts,
       giftCardCode: giftCard?.code || null, giftCardUsed: giftPreview,
@@ -460,14 +495,20 @@ export default function POS({ mode } = {}) {
     if (payLater) {
       pays = [{ txId: tx.id, method: 'later', paid: totalAfterDisc, change: 0 }]
     } else if (splitOn) {
-      const sAmt = Number(splitAmount)
-      const rest = total - sAmt
-      pays = [
-        { txId: tx.id, method, paid: sAmt, split: true },
-        { txId: tx.id, method: splitMethod, paid: rest, split: true },
-      ]
-      if (method === 'cash') pays[0].change = Math.max(0, (Number(paid) || 0) - sAmt)
-      if (splitMethod === 'cash') pays[1].change = Math.max(0, (Number(paid) || 0) - rest)
+      // Satu baris pays per baris split (flag split tetap). Baris tunai
+      // dicatat sebesar porsi tunai tagihan — bila nominal tunai yang
+      // diketik melebihi porsi itu, selisihnya kembalian, bukan pemasukan.
+      let cashLeft = splitAppliedCash
+      pays = splitRows.filter(r => Number(r.amount) > 0).map(r => {
+        if (r.method === 'cash') {
+          const applied = Math.min(Number(r.amount), cashLeft)
+          cashLeft -= applied
+          return { txId: tx.id, method: 'cash', paid: applied, split: true }
+        }
+        return { txId: tx.id, method: r.method, paid: Number(r.amount), split: true }
+      })
+      const firstCash = pays.find(p => p.method === 'cash')
+      if (firstCash) { firstCash.tendered = Number(paid) || 0; firstCash.change = change }
     } else {
       // paid = jumlah yang DITERAPKAN ke tagihan (bukan uang tunai yang
       // diserahkan) supaya jurnal seimbang: debit = total tagihan, dan
@@ -515,11 +556,11 @@ export default function POS({ mode } = {}) {
       pays, cashier, giftUsed: giftPreview,
       loyaltyEarned: tx.loyaltyEarned || 0,
       loyaltyBalance: customerId ? (getLoyalty(customerId)?.points || 0) : null,
-      split: splitOn ? { baseMethod: method, method: splitMethod, amount: Number(splitAmount), rest: total - Number(splitAmount) } : null,
+      split: splitOn ? { rows: splitRows.map(r => ({ method: r.method, amount: Number(r.amount) || 0 })), baseMethod: splitRows[0]?.method, method: splitRows[1]?.method, amount: Number(splitRows[0]?.amount) || 0, rest: total - (Number(splitRows[0]?.amount) || 0) } : null,
     })
-    setCart([]); setPaid(''); setSplitAmount(''); setSplitOn(false)
+    setCart([]); setPaid(''); setSplitRows([]); setSplitOn(false)
     setAppliedCoupon(null); setCouponCode(''); setGiftCode(''); setRedeemInput(''); setPayLater(false)
-    toast({ title: 'Transaksi berhasil', description: splitOn ? `${rp(totalAfterDisc)} · split ${method} + ${splitMethod}` : `${tx.items.length} item · ${rp(totalAfterDisc)}` })
+    toast({ title: 'Transaksi berhasil', description: splitOn ? `${rp(totalAfterDisc)} · split ${splitRows.map(r => METHOD_LABEL[r.method] || r.method).join(' + ')}` : `${tx.items.length} item · ${rp(totalAfterDisc)}` })
   }
   const newSale = () => setDone(null)
 
@@ -666,7 +707,7 @@ export default function POS({ mode } = {}) {
           {done.tx.disc > 0 && <div className="flex justify-between text-coral"><span>Diskon produk</span><span>−{rp(done.tx.disc)}</span></div>}
           {done.tx.couponDiscount > 0 && <div className="flex justify-between text-coral"><span>Diskon kupon ({done.tx.couponCode})</span><span>−{rp(done.tx.couponDiscount)}</span></div>}
           {done.tx.loyaltyDiscount > 0 && <div className="flex justify-between text-coral"><span>Tukar poin ({done.tx.loyaltyPointsUsed} poin)</span><span>−{rp(done.tx.loyaltyDiscount)}</span></div>}
-          {done.tx.tax > 0 && <div className="flex justify-between"><span>PPN 11%</span><span>{rp(done.tx.tax)}</span></div>}
+          {done.tx.tax > 0 && <div className="flex justify-between"><span>PPN {formatPpnRate(done.tx.ppnRate ?? ppnRate)}%</span><span>{rp(done.tx.tax)}</span></div>}
           <div className="flex justify-between font-bold text-[15px]"><span>Total</span><span className="text-hero">{rp(done.tx.total)}</span></div>
           {done.giftUsed > 0 && <div className="flex justify-between text-muted-foreground"><span>Gift card ({done.tx.giftCardCode})</span><span>−{rp(done.giftUsed)}</span></div>}
           <div className="border-t border-line mt-2 pt-2 space-y-1">
@@ -722,7 +763,7 @@ export default function POS({ mode } = {}) {
         )}
         <Button variant="secondary" size="sm" onClick={() => { const fresh = loadDB(); const d2 = { ...fresh, settings: { ...fresh.settings, ppnOn: !ppnOn } }; saveDB(d2); setDb(d2) }}
           className={'ml-auto h-8 rounded-full ' + (ppnOn ? 'bg-hero-soft text-hero' : 'bg-card2 text-muted-foreground')}>
-          PPN 11% {ppnOn ? 'AKTIF' : 'nonaktif'}
+          PPN {formatPpnRate(ppnRate)}% {ppnOn ? 'AKTIF' : 'nonaktif'}
         </Button>
       </div>
 
@@ -837,7 +878,7 @@ export default function POS({ mode } = {}) {
             <div className="mt-3 space-y-1 text-[13px]">
               <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{rp(sub)}</span></div>
               {disc > 0 && <div className="flex justify-between text-coral"><span>Diskon produk</span><span>−{rp(disc)}</span></div>}
-              {ppnOn && <div className="flex justify-between text-muted-foreground"><span>PPN 11%</span><span>{rp(tax)}</span></div>}
+              {ppnOn && <div className="flex justify-between text-muted-foreground"><span>PPN {formatPpnRate(ppnRate)}%</span><span>{rp(tax)}</span></div>}
               {couponDisc > 0 && <div className="flex justify-between text-coral"><span>Diskon kupon ({appliedCoupon.coupon.code})</span><span>−{rp(couponDisc)}</span></div>}
               {loyaltyDisc > 0 && <div className="flex justify-between text-coral"><span>Tukar poin</span><span>−{rp(loyaltyDisc)}</span></div>}
               {giftPreview > 0 && <div className="flex justify-between text-muted-foreground"><span>Gift card ({giftCard.code})</span><span>−{rp(giftPreview)}</span></div>}
@@ -869,33 +910,39 @@ export default function POS({ mode } = {}) {
               <Input className="mt-2.5" type="number" placeholder="Uang diterima" value={paid} onChange={e => setPaid(e.target.value)} />
               {Number(paid) > 0 && <div className="text-right text-[12.5px] mt-1">Kembalian: <b className={(change >= 0 ? 'text-lime' : 'text-coral')}>{rp(Math.abs(change))}{change < 0 ? ' kurang' : ''}</b></div>}
             </>}
-            {/* Split payment */}
+            {/* Split payment fleksibel: N metode, nominal bebas */}
             <div className="mt-2.5 p-3 card2 rounded-xl space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[12px] font-semibold text-muted-foreground flex items-center gap-1.5">
-                  <input type="checkbox" checked={splitOn} onChange={e => setSplitOn(e.target.checked)} className="accent-[#2563EB] w-4 h-4" disabled={payLater} />
-                  Split pembayaran (2 metode)
+                  <input type="checkbox" checked={splitOn} onChange={e => toggleSplit(e.target.checked)} className="accent-[#2563EB] w-4 h-4" disabled={payLater} />
+                  Split pembayaran{splitOn ? ` (${splitRows.length} metode)` : ''}
                 </label>
-                <span className="text-[11px] text-muted-foreground">sisa {rp(splitRest)}</span>
+                <span className="text-[11px] text-muted-foreground">{splitSum > total ? `lebih ${rp(splitSum - total)}` : `sisa ${rp(splitRest)}`}</span>
               </div>
               {splitOn && <>
-                <div className="grid grid-cols-2 gap-2">
-                  <Select value={splitMethod} onValueChange={v => setSplitMethod(v)}>
-                    <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12.5px] bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
-                    <SelectContent>
-                    {METHODS.filter(([k]) => k !== method)?.map(([k, label]) =>
-                        <SelectItem key={k} value={k}>{label}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <Input type="number" placeholder="Nominal " value={splitAmount} onChange={e => setSplitAmount(e.target.value)} className="text-[12.5px]" />
-                </div>
-                <div className="text-[11.5px] text-muted-foreground space-y-0.5">
-                  <div className="flex justify-between"><span>Metode 1: {METHODS.find(([k]) => k === method)?.[1]}</span><b>{rp(splitAmount || 0)}</b></div>
-                  <div className="flex justify-between"><span>Metode 2: {METHODS.find(([k]) => k === splitMethod)?.[1]}</span><b>{rp(splitRest)}</b></div>
-                </div>
-                {(method === 'cash' || splitMethod === 'cash') && (
+                {splitRows.map((row, idx) => (
+                  <div key={row.key} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
+                    <Select value={row.method} onValueChange={v => setSplitRows(rows => rows.map(r => r.key === row.key ? { ...r, method: v } : r))}>
+                      <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12.5px] bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                      <SelectContent>
+                        {METHODS.filter(([k]) => k === row.method || !splitRows.some(r => r.key !== row.key && r.method === k))?.map(([k, label]) =>
+                          <SelectItem key={k} value={k}>{label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Input type="number" min="0" placeholder="Nominal" value={row.amount} onChange={e => setSplitRows(rows => rows.map(r => r.key === row.key ? { ...r, amount: e.target.value } : r))} className="text-[12.5px]" />
+                    <Button variant="ghost" size="icon" onClick={() => setSplitRows(rows => rows.filter(r => r.key !== row.key))} disabled={splitRows.length <= 1} className="h-8 w-8" title="Hapus baris ini" aria-label={`Hapus baris ${idx + 1}`}>
+                      <Icon as={X} size="sm" />
+                    </Button>
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={() => setSplitRows(rows => [...rows, { key: uid('sr'), method: METHODS.find(([k]) => !rows.some(r => r.method === k))?.[0] || 'qris', amount: '' }])}
+                  disabled={splitRest <= 0 || splitRows.length >= METHODS.length} className="gap-1">
+                  <Icon as={Plus} size="sm" /> Tambah metode
+                </Button>
+                {splitHasCash && <>
                   <Input type="number" placeholder="Uang tunai diterima" value={paid} onChange={e => setPaid(e.target.value)} />
-                )}
+                  {Number(paid) > 0 && <div className="text-right text-[12.5px]">Kembalian: <b className={change >= 0 ? 'text-lime' : 'text-coral'}>{rp(change)}</b></div>}
+                </>}
               </>}
             </div>
             {/* Bayar nanti — pencatatan saja, bukan pemrosesan pembayaran */}

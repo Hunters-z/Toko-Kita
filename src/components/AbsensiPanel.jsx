@@ -1,11 +1,20 @@
 // Panel Absensi bersama — dipakai halaman admin (/absen) & karyawan (/karyawan/absen, riwayat).
 // Data: localStorage key tk_attendance; rekaman: {id, employeeId, date, checkIn,
 // checkOut, status, note, lateMinutes, photoIn, photoOut, latIn, lngIn, distIn, distOut,
-// method:'wajah', faceDistance, faceMatch, faceDistanceOut, faceMatchOut, needsReview}
+// method:'wajah', faceDistance, faceMatch, faceDistanceOut, faceMatchOut, needsReview,
+// checkoutFailedAt (jam percobaan check-out yang ditolak; check-in sah TIDAK diubah).
 // Status 'verifikasi' = percobaan absen yang wajahnya tidak cocok/ditolak,
 // selfie tersimpan untuk verifikasi manual admin (bukan absen sah).
+// PERBAIKAN 2026-11-29 (2 BESAR): (1) antrean 'verifikasi' kini punya aksi admin
+// Setujui/Tolak (putuskanVerifikasi); (2) check-out gagal TIDAK LAGI mengubah
+// status rekaman masuk yang sah menjadi 'verifikasi' — percobaan gagal hanya
+// dicatat di photoOut/faceMatchOut/needsReview/checkoutFailedAt, status tetap
+// hadir/terlambat sehingga pegawai tetap bisa check-out ulang. Rekaman lama
+// yang sudah terlanjur rusak (status 'verifikasi' + photoOut) tetap bisa
+// ditutup/diselesaikan lewat jalur fallback di simpanAbsen 'out' dan
+// putuskanVerifikasi — dibedakan dari gagal check-in lewat photoOut != null.
 // Prop mode: 'admin' (lihat semua pegawai, bisa catat izin) | 'pegawai' (data sendiri saja).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { loadDB, saveDB, uid } from '../lib/store.js'
 import { loadSchedules, shiftForEmployeeOn, overtimeHoursForRecord, loadOvertimeRules } from '../lib/hr.js'
 import { ambilLokasi, jarakMeter, fmtJarak, linkMaps } from '../lib/absen.js'
@@ -87,6 +96,24 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   const office = db.settings?.officeLat != null
     ? { lat: db.settings.officeLat, lng: db.settings.officeLng } : null
 
+  // Cek jarak saat halaman dibuka (info, validasi ulang saat absen).
+  // PERBAIKAN 2026-11-29 (N9): dulu ini useMemo berisi side-effect
+  // (ambilLokasi + setGeoStatus) — useMemo harus murni. Dipindah ke
+  // useEffect, dan diletakkan SEBELUM early return di bawah supaya hook
+  // tidak bersyarat (dulu hook-nya juga berada setelah return).
+  useEffect(() => {
+    if (!office) { setGeoStatus(''); return }
+    setGeoStatus('Memeriksa lokasi…')
+    ambilLokasi()
+      .then(({ lat, lng }) => {
+        const d = jarakMeter(lat, lng, office.lat, office.lng)
+        setGeoStatus(d <= radius
+          ? `Lokasi OK. ${fmtJarak(d)} dari toko (radius ${fmtJarak(radius)})`
+          : `Anda ${fmtJarak(d)} dari toko. Absen akan ditolak (radius ${fmtJarak(radius)})`)
+      })
+      .catch(() => setGeoStatus('Lokasi belum terdeteksi. Pastikan GPS aktif.'))
+  }, [office?.lat, office?.lng, radius])
+
   const persist = next => { localStorage.setItem(KEY, JSON.stringify(next)); setAtt(next) }
 
   const admin = mode === 'admin'
@@ -105,20 +132,6 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       </div>
     )
   }
-
-  // Cek jarak saat halaman dibuka (info, validasi ulang saat absen)
-  useMemo(() => {
-    if (!office) { setGeoStatus(''); return }
-    setGeoStatus('Memeriksa lokasi…')
-    ambilLokasi()
-      .then(({ lat, lng }) => {
-        const d = jarakMeter(lat, lng, office.lat, office.lng)
-        setGeoStatus(d <= radius
-          ? `Lokasi OK. ${fmtJarak(d)} dari toko (radius ${fmtJarak(radius)})`
-          : `Anda ${fmtJarak(d)} dari toko. Absen akan ditolak (radius ${fmtJarak(radius)})`)
-      })
-      .catch(() => setGeoStatus('Lokasi belum terdeteksi. Pastikan GPS aktif.'))
-  }, [office?.lat, office?.lng, radius])
 
   // Validasi lokasi; kembalikan {lat,lng,dist} atau lempar Error dengan pesan jelas.
   const cekLokasi = async () => {
@@ -161,18 +174,31 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
         })
         toast({ title: `Absen masuk tercatat ${jamFmt(nowISO)}${late > 0 ? `. Terlambat ${late} menit` : ''}` })
       } else {
+        // Cari rekaman masuk yang bisa ditutup: rekaman sah dulu (termasuk
+        // yang percobaan check-out-nya pernah gagal — statusnya tetap sah
+        // sejak perbaikan 2026-11-29). Fallback: rekaman LAMA yang sudah
+        // terlanjur rusak jadi 'verifikasi' oleh check-out gagal sebelum
+        // perbaikan — dikenali dari photoOut + faceMatchOut===false; saat
+        // ditutup, status sahnya dipulihkan dari jam masuk (bukan 'verifikasi').
+        // Rekaman 'verifikasi' murni gagal check-in (tanpa photoOut) TIDAK
+        // boleh ditutup — itu bukan absen masuk yang sah.
         const rec = att.find(a => a.employeeId === emp.id && a.date === today && a.status !== 'verifikasi')
+          || att.find(a => a.employeeId === emp.id && a.date === today && a.status === 'verifikasi' && a.photoOut && a.faceMatchOut === false && !a.checkOut)
         if (!rec || rec.checkOut) { toast({ title: 'Belum ada absen masuk yang bisa ditutup.' }); return }
+        const statusPulih = rec.status === 'verifikasi'
+          ? (lateMinutes(rec.checkIn, shiftStartFor(rec.employeeId, today)) > 0 ? 'terlambat' : 'hadir')
+          : rec.status
         persist(att?.map(a => a.id === rec.id ? {
-          ...a, checkOut: nowISO,
+          ...a, status: statusPulih, checkOut: nowISO,
           photoOut: photo, latOut: loc.lat, lngOut: loc.lng, distOut: loc.dist,
           faceDistanceOut: faceDistance ?? null, faceMatchOut: true,
+          needsReview: false, checkoutFailedAt: null, note: '',
         } : a))
         logAction({
           action: 'absen', entity: 'absensi', entityId: rec.id,
           detail: `Absen pulang ${emp.name} ${jamFmt(nowISO)} · total kerja ${durasi({ ...rec, checkOut: nowISO })}`,
           before: { pegawai: emp.name, tanggal: today, status: rec.status, checkIn: rec.checkIn, checkOut: null },
-          after: { pegawai: emp.name, tanggal: today, status: rec.status, checkIn: rec.checkIn, checkOut: nowISO },
+          after: { pegawai: emp.name, tanggal: today, status: statusPulih, checkIn: rec.checkIn, checkOut: nowISO },
         })
         toast({ title: `Absen pulang tercatat ${jamFmt(nowISO)} · total kerja ${durasi({ ...rec, checkOut: nowISO })}` })
       }
@@ -184,30 +210,42 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   // Percobaan absen yang wajahnya TIDAK cocok / tidak terdeteksi: absen
   // DITOLAK (tidak ada check-in sah), tapi selfie + jarak wajah disimpan
   // sebagai rekaman status 'verifikasi' supaya admin memeriksanya manual.
-  // GAGAL CHECK-OUT (2026-11-29, N8): ditempel ke rekaman masuk hari itu
-  // (rekaman yang sama, checkIn asli dipertahankan) — dulu malah membuat
-  // rekaman BARU status 'verifikasi' dengan checkIn=sekarang, seolah-olah
-  // pegawai baru masuk saat itu. Gagal check-in tetap membuat rekaman
-  // 'verifikasi' sendiri seperti sebelumnya (belum ada rekaman masuk).
+  // GAGAL CHECK-OUT (diperbaiki 2026-11-29, N8 — rantai buntu): percobaan
+  // check-out gagal TIDAK BOLEH merusak rekaman masuk yang sah. Dulu kode di
+  // sini mengubah status rekaman sah menjadi 'verifikasi', lalu simpanAbsen
+  // 'out' hanya mencari status !== 'verifikasi' → tidak ketemu → pegawai
+  // tidak bisa check-out hari itu, dan retry check-in malah membuat rekaman
+  // baru sehingga jam masuk asli hilang. Sekarang: status, checkIn, dan
+  // lateMinutes rekaman sah DIBIARKAN utuh; yang dicatat hanya percobaan
+  // gagalnya (photoOut, faceDistanceOut, faceMatchOut:false, needsReview,
+  // checkoutFailedAt) — pegawai tetap bisa check-out ulang, dan antrean
+  // verifikasi menampilkan percobaan ini untuk diputuskan admin. Dipilih
+  // cara ini (bukan membuat 'out' menutup rekaman 'verifikasi') karena tidak
+  // ada data sah yang pernah berubah status, jadi tidak ada keadaan antara
+  // yang bisa salah tafsir; fallback penutup rekaman 'verifikasi' lama
+  // (photoOut) di simpanAbsen 'out' hanya untuk data yang sudah terlanjur
+  // rusak sebelum perbaikan ini.
   const simpanGagalAbsen = async (jenis, emp, photo, hasil) => {
     const nowISO = new Date().toISOString()
     const pesan = hasil?.pesan || 'Wajah tidak cocok.'
     if (jenis === 'out') {
       const rec = att.find(a => a.employeeId === emp.id && a.date === today && a.status !== 'verifikasi')
+        || att.find(a => a.employeeId === emp.id && a.date === today && a.status === 'verifikasi' && a.photoOut && a.faceMatchOut === false && !a.checkOut)
       if (!rec) { toast({ title: 'Belum ada absen masuk yang bisa ditutup.' }); return }
+      if (rec.checkOut) { toast({ title: 'Sudah check-out hari ini.' }); return }
       persist(att?.map(a => a.id === rec.id ? {
-        ...a, status: 'verifikasi',
-        note: 'Check-out ditolak: ' + pesan,
+        ...a,
+        note: 'Check-out ditolak: ' + pesan + ' — check-in tetap sah, silakan coba check-out lagi.',
         photoOut: photo, faceDistanceOut: hasil?.distance ?? null, faceMatchOut: false,
-        needsReview: true,
+        needsReview: true, checkoutFailedAt: nowISO,
       } : a))
       logAction({
         action: 'absen-ditolak', entity: 'absensi', entityId: rec.id,
-        detail: `Percobaan absen pulang ${emp.name} ditolak (wajah tidak cocok) — ditempel ke rekaman masuk ${jamFmt(rec.checkIn)}, menunggu verifikasi manual`,
+        detail: `Percobaan absen pulang ${emp.name} ditolak (wajah tidak cocok) — check-in ${jamFmt(rec.checkIn)} tetap sah (status ${rec.status}), menunggu verifikasi manual; pegawai bisa check-out ulang`,
         before: { pegawai: emp.name, tanggal: today, status: rec.status, checkIn: rec.checkIn, checkOut: null },
-        after: { pegawai: emp.name, tanggal: today, status: 'verifikasi', jenis: 'out', checkIn: rec.checkIn, jarakWajah: hasil?.distance ?? null },
+        after: { pegawai: emp.name, tanggal: today, status: rec.status, jenis: 'out', checkIn: rec.checkIn, checkoutFailedAt: nowISO, jarakWajah: hasil?.distance ?? null },
       })
-      toast({ title: 'Absen pulang ditolak. Selfie disimpan — admin akan memverifikasinya secara manual.' })
+      toast({ title: 'Absen pulang ditolak. Check-in tetap tercatat — silakan coba check-out lagi, atau tunggu verifikasi admin.' })
       return
     }
     const rec = {
@@ -227,6 +265,83 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       after: { pegawai: emp.name, tanggal: today, status: 'verifikasi', jenis, jarakWajah: hasil?.distance ?? null },
     })
     toast({ title: 'Absen ditolak. Selfie disimpan — admin akan memverifikasinya secara manual.' })
+  }
+
+  // ---- Keputusan admin atas antrean 'verifikasi' (perbaikan 2026-11-29) ----
+  // Dua jenis antrean, dibedakan lewat photoOut:
+  //  * gagal CHECK-IN: status 'verifikasi', tanpa photoOut. Setujui → rekaman
+  //    jadi sah (hadir, atau terlambat bila jam masuknya lewat shift — aturan
+  //    yang sama dengan check-in lolos wajah). Tolak → rekaman DIHAPUS supaya
+  //    pegawai bisa absen masuk ulang hari itu.
+  //  * gagal CHECK-OUT: ada photoOut + faceMatchOut===false, checkOut masih
+  //    null (statusnya sah, atau 'verifikasi' pada data lama yang terlanjur
+  //    rusak). Setujui → percobaan check-out itu DITERIMA: checkOut diisi jam
+  //    percobaan (checkoutFailedAt; data lama tanpa itu memakai jam putusan),
+  //    status sah dipulihkan. Tolak → hanya percobaan gagalnya yang dibuang
+  //    (photoOut dkk. dibersihkan); check-in sah tetap utuh dan pegawai bisa
+  //    check-out ulang dengan wajah benar.
+  const statusSahUntuk = rec => lateMinutes(rec.checkIn, shiftStartFor(rec.employeeId, rec.date)) > 0 ? 'terlambat' : 'hadir'
+  const isCheckoutGagal = a => !!a && !!a.photoOut && a.faceMatchOut === false && !a.checkOut
+  const putuskanVerifikasi = (rec, keputusan) => {
+    if (!admin) return
+    if (!rec || (rec.status !== 'verifikasi' && !rec.needsReview)) return
+    const nama = empName(rec.employeeId)
+    if (keputusan === 'setujui') {
+      if (isCheckoutGagal(rec)) {
+        const keluar = rec.checkoutFailedAt || new Date().toISOString()
+        const statusPulih = rec.status === 'verifikasi' ? statusSahUntuk(rec) : rec.status
+        persist(att.map(a => a.id === rec.id ? {
+          ...a, status: statusPulih, checkOut: keluar,
+          faceMatchOut: true, needsReview: false, checkoutFailedAt: null,
+          note: 'Check-out disetujui admin (verifikasi manual).',
+        } : a))
+        logAction({
+          action: 'absen', entity: 'absensi', entityId: rec.id,
+          detail: `Check-out ${nama} disetujui admin (verifikasi manual) — pulang ${jamFmt(keluar)}, masuk ${jamFmt(rec.checkIn)} tetap`,
+          before: { pegawai: nama, tanggal: rec.date, status: rec.status, checkIn: rec.checkIn, checkOut: null },
+          after: { pegawai: nama, tanggal: rec.date, status: statusPulih, checkIn: rec.checkIn, checkOut: keluar },
+        })
+        toast({ title: `Check-out ${nama} disetujui — pulang ${jamFmt(keluar)}.` })
+      } else {
+        const statusBaru = statusSahUntuk(rec)
+        persist(att.map(a => a.id === rec.id ? {
+          ...a, status: statusBaru, faceMatch: true, needsReview: false,
+          note: 'Disetujui admin (verifikasi manual).',
+        } : a))
+        logAction({
+          action: 'absen', entity: 'absensi', entityId: rec.id,
+          detail: `Absen masuk ${nama} disetujui admin (verifikasi manual) — masuk ${jamFmt(rec.checkIn)}, status ${statusBaru}`,
+          before: { pegawai: nama, tanggal: rec.date, status: 'verifikasi', checkIn: rec.checkIn },
+          after: { pegawai: nama, tanggal: rec.date, status: statusBaru, checkIn: rec.checkIn },
+        })
+        toast({ title: `Absen masuk ${nama} disetujui — tercatat ${statusBaru}.` })
+      }
+      return
+    }
+    // Tolak
+    if (isCheckoutGagal(rec)) {
+      const statusPulih = rec.status === 'verifikasi' ? statusSahUntuk(rec) : rec.status
+      persist(att.map(a => a.id === rec.id ? {
+        ...a, status: statusPulih, photoOut: null, faceDistanceOut: null, faceMatchOut: null,
+        needsReview: false, checkoutFailedAt: null, note: '',
+      } : a))
+      logAction({
+        action: 'absen-ditolak', entity: 'absensi', entityId: rec.id,
+        detail: `Percobaan check-out ${nama} ditolak admin — percobaan dibuang, check-in ${jamFmt(rec.checkIn)} tetap sah, pegawai bisa check-out ulang`,
+        before: { pegawai: nama, tanggal: rec.date, status: rec.status, checkIn: rec.checkIn, checkOut: null },
+        after: { pegawai: nama, tanggal: rec.date, status: statusPulih, checkIn: rec.checkIn, checkOut: null },
+      })
+      toast({ title: `Percobaan check-out ${nama} ditolak — check-in tetap sah, pegawai bisa check-out ulang.` })
+    } else {
+      persist(att.filter(a => a.id !== rec.id))
+      logAction({
+        action: 'absen-ditolak', entity: 'absensi', entityId: rec.id,
+        detail: `Percobaan absen masuk ${nama} ditolak admin dan dihapus — pegawai bisa absen masuk ulang hari itu`,
+        before: { pegawai: nama, tanggal: rec.date, status: 'verifikasi', checkIn: rec.checkIn },
+        after: null,
+      })
+      toast({ title: `Percobaan absen ${nama} ditolak dan dihapus — pegawai bisa absen ulang.` })
+    }
   }
 
   const mintaAbsen = (mode, emp) => {
@@ -288,9 +403,9 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   const attToday = att.filter(a => a.date === today)
   const statHadir = attToday.filter(a => a.status === 'hadir').length
   const statTerlambat = attToday.filter(a => a.status === 'terlambat').length
-  const statVerifikasi = attToday.filter(a => a.status === 'verifikasi').length
+  const antreVerifikasi = attToday.filter(a => a.status === 'verifikasi' || (a.needsReview && a.faceMatchOut === false && !a.checkOut))
+  const statVerifikasi = antreVerifikasi.length
   const statBelum = admin ? db.employees.filter(e => e.active !== false && !attToday.some(a => a.employeeId === e.id && a.status !== 'verifikasi')).length : 0
-  const antreVerifikasi = attToday.filter(a => a.status === 'verifikasi')
   const recSaya = !admin ? recordsToday?.[0]?.rec : null
   const tanggalLabel = iso => { try { return new Date(iso + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }) } catch { return iso } }
   const inisial = nama => (nama || '?').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
@@ -381,18 +496,28 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
             <span className="text-[12px] text-muted-foreground ml-auto">Wajah tidak cocok — selfie disimpan untuk diperiksa manual.</span>
           </div>
           <div className="space-y-2">
-            {antreVerifikasi.map(a => (
-              <div key={a.id} className="bg-white dark:bg-slate-900 rounded-xl border border-amber-200 dark:border-amber-900 p-3 flex items-center gap-3">
-                {a.photoIn
-                  ? <img src={a.photoIn} alt={`Selfie ${empName(a.employeeId)}`} className="w-12 h-12 rounded-xl object-cover border border-line shrink-0" />
+            {antreVerifikasi.map(a => {
+              const gagalCheckout = isCheckoutGagal(a)
+              const foto = gagalCheckout ? (a.photoOut || a.photoIn) : a.photoIn
+              return (
+              <div key={a.id} className="bg-white dark:bg-slate-900 rounded-xl border border-amber-200 dark:border-amber-900 p-3 flex items-center gap-3 flex-wrap">
+                {foto
+                  ? <img src={foto} alt={`Selfie ${empName(a.employeeId)}`} className="w-12 h-12 rounded-xl object-cover border border-line shrink-0" />
                   : <div className="w-12 h-12 rounded-xl bg-amber-soft text-amber-700 grid place-items-center font-bold text-xs shrink-0">{inisial(empName(a.employeeId))}</div>}
                 <div className="min-w-0 flex-1">
-                  <b className="text-[13.5px] block truncate">{empName(a.employeeId)}</b>
-                  <div className="text-[12px] text-muted-foreground truncate">{a.checkIn ? jamFmt(a.checkIn) : a.date}{a.note ? ` · ${a.note}` : ''}</div>
+                  <b className="text-[13.5px] block truncate">{empName(a.employeeId)}{gagalCheckout ? ' · check-out ditolak' : ''}</b>
+                  <div className="text-[12px] text-muted-foreground truncate">{gagalCheckout ? `Masuk ${a.checkIn ? jamFmt(a.checkIn) : '—'} · percobaan pulang ${a.checkoutFailedAt ? jamFmt(a.checkoutFailedAt) : ''}` : `${a.checkIn ? jamFmt(a.checkIn) : a.date}`}{a.note ? ` · ${a.note}` : ''}</div>
                 </div>
-                <StatusBadge status="verifikasi" />
+                {gagalCheckout
+                  ? <Badge className="gap-1 bg-amber-soft text-amber-700 border-0"><Icon as={CircleAlert} size="sm" strokeWidth={1.5}/> Check-out perlu verifikasi</Badge>
+                  : <StatusBadge status="verifikasi" />}
+                <div className="flex gap-2 shrink-0">
+                  <Button size="sm" className="rounded-full gap-1.5" onClick={() => putuskanVerifikasi(a, 'setujui')}><Icon as={CheckCircle2} size="sm" strokeWidth={1.5}/> {gagalCheckout ? 'Setujui check-out' : 'Setujui'}</Button>
+                  <Button size="sm" variant="outline" className="rounded-full gap-1.5" onClick={() => putuskanVerifikasi(a, 'tolak')}><Icon as={CalendarOff} size="sm" strokeWidth={1.5}/> Tolak</Button>
+                </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}
@@ -410,7 +535,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
               <div className="flex flex-wrap gap-2 mt-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-muted-foreground"><Icon as={Clock} size="sm" strokeWidth={1.5} /> Shift mulai {shiftStartFor(me.id, today)}</span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-muted-foreground"><Icon as={MapPin} size="sm" strokeWidth={1.5} /> Radius {fmtJarak(radius)}</span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-muted-foreground"><Icon as={ShieldCheck} size="sm" strokeWidth={1.5} /> Verifikasi wajah · jarak &lt; 0,60</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-muted-foreground"><Icon as={ShieldCheck} size="sm" strokeWidth={1.5} /> Verifikasi wajah · jarak &lt; 0,25</span>
               </div>
             </div>
             <div className="shrink-0 md:border-l md:border-line md:pl-6 md:text-right">
@@ -473,14 +598,17 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                 {!me.faceDescriptor?.length && (
                   <p className="text-[11.5px] text-amber-700 bg-amber-soft rounded-lg px-2.5 py-1.5 mb-3">Wajah belum terdaftar — daftarkan di menu Pegawai sebelum absen.</p>
                 )}
-                {recSaya?.status === 'verifikasi' && (
+                {recSaya?.status === 'verifikasi' && !isCheckoutGagal(recSaya) && (
                   <p className="text-[11.5px] text-amber-700 bg-amber-soft rounded-lg px-2.5 py-1.5 mb-3">Percobaan absen terakhir ditolak (wajah tidak cocok) dan menunggu verifikasi manual admin. Silakan coba absen lagi.</p>
                 )}
+                {recSaya?.needsReview && recSaya?.faceMatchOut === false && !recSaya?.checkOut && (
+                  <p className="text-[11.5px] text-amber-700 bg-amber-soft rounded-lg px-2.5 py-1.5 mb-3">Percobaan check-out terakhir ditolak (wajah tidak cocok). Check-in Anda tetap tercatat — silakan coba check-out lagi, atau tunggu verifikasi admin.</p>
+                )}
                 <div className="mt-auto space-y-2">
-                  {(!recSaya || recSaya.status === 'verifikasi') && (
+                  {(!recSaya || (recSaya.status === 'verifikasi' && !isCheckoutGagal(recSaya))) && (
                     <Button onClick={() => mintaAbsen('in', me)} className="w-full h-12 rounded-full gap-2 text-[15px] font-bold shadow-pop"><Icon as={LogIn} size="md" /> Check-in</Button>
                   )}
-                  {recSaya && recSaya.status !== 'izin' && recSaya.status !== 'verifikasi' && !recSaya.checkOut && (
+                  {recSaya && recSaya.status !== 'izin' && (recSaya.status !== 'verifikasi' || isCheckoutGagal(recSaya)) && !recSaya.checkOut && (
                     <Button onClick={() => mintaAbsen('out', me)} variant="outline" className="w-full h-12 rounded-full gap-2 text-[15px] font-bold"><Icon as={LogOut} size="md" /> Check-out</Button>
                   )}
                   {recSaya?.checkOut && <p className="text-[13px] text-muted-foreground text-center py-2">Pulang {jamFmt(recSaya.checkOut)} · total kerja <b className="text-foreground">{durasi(recSaya)}</b></p>}
@@ -515,14 +643,17 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                   {!emp.faceDescriptor?.length && (
                     <p className="text-[11.5px] text-amber-700 bg-amber-soft rounded-lg px-2.5 py-1.5 mt-3">Wajah belum terdaftar — daftarkan di menu Pegawai sebelum absen.</p>
                   )}
-                  {rec?.status === 'verifikasi' && (
+                  {rec?.status === 'verifikasi' && !isCheckoutGagal(rec) && (
                     <p className="text-[11.5px] text-amber-700 bg-amber-soft rounded-lg px-2.5 py-1.5 mt-3">Percobaan absen terakhir ditolak (wajah tidak cocok) dan menunggu verifikasi manual admin. Silakan coba absen lagi.</p>
                   )}
+                  {rec?.needsReview && rec?.faceMatchOut === false && !rec?.checkOut && (
+                    <p className="text-[11.5px] text-amber-700 bg-amber-soft rounded-lg px-2.5 py-1.5 mt-3">Percobaan check-out ditolak (wajah tidak cocok) — check-in tetap sah. Pegawai bisa check-out ulang, atau admin memutuskan di antrean verifikasi.</p>
+                  )}
                   <div className="mt-4 flex items-center gap-2">
-                    {(!rec || rec.status === 'verifikasi') && (
+                    {(!rec || (rec.status === 'verifikasi' && !isCheckoutGagal(rec))) && (
                       <Button onClick={() => mintaAbsen('in', emp)} className="flex-1 gap-2 rounded-full h-11"><Icon as={LogIn} size="md" /> Check-in</Button>
                     )}
-                    {rec && rec.status !== 'izin' && rec.status !== 'verifikasi' && !rec.checkOut && (
+                    {rec && rec.status !== 'izin' && (rec.status !== 'verifikasi' || isCheckoutGagal(rec)) && !rec.checkOut && (
                       <Button onClick={() => mintaAbsen('out', emp)} variant="outline" className="flex-1 gap-2 rounded-full h-11"><Icon as={LogOut} size="md" /> Check-out</Button>
                     )}
                     {rec?.checkOut && <span className="text-[12.5px] text-muted-foreground">Pulang {jamFmt(rec.checkOut)} · <b className="text-foreground">{durasi(rec)}</b></span>}
@@ -535,7 +666,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
               )}
             </div>
           )}
-          <p className="text-[11.5px] text-muted-foreground mt-4">Terlambat otomatis jika check-in lewat jam mulai shift pegawai hari itu (diatur di menu Jadwal Kerja; bila pegawai tidak punya shift, pakai jam global {shiftStart} dari Pengaturan). Lembur dihitung dari durasi kerja di atas jam normal shift/aturan lembur. Setiap absen wajib verifikasi wajah (cocok dengan wajah yang didaftarkan di menu Pegawai, jarak &lt; 0,60) dan posisi di dalam radius toko ({fmtJarak(radius)}{office ? '' : ', radius belum diatur'}). Wajah yang tidak cocok membuat absen ditolak dan selfie disimpan dengan status "Perlu verifikasi" untuk diperiksa manual oleh admin.</p>
+          <p className="text-[11.5px] text-muted-foreground mt-4">Terlambat otomatis jika check-in lewat jam mulai shift pegawai hari itu (diatur di menu Jadwal Kerja; bila pegawai tidak punya shift, pakai jam global {shiftStart} dari Pengaturan). Lembur dihitung dari durasi kerja di atas jam normal shift/aturan lembur. Setiap absen wajib verifikasi wajah (cocok dengan wajah yang didaftarkan di menu Pegawai, jarak &lt; 0,25) dan posisi di dalam radius toko ({fmtJarak(radius)}{office ? '' : ', radius belum diatur'}). Wajah yang tidak cocok membuat absen ditolak dan selfie disimpan dengan status "Perlu verifikasi" untuk diperiksa manual oleh admin.</p>
         </TabsContent>}
 
         <TabsContent value="riwayat">

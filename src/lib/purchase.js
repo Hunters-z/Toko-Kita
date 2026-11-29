@@ -5,7 +5,8 @@
 // dan perubahan stok itu lewat applyStockChanges dari stock.js (milik
 // pekerja Inventori) agar stock move tipe 'purchase' tercatat di tk_stock_moves.
 import { getStore, setStore } from './erpModulesStore.js'
-import { uid } from './store.js'
+import { uid, loadDB } from './store.js'
+import { nextNumber } from './crm.js'
 import { applyStockChanges, getStockMoves } from './stock.js'
 import { logAction } from './audit.js'
 
@@ -101,6 +102,10 @@ export function bestQuote(rfq) {
 }
 
 // Konversi penawaran jadi PO (status Draft). PO disimpan pemanggil ke db.purchases.
+// Nomor PO dari counter persisten prefix 'PO' (terpisah dari QUO/SO/DO/INV).
+// nextNumber memindai daftar PO segar (loadDB), jadi nomor tetap urut walau
+// pemanggil menyimpan snapshot DB lama — counter yang sempat tertimpa tidak
+// membuat nomor dipakai ulang karena scan menemukan nomor tertinggi yang ada.
 export function quoteToPO(rfq, supplierId) {
   const q = rfq.quotes.find(x => x.supplierId === supplierId)
   if (!q) return null
@@ -110,6 +115,7 @@ export function quoteToPO(rfq, supplierId) {
   })
   return {
     id: uid('po'),
+    number: nextNumber('PO', loadDB().purchases),
     supplierId,
     date: todayISO(),
     items,

@@ -118,10 +118,10 @@ export default function StockMovesList({ compact = false }) {
     const q = v => `"${safe(v).replace(/"/g, '""')}"`
     const header = 'Tanggal,Produk,SKU,Jenis,Qty,Stok Lama,Stok Baru,Ref,Dari,Ke,Lot,Pelaku,Peran\n'
     const rows = filtered.map(m => [
-      m.date, q(m.productName || ''), q(skuOf(m.productId, db)),
+      q(m.date || ''), q(m.productName || ''), q(skuOf(m.productId, db)),
       q(JENIS[jenisOf(m)]?.label || jenisOf(m)), m.qty,
       m.oldStock ?? '', m.newStock ?? '', q(m.ref || ''),
-      q(m.from || ''), q(m.to || ''), m.lot || '',
+      q(m.from || ''), q(m.to || ''), q(m.lot || ''),
       q(m.user || ''), q(roleOf(m, db)),
     ].join(',')).join('\n')
     const blob = new Blob([header + rows], { type: 'text/csv' })

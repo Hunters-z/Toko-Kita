@@ -281,9 +281,13 @@ export async function syncGas(url) {
   saveDB(db)
 
   // 2. DORONG — kirim hasil gabungan tiap tabel (ganti isi sheet).
-  //    Token admin dikirim di tiap POST (N1). Penolakan auth dicatat
-  //    seperti kegagalan tabel lain: tabel itu tidak terdorong (pushed 0),
-  //    data lokal sudah tersimpan & tercatat — tidak ada yang ditimpa.
+  //    Token admin dikirim di tiap POST (N1). Penolakan auth LANGSUNG
+  //    menghentikan loop (Bug 6, 2026-11-29): gasAuthErrorMessage()
+  //    sudah menghapus token, jadi melanjutkan ke tabel berikut hanya
+  //    mengulang error auth yang sama dengan token mati (10 tabel =
+  //    10 error identik). Kegagalan non-auth tetap lanjut ke tabel
+  //    berikut; data lokal sudah tersimpan & tercatat.
+  let pushAuthFailed = false
   for (const [sheet, dbKey] of Object.entries(SHEET_TO_DB)) {
     const rows = db[dbKey] || []
     try {
@@ -294,7 +298,7 @@ export async function syncGas(url) {
       })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data || data.ok !== true) {
-        if (isGasAuthError(data, res)) throw new Error(gasAuthErrorMessage())
+        if (isGasAuthError(data, res)) { pushAuthFailed = true; throw new Error(gasAuthErrorMessage()) }
         throw new Error(data?.error || ('HTTP ' + res.status))
       }
       status.pushed[sheet] = rows.length
@@ -302,7 +306,10 @@ export async function syncGas(url) {
       const msg = `Gagal mendorong tabel "${sheet}": ${e.message}`
       status.error = status.error ? status.error + ' | ' + msg : msg
       status.pushed[sheet] = 0
-      // lanjut ke tabel berikutnya; data lokal sudah tersimpan & tercatat.
+      // Auth error: token sudah dihapus — berhenti, jangan lanjut ke
+      // tabel berikut dengan token mati. Error lain: lanjut ke tabel
+      // berikutnya; data lokal sudah tersimpan & tercatat.
+      if (pushAuthFailed) break
     }
   }
   writeSyncStatus(status)

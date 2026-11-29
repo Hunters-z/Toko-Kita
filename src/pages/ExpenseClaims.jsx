@@ -62,12 +62,16 @@ export default function ExpenseClaims() {
   }
 
   const pay = claim => {
-    const emp = db.employees.find(e => e.id === claim.employeeId)
+    // Re-base ke DB segar (pola POS/Invoices): `db` di atas dimuat saat
+    // render dan bisa basi — menyimpan snapshot-nya akan menimpa perubahan
+    // modul lain sejak halaman dibuka.
+    const fresh = loadDB()
+    const emp = fresh.employees.find(e => e.id === claim.employeeId)
     const desc = `Klaim ${emp?.name || '?'}: ${claim.desc}`
     // 1) Pengeluaran di database utama (masuk laporan keuangan toko).
     const nextDb = {
-      ...db,
-      expenses: [{ id: 'x' + Date.now(), desc, cat: 'Lain-lain', amount: Number(claim.amount), at: new Date().toISOString() }, ...db.expenses],
+      ...fresh,
+      expenses: [{ id: 'x' + Date.now(), desc, cat: 'Lain-lain', amount: Number(claim.amount), at: new Date().toISOString() }, ...fresh.expenses],
     }
     saveDB(nextDb)
     // 2) Jurnal double-entry: debit Beban Operasional 5200, kredit Kas 1100.

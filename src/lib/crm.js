@@ -11,7 +11,7 @@
 // dengan pola yang sama seperti POS.jsx (loadDB -> map products -> saveDB).
 
 import { getStore, setStore } from './erpModulesStore.js'
-import { loadDB, saveDB, uid, effPrice } from './store.js'
+import { loadDB, saveDB, uid, effPrice, ppnRateOf } from './store.js'
 import { applyStockChanges, getStockMoves } from './stock.js'
 import { ensureInvoiceJournal } from './accounting.js'
 import { logAction } from './audit.js'
@@ -31,7 +31,9 @@ export const KEYS = {
 export const LEAD_STAGES = ['Baru', 'Dihubungi', 'Negosiasi', 'Menang', 'Kalah']
 export const SO_STATUSES = ['Quotation', 'Confirmed', 'Delivered', 'Invoiced', 'Done', 'Cancelled']
 export const DELIVERY_STATUSES = ['Siap', 'Dikirim', 'Selesai']
-export const PPN_RATE = 0.11
+export const PPN_RATE = 0.11 // fallback bila setting ppnRate belum ada
+
+// Tarif PPN penjualan saat ini (%), dari db.settings.ppnRate.
 
 export const todayISO = () => new Date().toISOString().split('T')[0]
 export const addDaysISO = (iso, days) => {
@@ -96,7 +98,7 @@ export function priceForProduct(product, pricelist) {
 
 export function calcTotals(lines, taxOn = false) {
   const subtotal = lines.reduce((s, l) => s + (l.price * l.qty - (l.discount || 0)), 0)
-  const tax = taxOn ? Math.round(subtotal * PPN_RATE) : 0
+  const tax = taxOn ? Math.round(subtotal * ppnRateOf(loadDB().settings) / 100) : 0
   return { subtotal, tax, total: subtotal + tax }
 }
 
@@ -161,8 +163,12 @@ export function convertLeadToCustomer(leadId) {
   let customer = db.customers.find(c => c.phone && lead.phone && c.phone === lead.phone)
   if (!customer) {
     customer = { id: 'c' + Date.now(), name: lead.name, phone: lead.phone, note: lead.note || '' }
-    db.customers = [...db.customers, customer]
-    saveDB(db)
+    // Re-base ke DB segar sebelum simpan (pola POS/Invoices): loadDB()
+    // di atas sudah segar saat fungsi dipanggil, tapi simpan tetap di
+    // atas hasil loadDB() terakhir supaya tidak ada field modul lain
+    // yang tertimpa bila fungsi ini dipanggil dari konteks basi.
+    const fresh = loadDB()
+    saveDB({ ...fresh, customers: [...fresh.customers, customer] })
     logAction({
       action: 'buat', entity: 'pelanggan', entityId: customer.id,
       detail: `Pelanggan "${customer.name}" dibuat dari lead (${lead.source || 'Manual'})`,
@@ -316,18 +322,24 @@ export function markDropship(soId, on = true) {
 // TANPA mencatat stock move ke tk_stock_moves dan TANPA jejak audit —
 // delivery SO keluar gudang tanpa jejak sama sekali. Sekarang semua
 // pengiriman lewat applyStockChanges: stok berubah SEKALIGUS tercatat
-// (move tipe 'delivery' + entri audit 'kirim' per produk, stok lama → baru).
+// (move tipe 'delivery' untuk pengiriman SO / 'sale' untuk penjualan online
+// + entri audit 'kirim'/'jual' per produk, stok lama → baru).
 // meta: { ref, auditAction, auditEntity, auditEntityId, from, to } —
 // dipakai pemanggil (delivery SO, pesanan online dibayar) untuk merujuk
 // dokumen sumbernya.
 export function decreaseStockForLines(lines, meta = {}) {
   const db = loadDB()
+  // Tipe move mengikuti kanal: penjualan (auditAction 'jual', mis. pesanan
+  // online dibayar) dicatat 'sale' supaya Log Barang menampilkannya "Jual"
+  // (jenisOf: sale → jual, sama seperti POS); pengiriman sungguhan
+  // (auditAction 'kirim' dari delivery SO) tetap 'delivery' → "Keluar".
+  const moveType = meta.auditAction === 'jual' ? 'sale' : 'delivery'
   const changes = (lines || [])
     .filter(l => l.productId && Number(l.qty))
     .map(l => ({
       productId: l.productId,
       qty: -Math.abs(Number(l.qty)),
-      type: 'delivery',
+      type: moveType,
       ref: meta.ref || '',
       auditAction: meta.auditAction || 'kirim',
       auditEntity: meta.auditEntity || 'delivery',

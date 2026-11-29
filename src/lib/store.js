@@ -33,7 +33,7 @@ const seed = {
   attendance: [], suppliers: [], expenses: [],
   purchases: [], bundles: [], payments: [],
   opname: [],
-  settings: { ppn: 0, ppnOn: false, shopName: 'Toko Kita', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00',
+  settings: { ppn: 0, ppnOn: false, ppnRate: 11, shopName: 'Toko Kita', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00',
     businessMode: 'retail', wholesaleMinQty: 10, printMinArea: 1, printMinSide: 0.5, printRoundStep: 0.5 },
   tables: Array.from({ length: 10 }, (_, i) => ({ id: `meja-${i + 1}`, name: `Meja ${i + 1}`, seats: 4, active: true })),
 }
@@ -54,7 +54,7 @@ function migrate(db) {
   }
   if (!db.settings) db.settings = structuredClone(seed.settings)
   else {
-    for (const k of ['ppn','ppnOn','shopName','officeLat','officeLng','officeRadius','shiftStart','roles','businessMode','wholesaleMinQty','printMinArea','printMinSide','printRoundStep']) {
+    for (const k of ['ppn','ppnOn','ppnRate','shopName','officeLat','officeLng','officeRadius','shiftStart','roles','businessMode','wholesaleMinQty','printMinArea','printMinSide','printRoundStep']) {
       if (db.settings[k] === undefined) db.settings[k] = seed.settings[k]
     }
   }
@@ -83,5 +83,17 @@ export function saveDB(db) {
 }
 export function resetDB() { localStorage.removeItem(KEY) }
 export const rp = n => 'Rp ' + Math.round(n ?? 0).toLocaleString('id-ID')
+// Tarif PPN penjualan (%, bukan pecahan; default 11). `settings.ppn` yang
+// lama TIDAK dipakai di sini — itu tarif PPN vendor bill (purchase.js).
+export const ppnRateOf = settings => {
+  const v = Number(settings?.ppnRate)
+  if (!Number.isFinite(v)) return 11
+  return Math.min(100, Math.max(0, v))
+}
+// Tampilan tarif: 11 -> "11", 10.5 -> "10,5".
+export const formatPpnRate = rate => {
+  const v = ppnRateOf({ ppnRate: rate })
+  return String(v).replace('.', ',')
+}
 export const effPrice = p => Math.round(p.price * (1 - (p.discount||0)/100))
 export const uid = pre => pre + Date.now().toString(36) + Math.random().toString(36).slice(2,6)

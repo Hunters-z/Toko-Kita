@@ -21,11 +21,16 @@ export default function KaryawanProfil() {
       toast({ title: 'PIN Lama salah', variant: 'destructive' })
       return
     }
-    const idx = db.employees.findIndex(x => x.id === emp.id)
+    // Re-base ke DB segar (pola POS/Invoices): `db` di atas dimuat saat
+    // render dan bisa basi — simpan di atas DB terbaru, dan jangan ubah
+    // objek state `emp` secara langsung.
+    const fresh = loadDB()
+    const idx = fresh.employees.findIndex(x => x.id === emp.id)
     if (idx >= 0) {
-      if (pinBaru) emp.pin = pinBaru
-      db.employees[idx] = emp
-      saveDB(db)
+      const updated = { ...emp }
+      if (pinBaru) updated.pin = pinBaru
+      fresh.employees[idx] = updated
+      saveDB(fresh)
       toast({ title: 'Profil diperbarui' })
       setPinLama('')
       setPinBaru('')

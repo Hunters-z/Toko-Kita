@@ -67,8 +67,14 @@ export default function RFQ() {
   const convertToPO = rfq => {
     const best = bestQuote(rfq)
     if (!best) return
+    // quoteToPO memanggil nextNumber('PO') yang menaikkan counter PO di
+    // settings lewat saveDB — panggil DULU, baru re-base ke DB segar,
+    // supaya saveDB(db2) di bawah tidak menimpa counter yang baru naik
+    // (pola Purchases.saveDraft: db state mount-time bisa basi dan akan
+    // menimpa perubahan modul lain + counter settings).
     const po = quoteToPO(rfq, best.supplierId)
-    const db2 = { ...db, purchases: [...db.purchases, po] }
+    const fresh = loadDB()
+    const db2 = { ...fresh, purchases: [...fresh.purchases, po] }
     saveDB(db2); setDb(db2)
     logAction({
       action: 'buat', entity: 'pembelian', entityId: po.id,

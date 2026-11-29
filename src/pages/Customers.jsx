@@ -27,7 +27,10 @@ export default function Customers() {
     e.preventDefault()
     if (!form.name.trim()) return
     const pelanggan = { ...form, id: 'c' + Date.now(), pricelistId: pricelists[0]?.id || null }
-    const next = { ...db, customers: [...db.customers, pelanggan] }
+    // Re-base ke DB segar (pola POS/Invoices): db state bisa basi —
+    // menyimpan snapshot mount-time akan menimpa perubahan modul lain.
+    const fresh = loadDB()
+    const next = { ...fresh, customers: [...fresh.customers, pelanggan] }
     saveDB(next); setDb(next); setForm({ name: '', phone: '', note: '' })
     logAction({
       action: 'buat', entity: 'pelanggan', entityId: pelanggan.id,
@@ -38,8 +41,10 @@ export default function Customers() {
   }
 
   const setPricelist = (customerId, pricelistId) => {
-    const before = db.customers.find(c => c.id === customerId)
-    const next = { ...db, customers: db.customers.map(c => c.id === customerId ? { ...c, pricelistId } : c) }
+    // Re-base ke DB segar (pola POS/Invoices): lihat add() di atas.
+    const fresh = loadDB()
+    const before = fresh.customers.find(c => c.id === customerId)
+    const next = { ...fresh, customers: fresh.customers.map(c => c.id === customerId ? { ...c, pricelistId } : c) }
     saveDB(next); setDb(next)
     if (before) {
       logAction({

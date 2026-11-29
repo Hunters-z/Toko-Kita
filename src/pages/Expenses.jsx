@@ -48,7 +48,11 @@ export default function Expenses() {
       return
     }
     const expense = { ...form, amount: amt, id: 'x' + Date.now(), at: new Date().toISOString(), journalId: entry.id, expenseAccount: account }
-    const next = { ...db, expenses: [expense, ...db.expenses] }
+    // Re-base ke DB segar (pola POS/Invoices): postJournal di atas menulis
+    // lewat store segar — menyimpan snapshot `db` akan menghapus jurnal
+    // yang baru dibuat plus perubahan modul lain sejak mount.
+    const fresh = loadDB()
+    const next = { ...fresh, expenses: [expense, ...fresh.expenses] }
     saveDB(next); setDb(next)
     logAction({
       action: 'buat', entity: 'pengeluaran', entityId: expense.id,
@@ -65,7 +69,11 @@ export default function Expenses() {
   // lewat journalId, jadi tidak akan dobel bila diklik dua kali.
   const syncLegacy = () => {
     let made = 0, failed = 0
-    const nextExpenses = db.expenses.map((x) => {
+    // Re-base ke DB segar (pola POS/Invoices): jurnal dibuat dari daftar
+    // pengeluaran terbaru, dan simpan menimpa DB segar — bukan snapshot
+    // mount-time (postJournal di bawah menulis lewat store segar).
+    const fresh = loadDB()
+    const nextExpenses = fresh.expenses.map((x) => {
       if (x.journalId) return x
       try {
         const entry = postJournal({
@@ -81,7 +89,7 @@ export default function Expenses() {
         return { ...x, journalId: entry.id, expenseAccount: x.expenseAccount || catAccount(x.cat) }
       } catch { failed++; return x }
     })
-    const next = { ...db, expenses: nextExpenses }
+    const next = { ...fresh, expenses: nextExpenses }
     saveDB(next); setDb(next); setRefresh((r) => r + 1)
     logAction({
       action: 'sinkron', entity: 'pengeluaran', entityId: 'sinkron-jurnal-lama',

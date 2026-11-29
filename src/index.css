@@ -110,6 +110,7 @@ td { padding:10px 12px; font-size:13.5px; border-bottom:1px solid var(--border);
 .dark .admin-shell .text-green-600 { color: hsl(152 60% 60%); }
 .dark .admin-shell .text-red-600 { color: hsl(0 84% 70%); }
 .dark .admin-shell .text-amber-600 { color: hsl(43 96% 62%); }
+.dark .admin-shell .text-amber-700 { color: hsl(43 96% 62%); }
 .dark .admin-shell .text-orange-600 { color: hsl(24 94% 68%); }
 .dark .admin-shell .card { background: hsl(222 47% 13%); }
 .dark .admin-shell .inp { background: hsl(222 47% 13%); color: hsl(210 40% 96%); }

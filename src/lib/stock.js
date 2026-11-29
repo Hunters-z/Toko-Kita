@@ -129,9 +129,16 @@ export function currentUserRole(db) {
  * @param {object} db - database hasil loadDB()
  * @param {Array} changes - [{ productId, qty, type, ref, from, to, lot, user }]
  *   qty positif = masuk, negatif = keluar.
+ * @param {object} [opts] - { audit: false } mematikan entri jejak audit
+ *   per produk. Dipakai pemanggil yang SUDAH menulis entri ringkasan
+ *   transaksinya sendiri (checkout POS: 1 entri 'jual' ringkasan per
+ *   transaksi) supaya 1 transaksi tidak jadi N+1 entri audit. Default
+ *   audit tetap menyala untuk semua pemanggil lain. Move stok
+ *   (tk_stock_moves, stok lama → baru per produk) SELALU tercatat,
+ *   apa pun nilai opts.audit — yang dimatikan hanya duplikat auditnya.
  * @returns {object} db baru (produk sudah berubah stoknya, move sudah tersimpan)
  */
-export function applyStockChanges(db, changes = []) {
+export function applyStockChanges(db, changes = [], opts = {}) {
   const byId = {}
   changes.forEach(c => {
     if (!c?.productId || !Number(c.qty)) return
@@ -170,6 +177,11 @@ export function applyStockChanges(db, changes = []) {
   // produk yang sama tidak menulis entri ganda dengan angka yang sama.
   // logAction tidak pernah melempar (try/catch di dalam) — pencatatan gagal
   // tidak boleh menggagalkan perubahan stok.
+  // DEDUP 2026-11-29 (Temuan 6): bila opts.audit === false, lewati blok ini
+  // sepenuhnya — pemanggil (checkout POS) sudah menulis 1 entri ringkasan
+  // 'jual' per transaksi, dan rincian per produk tetap ada di tk_stock_moves
+  // (Log Barang) di atas. Pemanggil lain tanpa opts tetap seperti semula.
+  if (opts?.audit === false) return nextDb
   const audited = {}
   changes.forEach(c => {
     if (!c?.productId || !Number(c.qty)) return

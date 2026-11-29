@@ -2,10 +2,25 @@
 // Model (tinyFaceDetector + faceLandmark68Net + faceRecognitionNet) di-bundle
 // di public/models/ supaya jalan offline; tidak ada foto yang dikirim ke server.
 // Yang disimpan per pegawai hanya deskriptor 128 angka (employees[].faceDescriptor),
-// BUKAN foto mentah. Cocok bila jarak Euclidean < 0.6.
-import * as faceapi from '@vladmandic/face-api'
+// BUKAN foto mentah. Cocok bila jarak Euclidean < FACE_MATCH_THRESHOLD.
+//
+// Ambang 0,25 (dulu 0,6) — diukur 2026-11-29 di browser dgn foto tes ini:
+// wajah-sama maks 0,11 (jpg vs webp 0,06–0,09; varian terang/gelap/ukuran
+// 0,05–0,11; descriptor lama-vs-baru 0,07–0,08), beda-orang min 0,35
+// (A–B 0,59; A–C 0,35–0,37; B–C 0,53–0,55). Ambang 0,5 TIDAK cukup: A–C
+// 0,35 < 0,5 sehingga orang C tetap diterima sebagai A. Semua foto tes
+// AI-generated — uji foto orang nyata di HP tetap diperlukan sebelum ambang
+// ini dianggap final.
+export const FACE_MATCH_THRESHOLD = 0.25
 
-export const FACE_MATCH_THRESHOLD = 0.6
+// Sisi terpanjang gambar sebelum deteksi (px). Tiny detector (inputSize 320)
+// tidak stabil pada gambar ~1000px ke atas: foto webp A 1600px yang sudah
+// dikompres aplikasi ke 1024px gagal terdeteksi ("Tidak ada wajah"), padahal
+// wajah frontal jelas — setelah di-downscale ke 640px wajah terdeteksi dan
+// deskriptornya berjarak 0,03 dari foto jpg orang yang sama.
+const DETEKSI_MAKS_SISI = 640
+
+import * as faceapi from '@vladmandic/face-api'
 
 let loaded = false
 let loading = null
@@ -33,11 +48,23 @@ function imgFromSrc(src) {
 }
 
 // Deskriptor 128 angka dari satu foto, atau null bila tidak ada wajah terdeteksi.
+// Gambar besar di-downscale dulu ke maks. 640px (lihat DETEKSI_MAKS_SISI):
+// detector kecil tidak stabil pada gambar ~1000px ke atas.
 export async function descriptorFromImage(src) {
   await loadFaceModels()
   const img = await imgFromSrc(src)
+  let target = img
+  const sisi = Math.max(img.width, img.height)
+  if (sisi > DETEKSI_MAKS_SISI) {
+    const skala = DETEKSI_MAKS_SISI / sisi
+    const c = document.createElement('canvas')
+    c.width = Math.round(img.width * skala)
+    c.height = Math.round(img.height * skala)
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+    target = c
+  }
   const det = await faceapi
-    .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
+    .detectSingleFace(target, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
     .withFaceLandmarks()
     .withFaceDescriptor()
   return det ? det.descriptor : null

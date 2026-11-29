@@ -355,8 +355,11 @@ export function completeMo(moId, qtyProduced) {
   }])
   // Simpan HPP terakhir di produk jadi (dipakai costing berikutnya).
   // Gabung move terbaru (lihat startMo): saveDB snapshot basi menimpa move.
+  // Re-base ke DB segar (pola POS/Invoices): perubahan modul lain di luar
+  // products dipertahankan — products diambil dari hasil applyStockChanges.
+  const fresh = loadDB()
   db = {
-    ...db,
+    ...fresh,
     products: db.products.map(p => (p.id === ensured.product.id ? { ...p, cost: unitCost } : p)),
     tk_stock_moves: getSharedStockMoves(),
   }

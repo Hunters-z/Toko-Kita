@@ -41,13 +41,18 @@ export default function Employees() {
   const [login, setLogin] = useState({ username: '', oldPin: '', newPin: '' })
 
   const flash = t => { setMsg(t); setTimeout(() => setMsg(''), 5000) }
-  const persist = next => { saveDB(next); setDb(next) }
+  // Simpan dengan re-base ke DB segar (pola POS/Invoices): perubahan
+  // digabung di atas DB terbaru dari localStorage supaya perubahan modul
+  // lain sejak mount tidak tertimpa. Pemanggil tetap membangun `next`
+  // dari DB segar (lihat add/simpanEdit/dst).
+  const persist = next => { const fresh = loadDB(); const merged = { ...fresh, ...next }; saveDB(merged); setDb(merged) }
   const departments = [...new Set(db.employees.map(e => e.department).filter(Boolean))]
 
   const validPin = pin => /^\d{4,6}$/.test(String(pin || ''))
   const usernameTaken = (username, exceptId) => {
     const u = String(username || '').trim().toLowerCase()
-    return !!u && db.employees.some(x => x.id !== exceptId && x.username && x.username.toLowerCase() === u)
+    // Cek di DB segar, bukan state mount-time.
+    return !!u && loadDB().employees.some(x => x.id !== exceptId && x.username && x.username.toLowerCase() === u)
   }
 
   const add = async e => {
@@ -61,7 +66,9 @@ export default function Employees() {
       baseSalary: Number(form.baseSalary || 0), allowance: Number(form.allowance || 0),
       id: 'e' + Date.now(), faceDescriptor: null, active: true,
     }
-    const nextDb = { ...db, employees: [...db.employees, rec] }
+    // Re-base ke DB segar (pola POS/Invoices).
+    const fresh = loadDB()
+    const nextDb = { ...fresh, employees: [...fresh.employees, rec] }
     persist(nextDb)
     logAction({
       action: 'buat', entity: 'pegawai', entityId: rec.id,
@@ -70,7 +77,9 @@ export default function Employees() {
       after: { name: rec.name, role: rec.role, department: rec.department, baseSalary: rec.baseSalary, allowance: rec.allowance, username: rec.username },
     })
     // PIN awal langsung di-hash (SHA-256) — tidak tersimpan plaintext.
-    await migrateLegacyPins(nextDb)
+    // Migrasi jalan di atas DB segar (bukan nextDb) supaya saveDB di
+    // dalamnya tidak menulis kembali snapshot lama.
+    await migrateLegacyPins(loadDB())
     setDb(loadDB())
     setForm(EMPTY_FORM)
     flash(`${rec.name} terdaftar. Ia bisa login di halaman Absen dengan username dan PIN ini.`)
@@ -86,9 +95,11 @@ export default function Employees() {
     // dari state form (EMPTY_FORM memilikinya untuk form tambah) supaya
     // PIN tersimpan tidak tertimpa string kosong.
     const { pin: _pin, ...editData } = edit
-    const lama = db.employees.find(x => x.id === editId)
+    // Re-base ke DB segar (pola POS/Invoices).
+    const fresh = loadDB()
+    const lama = fresh.employees.find(x => x.id === editId)
     const next = {
-      ...db, employees: db.employees.map(x => x.id === editId ? {
+      ...fresh, employees: fresh.employees.map(x => x.id === editId ? {
         ...x, ...editData, name: edit.name.trim(), username: edit.username.trim(),
         baseSalary: Number(edit.baseSalary || 0), allowance: Number(edit.allowance || 0),
       } : x),
@@ -105,7 +116,9 @@ export default function Employees() {
   }
 
   const toggleActive = emp => {
-    const next = { ...db, employees: db.employees.map(x => x.id === emp.id ? { ...x, active: x.active === false ? true : false } : x) }
+    // Re-base ke DB segar (pola POS/Invoices).
+    const fresh = loadDB()
+    const next = { ...fresh, employees: fresh.employees.map(x => x.id === emp.id ? { ...x, active: x.active === false ? true : false } : x) }
     persist(next)
     const aktifLagi = emp.active === false
     logAction({
@@ -123,7 +136,9 @@ export default function Employees() {
   // yang langsung di-hash.
   const mulaiLogin = emp => { setLoginId(emp.id); setLogin({ username: emp.username || '', oldPin: '', newPin: '' }); setEditId(null) }
   const simpanLogin = async () => {
-    const emp = db.employees.find(x => x.id === loginId)
+    // Pegawai dibaca dari DB segar (bukan state mount-time): PIN yang
+    // dicek/diubah harus yang terbaru.
+    const emp = loadDB().employees.find(x => x.id === loginId)
     if (!emp) return
     const bersih = login.username.trim()
     if (!bersih) { flash('Username wajib diisi untuk akses login.'); return }
@@ -131,17 +146,30 @@ export default function Employees() {
     if (!/^[a-zA-Z0-9._-]{3,}$/.test(bersih)) { flash('Username minimal 3 karakter, boleh huruf, angka, titik, garis bawah.'); return }
     if (emp.pin) {
       if (!login.oldPin || !login.newPin) { flash('Isi PIN lama dan PIN baru untuk mengganti PIN.'); return }
-      const hasil = await changePegawaiPin(db, loginId, login.oldPin, login.newPin)
+      // changePegawaiPin menerima DB segar: ia menyimpan DB itu kembali
+      // setelah mengganti PIN (hash baru).
+      const hasil = await changePegawaiPin(loadDB(), loginId, login.oldPin, login.newPin)
       if (!hasil.ok) { flash(hasil.error || 'Ganti PIN gagal.'); return }
-      persist({ ...db, employees: db.employees.map(x => x.id === loginId ? { ...x, username: bersih } : x) })
+      // Username diubah di atas DB segar sesudah PIN baru tersimpan,
+      // supaya hash PIN baru tidak tertimpa data pegawai lama.
+      const fresh = loadDB()
+      persist({ ...fresh, employees: fresh.employees.map(x => x.id === loginId ? { ...x, username: bersih } : x) })
       setLoginId(null)
       flash('Username dan PIN pegawai tersimpan.')
     } else {
       if (!validPin(login.newPin)) { flash('PIN awal harus 4–6 angka.'); return }
       if (login.newPin === '1234') { flash('PIN tidak boleh 1234 (PIN default). Pakai PIN lain.'); return }
-      const nextDb = { ...db, employees: db.employees.map(x => x.id === loginId ? { ...x, username: bersih, pin: login.newPin } : x) }
+      // PIN awal dari admin langsung berlaku: samakan dengan setPegawaiPin
+      // di GAS — flag paksa-ganti-PIN lama (mis. dari data lama/restore)
+      // dibersihkan supaya pegawai tidak dipaksa mengganti PIN yang baru
+      // saja diterimanya.
+      // Re-base ke DB segar (pola POS/Invoices).
+      const fresh = loadDB()
+      const nextDb = { ...fresh, employees: fresh.employees.map(x => x.id === loginId ? { ...x, username: bersih, pin: login.newPin, mustChangePin: false } : x) }
       persist(nextDb)
-      await migrateLegacyPins(nextDb)
+      // Migrasi jalan di atas DB segar (bukan nextDb) supaya saveDB di
+      // dalamnya tidak menulis kembali snapshot lama.
+      await migrateLegacyPins(loadDB())
       setDb(loadDB())
       setLoginId(null)
       flash('Akses login pegawai tersimpan. Sampaikan PIN awal ini ke pegawai dan minta ia segera menggantinya.')
@@ -159,7 +187,9 @@ export default function Employees() {
   }
   const simpanWajah = async (photo, hasil) => {
     if (!enrollEmp || !hasil?.descriptor) return
-    persist({ ...db, employees: db.employees.map(x => x.id === enrollEmp.id ? { ...x, faceDescriptor: hasil.descriptor } : x) })
+    // Re-base ke DB segar (pola POS/Invoices).
+    const fresh = loadDB()
+    persist({ ...fresh, employees: fresh.employees.map(x => x.id === enrollEmp.id ? { ...x, faceDescriptor: hasil.descriptor } : x) })
     flash(`Wajah terdaftar untuk ${enrollEmp.name}. Ia kini bisa absen dengan verifikasi wajah.`)
     setEnrollEmp(null)
   }
@@ -181,7 +211,9 @@ export default function Employees() {
           <Button onClick={() => {
             const r = document.getElementById('newRole').value
             if (!r) return
-            persist({ ...db, settings: { ...db.settings, roles: [...(db.settings.roles || ['Kasir', 'Gudang', 'Manager']), r] } })
+            // Re-base ke DB segar (pola POS/Invoices).
+            const fresh = loadDB()
+            persist({ ...fresh, settings: { ...fresh.settings, roles: [...(fresh.settings.roles || ['Kasir', 'Gudang', 'Manager']), r] } })
             document.getElementById('newRole').value = ''
           }}>Tambah Peran</Button>
         </div>

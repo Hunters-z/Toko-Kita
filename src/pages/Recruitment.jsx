@@ -67,9 +67,12 @@ export default function Recruitment() {
   const hire = async app => {
     const job = jobOf(app.jobId)
     if (!job) { flash('Lowongan pelamar ini sudah tidak ada.'); return }
+    // Re-base ke DB segar (pola POS/Invoices): cek username + simpan
+    // pegawai di atas DB terbaru, bukan state mount-time.
+    const fresh = loadDB()
     const base = String(app.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '') || 'pegawai')
     let username = base, n = 2
-    while (db.employees.some(e => e.username && e.username.toLowerCase() === username)) username = `${base}${n++}`
+    while (fresh.employees.some(e => e.username && e.username.toLowerCase() === username)) username = `${base}${n++}`
     let pin = String(Math.floor(1000 + Math.random() * 9000))
     while (pin === '1234') pin = String(Math.floor(1000 + Math.random() * 9000))
     const emp = {
@@ -77,10 +80,12 @@ export default function Recruitment() {
       hireDate: todayStr(), contractType: 'Kontrak', baseSalary: Number(job.salaryOffer || 0),
       allowance: 0, phone: app.phone, address: '', username, pin, faceDescriptor: null, active: true,
     }
-    const nextDb = { ...db, employees: [...db.employees, emp] }
+    const nextDb = { ...fresh, employees: [...fresh.employees, emp] }
     saveDB(nextDb); setDb(nextDb)
     // PIN awal langsung di-hash (SHA-256) — tidak tersimpan plaintext.
-    await migrateLegacyPins(nextDb)
+    // Migrasi jalan di atas DB segar supaya saveDB di dalamnya tidak
+    // menulis kembali snapshot lama.
+    await migrateLegacyPins(loadDB())
     setDb(loadDB())
     persist({ ...data, applicants: data.applicants.map(a => a.id === app.id ? { ...a, stage: 'Diterima', employeeId: emp.id } : a) })
     flash(`${app.name} diterima sebagai ${job.title}. Akun login dibuat. Username "${username}", PIN "${pin}". Sampaikan PIN ini ke pegawai, lalu minta ia ganti di menu Pegawai.`)
