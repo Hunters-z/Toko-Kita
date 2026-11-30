@@ -10,11 +10,66 @@ import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
 import { recordStockMove, getStockMoves } from '../lib/stock.js'
 import { logAction } from '../lib/audit.js'
 import { getWarehouses, getLocations, getLots, updateLot } from '../lib/inventory.js'
+import { adjustRacksForDelta, normalizeRacks, rackTotal, racksToText, DEFAULT_RACK_NAME } from '../lib/racks.js'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Input } from '@/components/ui/input.jsx'
 
 // ZONA: zona hanya muncul bila user membuat zona baru (sebagai objek di opname)
 const DEFAULT_ZONES = []
+
+// Target opname per rak (2026-11-30): hitungan bisa masuk Stok Global
+// (tanpa zonasi) atau ke satu rak tertentu; rak baru bisa dibuat langsung
+// dari sini. Produk tanpa rak tersimpan → otomatis Stok Global.
+const TARGET_GLOBAL = '__global__'
+const TARGET_NEW_RACK = '__new__'
+
+// Rak yang benar-benar tersimpan di produk (array kosong = produk tanpa rak;
+// normalizeRacks mensintesis "Rak Utama" untuk tampilan, bukan untuk ini).
+function storedRacks(p) {
+  return Array.isArray(p?.racks) && p.racks.length > 0 ? normalizeRacks(p) : []
+}
+
+// Proyeksi rak + stok global setelah opname diterapkan ke produk p.
+// entry: { physicalStock, target, newRackName }. Kembalikan null bila
+// target rak baru tapi namanya belum diisi.
+function projectOpname(p, entry) {
+  const racks = storedRacks(p)
+  const physical = Math.max(0, parseInt(entry?.physicalStock) || 0)
+  const oldStock = Number(p?.stock) || 0
+  const target = entry?.target || TARGET_GLOBAL
+  if (racks.length === 0 || target === TARGET_GLOBAL) {
+    const stock = physical
+    // Produk tanpa rak: rak disintesis "Rak Utama" berisi stok hasil opname
+    // (sama seperti migrasi produk lama) — bukan rak 0 yang drift.
+    if (racks.length === 0) {
+      return { racks: [{ name: DEFAULT_RACK_NAME, qty: stock }], stock, target: 'global', targetLabel: 'Stok Global', counted: physical, diff: stock - oldStock }
+    }
+    return {
+      racks: adjustRacksForDelta(p.racks, stock - oldStock),
+      stock, target: 'global', targetLabel: 'Stok Global', counted: physical, diff: stock - oldStock,
+    }
+  }
+  if (target === TARGET_NEW_RACK) {
+    const name = (entry?.newRackName || '').trim()
+    if (!name) return null
+    // Nama duplikat (tak peduli huruf besar/kecil) disamakan ke rak yang
+    // sudah ada — jangan bikin dua rak bernama sama.
+    const dup = racks.find(r => r.name.toLowerCase() === name.toLowerCase())
+    const realName = dup ? dup.name : name
+    const next = dup
+      ? racks.map(r => (r.name === realName ? { ...r, qty: physical } : r))
+      : [...racks, { name: realName, qty: physical }]
+    const stock = rackTotal(next)
+    return { racks: next, stock, target: realName, targetLabel: realName, counted: physical, diff: stock - oldStock }
+  }
+  // Rak tertentu yang tidak ada lagi di produk (data berubah) → global.
+  if (!racks.some(r => r.name === target)) {
+    return projectOpname(p, { ...entry, target: TARGET_GLOBAL })
+  }
+  const next = racks.map(r => (r.name === target ? { ...r, qty: physical } : r))
+  const stock = rackTotal(next)
+  return { racks: next, stock, target, targetLabel: target, counted: physical, diff: stock - oldStock }
+}
 
 export default function StockOpname() {
   const [db, setDb] = useState(loadDB())
@@ -45,6 +100,14 @@ export default function StockOpname() {
     setEntries(prev => ({ ...prev, [productId]: { ...prev[productId], physicalStock, zone, lotId: lotId !== undefined ? lotId : prev[productId]?.lotId || '' } }))
   }
 
+  // Target opname per baris: Stok Global / nama rak / rak baru.
+  const handleTarget = (productId, target) => {
+    setEntries(prev => ({ ...prev, [productId]: { ...prev[productId], target } }))
+  }
+  const handleNewRackName = (productId, name) => {
+    setEntries(prev => ({ ...prev, [productId]: { ...prev[productId], newRackName: name } }))
+  }
+
   const handleScan = (code) => {
     setSearch(code) // hasil scan masuk ke kolom pencarian, seperti ketikan manual
     const p = db.products.find(x => x.barcode === code || x.code === code || x.sku === code)
@@ -70,27 +133,48 @@ export default function StockOpname() {
     return filteredProducts.filter(p => p.name.toLowerCase().includes(q) || p.barcode?.includes(q) || p.code?.includes(q))
   }, [filteredProducts, search])
 
-  const calculateDiff = (productId, physicalStock) => {
-    const product = db.products.find(p => p.id === productId)
-    if (!product) return 0
-    const physical = parseInt(physicalStock) || 0
-    return physical - product.stock
-  }
-
   const saveOpname = () => {
     setSaving(true)
-    const opnameRecords = Object.entries(entries)?.map(([productId, data]) => {
+    // Validasi dulu: hitungan negatif & nama rak baru kosong — gagalkan
+    // seluruh simpan dengan pesan yang menyebut produknya.
+    for (const [productId, data] of Object.entries(entries)) {
       const product = db.products.find(p => p.id === productId)
+      if (!product) continue
+      const physical = parseInt(data.physicalStock)
+      if (!Number.isNaN(physical) && physical < 0) {
+        toast({ title: 'Hitungan tidak boleh negatif', description: `${product.name}: ${physical}`, variant: 'destructive' })
+        setSaving(false)
+        return
+      }
+      if (data.target === TARGET_NEW_RACK && !(data.newRackName || '').trim()) {
+        toast({ title: 'Nama rak baru wajib diisi', description: `${product.name}: isi nama rak baru dulu`, variant: 'destructive' })
+        setSaving(false)
+        return
+      }
+    }
+
+    // Re-base ke DB segar (pola POS/Invoices): `db` state dimuat saat mount
+    // dan bisa basi — modul lain menulis lewat loadDB/saveDB segar.
+    const freshDb = loadDB()
+    const opnameRecords = Object.entries(entries)?.map(([productId, data]) => {
+      const product = freshDb.products.find(p => p.id === productId)
       if (!product) return null
-      const physicalStock = parseInt(data.physicalStock) || 0
+      const proj = projectOpname(product, data)
+      if (!proj) return null
       return {
         id: 'op' + Date.now() + Math.random().toString(36).slice(2,6),
         date: opnameDate,
         productId,
         productName: product.name,
         systemStock: product.stock,
-        physicalStock,
-        diff: physicalStock - product.stock,
+        // Fisik = stok GLOBAL sesudah opname (untuk rak: jumlah semua rak).
+        physicalStock: proj.stock,
+        // Hitungan yang diketik (untuk rak: isi rak itu; global: stok global).
+        counted: proj.counted,
+        diff: proj.diff,
+        target: proj.target,
+        targetLabel: proj.targetLabel,
+        racksText: `${racksToText(proj.racks)} — Total ${proj.stock}`,
         zone: data.zone || 'Tanpa Zon',
         warehouse: warehouses.find(w => w.id === opnameWarehouse)?.name || '',
         location: locations.find(l => l.id === opnameLocation)?.name || '',
@@ -105,15 +189,12 @@ export default function StockOpname() {
       return
     }
 
-    // Re-base ke DB segar (pola POS/Invoices): `db` state dimuat saat mount
-    // dan bisa basi — modul lain (jurnal, sesi kasir, dsb) menulis lewat
-    // loadDB/saveDB segar. Produk + opname dihitung dari DB segar supaya
-    // perubahan modul lain tidak tertimpa saveDB di bawah.
-    const freshDb = loadDB()
     const updatedProducts = freshDb.products?.map(p => {
       const entry = entries[p.id]
       if (!entry) return p
-      return { ...p, stock: parseInt(entry.physicalStock) || 0 }
+      const proj = projectOpname(p, entry)
+      if (!proj) return p
+      return { ...p, stock: proj.stock, racks: proj.racks }
     })
 
     const nextDb = {
@@ -139,11 +220,12 @@ export default function StockOpname() {
         from: r.diff < 0 ? place : '', to: r.diff > 0 ? place : '',
         lot: lot?.lotNumber || '',
         oldStock: r.systemStock, newStock: r.physicalStock,
+        note: `Opname ${r.targetLabel}: ${r.counted}`,
       })
       // Jejak audit (2026-11-29): selisih fisik vs sistem per produk.
       logAction({
         action: 'opname', entity: 'opname', entityId: r.id,
-        detail: `Opname ${opnameDate} · ${r.productName}: sistem ${r.systemStock} → fisik ${r.physicalStock} (selisih ${r.diff > 0 ? '+' : ''}${r.diff})${place ? ` · ${place}` : ''}${r.zone && r.zone !== 'Tanpa Zon' ? ` · zona ${r.zone}` : ''}${lot ? ` · lot ${lot.lotNumber}` : ''}`,
+        detail: `Opname ${opnameDate} · ${r.productName}: sistem ${r.systemStock} → fisik ${r.physicalStock} (selisih ${r.diff > 0 ? '+' : ''}${r.diff}) · target ${r.targetLabel}${r.racksText ? ` · ${r.racksText}` : ''}${place ? ` · ${place}` : ''}${r.zone && r.zone !== 'Tanpa Zon' ? ` · zona ${r.zone}` : ''}${lot ? ` · lot ${lot.lotNumber}` : ''}`,
         before: { produk: r.productName, stokSistem: r.systemStock },
         after: { produk: r.productName, stokFisik: r.physicalStock, selisih: r.diff },
       })
@@ -181,7 +263,7 @@ export default function StockOpname() {
         <Icon as={ClipboardList} size="lg" className="text-hero" />
         <div>
           <h1 className="font-disp text-lg md:text-xl font-extrabold">Stock Opname</h1>
-          <p className="text-[12px] text-muted-foreground">Hitung fisik stok & koreksi selisihnya per zona.</p>
+          <p className="text-[12px] text-muted-foreground">Hitung fisik stok & koreksi selisihnya per zona atau per rak — hasil hitungan bisa masuk stok global atau ke rak tertentu.</p>
         </div>
         <Button size="sm" variant="outline" onClick={()=>setScanning(true)} className="ml-auto flex items-center gap-2">
           <Icon as={ScanBarcode} size="md"/> Scan Barcode
@@ -261,12 +343,16 @@ export default function StockOpname() {
             searchFiltered?.map(p => {
               const entry = entries[p.id]
               const physicalStock = entry?.physicalStock ?? ''
-              const diff = entry ? calculateDiff(p.id, entry.physicalStock) : null
+              const hasInput = physicalStock !== '' && physicalStock != null
+              const racks = storedRacks(p)
+              const proj = hasInput ? projectOpname(p, entry) : null
+              const diff = proj ? proj.diff : null
               return (
-                <div key={p.id} className="flex items-center justify-between gap-3 border-b border-line pb-2">
+                <div key={p.id} className="border-b border-line pb-2">
+                  <div className="flex items-center justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <b className="text-[14px] truncate block">{p.name}</b>
-                    <div className="text-[12px] text-muted-foreground">Sistem: {p.stock} {p.barcode ? ` · ${p.barcode}` : ''}</div>
+                    <div className="text-[12px] text-muted-foreground">Sistem: {p.stock}{racks.length > 0 ? ` · ${racksToText(racks)}` : ''}{p.barcode ? ` · ${p.barcode}` : ''}</div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     {getLots(p.id).length > 0 && (
@@ -285,6 +371,31 @@ export default function StockOpname() {
                       </span>
                     )}
                   </div>
+                  </div>
+                  {racks.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                      <span className="text-[11px] text-muted-foreground">Masuk ke:</span>
+                      <Select value={entry?.target || TARGET_GLOBAL} onValueChange={v => handleTarget(p.id, v)}>
+                        <SelectTrigger className="w-44 bg-white border border-line rounded-xl px-2 py-1.5 text-[12px]"><SelectValue placeholder="Stok Global" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={TARGET_GLOBAL}>Stok Global (tanpa zonasi)</SelectItem>
+                          {racks.map(r => <SelectItem key={r.name} value={r.name}>{r.name} (sistem: {r.qty})</SelectItem>)}
+                          <SelectItem value={TARGET_NEW_RACK}>+ Rak baru…</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {entry?.target === TARGET_NEW_RACK && (
+                        <Input type="text" placeholder="Nama rak baru…" value={entry?.newRackName || ''} onChange={e => handleNewRackName(p.id, e.target.value)} className="w-32 bg-white border border-line rounded-lg px-2.5 py-1 text-[12px]" />
+                      )}
+                      {proj && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {proj.targetLabel} · Sesudah: {racksToText(proj.racks)} — Total {proj.stock}
+                        </span>
+                      )}
+                      {hasInput && !proj && (
+                        <span className="text-[11px] text-red-600 font-medium">Isi nama rak baru dulu.</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -318,7 +429,8 @@ export default function StockOpname() {
                   <div>
                     <b className="text-[13px]">{r.productName}</b>
                     <span className="text-[11px] text-muted-foreground block">
-                      {r.zone}{r.warehouse ? ` · ${r.warehouse}${r.location ? ' / ' + r.location : ''}` : ''} · Sistem: {r.systemStock} → Fisik: {r.physicalStock}
+                      {r.targetLabel || r.zone}{r.warehouse ? ` · ${r.warehouse}${r.location ? ' / ' + r.location : ''}` : ''} · Sistem: {r.systemStock} → Fisik: {r.physicalStock}
+                      {r.racksText ? ` · ${r.racksText}` : ''}
                     </span>
                   </div>
                   <span className={`text-[12px] font-bold ${r.diff === 0 ? 'text-muted-foreground' : r.diff > 0 ? 'text-blue-600' : 'text-red-600'}`}>

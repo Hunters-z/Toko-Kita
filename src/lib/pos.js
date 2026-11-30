@@ -248,7 +248,7 @@ export const listHeld = () => getStore(POS_KEYS.held, [])
 export function holdOrder({ cart, customerId = null, customerName = '', note = '' }) {
   if (!cart?.length) return { ok: false, message: 'Keranjang masih kosong.' }
   const h = {
-    id: uid('HLD-'), items: cart?.map(l => ({ productId: l.p.id, qty: l.qty, isBundle: !!l.p.isBundle })),
+    id: uid('HLD-'), items: cart?.map(l => ({ productId: l.p.id, qty: l.qty, isBundle: !!l.p.isBundle, rack: l.rack || '' })),
     customerId, customerName, note, createdAt: nowIso(),
   }
   setStore(POS_KEYS.held, [h, ...listHeld()])

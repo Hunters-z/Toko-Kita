@@ -3,6 +3,7 @@
 import { getStore, setStore } from './erpModulesStore.js'
 import { uid } from './store.js'
 import { logAction } from './audit.js'
+import { adjustRacksForDelta, applyRackAlloc, reconcileRacksToStock } from './racks.js'
 
 // Aksi jejak audit untuk tiap tipe pergerakan stok (dipakai applyStockChanges).
 // Satu entri per produk per transaksi, dengan stok lama → baru, supaya tidak
@@ -128,7 +129,13 @@ export function currentUserRole(db) {
  *
  * @param {object} db - database hasil loadDB()
  * @param {Array} changes - [{ productId, qty, type, ref, from, to, lot, user }]
- *   qty positif = masuk, negatif = keluar.
+ *   qty positif = masuk, negatif = keluar. Bila satu change menyertakan
+ *   `rackAlloc: [{ name, qty }]` (bertanda, negatif = keluar), rak
+ *   dikurangi/ditambah mengikuti alokasi itu dulu (dipakai POS saat kasir
+ *   memilih rak asal barang, dan retur yang kembali ke rak asal);
+ *   selisih yang tidak tercakup alokasi (komponen paket, drift data)
+ *   ditutup dengan reconcile ke stok baru. `rackNote` (teks, mis.
+ *   "Rak B: 2, Rak A: 1") ikut tercatat di move + jejak audit.
  * @param {object} [opts] - { audit: false } mematikan entri jejak audit
  *   per produk. Dipakai pemanggil yang SUDAH menulis entri ringkasan
  *   transaksinya sendiri (checkout POS: 1 entri 'jual' ringkasan per
@@ -147,7 +154,24 @@ export function applyStockChanges(db, changes = [], opts = {}) {
   const products = db.products.map(p => {
     const d = byId[p.id]
     if (!d) return p
-    return { ...p, stock: Math.max(0, (p.stock || 0) + d) }
+    // Stok per rak (2026-11-30): rak ikut berubah dengan delta EFEKTIF
+    // (setelah clamp stok di 0) supaya sum(racks) == stock tetap terjaga
+    // walau yang diminta keluar melebihi stok. Keluar = FIFO dari rak
+    // pertama yang berisi; masuk = ke rak pertama. Semua jalur yang
+    // mengubah stok (POS, pembelian, produksi, retur, kirim) lewat sini.
+    const oldStock = Number(p.stock) || 0
+    const newStock = Math.max(0, oldStock + d)
+    // Alokasi rak eksplisit (POS: kasir memilih rak; retur: kembali ke rak
+    // asal) dipakai dulu; selisih yang tidak tercakup alokasi (komponen
+    // paket yang ikut berkurang, drift data) ditutup dengan reconcile ke
+    // stok baru — hanya selisihnya yang menyesuaikan rak pertama.
+    const allocs = changes
+      .filter(c => c?.productId === p.id && Array.isArray(c.rackAlloc))
+      .flatMap(c => c.rackAlloc)
+    const racks = allocs.length
+      ? reconcileRacksToStock(applyRackAlloc(p.racks, allocs), newStock)
+      : adjustRacksForDelta(p.racks, newStock - oldStock)
+    return { ...p, stock: newStock, racks }
   })
   const nextDb = { ...db, products }
   // Catat move dengan nama produk dari db (sebelum perubahan).
@@ -201,7 +225,7 @@ export function applyStockChanges(db, changes = [], opts = {}) {
       action,
       entity: first.auditEntity || 'produk',
       entityId: String(first.auditEntityId || first.ref || productId),
-      detail: `${name}: stok ${arah} ${Math.abs(qty)} · ${oldStock} → ${newStock}${first.ref ? ` · ref ${first.ref}` : ''}${rute ? ` · ${rute}` : ''}`,
+      detail: `${name}: stok ${arah} ${Math.abs(qty)} · ${oldStock} → ${newStock}${first.ref ? ` · ref ${first.ref}` : ''}${first.rackNote ? ` · rak ${first.rackNote}` : ''}${rute ? ` · ${rute}` : ''}`,
       before: { produk: name, stok: oldStock },
       after: { produk: name, stok: newStock },
     })

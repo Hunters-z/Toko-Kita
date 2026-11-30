@@ -15,6 +15,7 @@
 // Adapter GAS lama (gas-adapter.js, data per sheet) TIDAK diganti oleh
 // lapisan ini.
 import { schedulePush } from './db.js'
+import { normalizeRacks } from './racks.js'
 
 const KEY = 'toko_kita_db_v1'
 const seed = {
@@ -69,6 +70,11 @@ function migrate(db) {
     if (p.discount == null) p.discount = 0
     if (p.minStock == null) p.minStock = 5
     if (p.unit == null) p.unit = 'pcs'
+    // Stok per rak (2026-11-30): produk lama tanpa racks -> satu rak
+    // "Rak Utama" berisi seluruh stok. Rak yang sudah ada hanya dibersihkan
+    // strukturnya (nama ganda digabung); jumlahnya TIDAK diubah di sini —
+    // bila jumlah rak != stok, itu drift dan ditampilkan di Inventori.
+    p.racks = normalizeRacks(p)
   })
   return db
 }

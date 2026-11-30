@@ -116,13 +116,13 @@ export default function StockMovesList({ compact = false }) {
       return /^[ \t]*[=+\-@|%]/.test(s) ? "'" + s : s
     }
     const q = v => `"${safe(v).replace(/"/g, '""')}"`
-    const header = 'Tanggal,Produk,SKU,Jenis,Qty,Stok Lama,Stok Baru,Ref,Dari,Ke,Lot,Pelaku,Peran\n'
+    const header = 'Tanggal,Produk,SKU,Jenis,Qty,Stok Lama,Stok Baru,Ref,Dari,Ke,Lot,Pelaku,Peran,Catatan\n'
     const rows = filtered.map(m => [
       q(m.date || ''), q(m.productName || ''), q(skuOf(m.productId, db)),
       q(JENIS[jenisOf(m)]?.label || jenisOf(m)), m.qty,
       m.oldStock ?? '', m.newStock ?? '', q(m.ref || ''),
       q(m.from || ''), q(m.to || ''), q(m.lot || ''),
-      q(m.user || ''), q(roleOf(m, db)),
+      q(m.user || ''), q(roleOf(m, db)), q(m.note || ''),
     ].join(',')).join('\n')
     const blob = new Blob([header + rows], { type: 'text/csv' })
     const a = document.createElement('a')
@@ -220,6 +220,7 @@ export default function StockMovesList({ compact = false }) {
                         <TableCell>
                           <b className="block leading-tight">{m.productName || '—'}</b>
                           <span className="text-[11px] text-muted-foreground font-mono">{skuOf(m.productId, db)}</span>
+                          {m.note && <span className="block text-[11px] text-muted-foreground">{m.note}</span>}
                         </TableCell>
                         <TableCell><Badge className={j.badge + ' border-0'}>{j.label}</Badge></TableCell>
                         <TableCell><b className={'tabular-nums ' + (m.qty > 0 ? 'text-emerald-700' : 'text-red-600')}>{m.qty > 0 ? `+${m.qty}` : m.qty}</b></TableCell>
