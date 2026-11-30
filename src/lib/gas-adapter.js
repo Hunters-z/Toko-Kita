@@ -20,6 +20,10 @@
 //   PERNAH didorong ke Sheets — satu sel Sheets maks 50.000 karakter.
 //   syncGas membuang field photo dari baris produk sebelum push (dan
 //   Code.gs memang tidak punya kolom 'photo' di SHEETS.produk).
+//   Rak produk (2026-11-30): p.racks ikut sinkron sebagai JSON di kolom
+//   'racks' (paling akhir SHEETS.produk); produk tanpa rak -> sel kosong.
+//   Sel berisi JSON rusak / bukan array -> racks kosong (bukan crash,
+//   stok tidak berubah); baris lama tanpa kolom racks tetap terbaca.
 //   Web App GAS SELALU menjawab HTTP 200: penolakan auth dibaca dari
 //   `data.code` ('UNAUTHORIZED' = token hilang/kedaluwarsa,
 //   'FORBIDDEN' = peran bukan admin), BUKAN dari status HTTP.
@@ -167,6 +171,7 @@ const NUMERIC_FIELDS = {
 
 // Kolom berisi array/objek yang di Sheets tersimpan sebagai string JSON.
 const JSON_FIELDS = {
+  produk: ['racks'],
   transaksi: ['items'],
   pembelian: ['items'],
 }
@@ -183,6 +188,12 @@ function normalizeRow(sheet, row) {
     if (typeof out[f] === 'string' && out[f] !== '') {
       try { out[f] = JSON.parse(out[f]) } catch { /* biarkan apa adanya */ }
     }
+  }
+  // Rak (2026-11-30): sel rusak / bukan array -> racks kosong, jangan
+  // crash, jangan ubah stock. normalizeRacks() di racks.js mengubah []
+  // jadi satu rak "Rak Utama" berisi seluruh stok saat ditampilkan.
+  if (sheet === 'produk' && out.racks !== undefined && !Array.isArray(out.racks)) {
+    out.racks = []
   }
   return out
 }

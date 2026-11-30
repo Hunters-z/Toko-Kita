@@ -801,9 +801,9 @@ const testSrc = `
   ok('replace produk: photoUrl tersimpan + photo (data URL) TIDAK jadi kolom', repFoto.ok === true
     && produkFoto.photoUrl === 'https://drive.google.com/thumbnail?id=drive-file-1&sz=w1000'
     && !('photo' in produkFoto), JSON.stringify(produkFoto));
-  ok('ensureSheets_ menambahkan kolom photoUrl di akhir header produk', (function () {
+  ok('ensureSheets_: kolom racks paling akhir + photoUrl tetap ada di header produk', (function () {
     const head = ss.getSheetByName('produk').getDataRange().getValues()[0].filter(function (v) { return v !== ''; });
-    return head[head.length - 1] === 'photoUrl';
+    return head[head.length - 1] === 'racks' && head.indexOf('photoUrl') !== -1;
   })());
   const pubFoto = gasGetPublicStore();
   ok('gasGetPublicStore mengembalikan photoUrl produk', pubFoto.ok === true

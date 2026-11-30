@@ -62,6 +62,10 @@
  *     lama). Data URL foto (p.photo) TIDAK PERNAH jadi kolom Sheets —
  *     satu sel Sheets maks 50.000 karakter; photoUrl (teks pendek) yang
  *     ikut sinkron. Lihat API-SERVER.md §1 "Sisa yang belum digembok".
+ *     Kolom produk.racks (2026-11-30, JSON array [{name, qty}], stok per
+ *     rak) juga di AKHIR, setelah photoUrl; sel kosong = tanpa rak;
+ *     JSON rusak dibiarkan sebagai string oleh readSheet_ dan dibaca
+ *     sebagai tanpa rak oleh adapter React.
  *   - Jurnal HANYA lewat postJournal_ (validasi debit=kredit, akun aktif di CoA).
  *   - Throttle server-side: 5 gagal -> kunci 5 menit (sheet tk_login_attempts).
  *   - Sesi 12 jam, token acak, yang disimpan hanya HASH token (sheet tk_sessions).
@@ -107,7 +111,7 @@ const ALLOWED_IMAGE_MIME_ = ['image/png', 'image/jpeg', 'image/webp', 'image/svg
 /* ------------------------------------------------------------------ */
 const SHEETS = {
   // --- 10 sheet sinkron gas-adapter.js (kolom awal BEKU) ---
-  produk:      ['id','name','emoji','price','stock','minStock','discount','barcode','code','sku','buyPrice','cost','photoUrl'],
+  produk:      ['id','name','emoji','price','stock','minStock','discount','barcode','code','sku','buyPrice','cost','photoUrl','racks'],
   transaksi:   ['id','date','items','sub','disc','tax','total','method','customerId','customerName','cashier','sessionId','hpp','payLater','couponCode','couponDiscount','loyaltyDiscount','loyaltyPointsUsed','loyaltyEarned','giftCardCode','giftCardUsed','status','onlineOrderId','shippingCost'],
   pelanggan:   ['id','name','phone','note','email','pricelistId'],
   invoice:     ['id','customerId','date','due','total','status','number','customer','desc','at','dueDate','paidAmount','isDP','journalId','journalPosted','salesOrderId','source','payments','lines','subtotal','tax','dpAmount'],
@@ -210,6 +214,7 @@ const SENSITIVE_SHEETS = ['counters','tk_sessions','tk_pin_change_tokens','tk_lo
 
 // Kolom yang di Sheet tersimpan sebagai string JSON (dibaca kembali jadi objek).
 const JSON_COLUMNS = {
+  produk: ['racks'],
   transaksi: ['items'],
   pembelian: ['items'],
   invoice: ['payments','lines'],

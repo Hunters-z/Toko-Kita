@@ -28,7 +28,7 @@ bila sheet lama belum punya kolom baru, kolom ditambahkan di AKHIR header (tidak
 
 | Sheet | Sinkron adapter? | Kolom |
 |---|---|---|
-| `produk` | YA | **id**, **name**, **emoji**, **price**, **stock**, **minStock**, **discount**, *barcode*, *code*, *sku*, *buyPrice*, *cost* |
+| `produk` | YA | **id**, **name**, **emoji**, **price**, **stock**, **minStock**, **discount**, *barcode*, *code*, *sku*, *buyPrice*, *cost*, *photoUrl*, *racks* |
 | `transaksi` | YA | **id**, **date**, **items**, **sub**, **disc**, **tax**, **total**, **method**, *customerId*, *customerName*, *cashier*, *sessionId*, *hpp*, *payLater*, *couponCode*, *couponDiscount*, *loyaltyDiscount*, *loyaltyPointsUsed*, *loyaltyEarned*, *giftCardCode*, *giftCardUsed*, *status*, *onlineOrderId*, *shippingCost* |
 | `pelanggan` | YA | **id**, **name**, **phone**, **note**, *email*, *pricelistId* |
 | `invoice` | YA | **id**, **customerId**, **date**, **due**, **total**, **status**, *number*, *customer*, *desc*, *at*, *dueDate*, *paidAmount*, *isDP*, *journalId*, *journalPosted*, *salesOrderId*, *source*, *payments*, *lines*, *subtotal*, *tax*, *dpAmount* |
@@ -115,7 +115,7 @@ Keterangan kolom: **tebal** = kolom beku (kontrak `gas-adapter.js`, hanya untuk 
 
 ### `produk`
 
-Kolom tambahan (barcode/code/sku/buyPrice/cost) ada di data produk React, jadi ikut sinkron bolak-balik. Gambar produk TIDAK di sini — lihat tk_product_images.
+Kolom tambahan (barcode/code/sku/buyPrice/cost) ada di data produk React, jadi ikut sinkron bolak-balik. Kolom `racks` (2026-11-30, JSON `[{name, qty}]`, paling akhir) ikut sinkron bolak-balik; sel kosong = tanpa rak (tampil sebagai satu rak "Rak Utama"); JSON rusak dibaca sebagai tanpa rak. Foto produk (URL Drive) ikut sinkron lewat kolom `photoUrl`; data URL foto TIDAK di sini. Gambar produk TIDAK di sini — lihat tk_product_images.
 
 ### `transaksi`
 
