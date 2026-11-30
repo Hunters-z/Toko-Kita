@@ -66,14 +66,28 @@ const fmtWaktu = iso => {
 export default function StockMovesList({ compact = false }) {
   const [db] = useState(loadDB())
   const [moves] = useState(() => getStockMoves())
+  // Filter BERTAHAP (2026-11-30): yang diketik/dipilih di form hanya
+  // draf (d*); daftar baru disaring setelah tombol "Terapkan" ditekan.
+  // Sebelumnya semua filter langsung live — kolom pencarian produk tidak
+  // punya tombol apply.
   const [fSearch, setFSearch] = useState('')
-  const [scanning, setScanning] = useState(false)
-  const handleScan = (code) => { setFSearch(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
   const [fJenis, setFJenis] = useState('')
   const [fActor, setFActor] = useState('')
   const [fDateFrom, setFDateFrom] = useState('')
   const [fDateTo, setFDateTo] = useState('')
   const [fWarehouse, setFWarehouse] = useState('')
+  const [dSearch, setDSearch] = useState('')
+  const [dJenis, setDJenis] = useState('')
+  const [dActor, setDActor] = useState('')
+  const [dDateFrom, setDDateFrom] = useState('')
+  const [dDateTo, setDDateTo] = useState('')
+  const [dWarehouse, setDWarehouse] = useState('')
+  const terapkanFilter = () => {
+    setFSearch(dSearch); setFJenis(dJenis); setFActor(dActor)
+    setFDateFrom(dDateFrom); setFDateTo(dDateTo); setFWarehouse(dWarehouse)
+  }
+  const [scanning, setScanning] = useState(false)
+  const handleScan = (code) => { setDSearch(code); setFSearch(code); setScanning(false) } // hasil scan langsung diterapkan, seperti ketikan yang ditekan Terapkan
   const warehouses = getWarehouses()
 
   const actors = useMemo(() => {
@@ -132,7 +146,10 @@ export default function StockMovesList({ compact = false }) {
     URL.revokeObjectURL(a.href)
   }
 
-  const resetFilter = () => { setFSearch(''); setFJenis(''); setFActor(''); setFDateFrom(''); setFDateTo(''); setFWarehouse('') }
+  const resetFilter = () => {
+    setFSearch(''); setFJenis(''); setFActor(''); setFDateFrom(''); setFDateTo(''); setFWarehouse('')
+    setDSearch(''); setDJenis(''); setDActor(''); setDDateFrom(''); setDDateTo(''); setDWarehouse('')
+  }
 
   return (
     <div>
@@ -158,14 +175,14 @@ export default function StockMovesList({ compact = false }) {
         <div className="flex flex-wrap gap-2.5 items-end">
           <Filter label="Cari produk / SKU / ref">
             <div className="relative">
-              <Input className="w-52 h-9 text-[13px] pr-10" placeholder="Nama, SKU, atau no. dokumen…" value={fSearch} onChange={e => setFSearch(e.target.value)} />
+              <Input className="w-52 h-9 text-[13px] pr-10" placeholder="Nama, SKU, atau no. dokumen…" value={dSearch} onChange={e => setDSearch(e.target.value)} />
               <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
                 <Icon as={ScanBarcode} size="sm" />
               </Button>
             </div>
           </Filter>
           <Filter label="Jenis">
-            <Select value={(fJenis) || '__all__'} onValueChange={v => setFJenis((v === '__all__' ? '' : v))}>
+            <Select value={(dJenis) || '__all__'} onValueChange={v => setDJenis((v === '__all__' ? '' : v))}>
               <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="Semua jenis" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">Semua jenis</SelectItem>
@@ -174,7 +191,7 @@ export default function StockMovesList({ compact = false }) {
             </Select>
           </Filter>
           <Filter label="Pelaku">
-            <Select value={(fActor) || '__all__'} onValueChange={v => setFActor((v === '__all__' ? '' : v))}>
+            <Select value={(dActor) || '__all__'} onValueChange={v => setDActor((v === '__all__' ? '' : v))}>
               <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="Semua pelaku" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">Semua pelaku</SelectItem>
@@ -182,10 +199,10 @@ export default function StockMovesList({ compact = false }) {
               </SelectContent>
             </Select>
           </Filter>
-          <Filter label="Dari tanggal"><Input type="date" className="h-9 text-[13px]" value={fDateFrom} onChange={e => setFDateFrom(e.target.value)} /></Filter>
-          <Filter label="Sampai tanggal"><Input type="date" className="h-9 text-[13px]" value={fDateTo} onChange={e => setFDateTo(e.target.value)} /></Filter>
+          <Filter label="Dari tanggal"><Input type="date" className="h-9 text-[13px]" value={dDateFrom} onChange={e => setDDateFrom(e.target.value)} /></Filter>
+          <Filter label="Sampai tanggal"><Input type="date" className="h-9 text-[13px]" value={dDateTo} onChange={e => setDDateTo(e.target.value)} /></Filter>
           <Filter label="Gudang">
-            <Select value={(fWarehouse) || '__all__'} onValueChange={v => setFWarehouse((v === '__all__' ? '' : v))}>
+            <Select value={(dWarehouse) || '__all__'} onValueChange={v => setDWarehouse((v === '__all__' ? '' : v))}>
               <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="Semua gudang" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">Semua gudang</SelectItem>
@@ -193,6 +210,7 @@ export default function StockMovesList({ compact = false }) {
               </SelectContent>
             </Select>
           </Filter>
+          <Button size="sm" onClick={terapkanFilter}>Terapkan</Button>
           <Button variant="ghost" size="sm" onClick={resetFilter}>Reset filter</Button>
           <Button variant="outline" size="sm" onClick={exportCsv} className="gap-1.5 ml-auto"><Icon as={Download} size="sm" /> Unduh CSV</Button>
         </div>

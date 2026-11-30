@@ -5,7 +5,7 @@
 //   - gagal  -> dialog tetap terbuka, tampilkan pesan; bila prop
 //     onSimpanGagal ada, pengguna bisa menyimpan foto itu sebagai bahan
 //     verifikasi manual admin.
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { kompresFoto } from '../lib/absen.js'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -19,7 +19,20 @@ export default function FaceCaptureDialog({ open, onOpenChange, title, descripti
   const [foto, setFoto] = useState(null) // foto terkompres dari percobaan terakhir
   const [gagal, setGagal] = useState(null) // hasil cekWajah yang tidak cocok
   const [busy, setBusy] = useState('')
-  const videoRef = useState(() => ({ current: null }))[0]
+  const videoRef = useRef(null)
+
+  // Pasang stream ke elemen <video> SETELAH ia ter-mount (2026-11-30).
+  // Sebelumnya startCam() memasang srcObject langsung setelah setStream —
+  // tapi <video> baru di-render bila `stream` truthy, jadi saat itu
+  // videoRef.current masih null dan srcObject TIDAK PERNAH dipasang:
+  // video hitam dan "Ambil foto" diam-diam batal (videoWidth 0).
+  useEffect(() => {
+    const v = videoRef.current
+    if (stream && v) {
+      v.srcObject = stream
+      v.play().catch(() => {})
+    }
+  }, [stream])
 
   const startCam = async () => {
     setErr(''); setShot(null); setFoto(null); setGagal(null)
@@ -29,8 +42,7 @@ export default function FaceCaptureDialog({ open, onOpenChange, title, descripti
     }
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
-      setStream(s)
-      if (videoRef.current) { videoRef.current.srcObject = s; videoRef.current.play().catch(() => {}) }
+      setStream(s) // <video> dipasang srcObject-nya oleh useEffect di atas
     } catch (e) {
       if (e.name === 'NotAllowedError') setErr('Izin kamera ditolak. Izinkan kamera untuk situs ini di pengaturan browser, atau unggah foto.')
       else if (e.name === 'NotFoundError') setErr('Kamera tidak ditemukan di perangkat ini. Silakan unggah foto.')
