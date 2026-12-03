@@ -70,6 +70,8 @@ Dibangun ulang dengan komponen **shadcn/ui**: kartu produk (Card), badge diskon/
 2. Framework terdeteksi otomatis: **Vite** · tidak perlu env var apa pun kalau pakai backend Lokal (bawaan). Kalau pakai Supabase/MySQL, isi env var di dashboard — lihat bagian [Deploy](#-deploy-ke-vercel).
 3. **Deploy** → URL langsung hidup
 
+Header keamanan (CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy — `camera=(self)` karena scan barcode & absensi wajah memakai kamera) diatur di `vercel.json`.
+
 **Jalankan lokal:**
 ```bash
 git clone https://github.com/Hunters-z/Toko-Kita

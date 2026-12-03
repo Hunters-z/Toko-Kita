@@ -74,6 +74,8 @@ Rebuilt with **shadcn/ui** components: product cards (Card), discount/stock badg
 2. Framework is auto-detected: **Vite** · no env vars needed at all if you use the default Local backend. If you use Supabase/MySQL, fill in env vars in the dashboard — see [Deploy](#-deploy-to-vercel).
 3. **Deploy** → the URL goes live right away
 
+Security headers (CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy — `camera=(self)` because barcode scanning & face attendance use the camera) are set in `vercel.json`.
+
 **Run locally:**
 ```bash
 git clone https://github.com/Hunters-z/Toko-Kita
