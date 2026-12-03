@@ -296,7 +296,7 @@ Catatan: build + smoke + proof ulang yang di putaran TK-1 masih tertunda kini su
 
 **Batas yang masih berlaku (jujur):**
 - Mode localStorage bisa diubah dari DevTools oleh pemilik perangkat — itu batas arsitektur, bukan bug yang bisa ditambal.
-- Belum ada validasi live Supabase / MySQL / GAS (tanpa kredensial); skema SQL dan server MySQL hanya ditelaah baris per baris.
+- Belum ada validasi live Supabase / MySQL / GAS (tanpa kredensial); skema SQL Supabase sudah dieksekusi dan diverifikasi terhadap Postgres 16.2 lokal pada 2026-12-03 (blok B allowlist + GRANT-nya dites dari file apa adanya: owner ok, non-owner/anon ditolak; lihat `runs/sql-fix-2026-12-03/` di mesin audit) — server MySQL tetap hanya ditelaah baris per baris.
 - PIN portal pelanggan masih diturunkan dari nomor HP (perlu PIN acak per pelanggan — di luar cakupan putaran ini); rute portal sudah admin-only dan ber-throttle.
 - Arah push lokal → backend masih mengirim seluruh DB termasuk hash PIN (backend diasumsikan tepercaya); yang diperbaiki adalah arah merge/restore/ekspor dan push GAS.
 - Nilai PIN seed lama masih tertulis di `src/lib/session.js` — hanya sebagai daftar tolak (`REVOKED_SEED_PINS`): dipakai migrasi untuk menghapus PIN seed lama yang masih tersimpan, dan dipakai form buat/ganti PIN untuk menolak nilai itu sebagai PIN baru. Nilai itu **tidak bisa** dipakai login maupun memutar PIN (login/ganti PIN tidak pernah memakainya sebagai pengganti); nilai yang sama juga masih ada di riwayat git. Logika PIN server GAS terpisah dan tidak diubah di putaran ini (keputusan sendiri).

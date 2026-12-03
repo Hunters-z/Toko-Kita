@@ -10,6 +10,9 @@
 --   4. Pilih SATU blok kebijakan di bawah (A atau B), hapus tanda komentarnya,
 --      dan jalankan sebagai query terpisah. Tanpa langkah ini, anon TIDAK
 --      BISA membaca/menulis apa pun (RLS aktif tanpa policy = semua ditolak).
+--      Setiap blok sudah menyertakan GRANT yang dibutuhkannya (blok B:
+--      GRANT SELECT pada allowlist toko_kita_admins — perbaikan TK-DB-1
+--      2026-12-03; tanpanya semua baca blok B gagal 42501).
 --      Blok B butuh satu langkah tambahan: daftarkan dulu UUID Supabase Auth
 --      pemilik toko ke tabel allowlist toko_kita_admins (lihat blok B).
 --
@@ -66,6 +69,12 @@ alter table public.toko_kita_kv enable row level security;
 --   to anon
 --   using (true)
 --   with check (true);
+--
+-- -- GRANT (perbaikan TK-DB-1, 2026-12-03): policy saja tidak cukup —
+-- -- peran anon juga butuh hak tabel agar PostgREST/RLS bisa berjalan.
+-- -- (Di Supabase, GRANT ini yang memberi anon akses tabel; policy di
+-- -- atas yang membatasi APA yang boleh dilakukan.)
+-- grant select, insert, update, delete on public.toko_kita_kv to anon;
 -- */
 
 -- ============================================================================
@@ -134,4 +143,20 @@ alter table public.toko_kita_kv enable row level security;
 --     key = 'toko_kita_db_v1'
 --     and auth.uid() in (select user_id from public.toko_kita_admins)
 --   );
+--
+-- -- GRANT (perbaikan TK-DB-1, 2026-12-03): blok B SEBELUMNYA tidak memberi
+-- -- GRANT apa pun. Policy kv di atas menjalankan subquery
+-- -- `auth.uid() IN (SELECT user_id FROM toko_kita_admins)` — tanpa
+-- -- GRANT SELECT pada tabel allowlist itu, setiap baca blok B gagal
+-- -- 42501 (permission denied for table toko_kita_admins) SEBELUM policy
+-- -- sempat dievaluasi. GRANT ini yang memperbaikinya. Hanya authenticated
+-- -- (bukan anon): allowlist tidak boleh dibaca anonim. Hak tabel kv juga
+-- -- diberikan ke authenticated di sini (policy yang membatasi aksesnya).
+-- -- Hak tabel kv ikut diberikan ke anon: policy kv blok B hanya untuk
+-- -- authenticated, jadi anon TETAP tidak melihat apa pun (RLS menolak
+-- -- diam-diam, 0 baris) — tanpa grant ini anon malah mendapat error
+-- -- 42501 dari lapisan hak akses sebelum RLS sempat dievaluasi.
+-- grant select on public.toko_kita_admins to authenticated;
+-- grant select, insert, update, delete on public.toko_kita_kv to authenticated;
+-- grant select, insert, update, delete on public.toko_kita_kv to anon;
 -- */
