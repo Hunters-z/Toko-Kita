@@ -29,9 +29,22 @@ export async function loadFaceModels() {
   if (loaded) return
   if (!loading) {
     loading = (async () => {
-      await faceapi.nets.tinyFaceDetector.loadFromUri('/models')
-      await faceapi.nets.faceLandmark68Net.loadFromUri('/models')
-      await faceapi.nets.faceRecognitionNet.loadFromUri('/models')
+      try {
+        await faceapi.nets.tinyFaceDetector.loadFromUri('/models')
+        await faceapi.nets.faceLandmark68Net.loadFromUri('/models')
+        await faceapi.nets.faceRecognitionNet.loadFromUri('/models')
+      } catch (err) {
+        // Pesan jelas, bukan error generik: model tidak ada di /models.
+        // Shard biner model TIDAK ikut repo (di-gitignore) — disalin dari
+        // paket npm lewat postinstall/prebuild (scripts/copy-face-models.mjs).
+        // Pesan ini diteruskan ke pengguna oleh verifikasiWajah() di bawah.
+        throw new Error(
+          'Model pengenalan wajah tidak bisa dimuat dari /models. ' +
+          'Kemungkinan model belum disalin (jalankan npm install lalu build ulang) ' +
+          'atau server tidak menyajikan folder public/models. ' +
+          'Absensi wajah tidak bisa dipakai sampai model tersedia. (' + (err?.message || 'model') + ')',
+        )
+      }
       loaded = true
     })().catch(err => { loading = null; throw err })
   }

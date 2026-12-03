@@ -178,6 +178,9 @@ export const PERMISSIONS = {
  */
 export function canAccess(role, module, action) {
   const r = String(role || '').toLowerCase()
+  // Fail-closed (TK1-A2-F1): string peran tak dikenal TIDAK BOLEH lolos.
+  // Hanya kunci di ROLES yang diakui; 'admin' tetap lolos semua modul.
+  if (!ROLES.includes(r)) return false
   if (r === 'admin') return true
   const m = String(module || '').toLowerCase()
   const a = String(action || '').toLowerCase()
@@ -187,15 +190,23 @@ export function canAccess(role, module, action) {
 
 /**
  * Normalisasi jabatan bebas (teks dari db.settings.roles / employees[].role)
- * ke kunci matriks. 'Manager'/'Manajer' -> manajer, 'Kasir' -> kasir,
- * 'Gudang' -> gudang, 'Admin' -> admin, tanpa yang cocok -> karyawan.
+ * ke kunci matriks — HANYA pencocokan persis (exact match, case-insensitive)
+ * terhadap nama jabatan yang dikenal.
+ *
+ * PERBAIKAN TK1-A2-F1 (High): versi lama memakai substring
+ * (`j.includes('admin')`) sehingga jabatan teks bebas apa pun yang
+ * mengandung kata "admin" — mis. "Super Admin" yang ditambahkan manajer
+ * sendiri di halaman Pegawai — dipromosikan menjadi admin penuh.
+ * Peran admin TIDAK PERNAH diturunkan dari jabatan pegawai: admin hanya
+ * berasal dari sesi admin (getAdminSession), jadi jabatan pegawai apa
+ * pun — termasuk yang persis bernama "Admin" — tidak pernah menjadi
+ * 'admin' di sini. Nama tak dikenal -> 'karyawan' (fail-closed).
  */
 export function normalizeRole(jabatan) {
-  const j = String(jabatan || '').toLowerCase()
-  if (j.includes('admin')) return 'admin'
-  if (j.includes('manager') || j.includes('manajer')) return 'manajer'
-  if (j.includes('kasir')) return 'kasir'
-  if (j.includes('gudang')) return 'gudang'
+  const j = String(jabatan || '').trim().toLowerCase()
+  if (j === 'manager' || j === 'manajer') return 'manajer'
+  if (j === 'kasir') return 'kasir'
+  if (j === 'gudang') return 'gudang'
   return 'karyawan'
 }
 
@@ -217,11 +228,18 @@ export function visibleModules(role) {
  * @param {object} db - database dari loadDB()
  */
 export function getCurrentRole(db) {
-  if (getAdminSession()) return 'admin'
+  // TK1-A1-F4: db diteruskan supaya invalidasi sesi PIN-default
+  // (getAdminSession menghapus sesi bila PIN admin masih default) bekerja.
+  if (getAdminSession(db)) return 'admin'
   const s = getPegawaiSession(db)
   if (!s) return null
   const emp = db?.employees?.find(e => e.id === s.employeeId)
   return normalizeRole(emp?.role)
+}
+
+/** true bila ada sesi admin aktif (db diteruskan — lihat TK1-A1-F4). */
+export function isAdminSession(db) {
+  return !!getAdminSession(db)
 }
 
 // ---- Peta rute -> modul (dipakai guard rute & filter menu) ----
@@ -249,7 +267,13 @@ export const ROUTE_MODULE = {
   '/admin/sales-order': 'penjualan',
   '/admin/delivery': 'penjualan',
   '/admin/sales': 'penjualan',
-  '/admin/portal-pelanggan': 'penjualan',
+  // TK1-A3-F1: Portal Pelanggan kembali admin-only (modul 'pengaturan').
+  // PIN portal masih 4 digit terakhir nomor HP pelanggan — bukan kredensial
+  // sungguhan — jadi rute ini tidak boleh dibuka kasir/manajer sampai ada
+  // PIN pelanggan acak yang diatur admin. Pemetaan ini sekaligus
+  // menyembunyikan item menunya dari peran non-admin (filter menu memakai
+  // moduleForPath yang sama).
+  '/admin/portal-pelanggan': 'pengaturan',
   '/admin/pesanan-online': 'penjualan',
   '/admin/keranjang-terbengkalai': 'penjualan',
   '/admin/kampanye': 'penjualan',

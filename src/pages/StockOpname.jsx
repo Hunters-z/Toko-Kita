@@ -10,7 +10,7 @@ import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
 import { recordStockMove, getStockMoves } from '../lib/stock.js'
 import { logAction } from '../lib/audit.js'
 import { getWarehouses, getLocations, getLots, updateLot } from '../lib/inventory.js'
-import { adjustRacksForDelta, normalizeRacks, rackTotal, racksToText, DEFAULT_RACK_NAME } from '../lib/racks.js'
+import { normalizeRacks, rackTotal, racksToText, reconcileRacksToStock, DEFAULT_RACK_NAME } from '../lib/racks.js'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Input } from '@/components/ui/input.jsx'
 
@@ -42,11 +42,19 @@ function projectOpname(p, entry) {
     // Produk tanpa rak: rak disintesis "Rak Utama" berisi stok hasil opname
     // (sama seperti migrasi produk lama) — bukan rak 0 yang drift.
     if (racks.length === 0) {
-      return { racks: [{ name: DEFAULT_RACK_NAME, qty: stock }], stock, target: 'global', targetLabel: 'Stok Global', counted: physical, diff: stock - oldStock }
+      return { racks: [{ name: DEFAULT_RACK_NAME, qty: stock }], stock, target: 'global', targetLabel: 'Stok Global', counted: physical, diff: stock - oldStock, driftFixed: 0 }
     }
+    // Opname global MERAPIKAN drift rak (TK1-C1-F3): dulu
+    // adjustRacksForDelta hanya menggeser selisih sehingga
+    // sum(racks) != stock yang sudah ada sebelumnya ikut dipertahankan.
+    // reconcileRacksToStock menyamakan jumlah rak ke stok hasil opname
+    // dengan hanya menyesuaikan selisihnya di rak pertama — pembagian
+    // rak yang sudah diisi pengguna tetap dipertahankan.
+    const driftBefore = rackTotal(racks) - oldStock
     return {
-      racks: adjustRacksForDelta(p.racks, stock - oldStock),
+      racks: reconcileRacksToStock(p.racks, stock),
       stock, target: 'global', targetLabel: 'Stok Global', counted: physical, diff: stock - oldStock,
+      driftFixed: driftBefore,
     }
   }
   if (target === TARGET_NEW_RACK) {
@@ -60,7 +68,7 @@ function projectOpname(p, entry) {
       ? racks.map(r => (r.name === realName ? { ...r, qty: physical } : r))
       : [...racks, { name: realName, qty: physical }]
     const stock = rackTotal(next)
-    return { racks: next, stock, target: realName, targetLabel: realName, counted: physical, diff: stock - oldStock }
+    return { racks: next, stock, target: realName, targetLabel: realName, counted: physical, diff: stock - oldStock, driftFixed: rackTotal(racks) - oldStock }
   }
   // Rak tertentu yang tidak ada lagi di produk (data berubah) → global.
   if (!racks.some(r => r.name === target)) {
@@ -68,7 +76,7 @@ function projectOpname(p, entry) {
   }
   const next = racks.map(r => (r.name === target ? { ...r, qty: physical } : r))
   const stock = rackTotal(next)
-  return { racks: next, stock, target, targetLabel: target, counted: physical, diff: stock - oldStock }
+  return { racks: next, stock, target, targetLabel: target, counted: physical, diff: stock - oldStock, driftFixed: rackTotal(racks) - oldStock }
 }
 
 export default function StockOpname() {
@@ -174,6 +182,8 @@ export default function StockOpname() {
         diff: proj.diff,
         target: proj.target,
         targetLabel: proj.targetLabel,
+        // Selisih rak yang dirapikan opname ini (0 = rak sudah konsisten).
+        driftFixed: proj.driftFixed || 0,
         racksText: `${racksToText(proj.racks)} — Total ${proj.stock}`,
         zone: data.zone || 'Tanpa Zon',
         warehouse: warehouses.find(w => w.id === opnameWarehouse)?.name || '',
@@ -225,7 +235,7 @@ export default function StockOpname() {
       // Jejak audit (2026-11-29): selisih fisik vs sistem per produk.
       logAction({
         action: 'opname', entity: 'opname', entityId: r.id,
-        detail: `Opname ${opnameDate} · ${r.productName}: sistem ${r.systemStock} → fisik ${r.physicalStock} (selisih ${r.diff > 0 ? '+' : ''}${r.diff}) · target ${r.targetLabel}${r.racksText ? ` · ${r.racksText}` : ''}${place ? ` · ${place}` : ''}${r.zone && r.zone !== 'Tanpa Zon' ? ` · zona ${r.zone}` : ''}${lot ? ` · lot ${lot.lotNumber}` : ''}`,
+        detail: `Opname ${opnameDate} · ${r.productName}: sistem ${r.systemStock} → fisik ${r.physicalStock} (selisih ${r.diff > 0 ? '+' : ''}${r.diff}) · target ${r.targetLabel}${r.racksText ? ` · ${r.racksText}` : ''}${(r.driftFixed || 0) !== 0 ? ` · selisih rak ${r.driftFixed > 0 ? '+' : ''}${r.driftFixed} dirapikan (jumlah rak disamakan ke stok)` : ''}${place ? ` · ${place}` : ''}${r.zone && r.zone !== 'Tanpa Zon' ? ` · zona ${r.zone}` : ''}${lot ? ` · lot ${lot.lotNumber}` : ''}`,
         before: { produk: r.productName, stokSistem: r.systemStock },
         after: { produk: r.productName, stokFisik: r.physicalStock, selisih: r.diff },
       })
@@ -263,7 +273,7 @@ export default function StockOpname() {
         <Icon as={ClipboardList} size="lg" className="text-hero" />
         <div>
           <h1 className="font-disp text-lg md:text-xl font-extrabold">Stock Opname</h1>
-          <p className="text-[12px] text-muted-foreground">Hitung fisik stok & koreksi selisihnya per zona atau per rak — hasil hitungan bisa masuk stok global atau ke rak tertentu.</p>
+          <p className="text-[12px] text-muted-foreground">Hitung fisik stok & koreksi selisihnya per zona atau per rak — hasil hitungan bisa masuk stok global atau ke rak tertentu. Opname global juga merapikan selisih rak (jumlah rak disamakan dengan stok hasil opname).</p>
         </div>
         <Button size="sm" variant="outline" onClick={()=>setScanning(true)} className="ml-auto flex items-center gap-2">
           <Icon as={ScanBarcode} size="md"/> Scan Barcode
@@ -375,6 +385,9 @@ export default function StockOpname() {
                   {racks.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
                       <span className="text-[11px] text-muted-foreground">Masuk ke:</span>
+                      {rackTotal(racks) - (Number(p.stock) || 0) !== 0 && (
+                        <span className="text-[11px] text-amber-700 font-medium">Selisih rak {rackTotal(racks) - (Number(p.stock) || 0) > 0 ? '+' : ''}{rackTotal(racks) - (Number(p.stock) || 0)} — dirapikan otomatis saat disimpan (jumlah rak disamakan ke stok).</span>
+                      )}
                       <Select value={entry?.target || TARGET_GLOBAL} onValueChange={v => handleTarget(p.id, v)}>
                         <SelectTrigger className="w-44 bg-white border border-line rounded-xl px-2 py-1.5 text-[12px]"><SelectValue placeholder="Stok Global" /></SelectTrigger>
                         <SelectContent>

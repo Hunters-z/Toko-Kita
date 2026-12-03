@@ -33,8 +33,13 @@ const seed = {
     { id:'c3', name:'Toko Sinar', phone:'0813-3333-4444', note:'' },
   ],
   invoices: [], txs: [], employees: [
-    { id:'e1', name:'Rina Kasir', role:'Kasir', pin:'1234', faceDescriptor: null },
-    { id:'e2', name:'Doni Gudang', role:'Gudang', pin:'2345', faceDescriptor: null },
+    // TK2-A1-F1 (2026-12-03): pegawai seed TANPA PIN. PIN awal mereka dulu
+    // tertulis di repo ini (publik), jadi siapa pun bisa login lalu memutar
+    // PIN — celah first-come takeover. Kini Rina/Doni tidak bisa login
+    // sampai admin mengatur PIN lewat menu Pegawai (Employees.jsx
+    // simpanLogin: pegawai tanpa PIN diberi PIN awal yang langsung di-hash).
+    { id:'e1', name:'Rina Kasir', role:'Kasir', pin:'', faceDescriptor: null },
+    { id:'e2', name:'Doni Gudang', role:'Gudang', pin:'', faceDescriptor: null },
   ],
   attendance: [], suppliers: [], expenses: [],
   purchases: [], bundles: [], payments: [],

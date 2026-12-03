@@ -91,14 +91,26 @@ export function applyRackAlloc(racks, alloc) {
  * originalAlloc: [{ name, qty }] yang diambil saat penjualan (urutan
  * pengambilan). Kembalikan qty dengan urutan yang sama — rak yang diambil
  * pertama dikembalikan pertama.
+ * alreadyReturned: unit yang SUDAH dikembalikan sebelumnya dari transaksi
+ * yang sama (TK1-C1-F1) — unit itu dilewati dulu dari depan alokasi asal,
+ * supaya retur bertahap ke-2 dst. kembali ke rak yang benar, bukan
+ * mengulang rak pertama.
  */
-export function allocateReturn(originalAlloc, qty) {
+export function allocateReturn(originalAlloc, qty, alreadyReturned = 0) {
   const want = Math.max(0, Math.floor(Number(qty) || 0))
+  let skip = Math.max(0, Math.floor(Number(alreadyReturned) || 0))
   const out = []
   let remain = want
   for (const a of originalAlloc || []) {
     if (remain <= 0) break
-    const take = Math.min(Number(a?.qty) || 0, remain)
+    let avail = Number(a?.qty) || 0
+    if (skip > 0) {
+      const skipped = Math.min(avail, skip)
+      avail -= skipped
+      skip -= skipped
+    }
+    if (avail <= 0) continue
+    const take = Math.min(avail, remain)
     if (take > 0) out.push({ name: a.name, qty: take })
     remain -= take
   }

@@ -10,6 +10,8 @@
 --   4. Pilih SATU blok kebijakan di bawah (A atau B), hapus tanda komentarnya,
 --      dan jalankan sebagai query terpisah. Tanpa langkah ini, anon TIDAK
 --      BISA membaca/menulis apa pun (RLS aktif tanpa policy = semua ditolak).
+--      Blok B butuh satu langkah tambahan: daftarkan dulu UUID Supabase Auth
+--      pemilik toko ke tabel allowlist toko_kita_admins (lihat blok B).
 --
 -- CARA KERJA:
 --   Adapter (src/lib/adapters/supabase.js) menyimpan SELURUH database toko
@@ -69,26 +71,67 @@ alter table public.toko_kita_kv enable row level security;
 -- ============================================================================
 -- (B) AUTH-WAJIB — REKOMENDASI PRODUKSI
 -- ============================================================================
--- Hanya pengguna yang sudah login (punya sesi Supabase Auth, misalnya
--- lewat email/password atau magic link) yang boleh membaca dan menulis
--- tabel ini. Pengguna anonim (tanpa login) tetap ditolak.
+-- Hanya pengguna Supabase Auth yang UUID-nya terdaftar di allowlist
+-- toko_kita_admins yang boleh membaca dan menulis SATU baris toko ini
+-- (key = 'toko_kita_db_v1').
+--
+-- PERBAIKAN KEAMANAN (TK1-D2-F2, 2026-12-03): blok ini SEBELUMNYA memberi
+-- SEMUA pengguna terautentikasi (siapa pun yang bisa membuat akun / login
+-- di project Supabase ini) baca/tulis penuh atas seluruh DB toko — itu
+-- sama terbukanya dengan blok dev, hanya dengan satu langkah login.
+-- Sekarang akses dibatasi ke UUID pemilik yang terdaftar eksplisit di
+-- allowlist. Tanpa UUID terdaftar, TIDAK ADA yang bisa membaca/menulis
+-- (deny by default).
+--
 -- Ini rekomendasi untuk toko sungguhan, TAPI perhatikan: aplikasi Toko Kita
 -- saat ini BELUM punya alur login Supabase Auth — jadi kalau kamu memilih
 -- blok ini, kamu juga harus menambahkan login (Supabase Auth) ke aplikasi
 -- terlebih dahulu, kalau tidak adapter akan selalu gagal (RLS menolak anon).
 --
--- Cara mengaktifkan: hapus "/*" dan "*/" pembungkus blok di bawah ini,
--- lalu jalankan sebagai query terpisah di SQL Editor.
+-- Cara mengaktifkan:
+--   1. Hapus "/*" dan "*/" pembungkus blok di bawah ini.
+--   2. Ganti 'UUID-PEMILIK-TOKO-DI-SINI' dengan UUID user Supabase Auth
+--      kamu (Dashboard → Authentication → Users → salin User UID).
+--      Tambah baris INSERT lagi untuk tiap pemilik / perangkat admin lain.
+--   3. Jalankan sebagai query terpisah di SQL Editor.
 --
 -- /*
--- create policy "auth: pengguna login boleh baca"
+-- create table if not exists public.toko_kita_admins (
+--   user_id uuid primary key,
+--   note text,
+--   added_at timestamptz not null default now()
+-- );
+--
+-- alter table public.toko_kita_admins enable row level security;
+--
+-- -- Allowlist hanya boleh dibaca pemilik terdaftar; penambahan/penghapusan
+-- -- pemilik dilakukan manual dari SQL Editor (service_role), bukan dari app.
+-- create policy "admins: pemilik terdaftar boleh baca allowlist"
+--   on public.toko_kita_admins for select
+--   to authenticated
+--   using (auth.uid() = user_id);
+--
+-- insert into public.toko_kita_admins (user_id, note)
+--   values ('UUID-PEMILIK-TOKO-DI-SINI', 'pemilik toko')
+--   on conflict (user_id) do nothing;
+--
+-- create policy "auth: pemilik terdaftar boleh baca"
 --   on public.toko_kita_kv for select
 --   to authenticated
---   using (auth.uid() is not null);
+--   using (
+--     key = 'toko_kita_db_v1'
+--     and auth.uid() in (select user_id from public.toko_kita_admins)
+--   );
 --
--- create policy "auth: pengguna login boleh tulis"
+-- create policy "auth: pemilik terdaftar boleh tulis"
 --   on public.toko_kita_kv for all
 --   to authenticated
---   using (auth.uid() is not null)
---   with check (auth.uid() is not null);
+--   using (
+--     key = 'toko_kita_db_v1'
+--     and auth.uid() in (select user_id from public.toko_kita_admins)
+--   )
+--   with check (
+--     key = 'toko_kita_db_v1'
+--     and auth.uid() in (select user_id from public.toko_kita_admins)
+--   );
 -- */

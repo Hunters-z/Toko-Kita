@@ -7,7 +7,7 @@
 <title>Toko Kita — Pegawai</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
 <style>
 /* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
 :root {
@@ -373,10 +373,14 @@ function mapsLink(lat,lng){ return 'https://maps.google.com/?q='+encodeURICompon
 // pegawai hanya deskriptor 128 angka (sheet tk_wajah), BUKAN foto mentah.
 // Cocok bila jarak Euclidean < 0,25 (sama seperti project utama, src/lib/face.js).
 var FACE_API_LIB_URL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
+// SRI (sha384) untuk FACE_API_LIB_URL — dihitung dari file dist/face-api.js
+// paket npm @vladmandic/face-api versi 1.7.15 yang sama (jsDelivr menyajikan
+// isi tarball npm apa adanya). Bila hash tidak cocok, browser menolak script.
+var FACE_API_LIB_SRI='sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA';
 var FACE_API_MODEL_URL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
 var FACE_MATCH_THRESHOLD=0.25;
 var FACE_MODELS_LOADED=false, FACE_MODELS_LOADING=null;
-function muatFaceApiLib(){ if(window.faceapi) return Promise.resolve(); return new Promise(function(resolve,reject){ var s=document.createElement('script'); s.src=FACE_API_LIB_URL; s.onload=function(){ resolve(); }; s.onerror=function(){ reject(new Error('Library pengenalan wajah gagal dimuat dari CDN. Periksa koneksi internet lalu coba lagi.')); }; document.head.appendChild(s); }); }
+function muatFaceApiLib(){ if(window.faceapi) return Promise.resolve(); return new Promise(function(resolve,reject){ var s=document.createElement('script'); s.src=FACE_API_LIB_URL; s.integrity=FACE_API_LIB_SRI; s.crossOrigin='anonymous'; s.onload=function(){ resolve(); }; s.onerror=function(){ reject(new Error('Library pengenalan wajah gagal dimuat dari CDN. Periksa koneksi internet lalu coba lagi.')); }; document.head.appendChild(s); }); }
 function muatModelWajah(){ if(FACE_MODELS_LOADED) return Promise.resolve(); if(FACE_MODELS_LOADING) return FACE_MODELS_LOADING; FACE_MODELS_LOADING=muatFaceApiLib().then(function(){ return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(FACE_API_MODEL_URL), faceapi.nets.faceLandmark68Net.loadFromUri(FACE_API_MODEL_URL), faceapi.nets.faceRecognitionNet.loadFromUri(FACE_API_MODEL_URL)]); }).then(function(){ FACE_MODELS_LOADED=true; }).catch(function(e){ FACE_MODELS_LOADING=null; throw e; }); return FACE_MODELS_LOADING; }
 function jarakWajah(a,b){ if(!a||!b||a.length!==b.length) return Infinity; var s=0; for(var i=0;i<a.length;i++){ var d=a[i]-b[i]; s+=d*d; } return Math.sqrt(s); }
 function bulat2(n){ return n==null||!isFinite(n)?null:Math.round(n*100)/100; }

@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { loadDB, saveDB, rp } from '../lib/store.js'
 import { loadRecruitment, saveRecruitment, PIPELINE_STAGES, todayStr, fmtDate, newId } from '../lib/hr.js'
-import { migrateLegacyPins } from '../lib/session.js'
+import { isRevokedSeedPin, migrateLegacyPins } from '../lib/session.js'
 import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
@@ -74,7 +74,7 @@ export default function Recruitment() {
     let username = base, n = 2
     while (fresh.employees.some(e => e.username && e.username.toLowerCase() === username)) username = `${base}${n++}`
     let pin = String(Math.floor(1000 + Math.random() * 9000))
-    while (pin === '1234') pin = String(Math.floor(1000 + Math.random() * 9000))
+    while (isRevokedSeedPin(pin)) pin = String(Math.floor(1000 + Math.random() * 9000))
     const emp = {
       id: 'e' + Date.now(), name: app.name, role: job.title, department: job.department,
       hireDate: todayStr(), contractType: 'Kontrak', baseSalary: Number(job.salaryOffer || 0),

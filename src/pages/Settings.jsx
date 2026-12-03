@@ -3,7 +3,7 @@ import { loadDB, saveDB, resetDB, ppnRateOf, formatPpnRate } from '../lib/store.
 import { logAction } from '../lib/audit.js'
 import { changeAdminPin, adminMustChangePin } from '../lib/session.js'
 import { getSyncStatus, syncGas, testGasConnection, loginGas, getGasSessionInfo, clearGasToken } from '../lib/gas-adapter.js'
-import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend } from '../lib/db.js'
+import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials } from '../lib/db.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Settings as SettingsIcon, Download, Upload, MapPin, Database, RefreshCw, CheckCircle2, KeyRound, ShieldAlert, Globe, Store, UtensilsCrossed, Printer } from 'lucide-react'
@@ -76,7 +76,7 @@ export default function Settings() {
     queueSettingLog(`backend:${kelompok}.${kunci}`, '(diisi sebelumnya)', '(diperbarui)', `Kredensial backend ${kelompok} (${kunci}) diperbarui — nilai disembunyikan`)
   }
   const jumlahBaris = v => typeof v === 'number' ? v : Object.values(v || {}).reduce((s, n) => s + (n || 0), 0)
-  const pinMasihDefault = adminMustChangePin(db)
+  const pinBelumDiaturSendiri = adminMustChangePin(db)
   // Jejak audit pengaturan (2026-11-29): perubahan setting dicatat dengan
   // field yang berubah. Input teks memanggil set() per ketikan — log-nya
   // di-debounce 1,2 detik dan digabung (sebelum pertama → sesudah terakhir)
@@ -191,10 +191,20 @@ export default function Settings() {
     })
     resetDB(); location.reload()
   }
+  // Export backup TANPA kredensial (TK1-D1-F3, 2026-12-03): file JSON tidak
+  // lagi berisi hash PIN admin (adminPinHash/pinSalt) maupun PIN pegawai,
+  // jadi file yang bocor / dibagikan tidak membocorkan kredensial login.
+  // Konsekuensi: memulihkan backup di perangkat lain TIDAK memulihkan
+  // PIN — PIN yang berlaku tetap PIN perangkat itu. Bila perangkat itu
+  // belum punya PIN yang diatur pemiliknya (mis. baru dipulihkan dari
+  // backup tanpa kredensial), pemilik wajib membuatnya lewat layar
+  // pengaturan awal di halaman login — tidak ada PIN bawaan. PIN pegawai
+  // diatur ulang lewat menu Pegawai setelah pulihkan.
   const exportJson = () => {
+    const bersih = stripCredentialsForExport(db)
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}))
-    a.download = 'toko-kita-backup.json'; a.click(); flash('Backup terunduh')
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(bersih,null,2)],{type:'application/json'}))
+    a.download = 'toko-kita-backup.json'; a.click(); flash('Backup terunduh (tanpa kredensial PIN)')
   }
   // Validasi file backup SEBELUM saveDB (2026-11-29, N4): dulu file JSON
   // apa pun langsung disimpan mentah — file korup / bukan backup membuat
@@ -207,6 +217,13 @@ export default function Settings() {
       if (d[k] === undefined) return `File backup tidak valid: bagian "${k}" tidak ada.`
     }
     if (typeof d.settings !== 'object' || d.settings === null || Array.isArray(d.settings)) return 'File backup tidak valid: "settings" harus berupa objek.'
+    // Kredensial di file (bila ada) harus berupa string — nilai aneh di
+    // sini menandakan file rusak / bukan backup Toko Kita. Nilainya sendiri
+    // TIDAK PERNAH dipakai: restore selalu memakai kredensial lokal
+    // (preserveLocalCredentials di bawah).
+    for (const k of ['adminPinHash', 'pinSalt', 'adminPin']) {
+      if (d.settings[k] !== undefined && typeof d.settings[k] !== 'string') return `File backup tidak valid: "settings.${k}" harus berupa teks.`
+    }
     for (const k of BACKUP_ARRAYS) {
       if (d[k] !== undefined && !Array.isArray(d[k])) return `File backup tidak valid: "${k}" harus berupa daftar.`
     }
@@ -223,14 +240,21 @@ export default function Settings() {
       try { d = JSON.parse(r.result) } catch { flash('File tidak valid: bukan JSON.'); e.target.value = ''; return }
       const err = validateBackup(d)
       if (err) { flash(err); e.target.value = ''; return }
-      const beforeDb = db; saveDB(d); setDb(d); flash('Data dipulihkan')
+      // Restore TIDAK PERNAH menimpa kredensial perangkat ini (TK1-D1-F2,
+      // 2026-12-03): PIN admin (adminPinHash/pinSalt) dan PIN tiap pegawai
+      // selalu dipertahankan dari data lokal, apa pun isi file backup.
+      // Pegawai yang hanya ada di file backup ikut dipulihkan TANPA PIN
+      // (tidak bisa login sampai admin mengatur PIN lewat menu Pegawai).
+      const beforeDb = db
+      const dipulihkan = preserveLocalCredentials(d, beforeDb)
+      saveDB(dipulihkan); setDb(dipulihkan); flash('Data dipulihkan (PIN perangkat ini tetap berlaku)')
       logAction({
         action: 'pulihkan', entity: 'pengaturan', entityId: 'impor-data',
-        detail: 'Data toko dipulihkan dari file backup',
+        detail: 'Data toko dipulihkan dari file backup (kredensial PIN perangkat ini dipertahankan)',
         before: { produk: beforeDb.products?.length || 0, pelanggan: beforeDb.customers?.length || 0 },
-        after: { produk: d.products?.length || 0, pelanggan: d.customers?.length || 0, pemasok: d.suppliers?.length || 0 },
+        after: { produk: dipulihkan.products?.length || 0, pelanggan: dipulihkan.customers?.length || 0, pemasok: dipulihkan.suppliers?.length || 0 },
       })
-      logStockDiffs(beforeDb, d, 'impor backup')
+      logStockDiffs(beforeDb, dipulihkan, 'impor backup')
       e.target.value = ''
     }
     r.readAsText(f)
@@ -359,7 +383,7 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Download} size="md" className="text-hero" /> Backup Data</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
-            <p className="text-[12.5px] text-muted-foreground">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh.</p>
+            <p className="text-[12.5px] text-muted-foreground">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh. File backup <b>tidak berisi kredensial PIN</b> (hash PIN admin &amp; PIN pegawai tidak ikut diunduh) — saat dipulihkan, PIN yang berlaku tetap PIN perangkat ini.</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" className="gap-2" onClick={exportJson}><Icon as={Download} size="md" strokeWidth={1.5} /> Unduh Backup (JSON)</Button>
               <Button variant="outline" className="gap-2" onClick={() => fileRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> Pulihkan dari File</Button>
@@ -392,12 +416,12 @@ export default function Settings() {
       <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-hero"/> Keamanan — PIN Admin</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          {pinMasihDefault && (
+          {pinBelumDiaturSendiri && (
             <p className="text-[12.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
-              <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/> PIN admin masih PIN default 1234. Segera ganti dengan PIN Anda sendiri. PIN default wajib diganti demi keamanan toko.
+              <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/> PIN admin belum diatur oleh Anda sendiri (mis. dari data lama). PIN lama tidak bisa dipakai login — buat PIN admin Anda lewat layar pengaturan awal saat login.
             </p>
           )}
-          <p className="text-[12.5px] text-muted-foreground">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh 1234.</p>
+          <p className="text-[12.5px] text-muted-foreground">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh memakai PIN yang sudah pernah tersebar sebagai PIN awal.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PIN lama</label>

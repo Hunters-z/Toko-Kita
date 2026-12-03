@@ -24,7 +24,7 @@ import {
   listCoupons, createCoupon, validateCoupon, markCouponUsed, setCouponActive,
   listGiftCards, createGiftCard, getGiftCardByCode, useGiftCard,
   listLoyalty, getLoyalty, earnPoints, redeemPoints, adjustPoints,
-  listHeld, holdOrder, removeHeld,
+  listHeld, holdOrder, removeHeld, POS_KEYS,
   listReceivables, recordReceivable, markReceivablePaid,
   appendJournal, buildSaleJournal, buildReturnJournal,
   LOYALTY_EARN_PER, LOYALTY_POINT_VALUE,
@@ -237,13 +237,17 @@ export default function POS({ mode } = {}) {
   // per m²-nya memang bisa di atas harga satuan produk.
   // Mode sewa: tidak ada diskon produk (harga = tarif sewa per hari).
   const disc = isRental ? 0 : cart.reduce((s, l) => s + (isPrint && isDimensional(l.p) ? 0 : (l.p.price - unitOf(l)) * l.qty), 0)
-  const tax = ppnOn ? Math.round(sub * ppnRate / 100) : 0
-  const couponDisc = isRental ? 0 : (appliedCoupon ? Math.min(appliedCoupon.discount, sub + tax) : 0)
+  const couponDisc = isRental ? 0 : (appliedCoupon ? Math.min(appliedCoupon.discount, sub) : 0)
   const redeemPts = Math.min(
     Math.max(0, Math.floor(Number(redeemInput) || 0)),
     loyaltyRow?.points || 0,
   )
-  const loyaltyDisc = isRental ? 0 : Math.min(redeemPts * LOYALTY_POINT_VALUE, Math.max(0, sub + tax - couponDisc))
+  const loyaltyDisc = isRental ? 0 : Math.min(redeemPts * LOYALTY_POINT_VALUE, Math.max(0, sub - couponDisc))
+  // PPN dihitung dari subtotal SETELAH diskon kupon & poin (TK1-C2-F1):
+  // sebelumnya PPN dihitung dari sub sebelum diskon, jadi pajak membengkak
+  // saat ada kupon/poin. Cap kupon/poin di atas memakai sub (bukan
+  // sub + PPN) supaya tidak sirkular dengan PPN yang baru ini.
+  const tax = ppnOn ? Math.round(Math.max(0, sub - couponDisc - loyaltyDisc) * ppnRate / 100) : 0
   const totalAfterDisc = Math.max(0, sub + tax - couponDisc - loyaltyDisc)
   const giftPreview = isRental ? 0 : (giftCard ? Math.min(giftCard.balance, totalAfterDisc) : 0)
   // Sewa: deposit ditagih di muka di atas biaya sewa + PPN (bukan diskon).
@@ -391,6 +395,15 @@ export default function POS({ mode } = {}) {
   const doHoldOrder = () => {
     const res = holdOrder({ cart, customerId: customerId || null, customerName: customer?.name || '', note: heldNote })
     if (!res.ok) { toast({ title: 'Gagal menahan order', description: res.message, variant: 'destructive' }); return }
+    // Simpan mode usaha pada order tertahan (TK1-C3-F1): harga per baris
+    // tergantung mode (retail/cafe/percetakan/rental) — tanpa mode, recall
+    // setelah ganti mode akan menghitung ulang harga secara diam-diam.
+    // holdOrder (pos.js) belum menyimpan mode, jadi tempel di sini lewat
+    // key yang sama; gagal menempel tidak menggagalkan tahan order.
+    try {
+      const heldId = res.held?.id
+      if (heldId) setStore(POS_KEYS.held, listHeld().map(h => h.id === heldId ? { ...h, businessMode } : h))
+    } catch { /* abaikan */ }
     setCart([]); setHeldNote(''); setPaid(''); setSplitRows([]); setSplitOn(false)
     setAppliedCoupon(null); setCouponCode(''); setGiftCode(''); setRedeemInput(''); setPayLater(false)
     refreshPos()
@@ -399,6 +412,13 @@ export default function POS({ mode } = {}) {
 
   const doRecallHeld = (h) => {
     if (cart.length) { toast({ title: 'Keranjang masih terisi', description: 'Selesaikan atau tahan dulu keranjang saat ini.', variant: 'destructive' }); return }
+    // Mode usaha berubah sejak order ditahan (TK1-C3-F1): tolak recall
+    // daripada menghitung ulang harga secara diam-diam. Order lama tanpa
+    // mode tersimpan tetap bisa dipanggil (kompatibel mundur).
+    if (h.businessMode && h.businessMode !== businessMode) {
+      toast({ title: 'Mode usaha berubah — order tidak bisa dipanggil', description: `Order ini ditahan dalam mode ${BUSINESS_MODE_LABELS[h.businessMode] || h.businessMode}, sekarang mode ${BUSINESS_MODE_LABELS[businessMode]}. Ganti dulu mode usahanya di Pengaturan supaya harga tidak berubah.`, variant: 'destructive' })
+      return
+    }
     const all = [...db.products, ...db.bundles?.map(b => ({ ...b, isBundle: true }))]
     const lines = []
     for (const it of h.items) {
@@ -506,7 +526,9 @@ export default function POS({ mode } = {}) {
       const products = freshDb.products?.map(p => {
         const line = cart.find(l => l.p.id === p.id)
         if (!line) return p
-        const ns = p.stock - line.qty
+        // Jalur darurat pun menjepit stok di 0 (TK1-C1-F4): tanpa clamp,
+        // stok bisa negatif dan invarian sum(racks) == stock pecah.
+        const ns = Math.max(0, p.stock - line.qty)
         // Stok per rak: jalur darurat ini pun menjaga sum(racks) == stock
         // dan menghormati pilihan rak kasir bila ada.
         const alloc = allocByProduct[p.id]
@@ -522,7 +544,7 @@ export default function POS({ mode } = {}) {
         prods = prods?.map(p => {
           const comp = l.p.items?.find(i => i.productId === p.id)
           if (!comp) return p
-          const ns = p.stock - comp.qty * l.qty
+          const ns = Math.max(0, p.stock - comp.qty * l.qty) // jepit di 0 (TK1-C1-F4)
           return { ...p, stock: ns, racks: adjustRacksForDelta(p.racks, ns - p.stock) }
         })
       })
@@ -702,7 +724,9 @@ export default function POS({ mode } = {}) {
       // `it.racks` yang dicatat saat penjualan (urutan yang sama).
       // Transaksi lama tanpa `racks` kembali FIFO ke rak pertama (perilaku
       // lama) — alokasi kosong berarti tanpa rackAlloc di bawah.
-      const retAlloc = allocateReturn(it.racks, qty)
+      // Unit yang sudah diretur sebelumnya dilewati dulu (TK1-C1-F1),
+      // supaya retur bertahap kembali ke rak yang benar.
+      const retAlloc = allocateReturn(it.racks, qty, alreadyReturned[it.productId] || 0)
       items.push({ productId: it.productId, name: it.name, qty, price: it.price, racks: retAlloc.length ? retAlloc : undefined })
       hppRet += (it.cost || 0) * qty
     }
@@ -719,6 +743,10 @@ export default function POS({ mode } = {}) {
     const freshRet = loadDB()
     let retProducts = freshRet.products
     try {
+      // { audit: false } (TK1-C2-F2): satu-satunya entri audit retur ini
+      // adalah ringkasan di bawah — sebelumnya applyStockChanges menulis
+      // 1 entri per produk + ringkasan (pola N+1, sama seperti Temuan 6 di
+      // checkout). Move per produk tetap tercatat di Log Barang.
       retProducts = applyStockChanges(freshRet, items.map(it => {
         const alloc = it.racks
         return {
@@ -726,7 +754,7 @@ export default function POS({ mode } = {}) {
           auditEntity: 'penjualan', auditEntityId: ret.id,
           ...(alloc?.length ? { rackAlloc: alloc.map(a => ({ name: a.name, qty: a.qty })), note: racksToText(alloc), rackNote: racksToText(alloc) } : {}),
         }
-      })).products
+      }), { audit: false }).products
     } catch (e) {
       console.warn('applyStockChanges retur gagal, pakai penambahan stok manual:', e)
       retProducts = freshRet.products?.map(p => {
@@ -741,17 +769,17 @@ export default function POS({ mode } = {}) {
             : adjustRacksForDelta(p.racks, ns - p.stock),
         }
       })
-      // Jalur darurat ini tetap harus berjejak: catat per produk manual.
-      items.forEach(it => {
-        const bp = freshRet.products.find(p => p.id === it.productId)
-        const ap = retProducts.find(p => p.id === it.productId)
-        if (!bp || !ap) return
-        logAction({
-          action: 'retur', entity: 'penjualan', entityId: ret.id,
-          detail: `Retur ${ap.name}: stok ${bp.stock} → ${ap.stock} (jalur darurat, applyStockChanges gagal)`,
-          before: { produk: ap.name, stok: bp.stock }, after: { produk: ap.name, stok: ap.stock },
-        })
-      })
+      // Jalur darurat ini tetap harus berjejak di Log Barang — tapi TANPA
+      // entri audit 'retur' per produk (TK1-C2-F2): satu-satunya entri
+      // audit retur ini tetap ringkasan di bawah.
+      try {
+        recordStockMoves(items.map(it => {
+          const bp = freshRet.products.find(p => p.id === it.productId)
+          const ap = retProducts.find(p => p.id === it.productId)
+          if (!bp || !ap) return null
+          return { productId: it.productId, productName: ap.name, qty: it.qty, type: 'return', ref: ret.id, oldStock: bp.stock, newStock: ap.stock, ...(it.racks?.length ? { note: racksToText(it.racks) } : {}) }
+        }).filter(Boolean))
+      } catch { /* abaikan: ringkasan tetap tercatat */ }
     }
     const db2 = { ...freshRet, products: retProducts, tk_stock_moves: getStockMoves() }
     saveDB(db2); setDb(db2)
@@ -1274,6 +1302,7 @@ export default function POS({ mode } = {}) {
                 <span>{new Date(h.createdAt).toLocaleString('id-ID')}</span>
                 <span>{h.customerName || 'Umum'}</span>
                 <span>{h.items.length} baris</span>
+                {h.businessMode && <span className="pill bg-hero-soft text-hero">Mode {BUSINESS_MODE_LABELS[h.businessMode] || h.businessMode}</span>}
                 {h.note && <span className="text-muted-foreground">“{h.note}”</span>}
                 <span className="ml-auto flex gap-2">
                   <Button size="sm" onClick={() => doRecallHeld(h)} className="gap-1"><Icon as={Play} size="sm" /> Panggil</Button>
@@ -1316,7 +1345,7 @@ export default function POS({ mode } = {}) {
                       {it.racks?.length > 0 && (
                         <p className="text-[11.5px] text-muted-foreground pl-1 mt-0.5">
                           {Number(returnQty[it.productId]) > 0
-                            ? `Kembali ke: ${racksToText(allocateReturn(it.racks, Math.floor(Number(returnQty[it.productId]) || 0)))}`
+                            ? `Kembali ke: ${racksToText(allocateReturn(it.racks, Math.floor(Number(returnQty[it.productId]) || 0), alreadyReturned[it.productId] || 0))}`
                             : `Diambil dari: ${racksToText(it.racks)}`}
                         </p>
                       )}

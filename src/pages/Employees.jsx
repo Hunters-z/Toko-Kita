@@ -5,7 +5,8 @@ import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Input } from './Inventory.jsx'
-import { changePegawaiPin, migrateLegacyPins } from '../lib/session.js'
+import { changePegawaiPin, isRevokedSeedPin, migrateLegacyPins } from '../lib/session.js'
+import { isAdminSession } from '../lib/permissions.js'
 import { logAction } from '../lib/audit.js'
 import { descriptorFromImage } from '../lib/face.js'
 import FaceCaptureDialog from '../components/FaceCaptureDialog.jsx'
@@ -47,6 +48,12 @@ export default function Employees() {
   // dari DB segar (lihat add/simpanEdit/dst).
   const persist = next => { const fresh = loadDB(); const merged = { ...fresh, ...next }; saveDB(merged); setDb(merged) }
   const departments = [...new Set(db.employees.map(e => e.department).filter(Boolean))]
+  // TK1-A2-F1: hanya sesi admin yang boleh mengatur peran/jabatan.
+  // Manajer boleh membuka halaman ini (matriks hr: lihat/ubah) tapi tidak
+  // boleh menambah nama peran atau mengubah jabatan siapa pun — termasuk
+  // dirinya sendiri. Render memakai nilai ini; fungsi data di bawah
+  // memeriksa sesi SEGAR lagi supaya penegakan tidak hanya di UI.
+  const isAdmin = isAdminSession(db)
 
   const validPin = pin => /^\d{4,6}$/.test(String(pin || ''))
   const usernameTaken = (username, exceptId) => {
@@ -60,9 +67,13 @@ export default function Employees() {
     if (!form.name.trim()) { flash('Nama pegawai wajib diisi.'); return }
     if (usernameTaken(form.username)) { flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return }
     if (!validPin(form.pin)) { flash('PIN harus 4–6 angka.'); return }
-    if (form.pin === '1234') { flash('PIN tidak boleh 1234 (PIN default). Pakai PIN lain.'); return }
+    if (isRevokedSeedPin(form.pin)) { flash('PIN ini sudah pernah tersebar sebagai PIN awal. Pakai PIN lain.'); return }
+    // TK1-A2-F1: jabatan hanya boleh diisi sesi admin — pegawai yang
+    // menambah pegawai lain tidak bisa menyelipkan jabatan lewat form.
+    const bolehAturJabatan = isAdminSession(loadDB())
     const rec = {
-      ...form, name: form.name.trim(), username: form.username.trim(),
+      ...form, role: bolehAturJabatan ? form.role : '',
+      name: form.name.trim(), username: form.username.trim(),
       baseSalary: Number(form.baseSalary || 0), allowance: Number(form.allowance || 0),
       id: 'e' + Date.now(), faceDescriptor: null, active: true,
     }
@@ -98,9 +109,13 @@ export default function Employees() {
     // Re-base ke DB segar (pola POS/Invoices).
     const fresh = loadDB()
     const lama = fresh.employees.find(x => x.id === editId)
+    // TK1-A2-F1: jabatan hanya boleh diubah sesi admin — bila bukan admin,
+    // jabatan lama dipertahankan apa pun isi form (penegakan di fungsi data).
+    const bolehUbahJabatan = isAdminSession(loadDB())
     const next = {
       ...fresh, employees: fresh.employees.map(x => x.id === editId ? {
-        ...x, ...editData, name: edit.name.trim(), username: edit.username.trim(),
+        ...x, ...editData, role: bolehUbahJabatan ? edit.role : lama?.role || '',
+        name: edit.name.trim(), username: edit.username.trim(),
         baseSalary: Number(edit.baseSalary || 0), allowance: Number(edit.allowance || 0),
       } : x),
     }
@@ -158,7 +173,7 @@ export default function Employees() {
       flash('Username dan PIN pegawai tersimpan.')
     } else {
       if (!validPin(login.newPin)) { flash('PIN awal harus 4–6 angka.'); return }
-      if (login.newPin === '1234') { flash('PIN tidak boleh 1234 (PIN default). Pakai PIN lain.'); return }
+      if (isRevokedSeedPin(login.newPin)) { flash('PIN ini sudah pernah tersebar sebagai PIN awal. Pakai PIN lain.'); return }
       // PIN awal dari admin langsung berlaku: samakan dengan setPegawaiPin
       // di GAS — flag paksa-ganti-PIN lama (mis. dari data lama/restore)
       // dibersihkan supaya pegawai tidak dipaksa mengganti PIN yang baru
@@ -205,19 +220,31 @@ export default function Employees() {
         <h1 className="font-disp text-lg md:text-xl font-extrabold">Pegawai</h1>
       </div>
       {msg && <div className="card p-3.5 mb-4 text-[13px] font-semibold">{msg}</div>}
+      {/* TK1-A2-F1: kartu ini hanya untuk sesi admin. Sebelumnya manajer
+          bisa menambah nama peran bebas (mis. mengandung "admin") lalu
+          menetapkannya ke dirinya sendiri dan naik menjadi admin penuh. */}
+      {isAdmin && (
       <Card title="Pengaturan Peran (Role)">
         <div className="flex gap-2">
           <Input placeholder="Nama Peran baru" id="newRole" />
           <Button onClick={() => {
-            const r = document.getElementById('newRole').value
+            // Penegakan di fungsi data, bukan hanya UI: tombol hanya
+            // dirender untuk admin, tapi handler tetap memeriksa sesi segar.
+            // Nama peran apa pun kini aman — normalizeRole() tidak pernah
+            // menurunkan 'admin' dari teks jabatan (lihat permissions.js).
+            if (!isAdminSession(loadDB())) { flash('Hanya admin yang boleh menambah peran.'); return }
+            const r = document.getElementById('newRole').value.trim()
             if (!r) return
             // Re-base ke DB segar (pola POS/Invoices).
             const fresh = loadDB()
-            persist({ ...fresh, settings: { ...fresh.settings, roles: [...(fresh.settings.roles || ['Kasir', 'Gudang', 'Manager']), r] } })
+            const daftar = fresh.settings.roles || ['Kasir', 'Gudang', 'Manager']
+            if (daftar.some(x => String(x).toLowerCase() === r.toLowerCase())) { flash('Peran itu sudah ada.'); return }
+            persist({ ...fresh, settings: { ...fresh.settings, roles: [...daftar, r] } })
             document.getElementById('newRole').value = ''
           }}>Tambah Peran</Button>
         </div>
       </Card>
+      )}
 
       <Card title="Daftar pegawai">
         {db.employees?.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pegawai. Tambahkan pegawai pertama lewat formulir di bawah.</p>}
@@ -274,6 +301,10 @@ export default function Employees() {
             {activeContract(emp.id) && <p className="text-[12px] text-amber-700 bg-amber-soft rounded-lg px-3 py-2">Pegawai ini punya kontrak aktif. Gaji yang dipakai di Slip Gaji mengikuti kontrak ({rp(pay.baseSalary)} + tunjangan {rp(pay.allowance)}). Ubah gaji lewat menu Kontrak.</p>}
             <div className="flex flex-wrap gap-2.5 items-end">
               <Input label="Nama" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} required />
+              {/* TK1-A2-F1: editor jabatan hanya untuk sesi admin. Bukan
+                  admin: jabatan tampil sebagai teks saja, dan simpanEdit
+                  mempertahankan jabatan lama apa pun isi form. */}
+              {isAdmin ? (
               <div className="space-y-1.5">
                 <Label>Jabatan</Label>
                 <Select value={edit.role} onValueChange={v => setEdit({ ...edit, role: v })}>
@@ -283,6 +314,12 @@ export default function Employees() {
                   </SelectContent>
                 </Select>
               </div>
+              ) : (
+              <div className="space-y-1.5">
+                <Label>Jabatan</Label>
+                <div className="text-[13.5px] h-10 flex items-center">{edit.role || '—'}</div>
+              </div>
+              )}
               <Input label="Departemen" value={edit.department} onChange={e => setEdit({ ...edit, department: e.target.value })} placeholder="cth. Operasional" list="dept-list" />
               <datalist id="dept-list">{departments.map(d => <option key={d} value={d} />)}</datalist>
               <Input label="Tanggal masuk" type="date" value={edit.hireDate} onChange={e => setEdit({ ...edit, hireDate: e.target.value })} />
@@ -333,6 +370,9 @@ export default function Employees() {
         <h3 className="font-disp font-bold text-[14.5px]">Tambah pegawai</h3>
         <div className="flex flex-wrap gap-2.5 items-end">
           <Input label="Nama" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
+          {/* TK1-A2-F1: editor jabatan hanya untuk sesi admin. Bukan admin:
+              pegawai baru tersimpan tanpa jabatan; admin yang menetapkannya. */}
+          {isAdmin ? (
           <div className="space-y-1.5">
             <Label>Jabatan</Label>
             <Select value={form.role} onValueChange={v => setForm({ ...form, role: v })}>
@@ -342,6 +382,12 @@ export default function Employees() {
               </SelectContent>
             </Select>
           </div>
+          ) : (
+          <div className="space-y-1.5">
+            <Label>Jabatan</Label>
+            <div className="text-[12px] text-muted-foreground h-10 flex items-center">Diisi admin.</div>
+          </div>
+          )}
           <Input label="Departemen" value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} placeholder="cth. Operasional" list="dept-list-add" />
           <datalist id="dept-list-add">{departments.map(d => <option key={d} value={d} />)}</datalist>
           <Input label="Tanggal masuk" type="date" value={form.hireDate} onChange={e => setForm({ ...form, hireDate: e.target.value })} />

@@ -117,8 +117,8 @@ export async function push(cfg, db) {
 }
 
 /**
- * Uji koneksi ke server. /api/health itu publik (tanpa auth), tapi header
- * API key tetap disertakan bila ada. Supaya "Uji Koneksi" benar-benar
+ * Uji koneksi ke server. /api/health WAJIB auth (X-Api-Key) sejak perbaikan
+ * TK1-D2-F3 — bukan lagi endpoint publik. Header API key disertakan. Supaya "Uji Koneksi" benar-benar
  * memvalidasi API key (bukan cuma servernya hidup), setelah health OK
  * dilakukan juga GET /api/db yang WAJIB auth: kunci salah -> 401 ->
  * pesan "API key ditolak" (requestJson sudah memetakan 401 ke pesan itu).

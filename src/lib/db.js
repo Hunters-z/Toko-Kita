@@ -290,6 +290,126 @@ export function countRows(db) {
   return n
 }
 
+// ---------------------------------------------------------------------------
+// Kredensial & merge (TK1-D1-F1, 2026-12-03)
+// ---------------------------------------------------------------------------
+// Kredensial login TIDAK PERNAH boleh ditimpa, ditambah, atau dihapus oleh
+// sinkronisasi — termasuk lewat auto-sync tiap 5 menit (initSync).
+//   - settings.adminPinHash / settings.pinSalt / settings.adminPin
+//     (legacy plaintext, lihat session.js): kredensial PIN admin toko ini.
+//   - employees[].pin / employees[].credId: kredensial login pegawai.
+// Aturannya:
+//   - settings: field kredensial SELALU dari lokal; remote hanya boleh
+//     mengubah field non-kredensial. Bila lokal belum punya kredensial,
+//     remote TIDAK BOLEH mengisinya — kalau tidak, penulis remote bisa
+//     menetapkan PIN toko ini. Bila lokal belum punya kredensial, PIN
+//     tetap kosong sampai pemilik membuatnya lewat pengaturan awal
+//     (tidak ada PIN bawaan).
+//   - employees: pegawai yang sudah ada lokal memakai pin/credId lokal
+//     apa pun isi remote; pegawai yang hanya ada di remote ikut digabung
+//     TANPA pin/credId (tidak bisa login sampai admin mengatur PIN lewat
+//     menu Pegawai) — aturan yang sama dengan tarikan GAS
+//     (gas-adapter.js, sheet 'pegawai').
+// Push ke remote (schedulePush / syncNow seed) tetap mengirim DB lokal
+// apa adanya ke backend yang dikonfigurasi — backend itu diasumsikan
+// tepercaya (lihat peringatan di Settings.jsx). Yang diperbaiki di sini
+// adalah arah sebaliknya: remote tidak boleh menimpa kredensial lokal.
+const SETTINGS_CREDENTIAL_KEYS = new Set(['adminPinHash', 'pinSalt', 'adminPin'])
+const EMPLOYEE_CREDENTIAL_KEYS = ['pin', 'credId']
+
+function mergeSettingsKeepingLocalCredentials(localSettings, remoteSettings) {
+  const l = isPlainObject(localSettings) ? localSettings : {}
+  const r = isPlainObject(remoteSettings) ? remoteSettings : {}
+  const out = { ...clone(l) }
+  for (const [k, v] of Object.entries(r)) {
+    if (SETTINGS_CREDENTIAL_KEYS.has(k)) continue // tidak pernah dari remote
+    out[k] = clone(v)
+  }
+  return out
+}
+
+function mergeEmployeesKeepingLocalCredentials(localRows, remoteRows) {
+  const l = Array.isArray(localRows) ? localRows : []
+  const r = Array.isArray(remoteRows) ? remoteRows : []
+  const merged = mergeById(l, r)
+  const localById = new Map(
+    l.filter((e) => e?.id != null).map((e) => [String(e.id), e]),
+  )
+  return merged.map((row) => {
+    const c = { ...row }
+    const lama = localById.get(String(row?.id))
+    if (lama) {
+      // Pegawai sudah ada lokal: kredensial SELALU dari lokal.
+      for (const k of EMPLOYEE_CREDENTIAL_KEYS) {
+        if (lama[k] !== undefined) c[k] = clone(lama[k])
+        else delete c[k]
+      }
+    } else {
+      // Pegawai baru dari remote: kredensial dibuang.
+      for (const k of EMPLOYEE_CREDENTIAL_KEYS) delete c[k]
+    }
+    return c
+  })
+}
+
+// Salinan DB tanpa kredensial — dipakai export backup (Settings.jsx).
+// File backup tidak lagi berisi hash PIN admin maupun PIN pegawai, jadi
+// file yang bocor / dibagikan tidak membocorkan kredensial login.
+export function stripCredentialsForExport(db) {
+  if (!isPlainObject(db)) return db
+  const out = clone(db)
+  if (isPlainObject(out.settings)) {
+    for (const k of SETTINGS_CREDENTIAL_KEYS) delete out.settings[k]
+  }
+  if (Array.isArray(out.employees)) {
+    out.employees = out.employees.map((e) => {
+      if (!isPlainObject(e)) return e
+      const c = { ...e }
+      for (const k of EMPLOYEE_CREDENTIAL_KEYS) delete c[k]
+      return c
+    })
+  }
+  return out
+}
+
+// Pulihkan kredensial lokal ke DB hasil restore (Settings.jsx): file
+// backup tidak boleh menimpa PIN admin / PIN pegawai perangkat ini.
+// Pegawai yang hanya ada di file backup ikut dipulihkan TANPA kredensial
+// (tidak bisa login sampai admin mengatur PIN lewat menu Pegawai).
+export function preserveLocalCredentials(restoredDb, localDb) {
+  if (!isPlainObject(restoredDb)) return restoredDb
+  const out = clone(restoredDb)
+  const localSettings = isPlainObject(localDb?.settings) ? localDb.settings : {}
+  if (isPlainObject(out.settings)) {
+    for (const k of SETTINGS_CREDENTIAL_KEYS) {
+      if (localSettings[k] !== undefined) out.settings[k] = clone(localSettings[k])
+      else delete out.settings[k]
+    }
+  }
+  const localById = new Map(
+    (Array.isArray(localDb?.employees) ? localDb.employees : [])
+      .filter((e) => e?.id != null)
+      .map((e) => [String(e.id), e]),
+  )
+  if (Array.isArray(out.employees)) {
+    out.employees = out.employees.map((row) => {
+      if (!isPlainObject(row)) return row
+      const c = { ...row }
+      const lama = localById.get(String(row.id))
+      if (lama) {
+        for (const k of EMPLOYEE_CREDENTIAL_KEYS) {
+          if (lama[k] !== undefined) c[k] = clone(lama[k])
+          else delete c[k]
+        }
+      } else {
+        for (const k of EMPLOYEE_CREDENTIAL_KEYS) delete c[k]
+      }
+      return c
+    })
+  }
+  return out
+}
+
 export function mergeDatabases(localDb, remoteDb) {
   const local = isPlainObject(localDb) ? localDb : {}
   const remote = isPlainObject(remoteDb) ? remoteDb : {}
@@ -298,6 +418,15 @@ export function mergeDatabases(localDb, remoteDb) {
   for (const key of keys) {
     const l = local[key]
     const r = remote[key]
+    // Kredensial: tidak pernah diambil dari remote (lihat atas).
+    if (key === 'settings' && (isPlainObject(l) || isPlainObject(r))) {
+      out[key] = mergeSettingsKeepingLocalCredentials(l, r)
+      continue
+    }
+    if (key === 'employees' && (Array.isArray(l) || Array.isArray(r))) {
+      out[key] = mergeEmployeesKeepingLocalCredentials(l, r)
+      continue
+    }
     if (l === undefined) {
       // Hanya ada di remote.
       out[key] = clone(r)

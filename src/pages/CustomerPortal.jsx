@@ -7,10 +7,17 @@
 // (mis. PIN acak per pelanggan yang diatur admin). Untuk sekarang halaman
 // ini tetap berada di balik rute admin (App.jsx) dan skema PIN-nya TIDAK
 // lagi diumumkan ke pengguna (label + pesan galat dibuat generik).
+// TK1-A3-F1 (2026-12-03): pesan galat dibuat SATU untuk nomor tak dikenal
+// maupun PIN salah supaya halaman ini bukan oracle enumerasi nomor
+// pelanggan; percobaan dibatasi mesin pengunci yang sama dengan login
+// (5 kali salah -> kunci 5 menit per nomor HP). Throttle ini hanya
+// menghambat tebakan — skema kredensialnya sendiri tetap lemah sampai ada
+// PIN pelanggan sungguhan.
 // Setelah login pelanggan melihat quotation, SO, delivery, dan invoice-nya
 // beserta status bayar — semua dibaca dari data nyata.
 import { useState } from 'react'
 import { loadDB, rp } from '../lib/store.js'
+import { portalLoginLockedUntil, recordPortalLoginFailure, clearPortalLoginFailures } from '../lib/session.js'
 import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
@@ -28,12 +35,22 @@ export default function CustomerPortal() {
 
   const login = e => {
     e.preventDefault()
+    // Kunci dulu bila nomor ini sudah terlalu banyak salah — dicek SEBELUM
+    // lookup supaya status kunci tidak membocorkan nomor terdaftar/tidak.
+    const lockedUntil = portalLoginLockedUntil(phone)
+    if (lockedUntil) { toast({ title: 'Terlalu banyak percobaan. Coba lagi dalam 5 menit.', variant: 'destructive' }); return }
     const c = db.customers.find(x => digits(x.phone) === digits(phone))
-    if (!c) { toast({ title: 'Nomor HP tidak terdaftar', variant: 'destructive' }); return }
     // PIN = 4 digit terakhir nomor HP (skema lokal sementara — lihat
     // catatan keamanan di atas; JANGAN umumkan skema ini ke pengguna).
-    const expected = digits(c.phone).slice(-4)
-    if (pin !== expected) { toast({ title: 'PIN salah', description: 'Periksa kembali PIN Anda.', variant: 'destructive' }); return }
+    // Satu pesan galat untuk nomor tak dikenal MAUPUN PIN salah: membedakan
+    // keduanya memberi oracle enumerasi nomor pelanggan (TK1-A3-F1).
+    const expected = c ? digits(c.phone).slice(-4) : null
+    if (!c || pin !== expected) {
+      recordPortalLoginFailure(phone)
+      toast({ title: 'Nomor HP atau PIN salah', description: 'Periksa kembali nomor HP dan PIN Anda.', variant: 'destructive' })
+      return
+    }
+    clearPortalLoginFailures(phone)
     setCustomer(c)
     toast({ title: `Selamat datang, ${c.name}` })
   }

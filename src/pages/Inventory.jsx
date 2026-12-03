@@ -22,6 +22,7 @@ import {
 } from '../lib/inventory.js'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { normalizeRacks, rackTotal, racksToText, reconcileRacksToStock } from '../lib/racks.js'
+import { applyStockChanges, getStockMoves } from '../lib/stock.js'
 // Palette v0.2: ocean/navy
 
 export default function Inventory() {
@@ -117,6 +118,13 @@ export default function Inventory() {
     // Baris rak kosong diabaikan; bila tidak ada rak sama sekali, seluruh
     // stok masuk "Rak Utama" otomatis.
     const stockNum = +form.stock || 0
+    // Stok / harga negatif ditolak (TK1-C1-F5): sebelumnya form bisa
+    // menyimpan stok atau harga minus tanpa validasi apa pun.
+    const priceNum = Number(form.price)
+    if (priceNum < 0 || stockNum < 0) {
+      toast({ title: 'Stok / harga tidak boleh negatif', description: `Harga ${form.price} · stok ${form.stock} — isi 0 atau lebih.`, variant: 'destructive' })
+      return
+    }
     const rackRows = formRacks
       .map(r => ({ name: String(r.name || '').trim(), qty: Math.max(0, Math.floor(Number(r.qty) || 0)) }))
       .filter(r => r.name)
@@ -154,7 +162,26 @@ export default function Inventory() {
       if (!(widthM > 0)) delete merged.widthM
       if (!(rentalRate > 0)) delete merged.rentalRate
       if (!(rentalDeposit > 0)) delete merged.rentalDeposit
-      const next = { ...fresh, products: fresh.products.map(p => p.id === editingId ? merged : p) }
+      // Perubahan stok edit dicatat sebagai move di Log Barang lewat
+      // applyStockChanges (TK1-C1-F6) — sebelumnya stok ditulis langsung
+      // tanpa jejak. Rak hasil form (finalRacks) tetap dipakai; delta
+      // hanya dipakai untuk mencatat move stok lama → baru.
+      let base = fresh
+      const stockDelta = stockNum - (Number(old.stock) || 0)
+      if (stockDelta !== 0) {
+        try {
+          base = applyStockChanges(fresh, [{ productId: editingId, qty: stockDelta, type: 'adjustment', ref: editingId, auditEntity: 'produk', auditEntityId: editingId, note: 'Ubah stok di Inventaris' }])
+        } catch (err) {
+          // TK2-C1-F1: pencatatan move gagal = simpan DIBATALKAN. Sebelumnya
+          // catch hanya console.warn lalu stok tetap disimpan tanpa jejak
+          // move di Log Barang. Form tetap terbuka supaya bisa coba lagi.
+          toast({ title: 'Gagal mencatat perubahan stok', description: `Perubahan tidak disimpan: ${err?.message || 'pencatatan stok gagal'}. Coba simpan lagi.`, variant: 'destructive' })
+          return
+        }
+      }
+      // applyStockChanges menulis move lewat loadDB/saveDB segar — gabung
+      // ulang supaya saveDB di bawah tidak menimpa move yang baru dicatat.
+      const next = { ...base, products: base.products.map(p => p.id === editingId ? merged : p), tk_stock_moves: getStockMoves() }
       saveDB(next); setDb(next); setEditingId(null); setForm(emptyForm); setFormRacks([{ name: 'Rak Utama', qty: '' }])
       logAction({
         action: 'ubah', entity: 'produk', entityId: editingId,
@@ -389,8 +416,8 @@ export default function Inventory() {
           <span className="text-[11px] text-muted-foreground">Maks 2 MB, dikecilkan otomatis (&lt; ~200 KB). Tanpa foto memakai emoji.</span>
         </div>
         <Input label="Nama" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required/>
-        <Input label="Harga" type="number" value={form.price} onChange={e => setForm({...form, price: e.target.value})} required/>
-        <Input label="Stok" type="number" value={form.stock} onChange={e => setForm({...form, stock: e.target.value})} required/>
+        <Input label="Harga" type="number" min="0" value={form.price} onChange={e => setForm({...form, price: e.target.value})} required/>
+        <Input label="Stok" type="number" min="0" value={form.stock} onChange={e => setForm({...form, stock: e.target.value})} required/>
         <Input label="Min. stok" type="number" value={form.minStock} onChange={e => setForm({...form, minStock: e.target.value})}/>
         <Input label="Barcode" value={form.barcode} onChange={e => setForm({...form, barcode: e.target.value})} placeholder="Scan / ketik barcode"/>
         <Input label="SKU" value={form.sku} onChange={e => setForm({...form, sku: e.target.value})} placeholder="cth: KPA-001"/>

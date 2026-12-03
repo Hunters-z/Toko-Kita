@@ -8,6 +8,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { loadDB, uid } from '../lib/store.js'
 import { getAdminSession, getPegawaiSession } from '../lib/session.js'
+import { isAdminSession } from '../lib/permissions.js'
 import {
   loadLeaveData, saveLeaveData, leaveBalanceFor,
 } from '../lib/hr.js'
@@ -42,7 +43,8 @@ function StatusBadge({ status }) {
 
 export default function IzinCuti() {
   const db = loadDB()
-  const admin = getAdminSession()
+  // TK1-A1-F4: db diteruskan supaya invalidasi sesi PIN-default bekerja.
+  const admin = getAdminSession(db)
   const pegawai = getPegawaiSession(db)
   const me = admin ? null : db.employees.find(e => e.id === pegawai?.employeeId)
 
@@ -115,6 +117,14 @@ export default function IzinCuti() {
   }
 
   const decide = (id, status) => {
+    // TK1-A2-F3: persetujuan HANYA sesi admin — tombol yang disembunyikan
+    // di UI bukan pengaman. Cek di dalam fungsi penentu, dengan sesi segar
+    // (bukan state render-time), supaya pemanggilan dari mana pun tetap
+    // ditolak bila bukan admin.
+    if (!isAdminSession(loadDB())) {
+      toast({ title: 'Hanya admin yang boleh memutuskan ajuan', variant: 'destructive' })
+      return
+    }
     const rec = leaves.find(l => l.id === id)
     // Cek ulang saldo saat menyetujui cuti: saldo bisa sudah menipis oleh
     // cuti lain yang disetujui setelah ajuan ini dikirim. Tolak persetujuan

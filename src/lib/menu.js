@@ -123,6 +123,17 @@ export const MENU_FLAT = MENU_GROUPS.flatMap(g =>
 export const menuVisibleForMode = (item, businessMode) =>
   !item.modes || item.modes.includes(businessMode || 'retail')
 
+// TK1-A2-F4: penegakan mode usaha di LEVEL RUTE (dipakai ModuleGuard di
+// App.jsx), bukan hanya di menu. Menu yang disembunyikan tidak cukup:
+// URL langsung (/admin/meja, /admin/dapur, /admin/penyewaan) sebelumnya
+// tetap terbuka di mode yang salah. Path tanpa entri `modes` di menu
+// boleh dibuka di semua mode.
+export const routeAllowedForMode = (path, businessMode) => {
+  const p = String(path || '').split('?')[0].replace(/\/+$/, '') || '/'
+  const item = MENU_FLAT.find(m => m.path === p)
+  return menuVisibleForMode(item || {}, businessMode)
+}
+
 export const filterGroupsByMode = (groups, businessMode) =>
   groups
     .map(g => ({ ...g, items: g.items.filter(m => menuVisibleForMode(m, businessMode)) }))

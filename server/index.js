@@ -11,6 +11,12 @@
 //   API_KEY (WAJIB — server menolak start bila kosong),
 //   ALLOWED_ORIGIN (WAJIB diisi — bila kosong, semua origin ditolak CORS),
 //   HOST (default 127.0.0.1), PORT (default 3001)
+//
+// RATE LIMIT (TK1-D2-F3, 2026-12-03, di bawah): semua /api/* dibatasi
+// 120 req/menit/IP, dan kegagalan auth dibatasi 10x/5 menit/IP (lebih
+// dari itu -> 429 + Retry-After). /api/health WAJIB X-Api-Key seperti
+// endpoint /api/* lain — adapter MySQL sudah mengirim header itu ke
+// health (src/lib/adapters/mysql.js test()).
 
 import http from 'node:http'
 import crypto from 'node:crypto'
@@ -96,6 +102,55 @@ function authorized(req) {
   const a = Buffer.from(given)
   const b = Buffer.from(API_KEY)
   return a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+
+// --- rate limiting (TK1-D2-F3, 2026-12-03) ---
+// Pembatas per-IP di memori, stdlib saja (tanpa dependensi). Dua ember:
+//   - umum: 120 request/menit/IP untuk semua /api/* (termasuk health),
+//     supaya satu klien tidak membanjiri server / MySQL;
+//   - gagal-auth: 10 kegagalan/5 menit/IP — menahan brute force API key
+//     (kunci salah berulang -> 429, bukan 401 terus-menerus).
+// Batas ini per proses server (restart = ember kosong). Untuk deployment
+// multi-proses / di belakang load balancer, pakai pembatas di proxy.
+const RATE_LIMIT_WINDOW_MS = 60 * 1000
+const RATE_LIMIT_MAX = 120
+const AUTH_FAIL_WINDOW_MS = 5 * 60 * 1000
+const AUTH_FAIL_MAX = 10
+const rateBuckets = new Map() // ip -> { windowStart, count }
+const authFailBuckets = new Map() // ip -> { windowStart, count }
+
+function clientIp(req) {
+  // Bila di belakang proxy tepercaya, X-Forwarded-For boleh dipakai;
+  // server ini default-nya listen di 127.0.0.1 (bukan di depan publik
+  // langsung), jadi header ini hanya dipercaya apa adanya.
+  const fwd = req.headers['x-forwarded-for']
+  const first = typeof fwd === 'string' ? fwd.split(',')[0].trim() : ''
+  return first || req.socket?.remoteAddress || 'unknown'
+}
+
+function hitBucket(map, ip, windowMs, max) {
+  const now = Date.now()
+  // Bersihkan ember kedaluwarsa sesekali supaya Map tidak tumbuh tanpa batas.
+  if (map.size > 1000) {
+    for (const [k, b] of map) {
+      if (now - b.windowStart >= windowMs) map.delete(k)
+    }
+  }
+  let b = map.get(ip)
+  if (!b || now - b.windowStart >= windowMs) {
+    b = { windowStart: now, count: 0 }
+    map.set(ip, b)
+  }
+  b.count += 1
+  return {
+    allowed: b.count <= max,
+    retryAfterSec: Math.ceil((b.windowStart + windowMs - now) / 1000),
+  }
+}
+
+function sendRateLimited(res, retryAfterSec, origin) {
+  res.setHeader('Retry-After', String(Math.max(retryAfterSec, 1)))
+  return sendJson(res, 429, { error: 'Terlalu banyak permintaan, coba lagi nanti' }, origin)
 }
 
 function readBody(req) {
@@ -222,10 +277,26 @@ const server = http.createServer(async (req, res) => {
     return
   }
 
-  // Auth: semua /api/* KECUALI /api/health wajib X-Api-Key.
-  if (path.startsWith('/api/') && path !== '/api/health' && !authorized(req)) {
-    log(method, path, 401)
-    return sendJson(res, 401, { error: 'API key tidak valid' }, origin)
+  // Auth + rate limit: SEMUA /api/* wajib X-Api-Key, termasuk /api/health
+  // (TK1-D2-F3 — health yang terbuka membocorkan status DB ke siapa pun
+  // dan jadi titik banjir request tanpa auth). Adapter MySQL sudah
+  // mengirim API key ke health, jadi "Uji Koneksi" tetap jalan.
+  if (path.startsWith('/api/')) {
+    const ip = clientIp(req)
+    const rl = hitBucket(rateBuckets, ip, RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX)
+    if (!rl.allowed) {
+      log(method, path, 429)
+      return sendRateLimited(res, rl.retryAfterSec, origin)
+    }
+    if (!authorized(req)) {
+      const af = hitBucket(authFailBuckets, ip, AUTH_FAIL_WINDOW_MS, AUTH_FAIL_MAX)
+      if (!af.allowed) {
+        log(method, path, 429)
+        return sendRateLimited(res, af.retryAfterSec, origin)
+      }
+      log(method, path, 401)
+      return sendJson(res, 401, { error: 'API key tidak valid' }, origin)
+    }
   }
 
   try {

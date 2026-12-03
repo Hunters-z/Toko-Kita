@@ -31,6 +31,7 @@ import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, Dialog
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs.jsx'
 import { toast } from '@/components/ui/use-toast.jsx'
 import { logAction } from '../lib/audit.js'
+import { getAdminSession, getPegawaiSession } from '../lib/session.js'
 import {
   CalendarCheck, Plus, CheckCircle2, Clock, CalendarOff, LogIn, LogOut,
   MapPin, CircleAlert, Camera, ShieldCheck, Timer, UserCheck, Users, History,
@@ -118,6 +119,11 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
 
   const admin = mode === 'admin'
   const me = !admin && (session || JSON.parse(localStorage.getItem('tk_session') || 'null')) ? db.employees.find(e => e.id === (session?.employeeId || JSON.parse(localStorage.getItem('tk_session') || '{}').employeeId)) : null
+  // TK1-A3-F2: persetujuan antrean verifikasi hanya oleh sesi admin.
+  // Manajer/pegawai yang membuka halaman ini lewat /admin/absen hanya
+  // boleh melihat — tombol putusan disembunyikan untuk mereka dan
+  // putuskanVerifikasi menolaknya (termasuk bila rekamannya sendiri).
+  const canApprove = admin && !!getAdminSession(db)
 
   // ROLE GATE: hanya admin atau pegawai valid yang boleh lanjut
   if (!admin && !me) {
@@ -268,6 +274,10 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   }
 
   // ---- Keputusan admin atas antrean 'verifikasi' (perbaikan 2026-11-29) ----
+  // HANYA sesi admin yang boleh memutuskan (TK1-A3-F2, 2026-12-03):
+  // manajer/pegawai yang membuka halaman ini lewat /admin/absen tidak
+  // boleh menyetujui — apalagi rekamannya sendiri. Penjagaannya ada di
+  // putuskanVerifikasi di bawah + tombol disembunyikan bila bukan admin.
   // Dua jenis antrean, dibedakan lewat photoOut:
   //  * gagal CHECK-IN: status 'verifikasi', tanpa photoOut. Setujui → rekaman
   //    jadi sah (hadir, atau terlambat bila jam masuknya lewat shift — aturan
@@ -285,6 +295,20 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   const putuskanVerifikasi = (rec, keputusan) => {
     if (!admin) return
     if (!rec || (rec.status !== 'verifikasi' && !rec.needsReview)) return
+    // TK1-A3-F2: penyetuju tidak boleh menyetujui rekaman absensinya
+    // sendiri, dan persetujuan hanya oleh admin — bukan manajer/pegawai.
+    // Bila sesi admin aktif, penyetujunya adalah admin (bukan pegawai yang
+    // sesinya mungkin masih tersimpan di browser yang sama), jadi cek diri
+    // sendiri hanya berlaku bila tidak ada sesi admin.
+    if (!getAdminSession(db)) {
+      const approver = getPegawaiSession(db)
+      if (approver?.employeeId === rec.employeeId) {
+        toast({ title: 'Anda tidak dapat menyetujui verifikasi absensi Anda sendiri. Minta admin yang memutuskan.' })
+        return
+      }
+      toast({ title: 'Hanya admin yang boleh memutuskan verifikasi absensi.' })
+      return
+    }
     const nama = empName(rec.employeeId)
     if (keputusan === 'setujui') {
       if (isCheckoutGagal(rec)) {
@@ -511,10 +535,14 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                 {gagalCheckout
                   ? <Badge className="gap-1 bg-amber-soft text-amber-700 border-0"><Icon as={CircleAlert} size="sm" strokeWidth={1.5}/> Check-out perlu verifikasi</Badge>
                   : <StatusBadge status="verifikasi" />}
-                <div className="flex gap-2 shrink-0">
-                  <Button size="sm" className="rounded-full gap-1.5" onClick={() => putuskanVerifikasi(a, 'setujui')}><Icon as={CheckCircle2} size="sm" strokeWidth={1.5}/> {gagalCheckout ? 'Setujui check-out' : 'Setujui'}</Button>
-                  <Button size="sm" variant="outline" className="rounded-full gap-1.5" onClick={() => putuskanVerifikasi(a, 'tolak')}><Icon as={CalendarOff} size="sm" strokeWidth={1.5}/> Tolak</Button>
-                </div>
+                {canApprove ? (
+                  <div className="flex gap-2 shrink-0">
+                    <Button size="sm" className="rounded-full gap-1.5" onClick={() => putuskanVerifikasi(a, 'setujui')}><Icon as={CheckCircle2} size="sm" strokeWidth={1.5}/> {gagalCheckout ? 'Setujui check-out' : 'Setujui'}</Button>
+                    <Button size="sm" variant="outline" className="rounded-full gap-1.5" onClick={() => putuskanVerifikasi(a, 'tolak')}><Icon as={CalendarOff} size="sm" strokeWidth={1.5}/> Tolak</Button>
+                  </div>
+                ) : (
+                  <span className="text-[11.5px] text-muted-foreground shrink-0">Hanya admin yang dapat memutuskan.</span>
+                )}
               </div>
               )
             })}

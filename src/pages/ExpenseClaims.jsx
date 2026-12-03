@@ -5,6 +5,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { loadDB, saveDB, uid, rp } from '../lib/store.js'
 import { getAdminSession, getPegawaiSession } from '../lib/session.js'
+import { isAdminSession } from '../lib/permissions.js'
 import { loadClaims, saveClaims, appendJournal, todayStr, fmtDate, newId } from '../lib/hr.js'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
@@ -24,7 +25,8 @@ function StatusBadge({ status }) {
 
 export default function ExpenseClaims() {
   const db = loadDB()
-  const admin = getAdminSession()
+  // TK1-A1-F4: db diteruskan supaya invalidasi sesi PIN-default bekerja.
+  const admin = getAdminSession(db)
   const pegawai = getPegawaiSession(db)
   const me = admin ? null : db.employees.find(e => e.id === pegawai?.employeeId)
 
@@ -57,11 +59,23 @@ export default function ExpenseClaims() {
   }
 
   const decide = (id, status) => {
+    // TK1-A2-F3: persetujuan HANYA sesi admin — tombol yang disembunyikan
+    // di UI bukan pengaman. Cek di dalam fungsi penentu, dengan sesi segar.
+    if (!isAdminSession(loadDB())) {
+      toast({ title: 'Hanya admin yang boleh memutuskan klaim', variant: 'destructive' })
+      return
+    }
     setClaims(prev => prev.map(c => c.id === id ? { ...c, status, decidedAt: new Date().toISOString() } : c))
     toast({ title: status === 'Disetujui' ? 'Klaim disetujui' : 'Klaim ditolak' })
   }
 
   const pay = claim => {
+    // Alur persetujuan yang sama (klaim yang disetujui -> dibayar, menulis
+    // pengeluaran + jurnal): hanya sesi admin, dicek di sini juga.
+    if (!isAdminSession(loadDB())) {
+      toast({ title: 'Hanya admin yang boleh membayar klaim', variant: 'destructive' })
+      return
+    }
     // Re-base ke DB segar (pola POS/Invoices): `db` di atas dimuat saat
     // render dan bisa basi — menyimpan snapshot-nya akan menimpa perubahan
     // modul lain sejak halaman dibuka.

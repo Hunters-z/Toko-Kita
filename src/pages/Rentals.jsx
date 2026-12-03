@@ -10,6 +10,7 @@ import { useState, useMemo } from 'react'
 import { loadDB, saveDB, rp } from '../lib/store.js'
 import { rentalLateDays, calcRentalFine } from '../lib/businessMode.js'
 import { applyStockChanges, getStockMoves } from '../lib/stock.js'
+import { racksToText } from '../lib/racks.js'
 import { getOpenSession, addSessionCashReturn, appendJournal, buildRentalReturnJournal } from '../lib/pos.js'
 import { logAction } from '../lib/audit.js'
 import { Card } from './Dashboard.jsx'
@@ -23,6 +24,19 @@ import { toast } from '@/components/ui/use-toast.jsx'
 
 const fmtDate = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
 const fmtDateTime = iso => iso ? new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
+
+// TK2-C1-F2: alokasi rak pengembalian tidak boleh melebihi jumlah yang
+// dikembalikan — per rak maupun total. Rak asal dicatat saat checkout dan
+// bisa berisi qty lebih besar (mis. data lama / checkout parsial), jadi
+// tiap rak dijepit ke sisa kuota pengembalian, berurutan.
+export function clampRackAllocToQty(originRacks, returnQty) {
+  let remaining = Math.max(0, Math.floor(Number(returnQty) || 0))
+  return (originRacks || [])
+    .map(a => ({ name: a?.name, qty: Math.max(0, Math.floor(Number(a?.qty) || 0)) }))
+    .filter(a => a.name && a.qty > 0)
+    .map(a => { const q = Math.min(a.qty, remaining); remaining -= q; return { name: a.name, qty: q } })
+    .filter(a => a.qty > 0)
+}
 
 export default function Rentals() {
   const [db, setDb] = useState(loadDB())
@@ -69,11 +83,25 @@ export default function Rentals() {
     // Deposit tunai dikembalikan dari laci — tanpa sesi terbuka, laci tidak
     // bisa dicatat. (Non-tunai tidak menyentuh laci, jadi tetap bisa.)
     if (refundCash > 0 && !session) { toast({ title: 'Buka sesi kasir dulu', description: 'Deposit tunai dikembalikan dari laci — tidak ada sesi kasir yang terbuka.', variant: 'destructive' }); return }
-    // 1) Stok kembali lewat applyStockChanges (move "Masuk", ref nomor
-    //    sewa) — jangan tulis stok manual.
+    // 1) Stok kembali lewat applyStockChanges (move "Retur", ref nomor
+    //    sewa) — jangan tulis stok manual. Barang kembali ke rak ASAL
+    //    (TK1-C1-F2): rak dicatat di item transaksi sewa saat checkout
+    //    (tx.items[].racks); tanpa catatan rak, kembali FIFO ke rak
+    //    pertama (perilaku lama). Tipe move sebelumnya 'purchase'
+    //    (label "Pembelian") — salah, ini pengembalian sewa.
+    //    Sewa lama tanpa tx/racks tetap kembali seperti sebelumnya.
+    const saleTx = (fresh.txs || []).find(t => t.id === rental.txId)
     let products = fresh.products
     try {
-      products = applyStockChanges(fresh, (rental.items || []).map(it => ({ productId: it.productId, qty: it.qty, type: 'purchase', ref: rental.id, auditEntity: 'penyewaan', auditEntityId: rental.id, auditAction: 'kembali' }))).products
+      products = applyStockChanges(fresh, (rental.items || []).map(it => {
+        const originRacks = (saleTx?.items || []).find(i => i.productId === it.productId)?.racks
+        const rackAlloc = clampRackAllocToQty(originRacks, it.qty)
+        return {
+          productId: it.productId, qty: it.qty, type: 'return', ref: rental.id,
+          auditEntity: 'penyewaan', auditEntityId: rental.id, auditAction: 'kembali',
+          ...(rackAlloc.length ? { rackAlloc, note: racksToText(rackAlloc), rackNote: racksToText(rackAlloc) } : {}),
+        }
+      })).products
     } catch (e) { toast({ title: 'Gagal mengembalikan stok', description: e.message, variant: 'destructive' }); return }
     // 2) Simpan dulu (sewa jadi Dikembalikan + stok kembali).
     const rental2 = { ...rental, status: 'returned', returnedAt: new Date().toISOString(), lateDays, fine, refund, refundMethod, refundCash, refundNonCash, shortfall }

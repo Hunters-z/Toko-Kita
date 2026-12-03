@@ -54,9 +54,12 @@ export default function Dashboard() {
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
-      {/* HERO: Total Laba Bersih */}
+      {/* HERO: Total Laba Bersih — TK1-A2-F2: angka laba/omzet hanya untuk
+          peran yang boleh lihat laporan (admin/manajer, canViewLaporan).
+          Tanpa gerbang ini kasir/gudang/karyawan melihat laba bersih toko. */}
       <div className="bg-card border border-border rounded-xl p-5 md:p-6">
         <div className="flex flex-wrap items-center gap-4 mb-5">
+          {canViewLaporan && (
           <div>
             <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Total Laba Bersih</div>
             <div className="flex items-center gap-3 mt-1.5">
@@ -66,36 +69,38 @@ export default function Dashboard() {
                 : <Badge variant="success" title={`Omzet minggu ini ${rp(omzetMingguIni)} vs minggu lalu ${rp(omzetMingguLalu)}`}><Icon as={growth >= 0 ? ArrowUp : ArrowDown} size="sm" /> {growth >= 0 ? '+' : ''}{growth}%</Badge>}
             </div>
           </div>
+          )}
           <Button asChild className="ml-auto">
             <Link to="/admin/pos" className="flex items-center gap-2"><Icon as={ShoppingCart} size="sm" /> Buka Kasir</Link>
           </Button>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Mini icon={Banknote} label="Penjualan" value={rp(sales)} note={`${db.txs.length} transaksi`} />
-          <Mini icon={ReceiptText} label="Belum dibayar" value={rp(unpaid)} note={`${db.invoices.filter(i=>i.status!=='Dibayar').length} invoice`} />
+          {canViewLaporan && <Mini icon={Banknote} label="Penjualan" value={rp(sales)} note={`${db.txs.length} transaksi`} />}
+          {canViewLaporan && <Mini icon={ReceiptText} label="Belum dibayar" value={rp(unpaid)} note={`${db.invoices.filter(i=>i.status!=='Dibayar').length} invoice`} />}
           <Mini icon={PackageX} label="Stok menipis" value={`${lowAll.length} produk`} note={lowAll[0]?.name||'Aman semua'} />
           <Mini icon={Users} label="Pelanggan" value={`${db.customers.length}`} note="terdaftar" />
         </div>
       </div>
 
-      {/* LAPORAN RINGKAS */}
+      {/* LAPORAN RINGKAS — TK1-A2-F2: statistik pendapatan/laba digerbang
+          canViewLaporan yang sama; jumlah transaksi (operasional) tetap tampil. */}
       <div className="bg-card border border-border rounded-xl p-5 md:p-6">
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <h3 className="font-display font-semibold text-[15px]">Laporan Ringkas</h3>
-          <span className="ml-auto text-[12px] text-muted-foreground">Minggu ini: <b className="text-foreground">{rpShort(thisWeek.omzet)}</b></span>
+          {canViewLaporan && <span className="ml-auto text-[12px] text-muted-foreground">Minggu ini: <b className="text-foreground">{rpShort(thisWeek.omzet)}</b></span>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Stat icon={Banknote} label="Pendapatan hari ini" value={rpShort(today.omzet)} title={rp(today.omzet)}
+          {canViewLaporan && <Stat icon={Banknote} label="Pendapatan hari ini" value={rpShort(today.omzet)} title={rp(today.omzet)}
             note={growthDelta === null ? `${today.jumlahTransaksi} transaksi`
               : <span className={'inline-flex items-center gap-1 font-semibold ' + (growthDelta >= 0 ? 'text-lime' : 'text-coral')}>
                   <Icon as={growthDelta >= 0 ? ArrowUp : ArrowDown} size="sm" /> {Math.abs(growthDelta)}% vs kemarin
-                </span>} />
-          <Stat icon={TrendingUp} label="Laba kotor hari ini" value={rpShort(today.labaKotor)} title={rp(today.labaKotor)} note={`${rpShort(thisWeek.labaKotor)} minggu ini`} />
+                </span>} />}
+          {canViewLaporan && <Stat icon={TrendingUp} label="Laba kotor hari ini" value={rpShort(today.labaKotor)} title={rp(today.labaKotor)} note={`${rpShort(thisWeek.labaKotor)} minggu ini`} />}
           <Stat icon={ReceiptText} label="Transaksi hari ini" value={String(today.jumlahTransaksi)} title={`${today.itemTerjual} item terjual`} note={`${today.itemTerjual} item terjual`} />
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5"><Icon as={Wallet} size="sm" /> Pengeluaran hari ini: {rp(today.pengeluaran)}</span>
-          <span className="font-semibold text-foreground">Laba bersih: {rp(today.labaBersih)}</span>
+          {canViewLaporan && <span className="inline-flex items-center gap-1.5"><Icon as={Wallet} size="sm" /> Pengeluaran hari ini: {rp(today.pengeluaran)}</span>}
+          {canViewLaporan && <span className="font-semibold text-foreground">Laba bersih: {rp(today.labaBersih)}</span>}
           {canViewLaporan && <Link to="/admin/laporan" className="ml-auto inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground">Laporan lengkap <Icon as={ArrowRight} size="sm" /></Link>}
         </div>
       </div>
@@ -132,8 +137,11 @@ export default function Dashboard() {
         {lowAll.length > 5 && canViewInventori && <Link to="/admin/inventori" className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground">Lihat semua ({lowAll.length}) <Icon as={ArrowRight} size="sm" /></Link>}
       </div>
 
-      <div className="grid lg:grid-cols-[1.6fr_1fr] gap-4">
+      {/* TK1-A2-F2: grafik omzet digerbang canViewLaporan yang sama —
+          serinya adalah omzet harian (pendapatan), bukan data operasional. */}
+      <div className={canViewLaporan ? 'grid lg:grid-cols-[1.6fr_1fr] gap-4' : 'grid gap-4'}>
         {/* Grafik area */}
+        {canViewLaporan && (
         <div className="bg-card border border-border rounded-xl p-5 md:p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-display font-semibold text-[15px]">Kinerja penjualan {periodeHari === 7 ? '7 hari terakhir' : '30 hari terakhir'}</h3>
@@ -155,6 +163,7 @@ export default function Dashboard() {
             </AreaChart>
           </ResponsiveContainer>
         </div>
+        )}
 
         {/* Watchlist stok */}
         <div className="bg-card border border-border rounded-xl p-5 md:p-6">

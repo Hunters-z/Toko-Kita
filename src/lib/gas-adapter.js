@@ -7,7 +7,9 @@
 //   GET  ?action=ping                  -> { ok:true, app, time }  (TERBUKA, uji koneksi)
 //   POST { action:'login', pin }       -> { ok, token, role:'admin', expiresAt }
 //        (login admin HTTP; throttle 5x -> 5 menit berlaku di server;
-//        PIN 1234 -> { ok:false, mustChangePin:true } — ganti dulu di Web App)
+//        PIN bawaan server GAS -> { ok:false, mustChangePin:true } — ganti
+//        dulu di Web App GAS. Ini logika PIN server GAS sendiri, terpisah
+//        dari PIN aplikasi lokal — aplikasi lokal TIDAK PUNYA PIN bawaan.)
 //   GET  ?action=all&token=...         -> { produk:[...], ... } (WAJIB token admin)
 //   GET  ?action=<sheet>&token=...     -> { <sheet>:[...] } (WAJIB token admin)
 //   POST { table, row, token }         -> tambah 1 baris (WAJIB token admin)
@@ -105,7 +107,7 @@ export function clearGasToken() {
 
 // Login admin ke Web App GAS lewat HTTP dan simpan token sesinya.
 // Melempar Error dengan pesan yang bisa ditampilkan apa adanya di UI.
-// PIN 1234 / wajib ganti -> pesan mengarahkan ganti PIN dulu di Web App GAS.
+// PIN bawaan server GAS / wajib ganti -> pesan mengarahkan ganti PIN dulu di Web App GAS.
 export async function loginGas(url, pin) {
   if (!url) throw new Error('URL Web App Google Apps Script belum diisi.')
   if (!pin) throw new Error('Masukkan PIN admin Google Sheets.')
@@ -309,9 +311,9 @@ export async function syncGas(url) {
     // KEAMANAN (diperbaiki 2026-11-28): baris 'pegawai' dari Sheets TIDAK
     // BOLEH menimpa kredensial login. Sebelumnya mergeById memakai baris
     // remote apa adanya — editor sheet (yang bukan admin aplikasi, sheet
-    // bisa dibagikan / tautan "Anyone") bisa menulis pin='1234' (plaintext
+    // bisa dibagikan / tautan "Anyone") bisa menulis pin (plaintext,
     // diterima verifyPin) untuk pegawai mana pun, atau menambah pegawai
-    // baru ber-PIN 1234, lalu login sebagai pegawai itu. Aturannya:
+    // baru dengan PIN yang ia ketahui, lalu login sebagai pegawai itu. Aturannya:
     //   - pegawai yang sudah ada lokal: pin & credId SELALU dipertahankan
     //     dari lokal, apa pun isi Sheets;
     //   - pegawai baru dari Sheets: pin & credId DIBUANG — akun itu tidak
@@ -344,9 +346,17 @@ export async function syncGas(url) {
     // Sheets — satu sel Sheets maks 50.000 karakter. Yang didorong hanya
     // p.photoUrl (URL Drive, teks pendek). Baris disalin dulu supaya DB
     // lokal (yang tetap menyimpan data URL sebagai fallback) tidak berubah.
+    // PIN PEGAWAI (TK1-D1-F5, 2026-12-03): hash PIN (pin) & credId pegawai
+    // TIDAK PERNAH didorong ke Sheet bersama — Sheet bisa dibagikan dan
+    // hash PIN 4 digit mudah ditebak ulang (brute force) walau salt tidak
+    // ikut terkirim. Pegawai yang ditarik dari Sheets memang sudah tanpa
+    // PIN sejak perbaikan 2026-11-28 (tidak bisa login sampai admin
+    // mengatur PIN lewat menu Pegawai); push ini menutup arah sebaliknya.
     const pushRows = sheet === 'produk'
       ? rows.map(r => { const c = { ...r }; delete c.photo; return c })
-      : rows
+      : sheet === 'pegawai'
+        ? rows.map(r => { const c = { ...r }; delete c.pin; delete c.credId; return c })
+        : rows
     try {
       const res = await fetch(url, {
         method: 'POST',

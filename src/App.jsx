@@ -4,6 +4,8 @@ import { loadDB } from './lib/store.js'
 import { applyFavicon } from './lib/logo.js'
 import { getAdminSession, getPegawaiSession } from './lib/session.js'
 import { getCurrentRole, canAccess, roleCanAccessPath, firstAllowedPath } from './lib/permissions.js'
+import { routeAllowedForMode } from './lib/menu.js'
+import { getBusinessMode } from './lib/businessMode.js'
 import AdminLayout from './components/AdminLayout.jsx'
 import KaryawanLayout from './components/KaryawanLayout.jsx'
 import Login from './pages/Login.jsx'
@@ -74,7 +76,8 @@ import { Toaster } from './components/ui/use-toast.jsx'
 
 const Protected = ({ role, children }) => {
   const db = loadDB()
-  const admin = getAdminSession()
+  // TK1-A1-F4: db diteruskan supaya invalidasi sesi PIN-default bekerja.
+  const admin = getAdminSession(db)
   const pegawai = getPegawaiSession(db)
   const loc = useLocation()
   // Area admin ("/admin") kini boleh dimasuki sesi admin ATAU pegawai — manajer,
@@ -88,12 +91,17 @@ const Protected = ({ role, children }) => {
 // Penjaga modul (matriks hak akses, permissions.js): rute yang tidak
 // diizinkan untuk peran ini dialihkan ke halaman pertama yang diizinkan
 // (biasanya Dasbor) — bukan halaman error mentah. Admin selalu lolos.
+// TK1-A2-F4: penjaga ini JUGA menegakkan mode usaha di level rute —
+// /admin/meja & /admin/dapur hanya di mode cafe, /admin/penyewaan hanya
+// di mode rental. Menyembunyikan dari menu saja tidak cukup karena URL
+// langsung sebelumnya tetap membuka modul mode-terkunci.
 const ModuleGuard = ({ children }) => {
   const db = loadDB()
   const role = getCurrentRole(db)
   const loc = useLocation()
   if (!role) return <Navigate to="/login" state={{ dari: loc.pathname }} replace />
   if (!roleCanAccessPath(role, loc.pathname)) return <Navigate to={firstAllowedPath(role)} replace />
+  if (!routeAllowedForMode(loc.pathname, getBusinessMode(db.settings))) return <Navigate to={firstAllowedPath(role)} replace />
   return children
 }
 
@@ -115,7 +123,8 @@ const RequireKasir = ({ children }) => {
 // me-render-nya, jadi tidak pernah basi.
 const LoginRoute = () => {
   const db = loadDB()
-  const admin = getAdminSession()
+  // TK1-A1-F4: db diteruskan supaya invalidasi sesi PIN-default bekerja.
+  const admin = getAdminSession(db)
   const pegawai = getPegawaiSession(db)
   if (admin) return <Navigate to="/admin" replace />
   if (pegawai) return <Navigate to="/karyawan/absen" replace />
@@ -124,7 +133,8 @@ const LoginRoute = () => {
 
 const CatchAllRoute = () => {
   const db = loadDB()
-  const admin = getAdminSession()
+  // TK1-A1-F4: db diteruskan supaya invalidasi sesi PIN-default bekerja.
+  const admin = getAdminSession(db)
   const pegawai = getPegawaiSession(db)
   return <Navigate to={admin ? '/admin' : pegawai ? '/karyawan/absen' : '/login'} replace />
 }

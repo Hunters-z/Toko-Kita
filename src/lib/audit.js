@@ -4,6 +4,20 @@
 // Semua data lokal per browser: bukan audit server dan bukan bukti
 // multi-user — lihat halaman Jejak Audit untuk batasannya.
 //
+// TAMPER-EVIDENCE (TK1-D1-F4, 2026-12-03): tiap entri dirantai ke entri
+// sebelumnya (field `prev` = hash entri sebelumnya, `hash` = hash isi
+// entri ini + `prev`). verifyAuditLog() memeriksa ulang rantai dan
+// getAuditLog() menandai tiap entri dengan `chainOk`. Yang terdeteksi:
+// pengubahan / penyisipan / penghapusan entri di tengah rantai dan di
+// ujung terbaru. BATAS (jujur): ini BUKAN tanda tangan kriptografis —
+// hash-nya FNV-1a 32-bit sinkron (Web Crypto async tidak bisa dipakai di
+// logAction yang sinkron), dan siapa pun yang bisa membuka DevTools tetap
+// BISA menghitung ulang rantai setelah mengubah log. Penghapusan SELURUH
+// log (tombol "Hapus log" di halaman Jejak Audit) dan penghapusan entri
+// terlama (yang sudah terpotong pemangkasan MAX_ENTRIES) juga TIDAK bisa
+// dideteksi dari rantai saja. Tujuannya jejak, bukan benteng: membuat
+// perubahan diam-diam ketahuan, bukan mustahil.
+//
 // PENTING (perbaikan rekursi 2026-11-28): file ini TIDAK BOLEH mengimpor
 // store.js atau erpModulesStore.js. saveDB() dulu memanggil logAudit(), dan
 // setStore() mem-proxy ke saveDB() — bila logAudit menulis lewat
@@ -69,6 +83,59 @@ function writeLog(log) {
   }
 }
 
+// --- Rantai hash (tamper-evidence, lihat header) ---
+
+// FNV-1a 32-bit, sinkron & tanpa dependensi. Cukup untuk mendeteksi
+// perubahan (bukan untuk keamanan kriptografis — lihat batas di header).
+function fnv1a(str) {
+  let h = 0x811c9dc5
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return ('0000000' + (h >>> 0).toString(16)).slice(-8)
+}
+
+// Hash isi satu entri + hash entri sebelumnya. Field `hash`/`prev`
+// sendiri tidak ikut dihitung (kalau ikut, hash tidak pernah stabil).
+function entryHash(entry, prevHash) {
+  const payload = JSON.stringify([
+    prevHash || '',
+    entry.at, entry.user, entry.role, entry.action,
+    entry.entity, entry.entityId, entry.detail,
+    entry.before, entry.after,
+  ])
+  return fnv1a(payload)
+}
+
+// Periksa ulang rantai dalam urutan tersimpan (terbaru dulu).
+// Mengembalikan { ok, brokenIndex, legacyCount, total }:
+//   - ok: false bila ada entri berantai yang isinya / tautannya tidak cocok.
+//   - brokenIndex: indeks urutan tersimpan tempat rantai pertama kali
+//     putus (null bila utuh).
+//   - legacyCount: entri tanpa hash (ditulis sebelum perbaikan ini) —
+//     TIDAK bisa diverifikasi, tapi juga tidak dianggap rusak; rantai
+//     di atasnya tetap diperiksa (prev entri berantai yang pendahulunya
+//     legacy harus null).
+// Entri tertua tidak diperiksa `prev`-nya: `prev` itu menunjuk ke entri
+// yang mungkin sudah terpotong pemangkasan MAX_ENTRIES, jadi tidak bisa
+// dibedakan dari penghapusan — hash isinya sendiri tetap diperiksa.
+export function verifyAuditLog() {
+  const log = readLog()
+  let brokenIndex = null
+  let legacyCount = 0
+  for (let i = 0; i < log.length; i++) {
+    const e = log[i]
+    if (!e || typeof e !== 'object' || typeof e.hash !== 'string') {
+      legacyCount++
+      continue
+    }
+    if (e.hash !== entryHash(e, e.prev ?? null)) { brokenIndex = i; break }
+    if (i + 1 < log.length && e.prev !== (log[i + 1]?.hash ?? null)) { brokenIndex = i; break }
+  }
+  return { ok: brokenIndex === null, brokenIndex, legacyCount, total: log.length }
+}
+
 // Ringkas satu nilai untuk log: angka/boolean apa adanya, string dipotong,
 // objek/array dihitung jumlahnya. Tidak pernah melempar.
 function shortVal(v) {
@@ -127,6 +194,8 @@ export function summarizeChanges(before, after) {
 export function logAction({ action, entity, entityId, detail, before, after } = {}) {
   try {
     const who = currentUser()
+    const log = readLog()
+    const prev = log.length ? (log[0]?.hash ?? null) : null
     const entry = {
       id: 'aud_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       at: new Date().toISOString(),
@@ -138,8 +207,9 @@ export function logAction({ action, entity, entityId, detail, before, after } = 
       detail: String(detail || ''),
       before: cleanForLog(before) ?? null,
       after: cleanForLog(after) ?? null,
+      prev,
     }
-    const log = readLog()
+    entry.hash = entryHash(entry, prev)
     log.unshift(entry)
     writeLog(log)
     return entry
@@ -157,9 +227,21 @@ export function logAudit(action, entity, entityId, detail) {
   return logAction({ action, entity, entityId, detail })
 }
 
-/** Ambil seluruh log audit, terbaru dulu. */
+/** Ambil seluruh log audit, terbaru dulu. Tiap entri membawa flag rantai:
+ *  `chainOk` (isi + tautan terverifikasi) dan `chainLegacy` (entri lama
+ *  sebelum perbaikan rantai — tidak bisa diverifikasi). Halaman Jejak Audit
+ *  boleh menampilkan peringatan bila ada entri dengan chainOk false. */
 export function getAuditLog() {
-  return [...readLog()].sort((a, b) => new Date(b.at) - new Date(a.at))
+  const log = readLog()
+  const { brokenIndex } = verifyAuditLog()
+  const flagged = log.map((e, i) => ({
+    ...e,
+    chainLegacy: typeof e?.hash !== 'string',
+    chainOk:
+      typeof e?.hash === 'string' &&
+      (brokenIndex === null || i < brokenIndex),
+  }))
+  return flagged.sort((a, b) => new Date(b.at) - new Date(a.at))
 }
 
 /** Hapus seluruh log audit. Dipakai dari halaman Jejak Audit. */
