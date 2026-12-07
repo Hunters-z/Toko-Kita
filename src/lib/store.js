@@ -18,14 +18,26 @@ import { schedulePush } from './db.js'
 import { normalizeRacks } from './racks.js'
 
 const KEY = 'toko_kita_db_v1'
+// Deskripsi produk (2026-12-07): ditampilkan di kartu katalog & sheet
+// detail ("Deskripsi"). Sebelumnya produk tidak punya deskripsi sama
+// sekali, jadi sheet detail hanya menampilkan catatan kasir generik yang
+// sama di semua produk — temuan uji HP (16 persona).
+const productDescriptions = {
+  p1: 'Biji kopi arabika pilihan dari dataran tinggi, sangrai medium. Rasa fruity dengan aroma harum; cocok diseduh tubruk atau V60.',
+  p2: 'Teh hijau melati wangi dari kebun teh pilihan. Seduh dengan air panas sekitar 80°C agar rasanya lembut dan tidak pahit.',
+  p3: 'Cokelat batang manis gurih dari kakao pilihan. Enak dimakan langsung atau dilelehkan untuk campuran kue dan minuman.',
+  p4: 'Kacang tanah sangrai renyah dengan sedikit garam. Camilan ringan teman ngobrol, dikemas rapat agar tetap garing.',
+  p5: 'Beras putih premium, butir utuh dan pulen saat dimasak. Cocok untuk nasi sehari-hari keluarga.',
+  p6: 'Minyak goreng sawit jernih, tidak cepat hitam saat dipakai menggoreng berulang. Kemasan 1 liter yang praktis.',
+}
 const seed = {
   products: [
-    { id:'p1', name:'Kopi Arabika 250g', emoji:'☕', price:85000, stock:24, minStock:5, discount:0 },
-    { id:'p2', name:'Teh Melati 100g', emoji:'🍵', price:45000, stock:18, minStock:5, discount:0 },
-    { id:'p3', name:'Cokelat Timur', emoji:'🍫', price:32000, stock:3, minStock:5, discount:10 },
-    { id:'p4', name:'Kacang Garing', emoji:'🥜', price:18000, stock:40, minStock:10, discount:0 },
-    { id:'p5', name:'Beras Premium 5kg', emoji:'🍚', price:68000, stock:12, minStock:4, discount:0 },
-    { id:'p6', name:'Minyak Goreng 1L', emoji:'🛢️', price:24000, stock:30, minStock:8, discount:0 },
+    { id:'p1', name:'Kopi Arabika 250g', emoji:'☕', price:85000, stock:24, minStock:5, discount:0, description: productDescriptions.p1 },
+    { id:'p2', name:'Teh Melati 100g', emoji:'🍵', price:45000, stock:18, minStock:5, discount:0, description: productDescriptions.p2 },
+    { id:'p3', name:'Cokelat Timur', emoji:'🍫', price:32000, stock:3, minStock:5, discount:10, description: productDescriptions.p3 },
+    { id:'p4', name:'Kacang Garing', emoji:'🥜', price:18000, stock:40, minStock:10, discount:0, description: productDescriptions.p4 },
+    { id:'p5', name:'Beras Premium 5kg', emoji:'🍚', price:68000, stock:12, minStock:4, discount:0, description: productDescriptions.p5 },
+    { id:'p6', name:'Minyak Goreng 1L', emoji:'🛢️', price:24000, stock:30, minStock:8, discount:0, description: productDescriptions.p6 },
   ],
   customers: [
     { id:'c1', name:'Budi Santoso', phone:'0812-1111-2222', note:'Pelanggan langganan' },
@@ -75,6 +87,10 @@ function migrate(db) {
     if (p.discount == null) p.discount = 0
     if (p.minStock == null) p.minStock = 5
     if (p.unit == null) p.unit = 'pcs'
+    // Deskripsi (2026-12-07): isi untuk produk lama yang tersimpan di
+    // localStorage sebelum deskripsi ada — supaya pengunjung lama juga
+    // melihat deskripsi, bukan hanya catatan kasir generik.
+    if (!p.description && productDescriptions[p.id]) p.description = productDescriptions[p.id]
     // Stok per rak (2026-11-30): produk lama tanpa racks -> satu rak
     // "Rak Utama" berisi seluruh stok. Rak yang sudah ada hanya dibersihkan
     // strukturnya (nama ganda digabung); jumlahnya TIDAK diubah di sini —

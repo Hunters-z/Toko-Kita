@@ -25,6 +25,24 @@ const PAYMENT_METHODS = [
 ];
 const ONLINE_ORDERS_KEY = 'tk_online_orders';
 const ABANDONED_CARTS_KEY = 'tk_abandoned_carts';
+// Keranjang pengunjung (2026-12-07): disimpan di localStorage agar tidak
+// hilang saat halaman di-reload (temuan uji HP: tambah item -> reload ->
+// keranjang kosong). Isi item sama seperti state keranjang:
+// { id, name, price, qty, stock }. Terpisah dari tk_abandoned_carts
+// (draf untuk tindak lanjut admin) — kunci ini HANYA untuk pulihkan
+// keranjang pengunjung saat load.
+const CART_KEY = 'tk_cart_v1';
+function readCart() {
+  try {
+    const raw = localStorage.getItem(CART_KEY);
+    if (!raw) return [];
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter(i => i && typeof i.id === 'string' && Number.isFinite(Number(i.qty)) && Number(i.qty) > 0)
+      .map(i => ({ id: i.id, name: String(i.name || ''), price: Math.max(0, Number(i.price) || 0), qty: Math.min(Math.floor(Number(i.qty)), 99), stock: Math.max(0, Number(i.stock) || 0) }));
+  } catch { return []; }
+}
 
 // Kupon dibaca dari key tk_coupons (milik pekerja POS — file ini hanya membaca).
 // Bentuk yang dikenali (defensif terhadap variasi nama field):
@@ -142,7 +160,8 @@ export default function PublicStore() {
   const [logo, setLogo] = useState('');
   const [products, setProducts] = useState([]);
   const [txs, setTxs] = useState([]);
-  const [cart, setCart] = useState([]);
+  // Keranjang dipulihkan dari localStorage (tk_cart_v1) saat load.
+  const [cart, setCart] = useState(() => readCart());
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [buyerAddress, setBuyerAddress] = useState('');
@@ -188,6 +207,15 @@ export default function PublicStore() {
     setProducts(db.products || []);
     setTxs(db.txs || []);
     setLogo(db.settings?.logo || '');
+    // Keranjang tersimpan: buang item yang produknya sudah tidak ada &
+    // batasi qty ke stok saat ini (harga/nama ikut data produk terbaru).
+    setCart(prev => prev
+      .filter(i => (db.products || []).some(p => p.id === i.id))
+      .map(i => {
+        const p = (db.products || []).find(x => x.id === i.id);
+        return { ...i, qty: Math.min(i.qty, p.stock), stock: p.stock, price: effPrice(p), name: p.name };
+      })
+      .filter(i => i.qty > 0));
     // Tracking klik kampanye: tautan berisi ?ref=<kode kampanye>.
     const ref = new URLSearchParams(window.location.search).get('ref');
     if (ref) recordClick(ref);
@@ -199,6 +227,12 @@ export default function PublicStore() {
     }
     document.title = getWebsiteSettings().seoTitle || getWebsiteSettings().storeName || 'Toko Kita';
   }, []);
+
+  // Simpan keranjang ke localStorage setiap kali berubah (termasuk saat
+  // dikosongkan oleh checkout) — dibaca kembali oleh readCart() saat load.
+  useEffect(() => {
+    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* abaikan: mode privat / kuota penuh */ }
+  }, [cart]);
 
   // Keranjang terbengkalai: saat pengunjung menutup / meninggalkan halaman
   // dengan isi keranjang, simpan ke tk_abandoned_carts (satu draf per sesi).
@@ -836,7 +870,7 @@ export default function PublicStore() {
             return (
               <>
                 {/* Top bar modal preview (tombol tutup = X bawaan Dialog) */}
-                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3 pr-12 dark:border-zinc-800 dark:bg-zinc-950 sm:px-6">
+                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-2 pr-12 dark:border-zinc-800 dark:bg-zinc-950 sm:px-6">
                   <div className="flex min-w-0 items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                     <Eye className="h-4 w-4 shrink-0 text-blue-600" />
                     <span className="font-semibold text-zinc-900 dark:text-zinc-100">Preview Produk</span>
@@ -845,8 +879,11 @@ export default function PublicStore() {
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2">
-                  {/* KOLOM KIRI: satu foto + zoom */}
-                  <div className="border-b border-zinc-200 bg-zinc-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-900/30 sm:p-6 md:border-b-0 md:border-r">
+                  {/* KOLOM KIRI: satu foto + zoom — di HP rasio 16/10 (bukan
+                      persegi) supaya kotak harga tidak tertutup footer sticky
+                      saat sheet dibuka (rapi 2026-12-07); di desktop tetap
+                      persegi (md:aspect-square). */}
+                  <div className="border-b border-zinc-200 bg-zinc-50/60 p-3 dark:border-zinc-800 dark:bg-zinc-900/30 sm:p-6 md:border-b-0 md:border-r">
                     <div
                       onPointerEnter={(e) => { if (qvPhoto && e.pointerType === 'mouse') setQvZoomed(true); }}
                       onPointerLeave={(e) => { if (e.pointerType === 'mouse') setQvZoomed(false); }}
@@ -856,7 +893,7 @@ export default function PublicStore() {
                         setQvZoomOrigin({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
                       }}
                       onClick={() => { if (qvPhoto) setQvZoomed((z) => !z); }}
-                      className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-zinc-200/80 ${qvPhoto ? 'cursor-zoom-in bg-white dark:bg-zinc-900' : `bg-gradient-to-br ${gradientFor(qv)}`} dark:border-zinc-800`}
+                      className={`relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-xl border border-zinc-200/80 ${qvPhoto ? 'cursor-zoom-in bg-white dark:bg-zinc-900' : `bg-gradient-to-br ${gradientFor(qv)}`} dark:border-zinc-800 md:aspect-square`}
                     >
                       {qvPhoto
                         ? <img src={qvPhoto} alt={qv.name} draggable={false}
@@ -875,7 +912,7 @@ export default function PublicStore() {
                   </div>
                   {/* KOLOM KANAN: info + aksi */}
                   <div className="flex flex-col justify-between space-y-5 p-4 sm:p-6">
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         {qv.category && <span className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{qv.category}</span>}
                         <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium ${qvOut ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : qvLow ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'}`}>
@@ -904,7 +941,22 @@ export default function PublicStore() {
                         Harga sama dengan di kasir. Stok berkurang setelah admin menandai pesanan Dibayar.
                       </p>
                     </div>
-                    <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                    {/* Baris aksi NEMPEL di bawah sheet (sticky bottom, 2026-12-07):
+                        sebelumnya stepper + Subtotal + tombol beli ada di
+                        ujung bawah konten sheet yang bisa di-scroll, jadi
+                        saat sheet dibuka tombol berada di luar viewport
+                        (temuan uji HP: 14 persona) dan pengguna harus
+                        menggulir di dalam sheet dulu. Kini tombol selalu
+                        terlihat tanpa scroll; isi atas tetap bisa digulir
+                        di balik footer ini (latar solid menutupinya).
+                        -mx/-mb membuat footer selebar kolom, bukan hanya
+                        selebar isi (kolom punya p-4/sm:p-6).
+                        Rapi 2026-12-07: footer dibuat lebih ramping (pt/pb-3)
+                        dan, bersama foto 16/10 di HP + spasi kanan lebih
+                        rapat, kotak harga kini terlihat penuh saat sheet
+                        dibuka — sebelumnya tertutup footer (33px di sinta,
+                        seluruh kotak di clara teks 1,3x). */}
+                    <div className="sticky bottom-0 -mx-4 -mb-4 space-y-3 border-t border-zinc-200 bg-white px-4 pb-3 pt-3 dark:border-zinc-800 dark:bg-zinc-950 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Jumlah Pembelian</span>
                         <div className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
