@@ -32,7 +32,7 @@ import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
-import { ShoppingBag, Plus, Pencil, Trash2, Truck, PackageCheck, Ban, Store, X } from 'lucide-react'
+import { ShoppingBag, Plus, Pencil, Trash2, Truck, PackageCheck, Ban, Store, X, Search } from 'lucide-react'
 import { toast } from '@/components/ui/use-toast.jsx'
 
 const fmtDate = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
@@ -84,6 +84,10 @@ export default function MarketplaceReservations() {
   const [mpOpen, setMpOpen] = useState(false)
   const [mpEditId, setMpEditId] = useState(null)
   const [mpForm, setMpForm] = useState({ name: '', feePercent: '', feeFixed: '', active: true })
+  // Cari produk per baris (dipetakan per line.key, bukan bagian dari data
+  // reservasi): teks ketikan + apakah daftar hasil cari sedang terbuka.
+  const [lineQuery, setLineQuery] = useState({})
+  const [linePickerOpen, setLinePickerOpen] = useState({})
 
   const reservations = useMemo(() => [...(db.reservations || [])].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')), [db])
   const active = reservations.filter(r => r.status === 'reserved' || r.status === 'shipped')
@@ -105,6 +109,41 @@ export default function MarketplaceReservations() {
   const onLineProduct = (key, productId) => {
     const p = db.products.find(x => x.id === productId)
     setLine(key, { productId, price: p ? String(effPrice(p)) : '' })
+  }
+
+  // Cari produk per baris (pola POS.jsx: nama + kode + barcode + SKU,
+  // tidak peka huruf besar/kecil). Teks yang tampil di kolom cari: ketikan
+  // pengguna bila ada, kalau tidak nama produk yang sudah dipilih.
+  const lineSearchText = line => {
+    const q = lineQuery[line.key]
+    if (q !== undefined) return q
+    const p = line.productId && line.productId !== '__none__' ? db.products.find(x => x.id === line.productId) : null
+    return p ? p.name : ''
+  }
+  const lineMatches = line => {
+    const s = (lineQuery[line.key] ?? '').toLowerCase().trim()
+    if (!s) return db.products
+    return db.products.filter(p =>
+      p.name.toLowerCase().includes(s)
+      || (p.code || '').toLowerCase().includes(s)
+      || (p.barcode || '').toLowerCase().includes(s)
+      || (p.sku || '').toLowerCase().includes(s))
+  }
+  const pickLineProduct = (line, productId) => {
+    onLineProduct(line.key, productId)
+    const p = db.products.find(x => x.id === productId)
+    setLineQuery(q => ({ ...q, [line.key]: p ? p.name : '' }))
+    setLinePickerOpen(o => ({ ...o, [line.key]: false }))
+  }
+  const onLineSearchChange = (line, value) => {
+    setLineQuery(q => ({ ...q, [line.key]: value }))
+    setLinePickerOpen(o => ({ ...o, [line.key]: true }))
+    // Mengetik = memilih ulang: bersihkan pilihan lama supaya baris tidak
+    // menyimpan produk yang tidak sesuai dengan teks cari.
+    if (line.productId && line.productId !== '__none__') {
+      const p = db.products.find(x => x.id === line.productId)
+      if (!p || p.name !== value) setLine(line.key, { productId: '__none__', price: '' })
+    }
   }
 
   const doCreate = () => {
@@ -441,24 +480,47 @@ export default function MarketplaceReservations() {
             </div>
             <div className="space-y-2">
               <p className="text-[12px] font-semibold text-muted-foreground">Barang</p>
-              {form.lines.map(line => (
+              {form.lines.map(line => {
+                const matches = lineMatches(line)
+                const open = !!linePickerOpen[line.key]
+                const selected = line.productId && line.productId !== '__none__' ? db.products.find(x => x.id === line.productId) : null
+                return (
                 <div key={line.key} className="flex flex-wrap gap-2 items-center">
-                  <Select value={line.productId} onValueChange={v => onLineProduct(line.key, v)}>
-                    <SelectTrigger className="flex-1 min-w-[180px]"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__" disabled>— Pilih produk —</SelectItem>
-                      {db.products.map(p => (
-                        <SelectItem key={p.id} value={p.id} disabled={(Number(p.stock) || 0) <= 0}>
-                          {p.name} — stok {p.stock} · {rp(effPrice(p))}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="relative flex-1 min-w-[180px]">
+                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"><Icon as={Search} size="sm" strokeWidth={1.5} /></span>
+                    <Input
+                      data-testid="line-search"
+                      value={lineSearchText(line)}
+                      onChange={e => onLineSearchChange(line, e.target.value)}
+                      onFocus={() => setLinePickerOpen(o => ({ ...o, [line.key]: true }))}
+                      onBlur={() => setTimeout(() => setLinePickerOpen(o => ({ ...o, [line.key]: false })), 150)}
+                      placeholder="Cari produk… (nama / SKU)"
+                      autoComplete="off"
+                      className="pl-8"
+                    />
+                    {open && (
+                      <div className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto rounded-lg border border-line bg-white shadow-lg">
+                        {matches.length === 0 && <div className="px-3 py-2 text-[12.5px] text-muted-foreground">Tidak ada produk yang cocok.</div>}
+                        {matches.map(p => {
+                          const habis = (Number(p.stock) || 0) <= 0
+                          return (
+                            <button key={p.id} type="button" data-testid="line-search-option" disabled={habis}
+                              onMouseDown={e => { e.preventDefault(); if (!habis) pickLineProduct(line, p.id) }}
+                              className={'flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12.5px] ' + (habis ? 'opacity-50 cursor-not-allowed' : 'hover:bg-secondary/70 cursor-pointer') + (selected?.id === p.id ? ' bg-secondary/50' : '')}>
+                              <span className="truncate">{p.name}{habis ? ' — Habis' : ''}</span>
+                              <span className="shrink-0 text-muted-foreground whitespace-nowrap">{rp(effPrice(p))} · stok {p.stock}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
                   <Input type="number" min="1" value={line.qty} onChange={e => setLine(line.key, { qty: e.target.value })} placeholder="Qty" className="w-16 shrink-0" />
                   <Input type="number" min="0" value={line.price} onChange={e => setLine(line.key, { price: e.target.value })} placeholder="Harga" className="w-28 shrink-0" />
                   <Button size="sm" variant="outline" onClick={() => setForm(f => ({ ...f, lines: f.lines.length > 1 ? f.lines.filter(l => l.key !== line.key) : f.lines }))} className="h-9 w-8 px-0 shrink-0"><Icon as={X} size="sm" /></Button>
                 </div>
-              ))}
+                )
+              })}
               <Button size="sm" variant="outline" onClick={() => setForm(f => ({ ...f, lines: [...f.lines, emptyLine()] }))} className="gap-1"><Icon as={Plus} size="sm" /> Tambah barang</Button>
             </div>
             <div className="border-t border-line pt-2 flex justify-between font-bold text-[15px]"><span>Bruto</span><span className="text-hero">{rp(formGross)}</span></div>

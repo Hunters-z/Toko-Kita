@@ -64,7 +64,7 @@ The **Marketplace Reservations** page (Sales menu, all business modes) — separ
 
 | Step | What happens |
 |---|---|
-| Create reservation | Pick a marketplace, order number, customer, items + qty + price. **Stock decreases immediately** when the reservation is created (a `reservation` move in the Stock Log). Requested qty may not exceed stock. |
+| Create reservation | Pick a marketplace, order number, customer, items + qty + price. Items are picked through a **Search products…** field (type a name/SKU — the list narrows to matches, with price and stock; out-of-stock products cannot be picked). **Stock decreases immediately** when the reservation is created (a `reservation` move in the Stock Log). Requested qty may not exceed stock. |
 | Shipped (optional) | Mark the goods as in transit. |
 | Received | Confirm the customer received the goods — **revenue is recorded at that point**: gross to Sales Revenue 4100, fee to Marketplace Admin Fee 5210, money received to Marketplace Balance 1120. COGS is posted to 5100/1300 when purchase-cost data exists (same as a POS sale). |
 | Cancelled | Stock returns to the warehouse (a `return` move). A reservation that is already Received cannot be cancelled. |
@@ -200,7 +200,7 @@ background sync place between devices — not the main database.
 | Backend | Good for | How to pick |
 |---|---|---|
 | **Local** (default) | One device, no setup | Nothing needed |
-| **Supabase** | Multi-device, no server to manage | Settings → Data backend, fill in your Supabase project URL + anon key |
+| **Supabase** | Multi-device, no server to manage | Settings → Data backend, fill in your Supabase project URL + anon key. The in-app guide walks through it: create a project → run `supabase/schema.sql` in the SQL Editor (Copy SQL button) → run policy block A → paste the URL + anon key → Test Connection. Test Connection failures are translated into Indonesian with fix steps. The connection test checks read + write (a temporary test row that is deleted right away) so silent RLS denials are caught too. New features/collections sync automatically (one `toko_kita_kv` row) — no extra tables or SQL needed. |
 | **MySQL** | Data on your own server/MySQL | Settings → Data backend, fill in the thin-server `server/` API URL + API key |
 
 Full details — architecture, env vars, table schemas, merge/conflict

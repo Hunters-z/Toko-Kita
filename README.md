@@ -60,7 +60,7 @@ Halaman **Reservasi Marketplace** (menu Penjualan, semua mode usaha) — terpisa
 
 | Langkah | Yang terjadi |
 |---|---|
-| Buat reservasi | Pilih marketplace, no. order, pelanggan, barang + qty + harga. **Stok langsung berkurang** saat reservasi dibuat (move `reservation` di Jejak Stok). Qty yang diminta tidak boleh melebihi stok. |
+| Buat reservasi | Pilih marketplace, no. order, pelanggan, barang + qty + harga. Barang dipilih lewat kolom **Cari produk…** (ketik nama/SKU — daftar mengecil ke yang cocok, lengkap dengan harga dan stok; produk stok 0 tidak bisa dipilih). **Stok langsung berkurang** saat reservasi dibuat (move `reservation` di Jejak Stok). Qty yang diminta tidak boleh melebihi stok. |
 | Dikirim (opsional) | Tandai barang sedang dalam perjalanan. |
 | Diterima | Konfirmasi barang sudah diterima customer — **omset masuk saat itu**: bruto ke Pendapatan Penjualan 4100, fee ke Biaya Admin Marketplace 5210, uang diterima ke Saldo Marketplace 1120. HPP diposting ke 5100/1300 bila ada data harga beli (seperti penjualan POS). |
 | Dibatalkan | Stok kembali ke gudang (move `return`). Reservasi yang sudah Diterima tidak bisa dibatalkan. |
@@ -206,7 +206,7 @@ sinkron di latar belakang antar perangkat — bukan database utama.
 | Backend | Cocok untuk | Cara pilih |
 |---|---|---|
 | **Lokal** (bawaan) | Satu perangkat, tanpa setup | Tidak perlu apa-apa |
-| **Supabase** | Multi-perangkat, tanpa kelola server | Pengaturan → Backend data, isi URL + anon key project Supabase |
+| **Supabase** | Multi-perangkat, tanpa kelola server | Pengaturan → Backend data, isi URL + anon key project Supabase. Panduannya ada di dalam aplikasi: buat project → jalankan `supabase/schema.sql` di SQL Editor (tombol Salin SQL) → jalankan blok kebijakan A → tempel URL + anon key → Uji Koneksi. Pesan gagal Uji Koneksi sudah diterjemahkan ke bahasa Indonesia beserta langkah perbaikannya. Uji Koneksi memeriksa baca + tulis (baris uji sementara yang langsung dihapus) supaya penolakan RLS yang diam-diam ikut ketahuan. Fitur/koleksi baru otomatis ikut tersinkron (satu baris `toko_kita_kv`) — tidak perlu tambah tabel/SQL lagi. |
 | **MySQL** | Data di server/MySQL sendiri | Pengaturan → Backend data, isi URL API + API key server tipis `server/` |
 
 Detail lengkap — arsitektur, env var, skema tabel, aturan gabung/konflik,

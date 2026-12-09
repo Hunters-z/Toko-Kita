@@ -6,7 +6,7 @@ import { getSyncStatus, syncGas, testGasConnection, loginGas, getGasSessionInfo,
 import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials } from '../lib/db.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
-import { Settings as SettingsIcon, Download, Upload, MapPin, Database, RefreshCw, CheckCircle2, KeyRound, ShieldAlert, Globe, Store, UtensilsCrossed, Printer } from 'lucide-react'
+import { Settings as SettingsIcon, Download, Upload, MapPin, Database, RefreshCw, CheckCircle2, KeyRound, ShieldAlert, Globe, Store, UtensilsCrossed, Printer, Copy } from 'lucide-react'
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '../components/ui/alert-dialog.jsx'
 import { Button } from '../components/ui/button.jsx'
 import { Input } from '../components/ui/input.jsx'
@@ -14,6 +14,8 @@ import { Badge } from '../components/ui/badge.jsx'
 import { ambilLokasi, fmtJarak } from '../lib/absen.js'
 import { processLogoFile } from '../lib/logo.js'
 import { toast } from '../components/ui/use-toast.jsx'
+// Isi supabase/schema.sql sebagai teks (Vite ?raw) untuk tombol "Salin SQL".
+import schemaSql from '../../supabase/schema.sql?raw'
 
 export default function Settings() {
   const [db, setDb] = useState(loadDB())
@@ -50,6 +52,8 @@ export default function Settings() {
   const [dbSyncStatus, setDbSyncStatus] = useState(getDbSyncStatus())
   const [dbTestBusy, setDbTestBusy] = useState(false)
   const [dbTestMsg, setDbTestMsg] = useState('')
+  const [dbTestOk, setDbTestOk] = useState(false)
+  const [copySqlMsg, setCopySqlMsg] = useState('')
   const [dbSyncBusy, setDbSyncBusy] = useState(false)
   const [dbSyncMsg, setDbSyncMsg] = useState('')
   // Input file restore (2026-11-29): exportJson/importJson sudah ada tapi
@@ -74,6 +78,51 @@ export default function Settings() {
     setBackendCfg(cfg); setBackendConfig(cfg)
     // Nilai kredensial TIDAK PERNAH masuk log — hanya dicatat field-nya.
     queueSettingLog(`backend:${kelompok}.${kunci}`, '(diisi sebelumnya)', '(diperbarui)', `Kredensial backend ${kelompok} (${kunci}) diperbarui — nilai disembunyikan`)
+  }
+  // Terjemahkan pesan gagal Uji Koneksi menjadi bahasa Indonesia + langkah
+  // perbaikan. test() adapter (src/lib/adapters/supabase.js) melempar
+  // "Tes koneksi Supabase gagal: <detail PostgREST>" atau getCredentials
+  // "URL/Anon key belum diisi". Pencocokan memakai potongan pesan
+  // PostgREST yang didokumentasikan (PGRST205 tabel tidak ada, 42501
+  // RLS/GRANT, 401 anon key salah, Failed to fetch jaringan).
+  const jelaskanGagalUji = err => {
+    const m = String(err?.message || err || '')
+    // Pesan dari adapter test() baru sudah jelas (Indonesia + langkah) —
+    // teruskan apa adanya (buang awalan teknis bila ada).
+    const bersih = m.replace(/^uji koneksi gagal:\s*/i, '').replace(/^tes koneksi supabase gagal:\s*/i, '')
+    const b = bersih.toLowerCase()
+    if (b.startsWith('tabel belum ada') || b.startsWith('rls menolak') || b.startsWith('periksa url') || b.startsWith('periksa koneksi') || b.startsWith('terhubung') || b.includes('jalankan schema.sql') || b.includes('jalankan blok kebijakan')) return bersih
+    const s = m.toLowerCase()
+    if (s.includes('url supabase belum diisi')) return 'URL Proyek belum diisi — salin dari Supabase → Project Settings → API → Project URL, lalu tempel di kolom URL Proyek di bawah ini.'
+    if (s.includes('anon key supabase belum diisi')) return 'Anon key belum diisi — salin dari Supabase → Project Settings → API → anon public key, lalu tempel di kolom Anon Key di bawah ini.'
+    if (s.includes('could not find the table') || s.includes('pgrst205') || s.includes('42p01') || s.includes('does not exist')) return 'Tabel toko_kita_kv belum ada di project ini — jalankan supabase/schema.sql di SQL Editor Supabase (tombol "Salin SQL" pada panduan di atas), lalu tekan Uji Koneksi lagi.'
+    if (s.includes('42501') || s.includes('permission denied') || s.includes('row-level security') || s.includes('row level security')) return 'Supabase menolak akses (RLS) — tabel ada tapi kebijakan/GRANT belum dijalankan. Jalankan blok kebijakan A di schema.sql sebagai query terpisah di SQL Editor, lalu tekan Uji Koneksi lagi.'
+    if (s.includes('invalid api key') || s.includes('invalid jwt') || s.includes('401')) return 'Anon key salah atau kedaluwarsa — salin ulang anon key dari Supabase → Project Settings → API (anon public key, bukan service_role), lalu tempel di kolom Anon Key.'
+    if (s.includes('invalid url')) return 'URL proyek tidak valid — salin dari Supabase → Project Settings → API. Formatnya https://xxxx.supabase.co (tanpa garis miring di akhir).'
+    if (s.includes('failed to fetch') || s.includes('networkerror') || s.includes('network request failed') || s.includes('econnrefused') || s.includes('enotfound')) return 'Tidak bisa terhubung ke Supabase — periksa koneksi internet dan pastikan URL proyek benar (https://xxxx.supabase.co).'
+    return 'Uji koneksi gagal: ' + m.replace(/^uji koneksi gagal:\s*/i, '').replace(/^tes koneksi supabase gagal:\s*/i, '')
+  }
+  // Salin isi supabase/schema.sql (diimpor mentah lewat Vite ?raw).
+  const salinSchemaSql = async () => {
+    const salinLewatTextarea = () => {
+      const ta = document.createElement('textarea')
+      ta.value = schemaSql
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    try {
+      await navigator.clipboard.writeText(schemaSql)
+    } catch {
+      try { salinLewatTextarea() } catch {
+        setCopySqlMsg('Gagal menyalin otomatis — buka file supabase/schema.sql di repo lalu salin manual.')
+        return
+      }
+    }
+    setCopySqlMsg('SQL tersalin — tempel di SQL Editor Supabase → New query → Run.')
+    toast({ title: 'SQL schema tersalin.' })
+    setTimeout(() => setCopySqlMsg(''), 6000)
   }
   const jumlahBaris = v => typeof v === 'number' ? v : Object.values(v || {}).reduce((s, n) => s + (n || 0), 0)
   const pinBelumDiaturSendiri = adminMustChangePin(db)
@@ -477,6 +526,26 @@ export default function Settings() {
           </div>
           {backendCfg.adapter === 'supabase' && (
             <div className="space-y-2.5">
+              <div data-testid="supabase-guide" className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12.5px] space-y-2">
+                <div className="font-semibold">Cara menghubungkan Supabase (4 langkah)</div>
+                <ol className="list-decimal ml-4 space-y-1.5 text-muted-foreground">
+                  <li>Buat project gratis di <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-primary font-semibold underline">supabase.com/dashboard</a> (tombol New project). Tunggu sampai project berstatus aktif.</li>
+                  <li>Jalankan file <b className="text-foreground">supabase/schema.sql</b> sekali di SQL Editor project itu (menu SQL Editor → New query → tempel → Run). File ini membuat tabel <code>toko_kita_kv</code> dan mengaktifkan RLS. <b className="text-foreground">Tanpa langkah ini, Uji Koneksi di bawah pasti gagal</b> — ini penyebab gagal yang paling sering.
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Button size="sm" variant="outline" data-testid="copy-schema-sql" onClick={salinSchemaSql} className="gap-1.5"><Icon as={Copy} size="sm" /> Salin SQL</Button>
+                      {copySqlMsg && <span className="text-emerald-700 font-semibold">{copySqlMsg}</span>}
+                    </div>
+                    <div className="pt-1">Setelah tabel terbentuk, jalankan <b className="text-foreground">blok kebijakan A (DEV TERBUKA)</b> dari file yang sama sebagai query terpisah — hapus pembungkus <code>/* … */</code>-nya lalu Run. Blok A yang dipakai aplikasi ini, karena aplikasi masuk memakai anon key tanpa login Supabase Auth.</div>
+                    <div className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-amber-800 flex items-start gap-2">
+                      <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0" />
+                      <span><b>Jujur soal keamanan:</b> anon key memang terlihat di browser (itu sifatnya), dan blok A mengizinkan siapa pun yang memegang URL + anon key project ini membaca dan menulis <b>semua</b> data toko. Perlindungan sebenarnya adalah RLS — dan blok A membukanya. Pakai hanya untuk toko sendiri / data yang tidak sensitif. Blok B (hanya pemilik terdaftar via Supabase Auth) lebih aman, tapi butuh login Supabase Auth di aplikasi — fitur itu <b>belum ada</b>, jadi blok B belum bisa dipakai di aplikasi ini.</span>
+                    </div>
+                  </li>
+                  <li>Tempel <b className="text-foreground">URL Proyek</b> dan <b className="text-foreground">Anon Key</b> dari Supabase → Project Settings → API (anon <b>public</b> key, bukan service_role) ke kolom di bawah ini.</li>
+                  <li>Tekan <b className="text-foreground">Uji Koneksi</b> di bawah — pastikan langkah 2 sudah dijalankan, karena tanpa tabel <code>toko_kita_kv</code> tes pasti gagal. Bila gagal, pesannya berisi langkah perbaikannya.</li>
+                </ol>
+                <p className="text-muted-foreground">Fitur/koleksi baru (mis. Reservasi Marketplace) <b className="text-foreground">otomatis ikut tersinkron</b> — tidak perlu tambah tabel atau SQL lagi: seluruh database toko tersimpan sebagai satu baris di tabel <code>toko_kita_kv</code>.</p>
+              </div>
               <div>
                 <label className="text-[11px] text-muted-foreground font-semibold block mb-1">URL Proyek Supabase</label>
                 <Input placeholder="https://xxxx.supabase.co" value={backendCfg.supabase?.url || ''} onChange={e => gantiKredensial('supabase', 'url', e.target.value)} />
@@ -500,15 +569,16 @@ export default function Settings() {
             </div>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={backendCfg.adapter === 'local' || dbTestBusy} onClick={async () => {
-              setDbTestBusy(true); setDbTestMsg('')
+            <Button variant="outline" data-testid="db-test-btn" disabled={backendCfg.adapter === 'local' || dbTestBusy} onClick={async () => {
+              setDbTestBusy(true); setDbTestMsg(''); setDbTestOk(false)
               try {
                 const hasil = await testBackend(backendCfg)
-                setDbTestMsg(hasil)
+                setDbTestMsg(hasil); setDbTestOk(true)
                 toast({ title: hasil })
               } catch (e) {
-                setDbTestMsg('Uji koneksi gagal: ' + e.message)
-                toast({ title: 'Uji koneksi gagal: ' + e.message })
+                const jelas = jelaskanGagalUji(e)
+                setDbTestMsg(jelas); setDbTestOk(false)
+                toast({ title: jelas })
               } finally { setDbTestBusy(false) }
             }}>{dbTestBusy ? 'Menguji…' : 'Uji Koneksi'}</Button>
             <Button variant="outline" className="gap-2" disabled={backendCfg.adapter === 'local' || dbSyncBusy} onClick={async () => {
@@ -534,7 +604,7 @@ export default function Settings() {
               } finally { setDbSyncBusy(false) }
             }}><Icon as={RefreshCw} size="sm" /> {dbSyncBusy ? 'Menyinkronkan…' : 'Sinkron Sekarang'}</Button>
           </div>
-          {dbTestMsg && <p className="text-[12.5px] font-semibold">{dbTestMsg}</p>}
+          {dbTestMsg && <p data-testid="db-test-msg" className={'text-[12.5px] font-semibold ' + (dbTestOk ? 'text-emerald-700' : 'text-red-600')}>{dbTestMsg}</p>}
           <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12.5px] space-y-1">
             <div className="font-semibold">Status sinkronisasi backend</div>
             {dbSyncStatus ? (
