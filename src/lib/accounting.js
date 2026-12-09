@@ -23,6 +23,9 @@ export const BANK_RECON_KEY = 'tk_bank_recon'
 export const DEFAULT_COA = [
   { code: '1100', name: 'Kas', type: 'aset', active: true },
   { code: '1110', name: 'Bank', type: 'aset', active: true },
+  // Saldo Marketplace (2026-12-09): uang yang sudah diterima dari
+  // marketplace tapi masih "dipegang" marketplace (belum ditarik ke bank).
+  { code: '1120', name: 'Saldo Marketplace', type: 'aset', active: true },
   { code: '1200', name: 'Piutang Usaha', type: 'aset', active: true },
   { code: '1300', name: 'Persediaan', type: 'aset', active: true },
   { code: '1400', name: 'Uang Muka Diterima', type: 'kewajiban', active: true },
@@ -34,6 +37,9 @@ export const DEFAULT_COA = [
   { code: '4200', name: 'Pendapatan Jasa', type: 'pendapatan', active: true },
   { code: '5100', name: 'HPP', type: 'beban', active: true },
   { code: '5200', name: 'Beban Operasional', type: 'beban', active: true },
+  // Biaya Admin Marketplace (2026-12-09): fee marketplace saat konfirmasi
+  // "Diterima" reservasi (persen dan/atau nominal per marketplace).
+  { code: '5210', name: 'Biaya Admin Marketplace', type: 'beban', active: true },
   { code: '5300', name: 'Beban Gaji', type: 'beban', active: true },
 ]
 

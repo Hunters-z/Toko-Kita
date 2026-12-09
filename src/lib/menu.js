@@ -8,7 +8,7 @@ import {
   Store, ShoppingBag, Clock, Building2, Layers, History, Tag, Landmark, Factory,
   Scale, PieChart, Timer, ScrollText, UserPlus, CalendarDays, FolderKanban,
   Wrench, Hammer, Car, LifeBuoy, MapPin, ShieldCheck, Code, ClipboardPen,
-  Armchair, ChefHat, KeyRound,
+  Armchair, ChefHat, KeyRound, BadgePercent,
 } from 'lucide-react'
 
 export const GROUP_DOT = {
@@ -45,6 +45,9 @@ export const MENU_GROUPS = [
       { label: 'Dapur', path: '/admin/dapur', icon: ChefHat, modes: ['cafe'] },
       // Hanya mode Sewa/Rental (businessMode 'rental' di Pengaturan).
       { label: 'Penyewaan', path: '/admin/penyewaan', icon: KeyRound, modes: ['rental'] },
+      // Reservasi Marketplace: semua mode — order marketplace, stok
+      // berkurang saat reservasi, omset masuk saat dikonfirmasi diterima.
+      { label: 'Reservasi Marketplace', path: '/admin/reservasi-marketplace', icon: BadgePercent },
     ],
   },
   {

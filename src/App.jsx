@@ -70,6 +70,7 @@ const Outlets = lazy(() => import('./pages/Outlets.jsx'))
 const Tables = lazy(() => import('./pages/Tables.jsx'))
 const Kitchen = lazy(() => import('./pages/Kitchen.jsx'))
 const Rentals = lazy(() => import('./pages/Rentals.jsx'))
+const MarketplaceReservations = lazy(() => import('./pages/MarketplaceReservations.jsx'))
 const AuditTrail = lazy(() => import('./pages/AuditTrail.jsx'))
 const ApiDocs = lazy(() => import('./pages/ApiDocs.jsx'))
 import { Toaster } from './components/ui/use-toast.jsx'
@@ -202,6 +203,7 @@ export default function App() {
            <Route path="meja" element={<ModuleGuard><Tables/></ModuleGuard>}/>
            <Route path="dapur" element={<ModuleGuard><Kitchen/></ModuleGuard>}/>
            <Route path="penyewaan" element={<ModuleGuard><Rentals/></ModuleGuard>}/>
+           <Route path="reservasi-marketplace" element={<ModuleGuard><MarketplaceReservations/></ModuleGuard>}/>
            <Route path="keranjang-terbengkalai" element={<ModuleGuard><AbandonedCarts/></ModuleGuard>}/>
            <Route path="kampanye" element={<ModuleGuard><Campaigns/></ModuleGuard>}/>
            {/* Inventori & gudang */}

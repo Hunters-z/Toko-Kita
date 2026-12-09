@@ -54,6 +54,24 @@ Catatan: sewa via toko online belum ada — toko online tetap jual biasa.
 
 ---
 
+## 🛒 Reservasi Marketplace
+
+Halaman **Reservasi Marketplace** (menu Penjualan, semua mode usaha) — terpisah dari Kasir, tapi satu database stok yang sama. Untuk order dari marketplace yang uangnya masuk belakangan (setelah customer menerima barang):
+
+| Langkah | Yang terjadi |
+|---|---|
+| Buat reservasi | Pilih marketplace, no. order, pelanggan, barang + qty + harga. **Stok langsung berkurang** saat reservasi dibuat (move `reservation` di Jejak Stok). Qty yang diminta tidak boleh melebihi stok. |
+| Dikirim (opsional) | Tandai barang sedang dalam perjalanan. |
+| Diterima | Konfirmasi barang sudah diterima customer — **omset masuk saat itu**: bruto ke Pendapatan Penjualan 4100, fee ke Biaya Admin Marketplace 5210, uang diterima ke Saldo Marketplace 1120. HPP diposting ke 5100/1300 bila ada data harga beli (seperti penjualan POS). |
+| Dibatalkan | Stok kembali ke gudang (move `return`). Reservasi yang sudah Diterima tidak bisa dibatalkan. |
+
+- **Marketplace apa saja**: preset Shopee, Tokopedia, TikTok Shop, Lazada — tambah/ubah/hapus sendiri lewat Kelola marketplace (nama + fee). Marketplace yang masih dipakai reservasi tidak bisa dihapus (nonaktifkan saja).
+- **Fee per marketplace**: persen dan/atau nominal, bisa diubah. Dipakai sebagai default saat konfirmasi Diterima, dan masih bisa diubah di sana.
+- **Uang diterima bisa diinput sendiri**: dialog konfirmasi menampilkan bruto, fee terhitung, dan kolom Uang diterima yang terisi otomatis (bruto − fee) tapi bisa diubah sesuai yang benar-benar masuk. Selisih dicatat ke Beban Operasional 5200 (diterima kurang — potongan lain marketplace) atau Pendapatan Jasa 4200 (diterima lebih), supaya jurnal selalu seimbang. Jurnal memakai angka yang diinput.
+- **Saldo per marketplace**: kartu di atas halaman menampilkan saldo (total uang diterima yang masih dipegang marketplace) dan omset per marketplace.
+
+---
+
 ## 🛍️ Toko Online
 
 Toko untuk pembeli di `/belanja` — katalog, keranjang, checkout, "Sering dibeli bersama", kupon, dan self-order meja (mode Cafe/Restoran).
@@ -163,6 +181,7 @@ Versi Google Apps Script belum setara dengan aplikasi React. Yang **belum** diba
 - **PPN bisa diatur %** — GAS masih PPN 11% hardcoded.
 - **Split payment fleksibel** — GAS masih split 2-metode (metode ke-2 selalu sisa).
 - **Mode Sewa/Rental** — belum ada di GAS sama sekali.
+- **Reservasi Marketplace** — belum ada di GAS sama sekali (butuh sheet baru: reservasi + marketplace).
 
 Bila mau parity, perlu dibangun terpisah lalu deploy ulang Web App.
 
@@ -327,6 +346,7 @@ Catatan: build + smoke + proof ulang yang di putaran TK-1 masih tertunda kini su
 - [x] Akuntansi double-entry + Jejak Audit rinci
 - [x] Log Barang (masuk/keluar/jual/retur/opname/transfer)
 - [x] Mode Usaha: Retail, Cafe/Restoran, Percetakan, Sewa/Rental
+- [x] Reservasi Marketplace (2026-12-09): halaman admin terpisah dari Kasir (menu Penjualan, semua mode) — stok berkurang saat reservasi dibuat, omset masuk saat dikonfirmasi Diterima (bruto 4100, fee 5210, uang diterima 1120, HPP 5100/1300 bila ada data harga beli); marketplace apa saja + custom (preset Shopee, Tokopedia, TikTok Shop, Lazada), fee per marketplace (persen/nominal, bisa diubah), uang diterima bisa diinput sendiri (selisih ke 5200/4200 supaya jurnal seimbang); batalkan mengembalikan stok; terverifikasi 41/41 cek headless (desktop + 390×844) — belum push, belum audit mesin
 - [x] Toko online dibangun ulang dengan shadcn
 - [x] Kartu produk toko online gaya marketplace + seksi Terlaris dari transaksi nyata (tanpa rating/ulasan/lokasi toko/flash sale — memang tidak ada datanya)
 - [x] Toko online (2026-12-07): deskripsi asli per produk (6 produk bawaan + backfill produk lama saat dimuat), baris aksi Quick View menempel di bawah dialog, keranjang tersimpan di localStorage dan pulih setelah reload — perbaikan temuan uji HP #1/#2/#4, terverifikasi di headless Chrome (360×780, 375×667 teks 1,3×, 820×1180); rapi 2026-12-07: foto HP rasio 16/10 (desktop tetap persegi) supaya kotak harga terlihat penuh saat sheet dibuka; belum push

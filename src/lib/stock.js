@@ -17,6 +17,7 @@ const STOCK_AUDIT_ACTION = {
   adjustment: 'sesuaikan',
   production: 'produksi',
   subcontract: 'produksi',
+  reservation: 'reservasi',
 }
 
 export function getLowStock(products = []) {
@@ -44,6 +45,7 @@ export const MOVE_TYPE_LABELS = {
   return: 'Retur',
   delivery: 'Pengiriman / Pindah Gudang',
   adjustment: 'Penyesuaian',
+  reservation: 'Reservasi Marketplace',
 }
 
 export function getStockMoves() {

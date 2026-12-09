@@ -26,6 +26,7 @@ export const LOYALTY_POINT_VALUE = 100 // 1 poin = Rp 100 saat ditukar
 export const ACCOUNTS = {
   kas: { code: '1100', name: 'Kas' },
   bank: { code: '1110', name: 'Bank' },
+  saldoMarketplace: { code: '1120', name: 'Saldo Marketplace' },
   piutang: { code: '1200', name: 'Piutang Usaha' },
   persediaan: { code: '1300', name: 'Persediaan' },
   pendapatan: { code: '4100', name: 'Pendapatan Penjualan' },
@@ -33,6 +34,8 @@ export const ACCOUNTS = {
   uangMuka: { code: '1400', name: 'Uang Muka Diterima' },
   ppn: { code: '2200', name: 'PPN Keluaran' },
   hpp: { code: '5100', name: 'HPP' },
+  bebanOperasional: { code: '5200', name: 'Beban Operasional' },
+  biayaMarketplace: { code: '5210', name: 'Biaya Admin Marketplace' },
   giftCard: { code: '2100', name: 'Utang Gift Card' },
 }
 
@@ -336,6 +339,46 @@ export function buildReturnJournal({ ret, hpp = 0 }) {
     lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: 0, credit: hppTotal })
   }
   return { memo: `Retur POS ${ret.id} (transaksi ${ret.txId})`, ref: ret.id, source: 'pos', lines }
+}
+
+// Jurnal konfirmasi "Diterima" reservasi marketplace — selalu seimbang:
+//   debit  Saldo Marketplace 1120 (uang yang benar-benar diterima, diinput
+//          manual di dialog konfirmasi; default = bruto − fee)
+//   debit  Biaya Admin Marketplace 5210 (fee marketplace, bila > 0)
+//   debit  Beban Operasional 5200 (selisih bila diterima < bruto − fee:
+//          potongan lain marketplace, mis. ongkir yang ditanggung penjual)
+//   kredit Pendapatan Penjualan 4100 (bruto)
+//   kredit Pendapatan Jasa 4200 (kelebihan bila diterima > bruto − fee)
+//   + baris HPP bila hpp > 0 (Debit 5100 / Kredit 1300, seperti penjualan
+//     POS — pemanggil menghitung hpp dari harga beli rata-rata).
+// selisih = gross − fee − received. Melempar Error bila tidak seimbang
+// (appendJournal tidak memvalidasi, jadi builder yang menjaga).
+export function buildReservationReceivedJournal({ reservation, fee = 0, received = 0, hpp = 0 } = {}) {
+  const gross = Math.round(Number(reservation?.gross) || 0)
+  const f = Math.round(Number(fee) || 0)
+  const recv = Math.round(Number(received) || 0)
+  if (gross <= 0) throw new Error('Bruto reservasi harus lebih dari Rp 0')
+  if (recv <= 0) throw new Error('Uang diterima harus lebih dari Rp 0')
+  if (f < 0) throw new Error('Fee tidak boleh negatif')
+  const selisih = gross - f - recv
+  const lines = []
+  lines.push({ account: ACCOUNTS.saldoMarketplace.code, accountName: ACCOUNTS.saldoMarketplace.name, debit: recv, credit: 0 })
+  if (f > 0) lines.push({ account: ACCOUNTS.biayaMarketplace.code, accountName: ACCOUNTS.biayaMarketplace.name, debit: f, credit: 0 })
+  if (selisih > 0) lines.push({ account: ACCOUNTS.bebanOperasional.code, accountName: ACCOUNTS.bebanOperasional.name, debit: selisih, credit: 0 })
+  lines.push({ account: ACCOUNTS.pendapatan.code, accountName: ACCOUNTS.pendapatan.name, debit: 0, credit: gross })
+  if (selisih < 0) lines.push({ account: ACCOUNTS.pendapatanJasa.code, accountName: ACCOUNTS.pendapatanJasa.name, debit: 0, credit: -selisih })
+  const hppTotal = Math.round(Number(hpp) || 0)
+  if (hppTotal > 0) {
+    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: hppTotal, credit: 0 })
+    lines.push({ account: ACCOUNTS.persediaan.code, accountName: ACCOUNTS.persediaan.name, debit: 0, credit: hppTotal })
+  }
+  const d = lines.reduce((s, l) => s + (l.debit || 0), 0)
+  const c = lines.reduce((s, l) => s + (l.credit || 0), 0)
+  if (d !== c) throw new Error(`Jurnal reservasi tidak seimbang: debit ${d} ≠ kredit ${c}`)
+  return {
+    memo: `Penjualan marketplace ${reservation?.id || ''} — ${reservation?.marketplaceName || ''} ${reservation?.orderNo || ''}`.trim(),
+    ref: reservation?.id || '', source: 'reservasi-marketplace', lines,
+  }
 }
 
 // Jurnal pengembalian sewa — selalu seimbang:

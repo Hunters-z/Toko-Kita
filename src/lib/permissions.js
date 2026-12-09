@@ -299,6 +299,7 @@ export const ROUTE_MODULE = {
   '/admin/meja': 'pos',
   '/admin/dapur': 'pos',
   '/admin/penyewaan': 'pos',
+  '/admin/reservasi-marketplace': 'pos',
   '/admin/pengaturan': 'pengaturan',
   '/admin/proyek': 'proyek',
   '/admin/timesheet': 'timesheet',

@@ -58,6 +58,24 @@ Note: renting via the online store is not available yet — the online store sti
 
 ---
 
+## 🛒 Marketplace Reservations
+
+The **Marketplace Reservations** page (Sales menu, all business modes) — separate from the Cashier, but on the same shared stock database. For marketplace orders whose money arrives later (after the customer receives the goods):
+
+| Step | What happens |
+|---|---|
+| Create reservation | Pick a marketplace, order number, customer, items + qty + price. **Stock decreases immediately** when the reservation is created (a `reservation` move in the Stock Log). Requested qty may not exceed stock. |
+| Shipped (optional) | Mark the goods as in transit. |
+| Received | Confirm the customer received the goods — **revenue is recorded at that point**: gross to Sales Revenue 4100, fee to Marketplace Admin Fee 5210, money received to Marketplace Balance 1120. COGS is posted to 5100/1300 when purchase-cost data exists (same as a POS sale). |
+| Cancelled | Stock returns to the warehouse (a `return` move). A reservation that is already Received cannot be cancelled. |
+
+- **Any marketplace**: presets for Shopee, Tokopedia, TikTok Shop, Lazada — add/edit/delete your own from Manage marketplaces (name + fee). A marketplace still referenced by reservations cannot be deleted (deactivate it instead).
+- **Fee per marketplace**: percent and/or fixed amount, editable. Used as the default when confirming Received, and still editable there.
+- **Money received can be entered manually**: the confirmation dialog shows the gross, the computed fee, and a Money received field pre-filled with (gross − fee) but editable to match what actually arrived. The difference is posted to Operational Expenses 5200 (received less — other marketplace deductions) or Service Revenue 4200 (received more), so the journal always balances. The journal uses the entered numbers.
+- **Balance per marketplace**: cards at the top of the page show the balance (total money received still held by the marketplace) and revenue per marketplace.
+
+---
+
 ## 🛍️ Online Store
 
 The customer-facing store at `/belanja` — catalog, cart, checkout, "Frequently bought together", coupons, and table self-order (Cafe/Restaurant mode).
@@ -161,6 +179,7 @@ The Google Apps Script version is not yet equal to the React app. **Not** built 
 - **Configurable VAT %** — GAS still has VAT 11% hardcoded.
 - **Flexible split payment** — GAS still has the 2-method split (method 2 always takes the remainder).
 - **Rental mode** — not in GAS at all.
+- **Marketplace Reservations** — not in GAS at all (needs new sheets: reservations + marketplaces).
 
 To reach parity, these need a separate build followed by a Web App redeploy.
 
@@ -289,6 +308,7 @@ and [`docs/data-layer.md`](docs/data-layer.md).
 - [x] Double-entry accounting + detailed Audit Trail
 - [x] Stock Log (in/out/sale/return/opname/transfer)
 - [x] Business Modes: Retail, Cafe/Restaurant, Printing, Rental
+- [x] Marketplace Reservations (2026-12-09): admin page separate from the Cashier (Sales menu, all modes) — stock decreases when a reservation is created, revenue is recorded when confirmed Received (gross 4100, fee 5210, money received 1120, COGS 5100/1300 when purchase-cost data exists); any marketplace + custom ones (presets Shopee, Tokopedia, TikTok Shop, Lazada), per-marketplace fee (percent/fixed, editable), money received can be entered manually (difference to 5200/4200 so the journal stays balanced); cancelling returns the stock; verified 41/41 headless checks (desktop + 390×844) — not pushed, not machine-audited yet
 - [x] Online store rebuilt with shadcn
 - [x] Marketplace-style online-store product cards + Best Sellers section from real transactions (no ratings/reviews/store location/flash sale — the data does not exist)
 - [x] Online store (2026-12-07): real per-product descriptions (6 built-in products + backfill for older saved products on load), Quick View action row pinned to the bottom of the dialog, cart saved in localStorage and restored after reload — fixes for phone-tester findings #1/#2/#4, verified in headless Chrome (360×780, 375×667 at 1.3× text, 820×1180); tidy-up 2026-12-07: phone photo 16/10 ratio (desktop stays square) so the price box is fully visible when the sheet opens; not pushed yet

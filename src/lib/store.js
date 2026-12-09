@@ -95,6 +95,17 @@ const seed = {
   attendance: [], suppliers: [], expenses: [],
   purchases: [], bundles: [], payments: [],
   opname: [], rentals: [],
+  // Reservasi Marketplace (2026-12-09): order dari marketplace — stok
+  // berkurang saat reservasi dibuat, omset masuk saat dikonfirmasi diterima.
+  // Fee default 0: paduka yang mengisi sesuai ketentuan tiap marketplace
+  // (tidak ada angka fee yang ditebak di sini).
+  reservations: [],
+  marketplaces: [
+    { id: 'mp-shopee', name: 'Shopee', feePercent: 0, feeFixed: 0, active: true },
+    { id: 'mp-tokopedia', name: 'Tokopedia', feePercent: 0, feeFixed: 0, active: true },
+    { id: 'mp-tiktok', name: 'TikTok Shop', feePercent: 0, feeFixed: 0, active: true },
+    { id: 'mp-lazada', name: 'Lazada', feePercent: 0, feeFixed: 0, active: true },
+  ],
   settings: { ppn: 0, ppnOn: false, ppnRate: 11, shopName: 'Toko Kita', logo: '', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00',
     businessMode: 'retail', wholesaleMinQty: 10, printMinArea: 1, printMinSide: 0.5, printRoundStep: 0.5 },
   tables: Array.from({ length: 10 }, (_, i) => ({ id: `meja-${i + 1}`, name: `Meja ${i + 1}`, seats: 4, active: true })),
@@ -111,9 +122,13 @@ export function loadDB() {
 
 function migrate(db) {
   // Pastikan semua field wajib hadir
-  for (const k of ['purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname','rentals']) {
+  for (const k of ['purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname','rentals','reservations']) {
     if (!Array.isArray(db[k])) db[k] = []
   }
+  // Marketplace (2026-12-09): DB lama tanpa daftar ini mendapat 4 preset
+  // (Shopee, Tokopedia, TikTok Shop, Lazada). Daftar yang sudah ada (mis.
+  // sudah diubah paduka) tidak pernah ditimpa di sini.
+  if (!Array.isArray(db.marketplaces)) db.marketplaces = structuredClone(seed.marketplaces)
   if (!db.settings) db.settings = structuredClone(seed.settings)
   else {
     for (const k of ['ppn','ppnOn','ppnRate','shopName','logo','officeLat','officeLng','officeRadius','shiftStart','roles','businessMode','wholesaleMinQty','printMinArea','printMinSide','printRoundStep']) {
