@@ -30,14 +30,53 @@ const productDescriptions = {
   p5: 'Beras putih premium, butir utuh dan pulen saat dimasak. Cocok untuk nasi sehari-hari keluarga.',
   p6: 'Minyak goreng sawit jernih, tidak cepat hitam saat dipakai menggoreng berulang. Kemasan 1 liter yang praktis.',
 }
+const productDescriptionsEn = {
+  p1: 'Selected arabica coffee beans from the highlands, medium roast. Fruity taste with a fragrant aroma; great brewed tubruk-style or with a V60.',
+  p2: 'Fragrant jasmine green tea from selected tea gardens. Brew with water around 80°C for a smooth, gentle taste.',
+  p3: 'Sweet, savoury chocolate bar made from selected cocoa. Great eaten as is or melted for cakes and drinks.',
+  p4: 'Crunchy roasted peanuts with a pinch of salt. A light snack for chats, sealed tight to stay crisp.',
+  p5: 'Premium white rice, whole grains that cook soft and fluffy. Perfect for everyday family meals.',
+  p6: 'Clear palm cooking oil that stays clean through repeated frying. Practical 1-litre pack.',
+  p7: 'Soft 30 cm teddy bear, child-safe and washable. A favourite bedtime friend for little ones.',
+  p8: '1:32 scale diecast toy car with opening doors and smooth-rolling wheels. For ages 3+.',
+  p9: '100 colourful wooden building blocks that train motor skills and creativity. Smooth wood, non-toxic paint.',
+  p10: 'Wooden animal puzzle with 12 large toddler-friendly pieces. Teaches animal recognition and patience.',
+  p11: 'Soft 25 cm bunny plush with a ribbon. Hypoallergenic material, safe for babies and kids.',
+  p12: 'Dancing toy robot with lights, runs on AA batteries. Entertains kids while training movement and rhythm.',
+}
+// Foto produk asli (2026-12-09, temuan uji HP #12/#21: dulu hanya emoji).
+// File ada di public/products/; ProductCard memakai productPhotoSrc
+// (photoUrl Drive > photo). Emoji tetap sebagai fallback bila foto hilang.
+const productPhotos = {
+  p1: '/products/kopi-arabika.jpg',
+  p2: '/products/teh-melati.jpg',
+  p3: '/products/cokelat-timur.jpg',
+  p4: '/products/kacang-garing.jpg',
+  p5: '/products/beras-premium.jpg',
+  p6: '/products/minyak-goreng.jpg',
+  p7: '/products/boneka-beruang.jpg',
+  p8: '/products/mobil-diecast.jpg',
+  p9: '/products/balok-kayu.jpg',
+  p10: '/products/puzzle-kayu.jpg',
+  p11: '/products/boneka-kelinci.jpg',
+  p12: '/products/robot-mainan.jpg',
+}
 const seed = {
   products: [
-    { id:'p1', name:'Kopi Arabika 250g', emoji:'☕', price:85000, stock:24, minStock:5, discount:0, description: productDescriptions.p1 },
-    { id:'p2', name:'Teh Melati 100g', emoji:'🍵', price:45000, stock:18, minStock:5, discount:0, description: productDescriptions.p2 },
-    { id:'p3', name:'Cokelat Timur', emoji:'🍫', price:32000, stock:3, minStock:5, discount:10, description: productDescriptions.p3 },
-    { id:'p4', name:'Kacang Garing', emoji:'🥜', price:18000, stock:40, minStock:10, discount:0, description: productDescriptions.p4 },
-    { id:'p5', name:'Beras Premium 5kg', emoji:'🍚', price:68000, stock:12, minStock:4, discount:0, description: productDescriptions.p5 },
-    { id:'p6', name:'Minyak Goreng 1L', emoji:'🛢️', price:24000, stock:30, minStock:8, discount:0, description: productDescriptions.p6 },
+    { id:'p1', name:'Kopi Arabika 250g', emoji:'☕', price:85000, stock:24, minStock:5, discount:0, category:'Sembako', photo: productPhotos.p1, description: productDescriptions.p1, descriptionEn: productDescriptionsEn.p1 },
+    { id:'p2', name:'Teh Melati 100g', emoji:'🍵', price:45000, stock:18, minStock:5, discount:0, category:'Sembako', photo: productPhotos.p2, description: productDescriptions.p2, descriptionEn: productDescriptionsEn.p2 },
+    { id:'p3', name:'Cokelat Timur', emoji:'🍫', price:32000, stock:3, minStock:5, discount:10, category:'Sembako', photo: productPhotos.p3, description: productDescriptions.p3, descriptionEn: productDescriptionsEn.p3 },
+    { id:'p4', name:'Kacang Garing', emoji:'🥜', price:18000, stock:40, minStock:10, discount:0, category:'Sembako', photo: productPhotos.p4, description: productDescriptions.p4, descriptionEn: productDescriptionsEn.p4 },
+    { id:'p5', name:'Beras Premium 5kg', emoji:'🍚', price:68000, stock:12, minStock:4, discount:0, category:'Sembako', photo: productPhotos.p5, description: productDescriptions.p5, descriptionEn: productDescriptionsEn.p5 },
+    { id:'p6', name:'Minyak Goreng 1L', emoji:'🛢️', price:24000, stock:30, minStock:8, discount:0, category:'Sembako', photo: productPhotos.p6, description: productDescriptions.p6, descriptionEn: productDescriptionsEn.p6 },
+    // Mainan (2026-12-09, temuan uji HP #6/#11/#17: katalog dulu tanpa
+    // mainan sama sekali padahal ini toko mainan — 6 produk ditambahkan).
+    { id:'p7', name:'Boneka Beruang Teddy 30cm', emoji:'🧸', price:59000, stock:15, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p7, description: 'Boneka beruang lembut 30 cm, aman untuk anak dan bisa dicuci. Teman tidur favorit si kecil.', descriptionEn: productDescriptionsEn.p7 },
+    { id:'p8', name:'Mobil-Mobilan Diecast 1:32', emoji:'🚗', price:45000, stock:20, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p8, description: 'Mobil-mobilan diecast skala 1:32, pintu bisa dibuka, roda lancar. Cocok untuk koleksi dan mainan anak usia 3 tahun ke atas.', descriptionEn: productDescriptionsEn.p8 },
+    { id:'p9', name:'Balok Susun Kayu 100 pcs', emoji:'🧱', price:89000, stock:10, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p9, description: 'Balok kayu 100 pcs warna-warni, melatih motorik dan kreativitas anak. Kayu halus, cat aman non-toksik.', descriptionEn: productDescriptionsEn.p9 },
+    { id:'p10', name:'Puzzle Kayu Hewan', emoji:'🧩', price:35000, stock:25, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p10, description: 'Puzzle kayu bentuk hewan, 12 keping besar yang mudah dipegang balita. Melatih pengenalan hewan dan kesabaran.', descriptionEn: productDescriptionsEn.p10 },
+    { id:'p11', name:'Boneka Kelinci 25cm', emoji:'🐰', price:49000, stock:12, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p11, description: 'Boneka kelinci lembut 25 cm dengan pita. Bahan hypoallergenic, aman untuk bayi dan anak.', descriptionEn: productDescriptionsEn.p11 },
+    { id:'p12', name:'Robot Mainan Dancing', emoji:'🤖', price:79000, stock:8, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p12, description: 'Robot mainan bisa menari dan menyala, pakai baterai AA. Menghibur anak sambil melatih gerak dan ritme.', descriptionEn: productDescriptionsEn.p12 },
   ],
   customers: [
     { id:'c1', name:'Budi Santoso', phone:'0812-1111-2222', note:'Pelanggan langganan' },
@@ -91,12 +130,25 @@ function migrate(db) {
     // localStorage sebelum deskripsi ada — supaya pengunjung lama juga
     // melihat deskripsi, bukan hanya catatan kasir generik.
     if (!p.description && productDescriptions[p.id]) p.description = productDescriptions[p.id]
+    // Foto + deskripsi Inggris (2026-12-09, temuan uji HP #12/#21, #15):
+    // isi untuk produk lama yang tersimpan sebelum foto/deskripsi Inggris ada.
+    if (!p.photo && productPhotos[p.id]) p.photo = productPhotos[p.id]
+    if (!p.descriptionEn && productDescriptionsEn[p.id]) p.descriptionEn = productDescriptionsEn[p.id]
     // Stok per rak (2026-11-30): produk lama tanpa racks -> satu rak
     // "Rak Utama" berisi seluruh stok. Rak yang sudah ada hanya dibersihkan
     // strukturnya (nama ganda digabung); jumlahnya TIDAK diubah di sini —
     // bila jumlah rak != stok, itu drift dan ditampilkan di Inventori.
     p.racks = normalizeRacks(p)
   })
+  // Mainan (2026-12-09, temuan uji HP #6/#11/#17): toko yang tersimpan
+  // sebelum mainan ditambahkan belum punya produk p7-p12 — tambahkan yang
+  // belum ada (berdasarkan id), tanpa mengubah produk yang sudah ada.
+  if (Array.isArray(db.products)) {
+    const have = new Set(db.products.map(p => p.id))
+    for (const sp of seed.products) {
+      if (!have.has(sp.id)) db.products.push(structuredClone(sp))
+    }
+  }
   return db
 }
 

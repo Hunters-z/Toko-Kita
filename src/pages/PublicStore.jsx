@@ -9,20 +9,16 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHe
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { toast } from '@/components/ui/use-toast.jsx';
 import { getTheme, applyTheme } from '../lib/theme.js';
+import { t, getLang, setLang, nextLang, LANG_LABEL, productDescription } from '../lib/storefront-i18n.js';
 import { getStore, setStore } from '../lib/erpModulesStore';
 import { nextNumber } from '../lib/crm.js';
 import { getWebsiteSettings } from '../lib/websiteSettings';
 import { recordClick } from '../lib/marketing';
 import { loadDB, effPrice } from '../lib/store.js';
 import { productPhotoSrc } from '../lib/productPhoto.js';
-import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight, Sparkles, Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn } from 'lucide-react';
+import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight, Sparkles, Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn, Globe } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
-const PAYMENT_METHODS = [
-  { id: 'COD', label: 'COD (bayar di tempat)' },
-  { id: 'Transfer', label: 'Transfer bank' },
-  { id: 'QRIS', label: 'QRIS' },
-];
 const ONLINE_ORDERS_KEY = 'tk_online_orders';
 const ABANDONED_CARTS_KEY = 'tk_abandoned_carts';
 // Keranjang pengunjung (2026-12-07): disimpan di localStorage agar tidak
@@ -55,21 +51,21 @@ function findCoupon(code) {
   return list.find(c => String(c.code || '').trim().toLowerCase() === wanted) || null;
 }
 
-function validateCoupon(coupon, subtotal) {
-  if (!coupon) return { ok: false, message: 'Kode kupon tidak ditemukan.' };
-  if (coupon.active === false) return { ok: false, message: 'Kupon sudah tidak aktif.' };
+function validateCoupon(coupon, subtotal, lang = 'id') {
+  if (!coupon) return { ok: false, message: t(lang, 'couponNotFound') };
+  if (coupon.active === false) return { ok: false, message: t(lang, 'couponInactive') };
   const now = new Date();
   const from = coupon.validFrom || coupon.startDate;
   const until = coupon.validUntil || coupon.endDate;
-  if (from && new Date(from) > now) return { ok: false, message: 'Kupon belum berlaku.' };
-  if (until && new Date(until) < now) return { ok: false, message: 'Kupon sudah kedaluwarsa.' };
-  if (coupon.maxUses != null && (coupon.usedCount || 0) >= coupon.maxUses) return { ok: false, message: 'Kupon sudah mencapai batas pemakaian.' };
+  if (from && new Date(from) > now) return { ok: false, message: t(lang, 'couponNotYet') };
+  if (until && new Date(until) < now) return { ok: false, message: t(lang, 'couponExpired') };
+  if (coupon.maxUses != null && (coupon.usedCount || 0) >= coupon.maxUses) return { ok: false, message: t(lang, 'couponMaxed') };
   const type = String(coupon.type || '').toLowerCase();
   let discount = 0;
   if (type === 'persen' || type === 'percent' || type === '%') discount = Math.round(subtotal * (Number(coupon.value) || 0) / 100);
   else discount = Math.round(Number(coupon.value) || 0);
   discount = Math.max(0, Math.min(discount, subtotal));
-  if (discount <= 0) return { ok: false, message: 'Kupon ini tidak memberi potongan untuk belanja ini.' };
+  if (discount <= 0) return { ok: false, message: t(lang, 'couponNoDiscount') };
   return { ok: true, discount, coupon };
 }
 
@@ -98,26 +94,29 @@ const gradientFor = (p) => {
 // `sold` = total qty terjual (0 = tidak ditampilkan), `rank` = peringkat
 // Terlaris (null = bukan kartu Terlaris).
 // Klik kartu membuka Quick View (Dialog); tombol tambah tetap menambah 1.
-function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, actionLabel = 'Keranjang', outline = false }) {
+function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, actionLabel = null, outline = false, lang = 'id' }) {
   const price = effPrice(p);
   const disc = (p.discount || 0) > 0;
   const low = p.stock <= (p.minStock ?? 5);
   const photo = productPhotoSrc(p);
+  const desc = productDescription(p, lang);
   return (
     <Card
       onClick={() => onQuickView(p)}
       className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-zinc-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 ${featured ? 'ring-2 ring-blue-600/60 dark:ring-blue-500/60' : ''}`}
     >
-      {/* Area visual: foto produk bila ada (photoUrl Drive > data URL lokal), gradasi + emoji besar bila tidak, rasio kotak */}
-      <div className={`relative flex aspect-square items-center justify-center overflow-hidden ${photo ? 'bg-zinc-100 dark:bg-zinc-800' : `bg-gradient-to-br ${gradientFor(p)}`}`}>
+      {/* Area visual: foto produk bila ada (photoUrl Drive > data URL lokal), gradasi + emoji besar bila tidak.
+          Rasio 4:3 di HP supaya tombol Keranjang baris pertama naik ke atas lipatan (temuan uji #16:
+          kartu aspect-square terlalu tinggi, tombol tertutup nav bawah); kotak penuh dari sm ke atas. */}
+      <div className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden sm:aspect-square ${photo ? 'bg-zinc-100 dark:bg-zinc-800' : `bg-gradient-to-br ${gradientFor(p)}`}`}>
         {photo
           ? <img src={photo} alt={p.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
           : <span className="text-7xl leading-none drop-shadow-sm transition-transform duration-500 group-hover:scale-110" role="img" aria-label={p.name}>{p.emoji || '📦'}</span>}
         <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
-          {rank != null && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">#{rank} Terlaris</Badge>}
+          {rank != null && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">#{rank} {t(lang, 'bestseller')}</Badge>}
           {disc && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">-{p.discount}%</Badge>}
         </div>
-        {low && <Badge variant="warning" className="absolute right-2.5 top-2.5 shadow-sm">Stok menipis</Badge>}
+        {low && <Badge variant="warning" className="absolute right-2.5 top-2.5 shadow-sm">{t(lang, 'lowStock')}</Badge>}
       </div>
       <CardHeader className="p-3 pb-1 sm:p-4 sm:pb-1">
         <CardTitle className="line-clamp-2 min-h-[2.1em] text-sm leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400">{p.name}</CardTitle>
@@ -127,14 +126,14 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
         </div>
       </CardHeader>
       <CardContent className="flex-1 space-y-2 p-3 pt-1 sm:p-4 sm:pt-1">
-        {p.description && <p className="line-clamp-2 text-[12px] leading-relaxed text-zinc-600 dark:text-zinc-400">{p.description}</p>}
+        {desc && <p className="line-clamp-2 text-[12px] leading-relaxed text-zinc-600 dark:text-zinc-400">{desc}</p>}
         <div className="border-t border-zinc-100 pt-2 dark:border-zinc-800/80">
           {disc && <p className="text-[11px] text-zinc-400 line-through">Rp{p.price.toLocaleString('id-ID')}</p>}
           <p className="whitespace-nowrap text-lg font-extrabold tracking-tight text-zinc-950 dark:text-white">Rp{price.toLocaleString('id-ID')}</p>
           <p className="pt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-            {sold > 0 && <span className="font-medium text-zinc-600 dark:text-zinc-300">Terjual {sold}</span>}
+            {sold > 0 && <span className="font-medium text-zinc-600 dark:text-zinc-300">{t(lang, 'sold', { n: sold })}</span>}
             {sold > 0 && ' · '}
-            Sisa {p.stock}{p.unit ? ` ${p.unit}` : ''}
+            {t(lang, 'remaining', { n: p.stock })}{p.unit ? ` ${p.unit}` : ''}
           </p>
         </div>
       </CardContent>
@@ -147,7 +146,7 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
             : 'h-9 w-full bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700'}
           onClick={(e) => { e.stopPropagation(); onAdd(p); }}
         >
-          <Plus className="mr-1.5 h-3.5 w-3.5" /> {actionLabel}
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> {actionLabel ?? t(lang, 'cart')}
         </Button>
       </CardFooter>
     </Card>
@@ -183,9 +182,33 @@ export default function PublicStore() {
   // (urutan penambahan — dibalik, karena produk tidak punya field tanggal),
   // 'harga-asc', 'harga-desc'. Semua dari field yang benar-benar ada.
   const [sortBy, setSortBy] = useState('default');
+  // Menu urutkan (Radix Select, portal) tidak mengikuti scroll halaman —
+  // temuan uji HP #9: opsi bisa terpotong di atas layar. Tutup menu begitu
+  // halaman bergeser, supaya tidak ada opsi yang tak bisa diketuk.
+  const [sortOpen, setSortOpen] = useState(false);
+  useEffect(() => {
+    if (!sortOpen) return;
+    const close = () => setSortOpen(false);
+    window.addEventListener('scroll', close, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', close, { capture: true });
+  }, [sortOpen]);
   // Header: pencarian mobile (expandable) + toggle tema (mekanisme aplikasi).
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [theme, setTheme] = useState(() => getTheme());
+  // Bahasa toko (ID/EN) — tersimpan di localStorage (tk_lang).
+  // Tanpa bahasa Arab (keputusan paduka 2026-12-09), jadi tidak ada RTL:
+  // dir dokumen selalu 'ltr' (juga mereset bila dulu pernah tersimpan 'ar').
+  const [lang, setLangState] = useState(() => getLang());
+  const applyLang = (next) => {
+    setLangState(next);
+    setLang(next);
+    document.documentElement.lang = next;
+    document.documentElement.dir = 'ltr';
+  };
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = 'ltr';
+  }, [lang]);
   // Quick View (Dialog): produk yang dibuka + jumlah yang dipilih.
   const [quickView, setQuickView] = useState(null);
   const [quickViewQty, setQuickViewQty] = useState(1);
@@ -271,7 +294,7 @@ export default function PublicStore() {
   const discount = coupon ? coupon.discount : 0;
   const couriers = website.couriers || [];
   const selectedCourier = courierId === 'ambil'
-    ? { id: 'ambil', name: 'Ambil di toko', cost: 0 }
+    ? { id: 'ambil', name: t(lang, 'pickupName'), cost: 0 }
     : couriers.find(c => c.id === courierId) || { id: courierId, name: 'Kurir', cost: 0 };
   const shippingCost = courierId === 'ambil' ? 0 : (selectedCourier.cost || 0);
   const total = Math.max(0, subtotal - discount + shippingCost);
@@ -288,12 +311,12 @@ export default function PublicStore() {
   const addToCart = (p) => {
     const existing = cart.find(item => item.id === p.id);
     if (existing) {
-      if (existing.qty >= p.stock) { toast({ title: 'Stok tidak cukup!', variant: 'destructive' }); return; }
+      if (existing.qty >= p.stock) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return; }
       setCart(cart.map(item => item.id === p.id ? { ...item, qty: item.qty + 1 } : item));
     } else {
       setCart([...cart, { id: p.id, name: p.name, price: effPrice(p), qty: 1, stock: p.stock }]);
     }
-    toast({ title: `Ditambahkan: ${p.name}` });
+    toast({ title: t(lang, 'addedToCart', { name: p.name }) });
   };
 
   // Tambah dari Quick View dengan jumlah pilihan — aturan stok sama seperti
@@ -304,10 +327,10 @@ export default function PublicStore() {
     const already = existing ? existing.qty : 0;
     const canAdd = Math.max(0, p.stock - already);
     const add = Math.min(want, canAdd);
-    if (add <= 0) { toast({ title: 'Stok tidak cukup!', variant: 'destructive' }); return; }
+    if (add <= 0) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return; }
     if (existing) setCart(cart.map(item => item.id === p.id ? { ...item, qty: item.qty + add } : item));
     else setCart([...cart, { id: p.id, name: p.name, price: effPrice(p), qty: add, stock: p.stock }]);
-    toast({ title: `Ditambahkan: ${p.name} × ${add}` });
+    toast({ title: t(lang, 'addedToCartQty', { name: p.name, qty: add }) });
   };
 
   const changeQty = (id, delta) => {
@@ -316,7 +339,7 @@ export default function PublicStore() {
       const next = item.qty + delta;
       if (next <= 0) return item;
       const p = products.find(x => x.id === id);
-      if (p && next > p.stock) { toast({ title: 'Stok tidak cukup!', variant: 'destructive' }); return item; }
+      if (p && next > p.stock) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return item; }
       return { ...item, qty: next };
     }));
   };
@@ -324,10 +347,10 @@ export default function PublicStore() {
   const removeFromCart = (id) => setCart(cart.filter(item => item.id !== id));
 
   const applyCoupon = () => {
-    const result = validateCoupon(findCoupon(couponCode), subtotal);
+    const result = validateCoupon(findCoupon(couponCode), subtotal, lang);
     if (!result.ok) { setCoupon(null); setCouponMsg(result.message); return; }
     setCoupon({ code: result.coupon.code, discount: result.discount });
-    setCouponMsg(`Kupon dipakai: potongan Rp${result.discount.toLocaleString('id-ID')}.`);
+    setCouponMsg(t(lang, 'couponApplied', { amount: result.discount.toLocaleString('id-ID') }));
   };
 
   // "Sering dibeli bersama": dari riwayat transaksi nyata — produk yang
@@ -411,9 +434,9 @@ export default function PublicStore() {
   const singleGrid = searching || sortBy !== 'default';
 
   const checkout = () => {
-    if (!buyerName.trim() || !buyerPhone.trim()) { toast({ title: 'Lengkapi data pemesan', description: 'Mohon isi nama dan nomor WhatsApp Anda.', variant: 'destructive' }); return; }
-    if (!buyerAddress.trim() && courierId !== 'ambil') { toast({ title: 'Alamat pengiriman belum diisi', description: 'Mohon isi alamat pengiriman.', variant: 'destructive' }); return; }
-    if (cart.length === 0) { toast({ title: 'Keranjang masih kosong.', variant: 'destructive' }); return; }
+    if (!buyerName.trim() || !buyerPhone.trim()) { toast({ title: t(lang, 'completeBuyer'), description: t(lang, 'completeBuyerDesc'), variant: 'destructive' }); return; }
+    if (!buyerAddress.trim() && courierId !== 'ambil') { toast({ title: t(lang, 'addressMissing'), description: t(lang, 'addressMissingDesc'), variant: 'destructive' }); return; }
+    if (cart.length === 0) { toast({ title: t(lang, 'cartEmptyToast'), variant: 'destructive' }); return; }
 
     const order = {
       id: `ONL-${Date.now().toString(36).toUpperCase()}`,
@@ -471,31 +494,31 @@ export default function PublicStore() {
               <CheckCircle2 className="h-7 w-7" />
             </div>
             <div className="space-y-1">
-              <CardTitle className="text-lg font-bold">Pesanan Berhasil Dibuat!</CardTitle>
+              <CardTitle className="text-lg font-bold">{t(lang, 'orderSuccessTitle')}</CardTitle>
               <CardDescription className="text-xs">
-                Terima kasih <strong className="text-zinc-800 dark:text-zinc-200">{orderResult.customerName}</strong>, pesanan Anda sudah tercatat.
+                {t(lang, 'orderSuccessThanks')}<strong className="text-zinc-800 dark:text-zinc-200">{orderResult.customerName}</strong>{t(lang, 'orderSuccessRecorded')}
               </CardDescription>
             </div>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            {orderResult.tableName && <p className="font-bold text-blue-600 dark:text-blue-400">Pesanan untuk {orderResult.tableName} — makan di tempat</p>}
+            {orderResult.tableName && <p className="font-bold text-blue-600 dark:text-blue-400">{t(lang, 'orderForTable', { table: orderResult.tableName })}</p>}
             <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 text-left text-xs dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="flex justify-between"><span className="text-zinc-500">No. Pesanan</span><span className="font-mono font-bold">{orderResult.number}</span></div>
+              <div className="flex justify-between"><span className="text-zinc-500">{t(lang, 'orderNo')}</span><span className="font-mono font-bold">{orderResult.number}</span></div>
               <div className="flex justify-between"><span className="text-zinc-500">WhatsApp</span><span className="font-medium">{orderResult.phone}</span></div>
-              <div className="flex justify-between"><span className="text-zinc-500">Metode Bayar</span><span className="font-medium">{orderResult.paymentMethod}</span></div>
-              {orderResult.shippingCost > 0 && <div className="flex justify-between"><span className="text-zinc-500">Ongkir ({orderResult.courierName})</span><span>Rp{orderResult.shippingCost.toLocaleString('id-ID')}</span></div>}
-              <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold dark:border-zinc-800"><span>Total Bayar</span><span className="text-blue-600 dark:text-blue-500">Rp{orderResult.total.toLocaleString('id-ID')}</span></div>
+              <div className="flex justify-between"><span className="text-zinc-500">{t(lang, 'orderPayMethod')}</span><span className="font-medium">{orderResult.paymentMethod}</span></div>
+              {orderResult.shippingCost > 0 && <div className="flex justify-between"><span className="text-zinc-500">{t(lang, 'orderShipping', { courier: orderResult.courierName })}</span><span>Rp{orderResult.shippingCost.toLocaleString('id-ID')}</span></div>}
+              <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold dark:border-zinc-800"><span>{t(lang, 'totalPay')}</span><span className="text-blue-600 dark:text-blue-500">Rp{orderResult.total.toLocaleString('id-ID')}</span></div>
             </div>
             <p className="text-xs text-muted-foreground">
               {orderResult.paymentMethod === 'COD'
-                ? 'Pembayaran COD: bayar saat pesanan diterima.'
+                ? t(lang, 'payNoteCOD')
                 : orderResult.paymentMethod === 'Transfer'
-                  ? 'Pembayaran dicatat sebagai Transfer. Admin akan mengonfirmasi pembayaran Anda sebelum pesanan dikirim. Tidak ada payment gateway otomatis.'
-                  : 'Pembayaran dicatat sebagai QRIS. Admin akan mengonfirmasi pembayaran Anda sebelum pesanan dikirim. Tidak ada payment gateway otomatis.'}
+                  ? t(lang, 'payNoteTransfer')
+                  : t(lang, 'payNoteQRIS')}
             </p>
           </CardContent>
           <CardFooter>
-            <Button onClick={() => window.location.reload()} className="h-9 w-full bg-blue-600 text-sm font-medium hover:bg-blue-700">Kembali ke toko-kita</Button>
+            <Button onClick={() => window.location.reload()} className="h-9 w-full bg-blue-600 text-sm font-medium hover:bg-blue-700">{t(lang, 'backToStore')}</Button>
           </CardFooter>
         </Card>
       </div>
@@ -519,12 +542,12 @@ export default function PublicStore() {
           <CardHeader className="items-center space-y-2 pb-2">
             <Store className="mb-1 h-12 w-12 text-muted-foreground" />
             <CardTitle className="text-2xl">{storeName}</CardTitle>
-            <CardDescription>Toko online sedang tidak aktif.</CardDescription>
+            <CardDescription>{t(lang, 'storeInactive')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-center">
-            <p className="text-sm text-muted-foreground">Silakan kembali lagi nanti.</p>
+            <p className="text-sm text-muted-foreground">{t(lang, 'comeBackLater')}</p>
             <div className="flex flex-wrap justify-center gap-2">
-              {website.openingHours && <Badge variant="outline"><Clock className="mr-1 h-3 w-3" /> Jam buka: {website.openingHours}</Badge>}
+              {website.openingHours && <Badge variant="outline"><Clock className="mr-1 h-3 w-3" /> {t(lang, 'openingHours')}: {website.openingHours}</Badge>}
               {website.contactPhone && <Badge variant="outline"><Phone className="mr-1 h-3 w-3" /> WhatsApp: {website.contactPhone}</Badge>}
             </div>
           </CardContent>
@@ -540,7 +563,7 @@ export default function PublicStore() {
           biru dengan badge jumlah. Mobile: search expandable dari ikon. */}
       <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 bg-white/90 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/90">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
-          <button onClick={goHome} className="flex shrink-0 items-center gap-2.5" aria-label="Beranda toko">
+          <button onClick={goHome} className="flex shrink-0 items-center gap-2.5" aria-label={t(lang, 'homeAria')}>
             {logo ? (
               <img src={logo} alt={storeName} className="h-8 w-8 rounded-lg border border-zinc-200 bg-white object-contain p-0.5 shadow-sm dark:border-zinc-800" />
             ) : (
@@ -557,11 +580,11 @@ export default function PublicStore() {
               <Input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                placeholder="Cari produk di toko-kita..."
+                placeholder={t(lang, 'searchPlaceholder')}
                 className="h-9 w-full rounded-lg border-zinc-200 bg-zinc-50 pl-10 pr-9 text-sm placeholder:text-zinc-400 focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:border-zinc-800 dark:bg-zinc-900"
               />
               {search && (
-                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200" aria-label="Hapus pencarian">
+                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200" aria-label={t(lang, 'clearSearch')}>
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -574,23 +597,34 @@ export default function PublicStore() {
               size="icon"
               onClick={() => setMobileSearchOpen(v => !v)}
               className="h-9 w-9 sm:hidden"
-              aria-label="Cari produk"
+              aria-label={t(lang, 'searchProducts')}
             >
               <Search className="h-4 w-4" />
             </Button>
             <Button
               variant="outline"
               size="icon"
+              onClick={() => applyLang(nextLang(lang))}
+              className="h-9 w-auto px-2.5 text-xs font-bold"
+              title={t(lang, 'langCycle')}
+              aria-label={t(lang, 'langCycle')}
+            >
+              <Globe className="h-4 w-4" />
+              <span className="ms-1">{LANG_LABEL[lang]}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
               onClick={toggleTheme}
               className="h-9 w-9"
-              title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
-              aria-label="Ubah tema"
+              title={theme === 'dark' ? t(lang, 'themeLight') : t(lang, 'themeDark')}
+              aria-label={t(lang, 'themeToggle')}
             >
               {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
             </Button>
-            <Button onClick={() => setCartOpen(true)} className="h-9 gap-2 bg-blue-600 px-3.5 text-sm font-medium hover:bg-blue-700" aria-label="Keranjang belanja">
+            <Button onClick={() => setCartOpen(true)} className="h-9 gap-2 bg-blue-600 px-3.5 text-sm font-medium hover:bg-blue-700" aria-label={t(lang, 'cartAria')}>
               <ShoppingBag className="h-4 w-4" />
-              <span className="hidden sm:inline">Keranjang</span>
+              <span className="hidden sm:inline">{t(lang, 'navCart')}</span>
               {cartCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-semibold">{cartCount}</span>}
             </Button>
           </div>
@@ -604,11 +638,11 @@ export default function PublicStore() {
                 autoFocus
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                placeholder="Ketik nama produk..."
+                placeholder={t(lang, 'searchPlaceholderMobile')}
                 className="h-9 w-full rounded-lg border-zinc-200 bg-zinc-50 pl-10 pr-9 text-sm focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:border-zinc-800 dark:bg-zinc-900"
               />
               {search && (
-                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400" aria-label="Hapus pencarian">
+                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400" aria-label={t(lang, 'clearSearch')}>
                   <X className="h-4 w-4" />
                 </button>
               )}
@@ -622,40 +656,47 @@ export default function PublicStore() {
             badge promo kecil, headline simpel, tombol "Lihat Produk" gelap.
             Isi badge: banner promo ASLI dari pengaturan toko bila aktif;
             bila tidak ada, badge "Toko Online". */}
-        <section className="flex flex-col items-start justify-between gap-5 rounded-xl border border-zinc-200/90 bg-zinc-50/70 p-5 dark:border-zinc-800 dark:bg-zinc-900/50 sm:flex-row sm:items-center sm:p-8">
+        <section className="flex flex-col items-start justify-between gap-4 rounded-xl border border-zinc-200/90 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/50 sm:flex-row sm:items-center sm:gap-5 sm:p-8">
           <div className="max-w-2xl space-y-2">
             {website.heroImageUrl && (
               <img src={website.heroImageUrl} alt="" className="mb-4 max-h-56 w-full rounded-xl object-cover shadow-sm" onError={e => { e.currentTarget.style.display = 'none'; }} />
             )}
             <div className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-400">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>{website.promoBannerActive && website.promoBanner ? website.promoBanner : 'Toko Online'}</span>
+              <span>{website.promoBannerActive && website.promoBanner ? website.promoBanner : t(lang, 'storeOnline')}</span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
               {website.heroTitle || storeName}
             </h1>
             <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-sm">
-              {website.heroSubtitle || 'Belanja kebutuhan harian jadi lebih gampang.'}
+              {website.heroSubtitle || t(lang, 'defaultSubtitle')}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {website.contactPhone && <Badge variant="outline"><Phone className="mr-1 h-3 w-3" /> WhatsApp: {website.contactPhone}</Badge>}
-              {website.openingHours && <Badge variant="outline"><Clock className="mr-1 h-3 w-3" /> Jam buka: {website.openingHours}</Badge>}
+              {website.openingHours && <Badge variant="outline"><Clock className="mr-1 h-3 w-3" /> {t(lang, 'openingHours')}: {website.openingHours}</Badge>}
             </div>
-            <p className="pt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Pembayaran: {PAYMENT_METHODS.map(m => m.label.split(' (')[0]).join(' · ')} — ambil di toko gratis
+            {/* Baris info pembayaran disembunyikan di HP (temuan uji #16):
+                info yang sama tampil di sheet checkout; di HP baris ini
+                mendorong tombol Keranjang baris pertama ke bawah lipatan. */}
+            <p className="hidden pt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 sm:block">
+              {t(lang, 'paymentLabel')}: {[t(lang, 'payCOD'), t(lang, 'payTransfer'), t(lang, 'payQRIS')].join(' · ')} — {t(lang, 'pickupFree')}
             </p>
             {table && (
               <div className="rounded-lg border border-blue-200 bg-blue-50 p-3.5 dark:border-blue-900/60 dark:bg-blue-950/50">
-                <p className="text-sm font-bold text-blue-900 dark:text-blue-200">Pesanan untuk {table.name} — makan di tempat</p>
-                <p className="text-xs text-blue-700 dark:text-blue-300">Pesan dari meja, bayar di kasir atau sesuai arahan pelayan. Pesanan langsung masuk ke dapur setelah dibayar.</p>
+                <p className="text-sm font-bold text-blue-900 dark:text-blue-200">{t(lang, 'orderForTable', { table: table.name })}</p>
+                <p className="text-xs text-blue-700 dark:text-blue-300">{t(lang, 'tableOrderDesc')}</p>
               </div>
             )}
           </div>
+          {/* Tombol "Lihat Produk" hanya dari sm ke atas (temuan uji #16):
+              di HP tombol ini cuma scroll ke katalog yang sudah tepat di
+              bawah hero — menyembunyikannya menaikkan tombol Keranjang
+              baris pertama ke atas lipatan. */}
           <a
             href="#katalog"
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-zinc-900 px-5 text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+            className="hidden h-10 shrink-0 items-center gap-2 rounded-lg bg-zinc-900 px-5 text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 sm:inline-flex"
           >
-            <span>Lihat Produk</span>
+            <span>{t(lang, 'viewProducts')}</span>
             <ArrowRight className="h-4 w-4" />
           </a>
         </section>
@@ -667,9 +708,9 @@ export default function PublicStore() {
           <div className="flex flex-col justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-800 sm:flex-row sm:items-center">
             <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {[
-                { id: 'semua', label: 'Semua produk', count: chipCounts.semua },
-                { id: 'diskon', label: 'Diskon', count: chipCounts.diskon },
-                { id: 'menipis', label: 'Stok menipis', count: chipCounts.menipis },
+                { id: 'semua', label: t(lang, 'chipAll'), short: t(lang, 'chipAllShort'), count: chipCounts.semua },
+                { id: 'diskon', label: t(lang, 'chipDiscount'), short: t(lang, 'chipDiscount'), count: chipCounts.diskon },
+                { id: 'menipis', label: t(lang, 'chipLow'), short: t(lang, 'chipLowShort'), count: chipCounts.menipis },
               ].map(c => (
                 <Button
                   key={c.id}
@@ -679,21 +720,24 @@ export default function PublicStore() {
                     ? 'h-8 shrink-0 whitespace-nowrap rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white shadow-sm hover:bg-blue-700 sm:text-sm'
                     : 'h-8 shrink-0 whitespace-nowrap rounded-md bg-zinc-100/80 px-3.5 text-xs font-medium text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-950 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 sm:text-sm'}
                 >
-                  {c.label} ({c.count})
+                  {/* Label pendek di HP (temuan uji #13: chip ketiga terpotong
+                      di tepi kanan 360px); label lengkap dari sm ke atas. */}
+                  <span className="sm:hidden">{c.short} ({c.count})</span>
+                  <span className="hidden sm:inline">{c.label} ({c.count})</span>
                 </Button>
               ))}
             </div>
             <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">{sortedProducts.length} produk</span>
-              <Select value={sortBy} onValueChange={v => setSortBy(v)}>
-                <SelectTrigger className="h-9 w-[180px] text-xs font-medium sm:text-sm" aria-label="Urutkan produk">
-                  <SelectValue placeholder="Urutkan" />
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">{t(lang, 'productsCount', { n: sortedProducts.length })}</span>
+              <Select value={sortBy} onValueChange={v => setSortBy(v)} open={sortOpen} onOpenChange={setSortOpen}>
+                <SelectTrigger className="h-9 w-[180px] text-xs font-medium sm:text-sm" aria-label={t(lang, 'sortAria')}>
+                  <SelectValue placeholder={t(lang, 'sortLabel')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="default">Urutkan: Unggulan</SelectItem>
-                  <SelectItem value="terbaru">Terbaru</SelectItem>
-                  <SelectItem value="harga-asc">Harga Terendah</SelectItem>
-                  <SelectItem value="harga-desc">Harga Tertinggi</SelectItem>
+                  <SelectItem value="default">{t(lang, 'sortDefault')}</SelectItem>
+                  <SelectItem value="terbaru">{t(lang, 'sortNewest')}</SelectItem>
+                  <SelectItem value="harga-asc">{t(lang, 'sortPriceAsc')}</SelectItem>
+                  <SelectItem value="harga-desc">{t(lang, 'sortPriceDesc')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -706,18 +750,18 @@ export default function PublicStore() {
                   <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-900">
                     <Search className="h-5 w-5" />
                   </div>
-                  <h3 className="text-base font-semibold">Produk tidak ditemukan</h3>
+                  <h3 className="text-base font-semibold">{t(lang, 'notFoundTitle')}</h3>
                   <p className="mx-auto max-w-md text-xs text-zinc-500 dark:text-zinc-400 sm:text-sm">
-                    Tidak ada produk yang cocok dengan pencarian &quot;{search.trim()}&quot; pada filter ini.
+                    {t(lang, 'notFoundDesc', { q: search.trim() })}
                   </p>
                   <Button onClick={() => { setSearch(''); setChip('semua'); setSortBy('default'); }} className="h-9 bg-blue-600 px-4 text-xs font-medium hover:bg-blue-700 sm:text-sm">
-                    Tampilkan Semua Produk
+                    {t(lang, 'showAll')}
                   </Button>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                   {sortedProducts.map(p => (
-                    <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} />
+                    <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} lang={lang} />
                   ))}
                 </div>
               )}
@@ -732,13 +776,13 @@ export default function PublicStore() {
               {bestSellers.length > 0 && (
                 <div>
                   <div className="mb-4 flex items-center gap-2">
-                    <h2 className="text-lg font-bold tracking-tight">Terlaris</h2>
-                    <Badge variant="secondary">{bestSellers.length} produk</Badge>
+                    <h2 className="text-lg font-bold tracking-tight">{t(lang, 'bestSellersTitle')}</h2>
+                    <Badge variant="secondary">{t(lang, 'productsCount', { n: bestSellers.length })}</Badge>
                   </div>
-                  <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">Paling banyak terjual di toko ini — berdasarkan riwayat transaksi.</p>
+                  <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">{t(lang, 'bestSellersDesc')}</p>
                   <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                     {bestSellers.map(({ p, sold }, i) => (
-                      <ProductCard key={p.id} p={p} sold={sold} rank={i + 1} onAdd={addToCart} onQuickView={openQuickView} />
+                      <ProductCard key={p.id} p={p} sold={sold} rank={i + 1} onAdd={addToCart} onQuickView={openQuickView} lang={lang} />
                     ))}
                   </div>
                 </div>
@@ -746,28 +790,28 @@ export default function PublicStore() {
               {featured.length > 0 && (
                 <div>
                   <div className="mb-4 flex items-center gap-2">
-                    <h2 className="text-lg font-bold tracking-tight">Produk Unggulan</h2>
-                    <Badge variant="secondary">{featured.length} produk</Badge>
+                    <h2 className="text-lg font-bold tracking-tight">{t(lang, 'featuredTitle')}</h2>
+                    <Badge variant="secondary">{t(lang, 'productsCount', { n: featured.length })}</Badge>
                   </div>
-                  <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">Pilihan terbaik dari toko kami — harga sama dengan di kasir.</p>
+                  <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">{t(lang, 'featuredDesc')}</p>
                   <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                     {featured.map(p => (
-                      <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} featured />
+                      <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} featured lang={lang} />
                     ))}
                   </div>
                 </div>
               )}
               <div>
                 <div className="mb-4 flex items-center gap-2">
-                  <h2 className="text-lg font-bold tracking-tight">Katalog Produk</h2>
-                  <Badge variant="secondary">{regularProducts.length} produk</Badge>
+                  <h2 className="text-lg font-bold tracking-tight">{t(lang, 'catalogTitle')}</h2>
+                  <Badge variant="secondary">{t(lang, 'productsCount', { n: regularProducts.length })}</Badge>
                 </div>
                 {regularProducts.length === 0 && featured.length === 0 ? (
-                  <Card><CardContent className="p-5 text-sm text-muted-foreground">Belum ada produk yang tersedia.</CardContent></Card>
+                  <Card><CardContent className="p-5 text-sm text-muted-foreground">{t(lang, 'catalogEmpty')}</CardContent></Card>
                 ) : (
                   <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                     {regularProducts.map(p => (
-                      <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} />
+                      <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} lang={lang} />
                     ))}
                   </div>
                 )}
@@ -779,13 +823,13 @@ export default function PublicStore() {
           {crossSell.length > 0 && (
             <div>
               <div className="mb-1 flex items-center gap-2">
-                <h2 className="text-lg font-bold tracking-tight">Sering dibeli bersama</h2>
-                <Badge variant="secondary">{crossSell.length} produk</Badge>
+                <h2 className="text-lg font-bold tracking-tight">{t(lang, 'crossSellTitle')}</h2>
+                <Badge variant="secondary">{t(lang, 'productsCount', { n: crossSell.length })}</Badge>
               </div>
-              <p className="mb-4 text-xs text-muted-foreground sm:text-sm">Berdasarkan riwayat transaksi toko ini.</p>
+              <p className="mb-4 text-xs text-muted-foreground sm:text-sm">{t(lang, 'crossSellDesc')}</p>
               <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                 {crossSell.map(p => (
-                  <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} actionLabel="Tambah" outline />
+                  <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} actionLabel={t(lang, 'add')} outline lang={lang} />
                 ))}
               </div>
             </div>
@@ -801,10 +845,10 @@ export default function PublicStore() {
             <span className="font-bold text-zinc-900 dark:text-zinc-100">
               {brandFirst}{brandLast ? <span className="text-blue-600"> {brandLast}</span> : ''}
             </span>
-            <span>© 2026. Belanja mudah &amp; terpercaya.</span>
+            <span>{t(lang, 'footerRights')}</span>
           </div>
           <div className="flex items-center gap-5">
-            <a href="#katalog" className="hover:text-zinc-900 dark:hover:text-zinc-100">Katalog</a>
+            <a href="#katalog" className="hover:text-zinc-900 dark:hover:text-zinc-100">{t(lang, 'footerCatalog')}</a>
           </div>
         </div>
       </footer>
@@ -816,14 +860,14 @@ export default function PublicStore() {
           className={`flex flex-col items-center justify-center rounded-lg px-4 py-1 text-[11px] font-medium transition-colors ${activeBottomTab === 'home' ? 'font-semibold text-blue-600 dark:text-blue-500' : 'text-zinc-500 dark:text-zinc-400'}`}
         >
           <Home className="mb-0.5 h-5 w-5" />
-          <span>Beranda</span>
+          <span>{t(lang, 'navHome')}</span>
         </button>
         <button
           onClick={() => { setActiveBottomTab('search'); setMobileSearchOpen(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
           className={`flex flex-col items-center justify-center rounded-lg px-4 py-1 text-[11px] font-medium transition-colors ${activeBottomTab === 'search' ? 'font-semibold text-blue-600 dark:text-blue-500' : 'text-zinc-500 dark:text-zinc-400'}`}
         >
           <Search className="mb-0.5 h-5 w-5" />
-          <span>Cari</span>
+          <span>{t(lang, 'navSearch')}</span>
         </button>
         <button
           onClick={() => { setActiveBottomTab('cart'); setCartOpen(true); }}
@@ -835,7 +879,7 @@ export default function PublicStore() {
               <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white">{cartCount}</span>
             )}
           </div>
-          <span>Keranjang</span>
+          <span>{t(lang, 'navCart')}</span>
         </button>
       </nav>
 
@@ -867,15 +911,16 @@ export default function PublicStore() {
             const qvLow = !qvOut && qv.stock <= (qv.minStock ?? 5);
             const qvSold = soldById[qv.id] || 0;
             const qvUnit = qv.unit ? ` ${qv.unit}` : '';
+            const qvDesc = productDescription(qv, lang);
             return (
               <>
                 {/* Top bar modal preview (tombol tutup = X bawaan Dialog) */}
                 <div className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-2 pr-12 dark:border-zinc-800 dark:bg-zinc-950 sm:px-6">
                   <div className="flex min-w-0 items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                     <Eye className="h-4 w-4 shrink-0 text-blue-600" />
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">Preview Produk</span>
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">{t(lang, 'quickView')}</span>
                     <span>•</span>
-                    <span className="truncate">{qv.category || 'Produk'}</span>
+                    <span className="truncate">{qv.category || t(lang, 'productFallback')}</span>
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2">
@@ -904,8 +949,8 @@ export default function PublicStore() {
                       {qvPhoto && !qvZoomed && (
                         <span className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
                           <ZoomIn className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">Arahkan kursor untuk zoom</span>
-                          <span className="sm:hidden">Ketuk zoom</span>
+                          <span className="hidden sm:inline">{t(lang, 'zoomHover')}</span>
+                          <span className="sm:hidden">{t(lang, 'zoomTap')}</span>
                         </span>
                       )}
                     </div>
@@ -917,28 +962,28 @@ export default function PublicStore() {
                         {qv.category && <span className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{qv.category}</span>}
                         <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium ${qvOut ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : qvLow ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'}`}>
                           <span className={`h-1.5 w-1.5 rounded-full ${qvOut ? 'bg-rose-500' : qvLow ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                          {qvOut ? 'Stok Habis' : qvLow ? `Stok menipis — sisa ${qv.stock}${qvUnit}` : `Tersedia ${qv.stock}${qvUnit}`}
+                          {qvOut ? t(lang, 'outOfStock') : qvLow ? `${t(lang, 'lowStockDetail', { n: qv.stock })}${qvUnit}` : `${t(lang, 'availableDetail', { n: qv.stock })}${qvUnit}`}
                         </span>
                       </div>
                       <DialogHeader className="space-y-1.5 text-left">
                         <DialogTitle className="text-xl font-bold leading-snug sm:text-2xl">{qv.name}</DialogTitle>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
                           {qv.sku && <span>SKU: {qv.sku}</span>}
-                          {qvSold > 0 && <span className="font-medium text-zinc-700 dark:text-zinc-300">Terjual {qvSold}</span>}
+                          {qvSold > 0 && <span className="font-medium text-zinc-700 dark:text-zinc-300">{t(lang, 'sold', { n: qvSold })}</span>}
                         </div>
                       </DialogHeader>
                       <div className="flex items-baseline gap-2.5 rounded-xl border border-zinc-200/70 bg-zinc-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/70">
                         <span className="text-2xl font-bold text-blue-600 dark:text-blue-500">Rp{qvPrice.toLocaleString('id-ID')}</span>
                         {qvDisc && <span className="text-sm text-zinc-400 line-through">Rp{qv.price.toLocaleString('id-ID')}</span>}
                       </div>
-                      {qv.description && (
+                      {qvDesc && (
                         <div className="space-y-1.5">
-                          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Deskripsi</h3>
-                          <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{qv.description}</p>
+                          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(lang, 'description')}</h3>
+                          <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{qvDesc}</p>
                         </div>
                       )}
                       <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                        Harga sama dengan di kasir. Stok berkurang setelah admin menandai pesanan Dibayar.
+                        {t(lang, 'priceNote')}
                       </p>
                     </div>
                     {/* Baris aksi NEMPEL di bawah sheet (sticky bottom, 2026-12-07):
@@ -958,15 +1003,15 @@ export default function PublicStore() {
                         seluruh kotak di clara teks 1,3x). */}
                     <div className="sticky bottom-0 -mx-4 -mb-4 space-y-3 border-t border-zinc-200 bg-white px-4 pb-3 pt-3 dark:border-zinc-800 dark:bg-zinc-950 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Jumlah Pembelian</span>
+                        <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">{t(lang, 'qtyLabel')}</span>
                         <div className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty <= 1} onClick={() => setQuickViewQty(q => Math.max(1, q - 1))} className="h-full w-9 rounded-l-lg rounded-r-none" aria-label="Kurangi jumlah"><Minus className="h-3.5 w-3.5" /></Button>
+                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty <= 1} onClick={() => setQuickViewQty(q => Math.max(1, q - 1))} className="h-full w-9 rounded-l-lg rounded-r-none" aria-label={t(lang, 'decreaseQty')}><Minus className="h-3.5 w-3.5" /></Button>
                           <span className="w-10 text-center text-xs font-bold">{quickViewQty}</span>
-                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty >= qv.stock} onClick={() => setQuickViewQty(q => Math.min(qv.stock, q + 1))} className="h-full w-9 rounded-l-none rounded-r-lg" aria-label="Tambah jumlah"><Plus className="h-3.5 w-3.5" /></Button>
+                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty >= qv.stock} onClick={() => setQuickViewQty(q => Math.min(qv.stock, q + 1))} className="h-full w-9 rounded-l-none rounded-r-lg" aria-label={t(lang, 'increaseQty')}><Plus className="h-3.5 w-3.5" /></Button>
                         </div>
                       </div>
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-zinc-500 dark:text-zinc-400">Subtotal</span>
+                        <span className="text-zinc-500 dark:text-zinc-400">{t(lang, 'subtotal')}</span>
                         <span className="font-bold">Rp{(qvPrice * quickViewQty).toLocaleString('id-ID')}</span>
                       </div>
                       <div className="grid grid-cols-2 gap-2.5">
@@ -976,14 +1021,14 @@ export default function PublicStore() {
                           className="h-10 border-blue-600 text-sm font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/50"
                           onClick={() => { addToCartQty(qv, quickViewQty); setQuickView(null); }}
                         >
-                          <ShoppingBag className="mr-1.5 h-4 w-4" /> + Keranjang
+                          <ShoppingBag className="mr-1.5 h-4 w-4" /> {t(lang, 'addToCart')}
                         </Button>
                         <Button
                           disabled={qvOut}
                           className="h-10 bg-blue-600 text-sm font-semibold hover:bg-blue-700"
                           onClick={() => { addToCartQty(qv, quickViewQty); setQuickView(null); setCartOpen(true); }}
                         >
-                          Beli Sekarang <ArrowRight className="ml-1.5 h-4 w-4" />
+                          {t(lang, 'buyNow')} <ArrowRight className="ml-1.5 h-4 w-4" />
                         </Button>
                       </div>
                     </div>
@@ -1004,10 +1049,10 @@ export default function PublicStore() {
         <SheetContent side="right" className="flex h-full w-full flex-col gap-0 border-l border-zinc-200 bg-white p-0 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 sm:max-w-md">
           <SheetHeader className="border-b border-zinc-200 p-5 pr-12 text-left dark:border-zinc-800">
             <SheetTitle className="flex items-center gap-2 text-base font-bold">
-              <ShoppingBag className="h-5 w-5 text-blue-600" /> Keranjang Belanja
+              <ShoppingBag className="h-5 w-5 text-blue-600" /> {t(lang, 'cartTitle')}
               <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold dark:bg-zinc-800">{cartCount}</span>
             </SheetTitle>
-            <SheetDescription>{cartCount} item · Total Rp{total.toLocaleString('id-ID')}</SheetDescription>
+            <SheetDescription>{t(lang, 'cartSummary', { n: cartCount, total: total.toLocaleString('id-ID') })}</SheetDescription>
           </SheetHeader>
           <div className="flex-1 space-y-5 overflow-y-auto p-5">
             {cart.length === 0 ? (
@@ -1015,10 +1060,10 @@ export default function PublicStore() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 text-zinc-400 dark:bg-zinc-900">
                   <ShoppingBag className="h-6 w-6" />
                 </div>
-                <h3 className="text-base font-semibold">Keranjang masih kosong</h3>
-                <p className="max-w-xs text-xs text-zinc-500 dark:text-zinc-400">Silakan pilih produk favorit Anda di katalog toko-kita terlebih dahulu.</p>
+                <h3 className="text-base font-semibold">{t(lang, 'cartEmptyTitle')}</h3>
+                <p className="max-w-xs text-xs text-zinc-500 dark:text-zinc-400">{t(lang, 'cartEmptyDesc')}</p>
                 <SheetClose asChild>
-                  <Button className="mt-2 h-9 bg-blue-600 px-4 text-xs font-medium hover:bg-blue-700">Lihat Produk</Button>
+                  <Button className="mt-2 h-9 bg-blue-600 px-4 text-xs font-medium hover:bg-blue-700">{t(lang, 'viewProducts')}</Button>
                 </SheetClose>
               </div>
             ) : (
@@ -1035,7 +1080,7 @@ export default function PublicStore() {
                           <div>
                             <div className="flex items-start justify-between gap-2">
                               <h4 className="line-clamp-1 text-xs font-semibold text-zinc-900 dark:text-zinc-100 sm:text-sm">{item.name}</h4>
-                              <button onClick={() => removeFromCart(item.id)} aria-label="Hapus item" className="text-zinc-400 transition-colors hover:text-rose-500">
+                              <button onClick={() => removeFromCart(item.id)} aria-label={t(lang, 'removeItem')} className="text-zinc-400 transition-colors hover:text-rose-500">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
@@ -1043,9 +1088,9 @@ export default function PublicStore() {
                           <div className="mt-2 flex items-center justify-between">
                             <span className="text-xs font-bold sm:text-sm">Rp{(item.price * item.qty).toLocaleString('id-ID')}</span>
                             <div className="inline-flex h-7 items-center rounded-md border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
-                              <button onClick={() => changeQty(item.id, -1)} className="flex h-full w-7 items-center justify-center rounded-l-md text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label="Kurangi jumlah"><Minus className="h-3 w-3" /></button>
+                              <button onClick={() => changeQty(item.id, -1)} className="flex h-full w-7 items-center justify-center rounded-l-md text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label={t(lang, 'decreaseQty')}><Minus className="h-3 w-3" /></button>
                               <span className="w-6 text-center text-xs font-semibold">{item.qty}</span>
-                              <button onClick={() => changeQty(item.id, 1)} className="flex h-full w-7 items-center justify-center rounded-r-md text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label="Tambah jumlah"><Plus className="h-3 w-3" /></button>
+                              <button onClick={() => changeQty(item.id, 1)} className="flex h-full w-7 items-center justify-center rounded-r-md text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label={t(lang, 'increaseQty')}><Plus className="h-3 w-3" /></button>
                             </div>
                           </div>
                         </div>
@@ -1061,48 +1106,48 @@ export default function PublicStore() {
                       <Input
                         value={couponCode}
                         onChange={e => setCouponCode(e.target.value)}
-                        placeholder="Kode promo (bila ada)"
+                        placeholder={t(lang, 'couponPlaceholder')}
                         className="h-9 pl-8 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:bg-slate-900 dark:text-slate-100"
                       />
                     </div>
-                    <Button variant="outline" onClick={applyCoupon} className="h-9 px-3.5 text-xs font-semibold">Pakai</Button>
+                    <Button variant="outline" onClick={applyCoupon} className="h-9 px-3.5 text-xs font-semibold">{t(lang, 'couponApply')}</Button>
                   </div>
                   {couponMsg && <p className={`text-xs ${coupon ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{couponMsg}</p>}
                   {coupon && (
                     <div className="flex items-center justify-between rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-xs text-blue-700 dark:text-blue-400">
-                      <span>Promo <strong>{coupon.code}</strong> aktif</span>
-                      <button onClick={() => { setCoupon(null); setCouponMsg(''); }} className="text-[11px] underline">Hapus</button>
+                      <span>{t(lang, 'couponActivePrefix')} <strong>{coupon.code}</strong> {t(lang, 'couponActiveSuffix')}</span>
+                      <button onClick={() => { setCoupon(null); setCouponMsg(''); }} className="text-[11px] underline">{t(lang, 'couponRemove')}</button>
                     </div>
                   )}
                 </div>
 
                 <div className="space-y-3 border-t border-zinc-200 pt-2 dark:border-zinc-800">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Data Pemesan &amp; Pembayaran</h3>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">{t(lang, 'buyerTitle')}</h3>
                   <div className="space-y-2.5">
                     <div className="relative">
                       <User className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-                      <Input value={buyerName} onChange={e => setBuyerName(e.target.value)} placeholder="Nama Lengkap" className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:bg-slate-900 dark:text-slate-100" />
+                      <Input value={buyerName} onChange={e => setBuyerName(e.target.value)} placeholder={t(lang, 'namePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                     <div className="relative">
                       <Phone className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-                      <Input value={buyerPhone} onChange={e => setBuyerPhone(e.target.value)} placeholder="Nomor WhatsApp (cth: 08123456789)" className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:bg-slate-900 dark:text-slate-100" />
+                      <Input value={buyerPhone} onChange={e => setBuyerPhone(e.target.value)} placeholder={t(lang, 'phonePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="buyer-address">Alamat pengiriman</Label>
-                      <Textarea id="buyer-address" placeholder="Alamat pengiriman (wajib bila dikirim kurir)" rows={2} value={buyerAddress} onChange={e => setBuyerAddress(e.target.value)} className="dark:bg-slate-900 dark:text-slate-100" />
+                      <Label htmlFor="buyer-address">{t(lang, 'addressLabel')}</Label>
+                      <Textarea id="buyer-address" placeholder={t(lang, 'addressPlaceholder')} rows={2} value={buyerAddress} onChange={e => setBuyerAddress(e.target.value)} className="dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="flex items-center gap-1"><Truck className="h-3.5 w-3.5" /> Pengiriman</Label>
+                      <Label className="flex items-center gap-1"><Truck className="h-3.5 w-3.5" /> {t(lang, 'shippingLabel')}</Label>
                       <Select value={courierId} onValueChange={v => setCourierId(v)} disabled={!!table}>
-                        <SelectTrigger className="dark:bg-slate-900 dark:text-slate-100"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                        <SelectTrigger className="dark:bg-slate-900 dark:text-slate-100"><SelectValue placeholder={t(lang, 'shippingPlaceholder')} /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="ambil">Ambil di toko (gratis)</SelectItem>
+                          <SelectItem value="ambil">{t(lang, 'pickupOption')}</SelectItem>
                           {couriers.map(c => (
                             <SelectItem key={c.id} value={c.id}>{c.name} — Rp{(c.cost || 0).toLocaleString('id-ID')}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      {couriers.length === 0 && <p className="text-xs text-muted-foreground">Belum ada kurir yang diatur toko.</p>}
+                      {couriers.length === 0 && <p className="text-xs text-muted-foreground">{t(lang, 'noCourier')}</p>}
                     </div>
                     <div className="grid grid-cols-3 gap-2 pt-1">
                       {[
@@ -1121,7 +1166,7 @@ export default function PublicStore() {
                         </button>
                       ))}
                     </div>
-                    <p className="text-xs text-muted-foreground">Pembayaran hanya dicatat. Tidak ada payment gateway otomatis.</p>
+                    <p className="text-xs text-muted-foreground">{t(lang, 'paymentNote')}</p>
                   </div>
                 </div>
               </>
@@ -1130,16 +1175,16 @@ export default function PublicStore() {
           {cart.length > 0 && (
             <SheetFooter className="flex-col gap-3 border-t border-zinc-200 bg-zinc-50/80 p-5 dark:border-zinc-800 dark:bg-zinc-900/60 sm:flex-col sm:space-x-0">
               <div className="w-full space-y-1 text-xs">
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400"><span>Subtotal</span><span>Rp{subtotal.toLocaleString('id-ID')}</span></div>
-                {discount > 0 && <div className="flex justify-between font-medium text-blue-600 dark:text-blue-400"><span>Diskon Kupon{coupon ? ` (${coupon.code})` : ''}</span><span>− Rp{discount.toLocaleString('id-ID')}</span></div>}
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400"><span>Ongkir ({selectedCourier.name})</span><span>{shippingCost === 0 ? 'Gratis' : `Rp${shippingCost.toLocaleString('id-ID')}`}</span></div>
-                <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold dark:border-zinc-800 sm:text-base"><span>Total Bayar</span><span>Rp{total.toLocaleString('id-ID')}</span></div>
+                <div className="flex justify-between text-zinc-600 dark:text-zinc-400"><span>{t(lang, 'subtotal')}</span><span>Rp{subtotal.toLocaleString('id-ID')}</span></div>
+                {discount > 0 && <div className="flex justify-between font-medium text-blue-600 dark:text-blue-400"><span>{t(lang, 'discountCoupon')}{coupon ? ` (${coupon.code})` : ''}</span><span>− Rp{discount.toLocaleString('id-ID')}</span></div>}
+                <div className="flex justify-between text-zinc-600 dark:text-zinc-400"><span>{t(lang, 'shippingCost', { courier: selectedCourier.name })}</span><span>{shippingCost === 0 ? t(lang, 'free') : `Rp${shippingCost.toLocaleString('id-ID')}`}</span></div>
+                <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold dark:border-zinc-800 sm:text-base"><span>{t(lang, 'totalPay')}</span><span>Rp{total.toLocaleString('id-ID')}</span></div>
               </div>
               <Button className="h-10 w-full gap-2 bg-blue-600 text-sm font-semibold shadow-sm hover:bg-blue-700" onClick={checkout}>
-                <span>Buat Pesanan</span>
+                <span>{t(lang, 'createOrder')}</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
-              <p className="text-center text-xs text-muted-foreground">Pesanan dibuat dengan status “Menunggu Bayar”. Stok baru berkurang setelah admin menandai pesanan Dibayar.</p>
+              <p className="text-center text-xs text-muted-foreground">{t(lang, 'orderNote')}</p>
             </SheetFooter>
           )}
         </SheetContent>
