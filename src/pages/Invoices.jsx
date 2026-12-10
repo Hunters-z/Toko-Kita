@@ -12,6 +12,7 @@ import {
 } from '../lib/accounting.js'
 import { nextNumber } from '../lib/crm.js'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
+import OwnerAssign, { ownerOf, needsOwner } from '../components/OwnerAssign.jsx'
 
 const STATUS_BADGE = {
   'Menunggu': 'bg-gold-soft text-gold',
@@ -28,11 +29,14 @@ export default function Invoices() {
   const [pay, setPay] = useState({}) // { [invoiceId]: { amount, method, isDP } }
   const [openId, setOpenId] = useState(null)
   const [rejectNote, setRejectNote] = useState({}) // { [`${invoiceId}:${idx}`]: catatan penolakan }
+  const [onlyNoOwner, setOnlyNoOwner] = useState(false) // filter: hanya yang belum ada pemilik
 
   const invoices = useMemo(
     () => [...db.invoices].sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))),
     [db],
   )
+  const noOwnerCount = invoices.filter(i => !ownerOf(db.customers, i)).length
+  const shownInvoices = onlyNoOwner ? invoices.filter(i => !ownerOf(db.customers, i)) : invoices
   const totalPiutang = invoices.reduce((s, i) => s + invoiceRemaining(i), 0)
   const totalTerbayar = invoices.reduce((s, i) => s + invoicePaidAmount(i), 0)
 
@@ -185,6 +189,29 @@ export default function Invoices() {
     toast({ title: 'Konfirmasi bayar ditolak', description: 'Pelanggan melihat status "Ditolak" di portal. Tagihan tidak berubah.' })
   }
 
+  // ---- Tetapkan pemilik record lawas (2026-12-10, audit toko-7 TK7-C7-F1) ----
+  // Invoice tanpa customerId yang namanya cocok 2+ pelanggan tidak bisa
+  // di-backfill dan hilang dari portal siapa pun. Admin memilih pemiliknya
+  // di detail invoice; disimpan lewat saveInvoices (→ saveDB → ikut
+  // sinkron seperti field lain) dan portal langsung mengenalinya lewat
+  // ownsRecord (hanya customerId). Backfill tidak diubah.
+  const assignOwner = (inv, customerId) => {
+    const fresh = loadDB()
+    const owner = fresh.customers.find(c => c.id === customerId)
+    if (!owner) { toast({ title: 'Pelanggan tidak ditemukan', variant: 'destructive' }); return }
+    const target = fresh.invoices.find(x => x.id === inv.id)
+    if (!target) { toast({ title: 'Invoice tidak ditemukan', variant: 'destructive' }); return }
+    const next = { ...target, customerId }
+    saveInvoices(fresh.invoices.map(x => (x.id === inv.id ? next : x)))
+    logAction({
+      action: 'tetapkan-pemilik', entity: 'invoice', entityId: inv.id,
+      detail: `Pemilik invoice ${inv.id} (${inv.customer}) ditetapkan ke ${owner.name} (${owner.phone || 'tanpa HP'})`,
+      before: { customer: inv.customer, customerId: inv.customerId || null },
+      after: { customer: inv.customer, customerId },
+    })
+    toast({ title: `Pemilik ${inv.id} ditetapkan`, description: `${owner.name} kini bisa melihat invoice ini di portal pelanggan.` })
+  }
+
   const missingJournal = db.invoices.filter((i) => !i.journalPosted && !i.journalId).length
 
   return (
@@ -220,8 +247,14 @@ export default function Invoices() {
       )}
 
       <div className="mt-4 bg-white border border-line rounded-2xl p-5">
-        {invoices.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada invoice. Buat yang pertama di atas, atau buat Sales Order di Sales CRM.</p>}
-        {invoices.map((i) => {
+        <div className="flex flex-wrap items-center gap-3 pb-2">
+          <label className="flex items-center gap-1.5 text-[12px]">
+            <input type="checkbox" checked={onlyNoOwner} onChange={e => setOnlyNoOwner(e.target.checked)} />
+            Hanya yang belum ada pemilik ({noOwnerCount})
+          </label>
+        </div>
+        {shownInvoices.length === 0 && <p className="text-muted-foreground text-[13px]">{onlyNoOwner ? 'Tidak ada invoice yang belum punya pemilik.' : 'Belum ada invoice. Buat yang pertama di atas, atau buat Sales Order di Sales CRM.'}</p>}
+        {shownInvoices.map((i) => {
           const status = invoiceStatus(i)
           const paid = invoicePaidAmount(i)
           const remaining = invoiceRemaining(i)
@@ -236,6 +269,7 @@ export default function Invoices() {
                 <span className="text-muted-foreground text-[12px]">{i.desc}</span>
                 <span className="text-muted-foreground text-[12px]">Jatuh tempo {invoiceDueDate(i)}{overdue > 0 ? ` · telat ${overdue} hari` : ''}</span>
                 <span className={`pill ${STATUS_BADGE[status] || 'bg-ocean-soft text-ocean-ink'}`}>{status}</span>
+                {!ownerOf(db.customers, i) && <Badge variant="outline" className="text-[11px] text-amber-700 border-amber-300">Belum ada pemilik</Badge>}
                 {pendingConfirmations(i).length > 0 && <Badge variant="outline" className="text-[11px] text-amber-700 border-amber-300">{pendingConfirmations(i).length} konfirmasi menunggu</Badge>}
                 <span className="ml-auto text-right">
                   <b>{rp(i.total)}</b>
@@ -245,6 +279,9 @@ export default function Invoices() {
               </div>
               {open && (
                 <div className="mt-3 ml-1 space-y-3">
+                  {needsOwner(db.customers, i, 'customer') && (
+                    <OwnerAssign customers={db.customers} currentOwnerId={i.customerId} onAssign={(cid) => assignOwner(i, cid)} />
+                  )}
                   {Array.isArray(i.payments) && i.payments.length > 0 && (
                     <div className="text-[12px] space-y-1">
                       <p className="font-semibold">Riwayat pembayaran</p>

@@ -234,6 +234,28 @@ export function setQuotationStatus(id, status) {
   }
 }
 
+// Tetapkan pemilik record lawas tanpa customerId (2026-12-10, audit toko-7
+// TK7-C7-F1): nama yang cocok 2+ pelanggan tidak bisa di-backfill, jadi
+// admin memilih pemiliknya di halaman Quotation. Disimpan lewat saveList
+// (→ saveDB → ikut sinkron seperti field lain); portal langsung mengenalinya
+// lewat ownsRecord (hanya customerId). Kembalikan quotation baru, atau null
+// bila quotation/pelanggan tidak ditemukan.
+export function setQuotationOwner(id, customerId) {
+  const before = getQuotations().find(q => q.id === id)
+  if (!before) return null
+  const owner = loadDB().customers.find(c => c.id === customerId)
+  if (!owner) return null
+  const next = { ...before, customerId }
+  saveList(KEYS.quotations, getQuotations().map(q => (q.id === id ? next : q)))
+  logAction({
+    action: 'tetapkan-pemilik', entity: 'quotation', entityId: id,
+    detail: `Pemilik quotation ${before.number} (${before.customerName}) ditetapkan ke ${owner.name} (${owner.phone || 'tanpa HP'})`,
+    before: { nomor: before.number, customerName: before.customerName, customerId: before.customerId || null },
+    after: { nomor: before.number, customerName: before.customerName, customerId },
+  })
+  return next
+}
+
 // Konversi quotation jadi Sales Order (1 klik). Quotation ditandai Converted.
 export function convertQuotationToSO(quotationId, extra = {}) {
   const q = getQuotations().find(x => x.id === quotationId)

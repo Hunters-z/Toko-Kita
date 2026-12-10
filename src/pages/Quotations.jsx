@@ -6,9 +6,10 @@ import { Badge } from '@/components/ui/badge.jsx'
 import { Input } from './Inventory.jsx'
 import { toast } from '../components/ui/use-toast.jsx'
 import {
-  getQuotations, getPricelists, createQuotation, setQuotationStatus,
+  getQuotations, getPricelists, createQuotation, setQuotationStatus, setQuotationOwner,
   convertQuotationToSO, priceForProduct, calcTotals, todayISO, addDaysISO,
 } from '../lib/crm.js'
+import OwnerAssign, { ownerOf, needsOwner } from '../components/OwnerAssign.jsx'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Input as ShadInput } from '@/components/ui/input.jsx'
 import { ScanBarcode } from 'lucide-react'
@@ -27,8 +28,11 @@ export default function Quotations() {
   const [pickQty, setPickQty] = useState(1)
   const [q, setQ] = useState('')
   const [scanning, setScanning] = useState(false)
+  const [onlyNoOwner, setOnlyNoOwner] = useState(false) // filter: hanya yang belum ada pemilik
   const handleScan = (code) => { setQ(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
+  const noOwnerCount = quotes.filter(qt => !ownerOf(db.customers, qt)).length
   const shownQuotes = quotes.filter(qt => {
+    if (onlyNoOwner && ownerOf(db.customers, qt)) return false
     const v = q.toLowerCase().trim()
     if (!v) return true
     return [qt.number, qt.customerName, ...(qt.lines || []).map(l => l.name)]
@@ -69,6 +73,19 @@ export default function Quotations() {
     const so = convertQuotationToSO(q.id)
     if (so) { setQuotes(getQuotations()); toast({ title: `Jadi Sales Order ${so.number}`, description: rp(so.total) }) }
     else toast({ title: 'Quotation sudah pernah dikonversi', variant: 'destructive' })
+  }
+
+  // Tetapkan pemilik record lawas tanpa customerId (2026-12-10, audit toko-7
+  // TK7-C7-F1): nama yang cocok 2+ pelanggan tidak bisa di-backfill, jadi
+  // admin memilih pemiliknya di sini. setQuotationOwner menyimpan lewat
+  // saveDB (ikut sinkron seperti field lain); portal langsung mengenalinya
+  // lewat ownsRecord (hanya customerId). Backfill tidak diubah.
+  const assignOwner = (qt, customerId) => {
+    const next = setQuotationOwner(qt.id, customerId)
+    if (!next) { toast({ title: 'Pemilik tidak bisa ditetapkan', description: 'Quotation atau pelanggan tidak ditemukan.', variant: 'destructive' }); return }
+    setQuotes(getQuotations())
+    const owner = db.customers.find(c => c.id === customerId)
+    toast({ title: `Pemilik ${qt.number} ditetapkan`, description: `${owner?.name || ''} kini bisa melihat quotation ini di portal pelanggan.` })
   }
 
   return (
@@ -146,16 +163,21 @@ export default function Quotations() {
           <ScanBarcode className="w-4 h-4" />
         </Button>
       </div>
+      <label className="flex items-center gap-1.5 text-[12px] mb-4">
+        <input type="checkbox" checked={onlyNoOwner} onChange={e => setOnlyNoOwner(e.target.checked)} />
+        Hanya yang belum ada pemilik ({noOwnerCount})
+      </label>
       {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
 
       <div className="mt-4 bg-white border border-line rounded-2xl p-5">
-        {shownQuotes.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada quotation yang cocok dengan pencarian.' : 'Belum ada quotation. Buat yang pertama di atas.'}</p>}
+        {shownQuotes.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada quotation yang cocok dengan pencarian.' : onlyNoOwner ? 'Tidak ada quotation yang belum punya pemilik.' : 'Belum ada quotation. Buat yang pertama di atas.'}</p>}
         {shownQuotes.map(q => (
           <div key={q.id} className="py-3 border-b border-[#EEF1EB] last:border-0 text-[13px]">
             <div className="flex flex-wrap items-center gap-3">
               <b className="font-disp">{q.number}</b>
               <span>{q.customerName}</span>
               <Badge variant={q.status === 'Converted' ? 'default' : q.status === 'Sent' ? 'secondary' : 'outline'}>{q.status}</Badge>
+              {!ownerOf(db.customers, q) && <Badge variant="outline" className="text-[11px] text-amber-700 border-amber-300">Belum ada pemilik</Badge>}
               <span className="text-muted-foreground">berlaku s.d. {q.validUntil}{q.validUntil < todayISO() && q.status !== 'Converted' ? ' (kedaluwarsa)' : ''}</span>
               <b className="ml-auto">{rp(q.total)}</b>
               {q.status === 'Draft' && <Button size="sm" variant="outline" onClick={() => { setQuotationStatus(q.id, 'Sent'); setQuotes(getQuotations()) }}>Kirim</Button>}
@@ -166,6 +188,11 @@ export default function Quotations() {
             <div className="text-muted-foreground text-[12px] mt-1">
               {q.lines.map(l => `${l.name} ×${l.qty}`).join(', ')}
             </div>
+            {needsOwner(db.customers, q, 'customerName') && (
+              <div className="mt-2">
+                <OwnerAssign customers={db.customers} currentOwnerId={q.customerId} onAssign={(cid) => assignOwner(q, cid)} />
+              </div>
+            )}
           </div>
         ))}
       </div>
