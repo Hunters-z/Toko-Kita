@@ -333,30 +333,17 @@ export function roleCanAccessPath(role, path) {
   return canAccess(role, moduleForPath(path), 'lihat')
 }
 
-// Urutan rute admin untuk mencari halaman pertama yang diizinkan peran
-// (dipakai sebagai tujuan pengalihan saat rute ditolak — bukan error mentah).
-// PERBAIKAN 2026-11-29 (N10): dulu daftar ini berisi 19 entri, tapi semua
-// entri setelah '/admin' TIDAK PERNAH tercapai — modul 'dashboard' mengizinkan
-// semua peran (PERMISSIONS.dashboard.lihat), sehingga loop di
-// firstAllowedPath selalu berhenti di entri pertama '/'. Entri-entri mati
-// itu dihapus (bukan logika yang diubah) supaya tidak menyesatkan: perilaku
-// pengalihan TIDAK BERUBAH — peran non-admin yang ditolak tetap diarahkan
-// ke Dasbor '/admin'. Bila suatu hari dashboard tidak lagi boleh dilihat semua
-// peran, daftar ini perlu diisi lagi dengan rute yang relevan.
-const FALLBACK_ORDER = [
-  '/admin',
- ]
-
+// Karyawan murni (2026-12-10): /admin HANYA untuk admin. Pegawai yang
+// ditolak di mana pun TIDAK PERNAH diarahkan ke '/admin' lagi — tujuan
+// pengalihan mereka selalu '/karyawan/absen'. (Dulu daftar ini berisi
+// '/admin' karena modul 'dashboard' mengizinkan semua peran, sehingga
+// pegawai yang ditolak selalu berakhir di Dasbor admin.)
 /**
- * Path pertama (area admin) yang boleh dibuka peran ini. Admin -> '/admin'.
- * Bila tidak ada satu pun (seharusnya tidak terjadi — dashboard boleh
- * semua peran), kembalikan '/karyawan/absen' untuk pegawai.
+ * Path pertama yang boleh dibuka peran ini. Admin -> '/admin'.
+ * Pegawai (manajer/kasir/gudang/karyawan) -> '/karyawan/absen'.
  */
 export function firstAllowedPath(role) {
   const r = String(role || '').toLowerCase()
   if (r === 'admin') return '/admin'
-  for (const p of FALLBACK_ORDER) {
-    if (roleCanAccessPath(r, p)) return p
-  }
   return '/karyawan/absen'
 }

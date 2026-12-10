@@ -26,6 +26,15 @@ export default function Customers() {
   const add = e => {
     e.preventDefault()
     if (!form.name.trim()) return
+    // Nomor HP adalah kunci login portal (audit toko-6 TK6-C3-F1): tolak
+    // nomor yang sudah dipakai pelanggan lain, supaya login portal tidak
+    // ambigu (find pertama menang — duplikat tak pernah bisa masuk portal).
+    // Hanya validasi tambah; data lama tidak diubah.
+    const phoneDigits = (form.phone || '').replace(/\D/g, '')
+    if (phoneDigits && loadDB().customers.some(c => (c.phone || '').replace(/\D/g, '') === phoneDigits)) {
+      toast({ title: 'Nomor HP sudah dipakai pelanggan lain', variant: 'destructive' })
+      return
+    }
     const pelanggan = { ...form, id: 'c' + Date.now(), pricelistId: pricelists[0]?.id || null }
     // Re-base ke DB segar (pola POS/Invoices): db state bisa basi —
     // menyimpan snapshot mount-time akan menimpa perubahan modul lain.

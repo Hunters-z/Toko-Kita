@@ -50,6 +50,13 @@ export default function Settings() {
   const [gasSession, setGasSession] = useState(getGasSessionInfo())
   // Backend data (localStorage key tk_db_backend, bukan db.settings — lihat lib/db.js).
   const [backendCfg, setBackendCfg] = useState(getBackendConfig())
+  // Mode backend eksklusif (2026-12-10): sinkron data GAS/Sheets hanya jalan
+  // bila backend aktif = Lokal. Bila Supabase/MySQL aktif, HANYA tombol
+  // Sinkronkan yang nonaktif supaya data Sheets tidak menabrak
+  // Supabase/MySQL — Hubungkan + Uji Koneksi tetap aktif, dan unggah foto
+  // ke Drive tetap jalan di backend apa pun (pengecualian foto).
+  const gasNonaktif = backendCfg.adapter !== 'local'
+  const gasNonaktifPesan = 'Sinkron data Sheets nonaktif karena backend ' + (backendCfg.adapter === 'supabase' ? 'Supabase' : backendCfg.adapter === 'mysql' ? 'MySQL' : backendCfg.adapter) + ' aktif — hanya satu backend data yang jalan. Login GAS dan unggah foto ke Drive tetap bisa dipakai. Ganti Backend Data ke Lokal untuk memakai sinkron Sheets lagi.'
   const [dbSyncStatus, setDbSyncStatus] = useState(getDbSyncStatus())
   const [dbTestBusy, setDbTestBusy] = useState(false)
   const [dbTestMsg, setDbTestMsg] = useState('')
@@ -696,6 +703,9 @@ export default function Settings() {
       <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Database} size="md" className="text-hero"/> Koneksi Google Sheets (Opsional)</CardTitle></CardHeader>
         <CardContent className="space-y-3">
+          {gasNonaktif && (
+            <p className="text-[12.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{gasNonaktifPesan}</p>
+          )}
           <p className="text-[12.5px] text-muted-foreground">Hubungkan aplikasi Vercel ini ke Google Apps Script / Google Sheets Anda agar data aman dari kehilangan lokal. Sinkronisasi menggabungkan data per ID (baris yang sama dimenangkan data Sheets) lalu mendorong hasilnya kembali.</p>
           <p className="text-[12.5px] text-muted-foreground">Sejak perbaikan keamanan 29 Nov 2026, sinkron butuh login: masukkan PIN admin Web App GAS (PIN yang sama dipakai login di halaman Web App — bisa berbeda dengan PIN admin aplikasi ini) lalu tekan "Hubungkan". Sesi berlaku 12 jam; bila kedaluwarsa, sinkron menolak dengan pesan yang jelas dan data lokal tetap utuh — hubungkan ulang, jangan ulangi sinkron.</p>
           <div>
@@ -760,7 +770,7 @@ export default function Settings() {
             )}
             {syncMsg && <div className="font-semibold">{syncMsg}</div>}
           </div>
-          <Button variant="outline" className="gap-2" disabled={syncBusy || !db.settings?.gasUrl || !gasSession.loggedIn} onClick={async () => {
+          <Button variant="outline" className="gap-2" disabled={gasNonaktif || syncBusy || !db.settings?.gasUrl || !gasSession.loggedIn} onClick={async () => {
             if (!db.settings?.gasUrl) { toast({ title: 'Masukkan URL Web App terlebih dahulu' }); return; }
             if (!gasSession.loggedIn) { setSyncMsg('Belum terhubung ke Google Sheets. Hubungkan dulu dengan PIN admin di atas.'); return; }
             setSyncBusy(true); setSyncMsg('')

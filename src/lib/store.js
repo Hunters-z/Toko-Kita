@@ -120,11 +120,57 @@ export function loadDB() {
   } catch { return migrate(structuredClone(seed)) }
 }
 
+// Backfill customerId untuk record lawas tanpa id (TK7-C7-F1). Dipakai
+// migrate(); diekspor supaya bisa dites langsung tanpa lewat localStorage.
+export function backfillCustomerIds(db) {
+  if (!db || !Array.isArray(db.customers)) return db
+  const byName = new Map()
+  for (const c of db.customers) {
+    if (!c || !c.id || !(c.name || '').trim()) continue
+    const key = c.name.trim().toLowerCase()
+    if (!byName.has(key)) byName.set(key, [])
+    byName.get(key).push(c.id)
+  }
+  // [koleksi, kunci nama]: quotations/SO/deliveries/tx pakai customerName,
+  // invoice manual pakai customer.
+  const targets = [
+    [db.tk_quotations, 'customerName'],
+    [db.tk_sales_orders, 'customerName'],
+    [db.tk_deliveries, 'customerName'],
+    [db.invoices, 'customer'],
+    [db.txs, 'customerName'],
+  ]
+  for (const [list, nameKey] of targets) {
+    if (!Array.isArray(list)) continue
+    for (const rec of list) {
+      if (!rec || rec.customerId) continue
+      const name = (rec[nameKey] || '').trim()
+      if (!name || name.toLowerCase() === 'umum') continue
+      const matches = byName.get(name.toLowerCase()) || []
+      if (matches.length === 1) rec.customerId = matches[0]
+    }
+  }
+  return db
+}
+
 function migrate(db) {
   // Pastikan semua field wajib hadir
   for (const k of ['purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname','rentals','reservations','employees','customers']) {
     if (!Array.isArray(db[k])) db[k] = []
   }
+  // BACKFILL customerId (2026-12-10, audit toko-7 TK7-C7-F1): record lawas
+  // yang hanya menyimpan nama pelanggan di-stamp id-nya BILA namanya cocok
+  // PERSIS SATU pelanggan (pola issue() di Invoices.jsx). Bila 0 atau >1
+  // yang cocok, record dibiarkan tanpa id — portal fail-closed: record itu
+  // tidak terlihat di portal siapa pun (tetap terlihat di /admin).
+  // Idempotent + murah: hanya menyentuh record yang belum ber-id, tidak
+  // mengubah total/status/jurnal. Berjalan di memori tiap loadDB() (semua
+  // permukaan baca lewat sini, termasuk koleksi CRM tk_* yang hidup sebagai
+  // field DB utama); cap-an bertahan permanen saat saveDB berikutnya.
+  // Nama generik 'Umum' (label default transaksi kasir tanpa pelanggan)
+  // TIDAK PERNAH di-stamp — itu bukan pelanggan, walau ada pelanggan yang
+  // kebetulan bernama sama.
+  backfillCustomerIds(db)
   // Pegawai/pelanggan tanpa nama (mis. baris hasil sinkron/restore yang
   // kehilangan field name) membuat halaman Pegawai/Gaji/Pelanggan blank
   // total karena avatar memanggil .slice pada undefined (ditemukan

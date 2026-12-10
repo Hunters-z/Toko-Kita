@@ -59,6 +59,13 @@
 //   - Gagal di satu tabel tidak membatalkan tabel lain; kegagalan dicatat di
 //     status sinkron, bukan disembunyikan.
 import { loadDB, saveDB } from './store.js'
+// Mode backend eksklusif (2026-12-10): sinkron data GAS/Sheets hanya jalan
+// bila backend aktif = Lokal. Bila backend Supabase/MySQL aktif, syncGas
+// menolak supaya data Sheets tidak pernah menabrak data Supabase/MySQL.
+// PENGECUALIAN FOTO: uploadFotoGas (di bawah) TIDAK punya gerbang adapter —
+// unggah foto produk ke Drive tetap jalan di backend apa pun selama GAS
+// terhubung, karena foto adalah file bukan sinkron data (sesuai README).
+import { getActiveAdapter, ADAPTER_LABELS } from './db.js'
 
 const SYNC_STATUS_KEY = 'tk_gas_sync_status'
 const GAS_TOKEN_KEY = 'tk_gas_token'
@@ -276,6 +283,13 @@ export async function testGasConnection(url) {
 //   dibaca lewat getSyncStatus(). Bila gagal total (mis. URL mati), throw Error
 //   dan status error ikut tercatat.
 export async function syncGas(url) {
+  // Mode backend eksklusif (2026-12-10): sinkron Sheets hanya untuk backend
+  // Lokal. Bila backend Supabase/MySQL aktif, tolak sebelum menyentuh data
+  // apa pun — data Sheets tidak boleh masuk lalu terdorong ke Supabase/MySQL.
+  const adapterAktif = getActiveAdapter()
+  if (adapterAktif !== 'local') {
+    throw new Error('Sinkron Google Sheets nonaktif karena backend ' + (ADAPTER_LABELS[adapterAktif] || adapterAktif) + ' aktif. Ganti Backend Data ke Lokal di Pengaturan untuk memakai Google Sheets/Drive.')
+  }
   if (!url) throw new Error('URL Web App Google Apps Script belum diisi di Pengaturan.')
   const token = getGasToken()
   if (!token) {

@@ -67,9 +67,12 @@ export default function Inventory() {
   const expiring = getExpiringLots()
 
   // Tambah produk baru, atau simpan perubahan bila editingId terisi.
-  // Foto BARU diunggah dulu ke Drive (bila GAS terhubung) supaya photoUrl
-  // ikut tersinkron; gagal / tidak terhubung -> simpan lokal saja + toast
-  // peringatan, penyimpanan produk TIDAK PERNAH digagalkan oleh upload.
+  // Foto BARU diunggah dulu ke Drive bila GAS terhubung (URL + token sesi)
+  // di backend APA PUN — pengecualian foto mode backend eksklusif
+  // (2026-12-10, perintah paduka 16:18 WIB): foto adalah file, bukan
+  // sinkron data, jadi tidak menabrak Supabase/MySQL. Gagal / tidak
+  // terhubung -> simpan lokal saja + toast peringatan, penyimpanan
+  // produk TIDAK PERNAH digagalkan oleh upload.
   const save = async e => {
     e.preventDefault()
     // Dimensi opsional (mode percetakan): kosong = produk biasa, tanpa
@@ -94,6 +97,10 @@ export default function Inventory() {
     if (fotoDihapus) {
       photoUrl = ''
     } else if (fotoBaru) {
+      // Foto ke Drive DIKECUALIKAN dari mode backend eksklusif (2026-12-10,
+      // perintah paduka 16:18 WIB): unggah foto tetap jalan di backend apa
+      // pun selama GAS terhubung (URL + token sesi) — foto adalah file,
+      // bukan sinkron data, jadi tidak menabrak Supabase/MySQL.
       const gasUrl = fresh.settings?.gasUrl
       if (gasUrl && getGasToken()) {
         try {

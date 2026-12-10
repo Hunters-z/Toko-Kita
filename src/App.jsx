@@ -35,6 +35,7 @@ const KaryawanProfil = lazy(() => import('./pages/KaryawanProfil.jsx'))
 const KaryawanPOS = lazy(() => import('./pages/KaryawanPOS.jsx'))
 const KaryawanIzin = lazy(() => import('./pages/KaryawanIzin.jsx'))
 const KaryawanGaji = lazy(() => import('./pages/KaryawanGaji.jsx'))
+const KaryawanPengaturan = lazy(() => import('./pages/KaryawanPengaturan.jsx'))
 import PublicStore from './pages/PublicStore.jsx'
 // Halaman baru (fitur Odoo, 2026-11-28)
 const Leads = lazy(() => import('./pages/Leads.jsx'))
@@ -81,10 +82,11 @@ const Protected = ({ role, children }) => {
   const admin = getAdminSession(db)
   const pegawai = getPegawaiSession(db)
   const loc = useLocation()
-  // Area admin ("/admin") kini boleh dimasuki sesi admin ATAU pegawai — manajer,
-  // kasir, dan gudang masuk lewat sini untuk modul yang diizinkan matriks.
+  // Karyawan murni (2026-12-10): area admin ("/admin") HANYA untuk sesi
+  // admin. Pegawai (manajer/kasir/gudang/karyawan) yang membuka /admin
+  // dialihkan ke /karyawan/absen — bukan ke login (mereka sudah login).
   // Modul per rute dijaga ModuleGuard di bawah; tanpa sesi apa pun -> login.
-  if (role === 'admin' && !admin && !pegawai) return <Navigate to="/login" state={{ dari: loc.pathname }} replace />
+  if (role === 'admin' && !admin) return <Navigate to={pegawai ? '/karyawan/absen' : '/login'} state={{ dari: loc.pathname }} replace />
   if (role === 'karyawan' && !pegawai) return <Navigate to="/login" state={{ dari: loc.pathname }} replace />
   return children
 }
@@ -242,6 +244,7 @@ export default function App() {
            <Route path="absen" element={<KaryawanAbsen />}/>
            <Route path="riwayat" element={<KaryawanRiwayat />}/>
            <Route path="profil" element={<KaryawanProfil />}/>
+           <Route path="pengaturan" element={<KaryawanPengaturan/>}/>
            <Route path="pos" element={<RequireKasir><KaryawanPOS/></RequireKasir>}/>
            <Route path="izin" element={<KaryawanIzin/>}/>
            <Route path="gaji" element={<KaryawanGaji/>}/>

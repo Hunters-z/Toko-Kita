@@ -236,7 +236,7 @@ export default function Login() {
         <TabsContent value="karyawan">
           <form onSubmit={doPegawai} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
             <h2 className="font-disp font-bold text-[15px] mb-1 text-slate-900">Masuk sebagai Karyawan</h2>
-            <p className="text-[12.5px] text-slate-500 mb-4">Anda bisa absen, lihat riwayat absensi sendiri, dan data profil Anda.</p>
+            <p className="text-[12.5px] text-slate-500 mb-4">Anda bisa absen, lihat riwayat absensi dan slip gaji sendiri, serta mengatur profil dan PIN Anda.</p>
             {empErr && <p className="text-[12.5px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{empErr}</p>}
             <div className="space-y-3">
               <div className="space-y-1.5">

@@ -27,6 +27,7 @@ export default function Invoices() {
   const [form, setForm] = useState({ customer: '', desc: '', total: '', dueDate: '' })
   const [pay, setPay] = useState({}) // { [invoiceId]: { amount, method, isDP } }
   const [openId, setOpenId] = useState(null)
+  const [rejectNote, setRejectNote] = useState({}) // { [`${invoiceId}:${idx}`]: catatan penolakan }
 
   const invoices = useMemo(
     () => [...db.invoices].sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))),
@@ -60,6 +61,14 @@ export default function Invoices() {
       dueDate: form.dueDate || '',
       payments: [], paidAmount: 0,
     }
+    // Cap customerId (audit toko-6 TK6-C1-F1): invoice manual tadinya hanya
+    // menyimpan nama pelanggan, jadi portal hanya bisa mencocokkan lewat
+    // nama (bocor antar pelanggan bernama sama). Bila nama yang diketik
+    // cocok PERSIS SATU pelanggan, simpan id-nya; bila 0/lebih dari satu
+    // yang cocok, biarkan tanpa id (fallback nama lawas di portal).
+    const nameKey = form.customer.trim().toLowerCase()
+    const idMatch = loadDB().customers.filter(c => (c.name || '').trim().toLowerCase() === nameKey)
+    if (idMatch.length === 1) inv.customerId = idMatch[0].id
     // Jurnal penerbitan: debit Piutang Usaha (1200), kredit Pendapatan Penjualan (4100).
     try {
       const entry = ensureInvoiceJournal(inv)
@@ -115,6 +124,67 @@ export default function Invoices() {
     }
   }
 
+  // ---- Konfirmasi bayar dari Portal Pelanggan (2026-12-10) ----
+  // Klaim pelanggan BUKAN bukti uang diterima: konfirmasi hanya tercatat
+  // di invoice.paymentConfirmations (status 'Menunggu verifikasi') dan
+  // TIDAK mengubah paidAmount/status/jurnal. Admin:
+  // - Terima: panggil recordInvoicePayment (pola "Catat pembayaran" yang
+  //   sama) — baru di sini paidAmount naik + jurnal Kas/Bank → Piutang
+  //   diposting; konfirmasi ditandai 'Diterima'.
+  // - Tolak: status konfirmasi jadi 'Ditolak' + catatan, tanpa jurnal.
+  const pendingConfirmations = (inv) => (Array.isArray(inv.paymentConfirmations) ? inv.paymentConfirmations : []).filter(c => c.status === 'Menunggu verifikasi')
+  const totalPendingConfirmations = invoices.reduce((s, i) => s + pendingConfirmations(i).length, 0)
+
+  const acceptConfirmation = (inv, idx) => {
+    // Baca ulang invoice segar + pastikan konfirmasi masih menunggu
+    // (audit toko-6 TK6-C2-F1): klik ganda Terima sebelum React re-render
+    // memakai closure basi dan mem-posting jurnal DUA kali untuk satu
+    // konfirmasi (invoice hanya mencatat satu pembayaran). Pembacaan segar
+    // membuat klik kedua melihat status 'Diterima' lalu berhenti.
+    const freshInv = loadDB().invoices.find(i => i.id === inv.id)
+    const conf = (freshInv?.paymentConfirmations || [])[idx]
+    if (!conf || conf.status !== 'Menunggu verifikasi') return
+    try {
+      const { invoice, entry } = recordInvoicePayment(freshInv, {
+        amount: conf.amount, date: conf.date || todayStr(), method: conf.method || 'Tunai', isDP: false,
+      })
+      const next = {
+        ...invoice,
+        paymentConfirmations: invoice.paymentConfirmations.map((c, j) => (j === idx ? { ...c, status: 'Diterima' } : c)),
+      }
+      saveInvoices(db.invoices.map((i) => (i.id === inv.id ? next : i)))
+      logAction({
+        action: 'verifikasi-bayar', entity: 'invoice', entityId: inv.id,
+        detail: `Konfirmasi bayar ${rp(conf.amount)} (${conf.method}) dari portal untuk invoice ${inv.id} (${inv.customer}) DITERIMA · pembayaran tercatat (${entry.id}) · sisa ${rp(invoiceRemaining(next))}`,
+        before: { customer: freshInv.customer, terbayar: invoicePaidAmount(freshInv), sisa: invoiceRemaining(freshInv), konfirmasi: 'Menunggu verifikasi' },
+        after: { customer: next.customer, terbayar: invoicePaidAmount(next), sisa: invoiceRemaining(next), konfirmasi: 'Diterima' },
+      })
+      toast({ title: `Konfirmasi diterima — pembayaran ${rp(conf.amount)} tercatat (${entry.id})`, description: `Sisa tagihan ${inv.id}: ${rp(invoiceRemaining(next))}` })
+    } catch (err) {
+      toast({ title: 'Konfirmasi tidak bisa diterima', description: err.message, variant: 'destructive' })
+    }
+  }
+
+  const rejectConfirmation = (inv, idx) => {
+    const conf = (inv.paymentConfirmations || [])[idx]
+    if (!conf) return
+    const key = `${inv.id}:${idx}`
+    const note = (rejectNote[key] || '').trim()
+    const next = {
+      ...inv,
+      paymentConfirmations: inv.paymentConfirmations.map((c, j) => (j === idx ? { ...c, status: 'Ditolak', adminNote: note } : c)),
+    }
+    saveInvoices(db.invoices.map((i) => (i.id === inv.id ? next : i)))
+    logAction({
+      action: 'verifikasi-bayar', entity: 'invoice', entityId: inv.id,
+      detail: `Konfirmasi bayar ${rp(conf.amount)} (${conf.method}) dari portal untuk invoice ${inv.id} (${inv.customer}) DITOLAK${note ? ` — ${note}` : ''}`,
+      before: { customer: inv.customer, konfirmasi: 'Menunggu verifikasi' },
+      after: { customer: inv.customer, konfirmasi: 'Ditolak', catatan: note || '—' },
+    })
+    setRejectNote({ ...rejectNote, [key]: '' })
+    toast({ title: 'Konfirmasi bayar ditolak', description: 'Pelanggan melihat status "Ditolak" di portal. Tagihan tidak berubah.' })
+  }
+
   const missingJournal = db.invoices.filter((i) => !i.journalPosted && !i.journalId).length
 
   return (
@@ -127,6 +197,7 @@ export default function Invoices() {
         <div className="flex gap-4 text-[13px]">
           <span>Total piutang: <b className="text-red-600">{rp(totalPiutang)}</b></span>
           <span>Sudah terbayar: <b className="text-emerald-600">{rp(totalTerbayar)}</b></span>
+          {totalPendingConfirmations > 0 && <span>Konfirmasi bayar menunggu verifikasi: <b className="text-amber-700">{totalPendingConfirmations}</b></span>}
         </div>
       </div>
 
@@ -165,6 +236,7 @@ export default function Invoices() {
                 <span className="text-muted-foreground text-[12px]">{i.desc}</span>
                 <span className="text-muted-foreground text-[12px]">Jatuh tempo {invoiceDueDate(i)}{overdue > 0 ? ` · telat ${overdue} hari` : ''}</span>
                 <span className={`pill ${STATUS_BADGE[status] || 'bg-ocean-soft text-ocean-ink'}`}>{status}</span>
+                {pendingConfirmations(i).length > 0 && <Badge variant="outline" className="text-[11px] text-amber-700 border-amber-300">{pendingConfirmations(i).length} konfirmasi menunggu</Badge>}
                 <span className="ml-auto text-right">
                   <b>{rp(i.total)}</b>
                   <span className="block text-[12px] text-muted-foreground">Terbayar {rp(paid)} · Sisa <b className={remaining > 0 ? 'text-red-600' : 'text-emerald-600'}>{rp(remaining)}</b></span>
@@ -179,6 +251,28 @@ export default function Invoices() {
                       {i.payments.map((pm, idx) => (
                         <p key={idx} className="text-muted-foreground">{pm.date} · {pm.method} · {rp(pm.amount)}{pm.journalId ? ` · jurnal ${pm.journalId}` : ''}</p>
                       ))}
+                    </div>
+                  )}
+                  {Array.isArray(i.paymentConfirmations) && i.paymentConfirmations.length > 0 && (
+                    <div className="text-[12px] space-y-2">
+                      <p className="font-semibold">Konfirmasi bayar dari portal pelanggan</p>
+                      <p className="text-muted-foreground">Klaim pelanggan — bukan bukti uang diterima. Terima = catat pembayaran + jurnal (pola “Catat pembayaran”); Tolak = hanya mengubah status, tagihan tidak berubah.</p>
+                      {i.paymentConfirmations.map((c, idx) => {
+                        const key = `${i.id}:${idx}`
+                        const pending = c.status === 'Menunggu verifikasi'
+                        return (
+                          <div key={idx} className="border border-line rounded-[9px] px-3 py-2 space-y-2">
+                            <p className="text-muted-foreground">{c.date} · {c.method} · <b className="text-foreground">{rp(c.amount)}</b>{c.note ? ` · ${c.note}` : ''} · <b className={pending ? 'text-amber-700' : c.status === 'Diterima' ? 'text-emerald-700' : 'text-red-600'}>{c.status}</b>{c.adminNote ? ` · Catatan admin: ${c.adminNote}` : ''}</p>
+                            {pending && (
+                              <div className="flex flex-wrap gap-2 items-end">
+                                <Input label="Catatan penolakan (bila ditolak)" value={rejectNote[key] || ''} onChange={(e) => setRejectNote({ ...rejectNote, [key]: e.target.value })} />
+                                <Button size="sm" onClick={() => acceptConfirmation(i, idx)}>Terima</Button>
+                                <Button size="sm" variant="outline" onClick={() => rejectConfirmation(i, idx)}>Tolak</Button>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
                     </div>
                   )}
                   {remaining > 0 && (
