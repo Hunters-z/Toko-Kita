@@ -115,6 +115,16 @@ export default function AppShell({
     try { return loadDB().settings?.logo || '' } catch { return '' }
   })()
 
+  // Foto Profil Admin (2026-12-10): dari db.settings.adminPhoto; hanya
+  // untuk peran Admin — pegawai tetap memakai huruf awal namanya.
+  const adminPhoto = (() => {
+    try { return loadDB().settings?.adminPhoto || '' } catch { return '' }
+  })()
+  const showAdminPhoto = Boolean(adminPhoto) && userRoleLabel === 'Admin'
+  const avatar = (cls) => showAdminPhoto
+    ? <img src={adminPhoto} alt="Foto profil admin" title={userRoleLabel} className={`${cls} rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0`} />
+    : <div className={`${cls} rounded-full bg-gradient-to-br from-blue-500 to-amber-500 grid place-items-center text-white font-bold text-sm shrink-0`} title={userRoleLabel}>{(userName || 'A').slice(0, 1).toUpperCase()}</div>
+
   const handleLogout = () => {
     try {
       logAction({ action: 'logout', entity: 'sesi', entityId: userName, detail: `${userName} (${userRoleLabel}) keluar dari aplikasi`, before: null, after: null })
@@ -259,7 +269,7 @@ export default function AppShell({
     <div className="border-t border-slate-200 dark:border-slate-800 shrink-0">
       {isCollapsed ? (
         <div className="flex flex-col items-center gap-2 py-3">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-amber-500 grid place-items-center text-white font-bold text-sm" title={userRoleLabel}>{(userName || 'A').slice(0, 1).toUpperCase()}</div>
+          {avatar('w-9 h-9')}
           <button onClick={toggleTheme} title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'} aria-label="Ganti tema"
             className="w-9 h-9 rounded-lg grid place-items-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white transition">
             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -277,7 +287,7 @@ export default function AppShell({
             <span className="flex-1 text-left">{theme === 'dark' ? 'Mode terang' : 'Mode gelap'}</span>
           </button>
           <div className="flex items-center gap-2.5 px-2.5 py-1.5">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-amber-500 grid place-items-center text-white font-bold text-sm shrink-0">{(userName || 'A').slice(0, 1).toUpperCase()}</div>
+            {avatar('w-9 h-9')}
             <div className="min-w-0 leading-tight flex-1">
               <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">{userName}</p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{shopName}</p>
@@ -339,7 +349,7 @@ export default function AppShell({
             {navDrawer}
             <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-amber-500 grid place-items-center text-white font-bold text-sm shrink-0">{(userName || 'A').slice(0, 1).toUpperCase()}</div>
+                {avatar('w-9 h-9')}
                 <div className="min-w-0 leading-tight flex-1">
                   <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">{userName}</p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{userRoleLabel} · Toko Kita</p>

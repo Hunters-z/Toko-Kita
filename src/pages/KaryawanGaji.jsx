@@ -189,9 +189,9 @@ export default function SlipGaji() {
         return (
           <div key={emp.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <div className="flex flex-wrap items-center gap-2.5 mb-4">
-              <span className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-bold text-xs">{emp.name.slice(0, 2).toUpperCase()}</span>
+              <span className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-bold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</span>
               <div>
-                <b className="text-[14px] text-slate-900 block">{emp.name}</b>
+                <b className="text-[14px] text-slate-900 block">{emp.name || 'Tanpa nama'}</b>
                 <span className="text-[12px] text-slate-500">
                   {emp.role} · {c.hasContract ? `kontrak ${c.pay.type} · ${rp(c.base)}/bulan` : `${rp(c.rate)}/hari`}
                 </span>

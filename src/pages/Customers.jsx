@@ -96,8 +96,8 @@ export default function Customers() {
           const pl = pricelists.find(p => p.id === c.pricelistId)
           return (
             <div key={c.id} className="bg-white border border-line rounded-2xl p-5 cursor-pointer hover:border-ocean" onClick={() => setSelected(c.id)}>
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-ocean to-blue-600 text-white grid place-items-center font-bold text-xs shadow-soft">{c.name.slice(0, 2).toUpperCase()}</div>
-              <b className="block mt-2.5 text-[14px]">{c.name}</b>
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-ocean to-blue-600 text-white grid place-items-center font-bold text-xs shadow-soft">{(c.name || '?').slice(0, 2).toUpperCase()}</div>
+              <b className="block mt-2.5 text-[14px]">{c.name || 'Tanpa nama'}</b>
               <div className="text-muted-foreground text-[12.5px]">{c.phone || '—'}</div>
               {c.note && <div className="text-[11.5px] mt-1.5 pill bg-ocean-soft text-ocean-ink">{c.note}</div>}
               <div className="flex items-center gap-2 mt-2.5 text-[12.5px]">

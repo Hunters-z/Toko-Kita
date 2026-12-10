@@ -104,7 +104,7 @@ export default function Login() {
         setForceChange({ role: 'pegawai', emp: hasil.emp, oldPin: empForm.pin })
         return
       }
-      toast({ title: `Selamat datang, ${hasil.emp.name.split(' ')[0]}!` })
+      toast({ title: `Selamat datang, ${(hasil.emp.name || 'Pegawai').split(' ')[0]}!` })
       logAction({ action: 'login', entity: 'sesi', entityId: hasil.emp.id, detail: `${hasil.emp.name} (${hasil.emp.role || 'pegawai'}) masuk ke aplikasi`, before: null, after: { pegawai: hasil.emp.name, peran: hasil.emp.role || 'pegawai' } })
       arahkan('pegawai')
     } catch (err) {
@@ -153,7 +153,7 @@ export default function Login() {
       } else {
         const masuk = await loginPegawai(forceChange.emp.username, pinBaru, db)
         logAction({ action: 'login', entity: 'sesi', entityId: forceChange.emp.id, detail: `${forceChange.emp.name} masuk ke aplikasi (setelah ganti PIN awal)`, before: { pin: 'awal' }, after: { pin: 'diganti' } })
-        toast({ title: `PIN berhasil diganti. Selamat datang, ${masuk.emp.name.split(' ')[0]}!` })
+        toast({ title: `PIN berhasil diganti. Selamat datang, ${(masuk.emp.name || 'Pegawai').split(' ')[0]}!` })
         arahkan('pegawai')
       }
     } catch (err) {

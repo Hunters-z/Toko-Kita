@@ -27,7 +27,7 @@ import { applyStockChanges, getStockMoves } from '../lib/stock.js'
 
 export default function Inventory() {
   const [db, setDb] = useState(loadDB())
-  const emptyForm = { name: '', price: '', stock: '', minStock: '', lengthM: '', widthM: '', rentalRate: '', rentalDeposit: '', photo: '', photoUrl: '', barcode: '', sku: '', category: '', description: '', unit: 'pcs' }
+  const emptyForm = { name: '', price: '', buyPrice: '', discount: '', wholesalePrice: '', stock: '', minStock: '', lengthM: '', widthM: '', rentalRate: '', rentalDeposit: '', photo: '', photoUrl: '', barcode: '', sku: '', category: '', description: '', unit: 'pcs' }
   const [form, setForm] = useState(emptyForm)
   // Edit produk: null = tambah baru; berisi id produk = ubah produk itu.
   // Foto lama tetap dipakai bila tidak diganti (form.photo sudah berisi
@@ -120,8 +120,12 @@ export default function Inventory() {
     const stockNum = +form.stock || 0
     // Stok / harga negatif ditolak (TK1-C1-F5): sebelumnya form bisa
     // menyimpan stok atau harga minus tanpa validasi apa pun.
+    // Harga (2026-12-10): jual, beli, diskon %, grosir per produk.
     const priceNum = Number(form.price)
-    if (priceNum < 0 || stockNum < 0) {
+    const buyPriceNum = Math.max(0, Number(form.buyPrice) || 0)
+    const discountNum = Math.min(100, Math.max(0, Number(form.discount) || 0))
+    const wholesaleNum = Math.max(0, Number(form.wholesalePrice) || 0)
+    if (priceNum < 0 || stockNum < 0 || buyPriceNum < 0 || wholesaleNum < 0) {
       toast({ title: 'Stok / harga tidak boleh negatif', description: `Harga ${form.price} · stok ${form.stock} — isi 0 atau lebih.`, variant: 'destructive' })
       return
     }
@@ -136,6 +140,13 @@ export default function Inventory() {
     const finalRacks = rackRows.length > 0 ? normalizeRacks({ racks: rackRows, stock: stockNum }) : [{ name: 'Rak Utama', qty: stockNum }]
     const fields = {
       name: form.name, price: +form.price, stock: +form.stock, minStock: +form.minStock || 0,
+      // Harga beli (buyPrice) = fallback AVCO/HPP bila belum ada riwayat
+      // pembelian (inventory.js getAverageCost); diskon % dipakai effPrice;
+      // harga grosir per produk mengalahkan pricelist Grosir global di Kasir
+      // (businessMode.js lineUnitPrice). Kosong = tidak disimpan.
+      ...(buyPriceNum > 0 ? { buyPrice: buyPriceNum } : {}),
+      ...(discountNum > 0 ? { discount: discountNum } : { discount: 0 }),
+      ...(wholesaleNum > 0 ? { wholesalePrice: wholesaleNum } : {}),
       racks: finalRacks,
       ...(form.photo ? { photo: form.photo } : {}),
       ...(photoUrl ? { photoUrl } : {}),
@@ -158,6 +169,8 @@ export default function Inventory() {
       if (!form.sku?.trim()) delete merged.sku
       if (!form.category?.trim()) delete merged.category
       if (!form.description?.trim()) delete merged.description
+      if (!(buyPriceNum > 0)) delete merged.buyPrice
+      if (!(wholesaleNum > 0)) delete merged.wholesalePrice
       if (!(lengthM > 0)) delete merged.lengthM
       if (!(widthM > 0)) delete merged.widthM
       if (!(rentalRate > 0)) delete merged.rentalRate
@@ -208,7 +221,7 @@ export default function Inventory() {
     setEditingId(p.id)
     setFormRacks(normalizeRacks(p).map(r => ({ name: r.name, qty: String(r.qty) })))
     setForm({
-      name: p.name || '', price: String(p.price ?? ''), stock: String(p.stock ?? ''), minStock: String(p.minStock ?? ''),
+      name: p.name || '', price: String(p.price ?? ''), buyPrice: p.buyPrice != null ? String(p.buyPrice) : '', discount: p.discount != null ? String(p.discount) : '', wholesalePrice: p.wholesalePrice != null ? String(p.wholesalePrice) : '', stock: String(p.stock ?? ''), minStock: String(p.minStock ?? ''),
       lengthM: p.lengthM != null ? String(p.lengthM).replace('.', ',') : '', widthM: p.widthM != null ? String(p.widthM).replace('.', ',') : '',
       rentalRate: p.rentalRate != null ? String(p.rentalRate) : '', rentalDeposit: p.rentalDeposit != null ? String(p.rentalDeposit) : '',
       photo: p.photo || '', photoUrl: p.photoUrl || '', barcode: p.barcode || '', sku: p.sku || '', category: p.category || '',
@@ -346,7 +359,7 @@ export default function Inventory() {
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell>{rp(effPrice(p))}{p.discount > 0 && <s className="text-muted-foreground text-[11px] ml-1.5">{rp(p.price)}</s>}{p.lengthM && p.widthM ? <span className="text-muted-foreground text-[11px]"> /m²</span> : ''}</TableCell>
+                  <TableCell>{rp(effPrice(p))}{p.discount > 0 && <s className="text-muted-foreground text-[11px] ml-1.5">{rp(p.price)}</s>}{p.lengthM && p.widthM ? <span className="text-muted-foreground text-[11px]"> /m²</span> : ''}{(p.buyPrice > 0 || p.wholesalePrice > 0) && <span className="block text-[11px] text-muted-foreground">{p.buyPrice > 0 ? `Beli ${rp(p.buyPrice)}` : ''}{p.buyPrice > 0 && p.wholesalePrice > 0 ? ' · ' : ''}{p.wholesalePrice > 0 ? `Grosir ${rp(p.wholesalePrice)}` : ''}</span>}</TableCell>
                   {isPrint && <TableCell>{p.lengthM && p.widthM ? <span>{String(p.lengthM).replace('.', ',')} × {String(p.widthM).replace('.', ',')} m</span> : <span className="text-muted-foreground text-[12px]">—</span>}</TableCell>}
                   {isRental && <TableCell>{p.rentalRate > 0 ? <span>{rp(p.rentalRate)}/hari{p.rentalDeposit > 0 ? <> · dep {rp(p.rentalDeposit)}</> : ''}</span> : <span className="text-muted-foreground text-[12px]">Tidak disewakan</span>}</TableCell>}
                   <TableCell>
@@ -416,7 +429,10 @@ export default function Inventory() {
           <span className="text-[11px] text-muted-foreground">Maks 2 MB, dikecilkan otomatis (&lt; ~200 KB). Tanpa foto memakai emoji.</span>
         </div>
         <Input label="Nama" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required/>
-        <Input label="Harga" type="number" min="0" value={form.price} onChange={e => setForm({...form, price: e.target.value})} required/>
+        <Input label="Harga Jual (Rp)" type="number" min="0" value={form.price} onChange={e => setForm({...form, price: e.target.value})} required/>
+        <Input label="Harga Beli (Rp)" type="number" min="0" value={form.buyPrice} onChange={e => setForm({...form, buyPrice: e.target.value})} placeholder="Untuk HPP / laba"/>
+        <Input label="Diskon (%)" type="number" min="0" max="100" value={form.discount} onChange={e => setForm({...form, discount: e.target.value})} placeholder="0"/>
+        <Input label="Harga Grosir (Rp)" type="number" min="0" value={form.wholesalePrice} onChange={e => setForm({...form, wholesalePrice: e.target.value})} placeholder="Kosong = ikut pricelist Grosir"/>
         <Input label="Stok" type="number" min="0" value={form.stock} onChange={e => setForm({...form, stock: e.target.value})} required/>
         <Input label="Min. stok" type="number" value={form.minStock} onChange={e => setForm({...form, minStock: e.target.value})}/>
         <Input label="Barcode" value={form.barcode} onChange={e => setForm({...form, barcode: e.target.value})} placeholder="Scan / ketik barcode"/>
@@ -424,10 +440,10 @@ export default function Inventory() {
         <Input label="Kategori" value={form.category} onChange={e => setForm({...form, category: e.target.value})} list="kategori-list" placeholder="cth: Minuman"/>
         <datalist id="kategori-list">{categories.map(c => <option key={c} value={c} />)}</datalist>
         <Input label="Satuan" value={form.unit} onChange={e => setForm({...form, unit: e.target.value})} placeholder="pcs"/>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1 w-full">
           <Label>Deskripsi</Label>
-          <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})} rows={2} placeholder="Deskripsi singkat produk (tampil di toko online)"
-            className="w-72 h-9 rounded-md border border-input bg-background px-3 py-2 text-[13px] ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" />
+          <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})} rows={4} placeholder="Deskripsi singkat produk (tampil di toko online)"
+            className="w-full min-h-[96px] rounded-md border border-input bg-background px-3 py-2 text-[13px] ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-y" />
         </label>
         {/* Stok per rak (2026-11-30): rincian letak stok. Stok global tetap
             sumber kebenaran; jumlah rak harus sama dengan Stok. */}

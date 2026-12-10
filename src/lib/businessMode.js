@@ -101,6 +101,9 @@ export function lineUnitPrice(p, qty, businessMode, settings, dims = {}) {
   if (businessMode === 'retail') {
     const batas = Number(settings?.wholesaleMinQty) || 0
     if (batas > 0 && Number(qty) >= batas) {
+      // Harga grosir per produk (2026-12-10) mengalahkan pricelist global:
+      // kosong = ikut pricelist Grosir (crm.js, default -10%).
+      if (Number(p?.wholesalePrice) > 0) return Math.round(Number(p.wholesalePrice))
       const grosir = getPricelists().find(x => /grosir/i.test(x.name || ''))
       if (grosir) return priceForProduct(p, grosir)
     }

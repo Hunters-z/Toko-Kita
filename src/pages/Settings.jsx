@@ -4,6 +4,7 @@ import { logAction } from '../lib/audit.js'
 import { changeAdminPin, adminMustChangePin } from '../lib/session.js'
 import { getSyncStatus, syncGas, testGasConnection, loginGas, getGasSessionInfo, clearGasToken } from '../lib/gas-adapter.js'
 import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials } from '../lib/db.js'
+import { getPricelists, saveList, KEYS as CRM_KEYS } from '../lib/crm.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Settings as SettingsIcon, Download, Upload, MapPin, Database, RefreshCw, CheckCircle2, KeyRound, ShieldAlert, Globe, Store, UtensilsCrossed, Printer, Copy } from 'lucide-react'
@@ -56,6 +57,32 @@ export default function Settings() {
   const [copySqlMsg, setCopySqlMsg] = useState('')
   const [dbSyncBusy, setDbSyncBusy] = useState(false)
   const [dbSyncMsg, setDbSyncMsg] = useState('')
+  // Daftar Harga / pricelist (2026-12-10): penyesuaian % terhadap harga
+  // ecer (setelah diskon produk). Disimpan di localStorage tk_pricelists —
+  // per perangkat, TIDAK ikut sinkron Supabase/MySQL/GAS (koleksi terpisah
+  // dari DB utama). Disimpan saat field kehilangan fokus / tambah / hapus.
+  const [pricelists, setPricelists] = useState(() => getPricelists())
+  const simpanPricelists = next => { setPricelists(next); saveList(CRM_KEYS.pricelists, next) }
+  // Foto Profil Admin (2026-12-10): diproses seperti logo (maks 512px,
+  // < ~200 KB) lalu disimpan di settings.adminPhoto — tampil di sidebar
+  // sebagai ganti huruf awal; ikut backup JSON, tidak ikut sinkron Sheets.
+  const adminPhotoInputRef = useRef(null)
+  const unggahFotoAdmin = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const dataUrl = await processLogoFile(file)
+      set('adminPhoto', dataUrl)
+      toast({ title: 'Foto profil admin disimpan', description: `Ukuran foto ${Math.round(dataUrl.length / 1024)} KB — tampil di sidebar.` })
+    } catch (err) {
+      toast({ title: 'Foto gagal disimpan', description: err.message, variant: 'destructive' })
+    }
+  }
+  const hapusFotoAdmin = () => {
+    set('adminPhoto', '')
+    toast({ title: 'Foto profil dihapus', description: 'Kembali memakai huruf awal nama.' })
+  }
   // Input file restore (2026-11-29): exportJson/importJson sudah ada tapi
   // tidak pernah terpasang di UI — tombol backup/pulihkan tidak ada di
   // halaman ini, jadi restore tidak bisa dipakai sama sekali. Dipasang di
@@ -429,6 +456,29 @@ export default function Settings() {
         </CardContent>
       </Card>
       <Card className="card">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Store} size="md" className="text-hero" /> Daftar Harga</CardTitle></CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <p className="text-[12.5px] text-muted-foreground">Harga Normal, Member, Grosir, dan lainnya — penyesuaian % terhadap harga ecer produk (setelah diskon produk). 0 = harga normal, negatif = lebih murah. Pricelist <b>Grosir</b> dipakai otomatis di Kasir bila qty satu baris mencapai batas grosir di Mode Usaha; harga grosir yang diisi per produk di Inventaris mengalahkan pricelist ini. Pelanggan bisa dipasangi pricelist di halaman Pelanggan.</p>
+            {pricelists.map(pl => (
+              <div key={pl.id} className="flex flex-wrap items-center gap-2">
+                <Input value={pl.name} onChange={e => setPricelists(pricelists.map(x => x.id === pl.id ? { ...x, name: e.target.value } : x))} onBlur={() => simpanPricelists(pricelists)} className="w-40" placeholder="Nama daftar harga" />
+                <div className="flex items-center gap-1">
+                  <Input type="number" step="1" value={pl.adjustment ?? 0} onChange={e => setPricelists(pricelists.map(x => x.id === pl.id ? { ...x, adjustment: Number(e.target.value) || 0 } : x))} onBlur={() => simpanPricelists(pricelists)} className="w-24" />
+                  <span className="text-[12.5px] text-muted-foreground">%</span>
+                </div>
+                <span className="text-[12px] text-muted-foreground">cth: {pl.adjustment === 0 ? 'harga normal' : pl.adjustment < 0 ? `${pl.adjustment}% lebih murah` : `+${pl.adjustment}% lebih mahal`}</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => simpanPricelists(pricelists.filter(x => x.id !== pl.id))}>Hapus</Button>
+              </div>
+            ))}
+            <div>
+              <Button variant="outline" size="sm" onClick={() => simpanPricelists([...pricelists, { id: 'pl-' + Date.now(), name: 'Daftar baru', adjustment: 0 }])}>+ Tambah daftar harga</Button>
+              <p className="text-[11.5px] text-muted-foreground mt-1.5">Tersimpan di perangkat ini (tidak ikut sinkron Supabase/MySQL/GAS). Menghapus pricelist Grosir membuat harga grosir otomatis kembali ke harga ecer, kecuali produk punya harga grosir sendiri.</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Download} size="md" className="text-hero" /> Backup Data</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -470,6 +520,22 @@ export default function Settings() {
               <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/> PIN admin belum diatur oleh Anda sendiri (mis. dari data lama). PIN lama tidak bisa dipakai login — buat PIN admin Anda lewat layar pengaturan awal saat login.
             </p>
           )}
+          <div>
+            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Foto Profil Admin</label>
+            <div className="flex items-center gap-3">
+              {db.settings?.adminPhoto ? (
+                <img src={db.settings.adminPhoto} alt="Foto profil admin" className="h-16 w-16 rounded-full border border-border bg-white object-cover shrink-0" />
+              ) : (
+                <div className="h-16 w-16 rounded-full bg-gradient-to-br from-blue-500 to-amber-500 grid place-items-center text-white font-bold text-xl shrink-0">A</div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" className="gap-2" onClick={() => adminPhotoInputRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> {db.settings?.adminPhoto ? 'Ganti foto' : 'Unggah foto'}</Button>
+                {db.settings?.adminPhoto && <Button variant="outline" onClick={hapusFotoAdmin}>Hapus foto</Button>}
+                <input ref={adminPhotoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={unggahFotoAdmin} />
+              </div>
+            </div>
+            <p className="text-[11.5px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB (dikecilkan otomatis &lt; ~200 KB). Foto tampil di sidebar sebagai ganti huruf awal. Tersimpan di perangkat ini &amp; ikut backup JSON; tidak ikut sinkron Google Sheets.</p>
+          </div>
           <p className="text-[12.5px] text-muted-foreground">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh memakai PIN yang sudah pernah tersebar sebagai PIN awal.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>

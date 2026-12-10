@@ -106,7 +106,7 @@ const seed = {
     { id: 'mp-tiktok', name: 'TikTok Shop', feePercent: 0, feeFixed: 0, active: true },
     { id: 'mp-lazada', name: 'Lazada', feePercent: 0, feeFixed: 0, active: true },
   ],
-  settings: { ppn: 0, ppnOn: false, ppnRate: 11, shopName: 'Toko Kita', logo: '', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00',
+  settings: { ppn: 0, ppnOn: false, ppnRate: 11, shopName: 'Toko Kita', logo: '', adminPhoto: '', officeLat: null, officeLng: null, officeRadius: 100, shiftStart: '08:00',
     businessMode: 'retail', wholesaleMinQty: 10, printMinArea: 1, printMinSide: 0.5, printRoundStep: 0.5 },
   tables: Array.from({ length: 10 }, (_, i) => ({ id: `meja-${i + 1}`, name: `Meja ${i + 1}`, seats: 4, active: true })),
 }
@@ -122,16 +122,23 @@ export function loadDB() {
 
 function migrate(db) {
   // Pastikan semua field wajib hadir
-  for (const k of ['purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname','rentals','reservations']) {
+  for (const k of ['purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname','rentals','reservations','employees','customers']) {
     if (!Array.isArray(db[k])) db[k] = []
   }
+  // Pegawai/pelanggan tanpa nama (mis. baris hasil sinkron/restore yang
+  // kehilangan field name) membuat halaman Pegawai/Gaji/Pelanggan blank
+  // total karena avatar memanggil .slice pada undefined (ditemukan
+  // 2026-12-10). Beri nama pengganti supaya halaman tetap jalan dan
+  // admin bisa memperbaikinya lewat Ubah.
+  db.employees.forEach(e => { if (e && !e.name) e.name = 'Tanpa nama' })
+  db.customers.forEach(c => { if (c && !c.name) c.name = 'Tanpa nama' })
   // Marketplace (2026-12-09): DB lama tanpa daftar ini mendapat 4 preset
   // (Shopee, Tokopedia, TikTok Shop, Lazada). Daftar yang sudah ada (mis.
   // sudah diubah paduka) tidak pernah ditimpa di sini.
   if (!Array.isArray(db.marketplaces)) db.marketplaces = structuredClone(seed.marketplaces)
   if (!db.settings) db.settings = structuredClone(seed.settings)
   else {
-    for (const k of ['ppn','ppnOn','ppnRate','shopName','logo','officeLat','officeLng','officeRadius','shiftStart','roles','businessMode','wholesaleMinQty','printMinArea','printMinSide','printRoundStep']) {
+    for (const k of ['ppn','ppnOn','ppnRate','shopName','logo','adminPhoto','officeLat','officeLng','officeRadius','shiftStart','roles','businessMode','wholesaleMinQty','printMinArea','printMinSide','printRoundStep']) {
       if (db.settings[k] === undefined) db.settings[k] = seed.settings[k]
     }
   }

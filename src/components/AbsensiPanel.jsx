@@ -558,7 +558,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Hari ini</p>
               <div className="flex items-end flex-wrap gap-x-3 gap-y-1 mt-1.5">
                 <span className="font-disp text-5xl md:text-6xl font-extrabold tracking-tight leading-none tabular-nums">{jamBesar}</span>
-                <span className="text-[13px] text-muted-foreground pb-1.5">{sapaan}, {me.name.split(' ')[0]} 👋 · {tanggalPanjang}</span>
+                <span className="text-[13px] text-muted-foreground pb-1.5">{sapaan}, {(me.name || 'Pegawai').split(' ')[0]} 👋 · {tanggalPanjang}</span>
               </div>
               <div className="flex flex-wrap gap-2 mt-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11.5px] font-semibold text-muted-foreground"><Icon as={Clock} size="sm" strokeWidth={1.5} /> Shift mulai {shiftStartFor(me.id, today)}</span>

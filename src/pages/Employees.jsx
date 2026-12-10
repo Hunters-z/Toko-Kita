@@ -80,7 +80,13 @@ export default function Employees() {
     // Re-base ke DB segar (pola POS/Invoices).
     const fresh = loadDB()
     const nextDb = { ...fresh, employees: [...fresh.employees, rec] }
-    persist(nextDb)
+    // Simpan bisa gagal (mis. penyimpanan perangkat penuh) — sebelumnya
+    // gagalnya diam-diam: form tetap terisi tanpa pesan apa pun sehingga
+    // terlihat seperti "tidak bisa tambah" (ditemukan 2026-12-10).
+    try { persist(nextDb) } catch (err) {
+      flash('Gagal menyimpan pegawai: ' + (err?.message || 'penyimpanan perangkat bermasalah.'))
+      return
+    }
     logAction({
       action: 'buat', entity: 'pegawai', entityId: rec.id,
       detail: `Pegawai "${rec.name}" (${rec.role || 'tanpa peran'}) ditambahkan`,
@@ -89,8 +95,10 @@ export default function Employees() {
     })
     // PIN awal langsung di-hash (SHA-256) — tidak tersimpan plaintext.
     // Migrasi jalan di atas DB segar (bukan nextDb) supaya saveDB di
-    // dalamnya tidak menulis kembali snapshot lama.
-    await migrateLegacyPins(loadDB())
+    // dalamnya tidak menulis kembali snapshot lama. Gagal hash tidak
+    // boleh membatalkan pegawai yang sudah tersimpan — dicoba lagi saat
+    // login/muat berikutnya.
+    try { await migrateLegacyPins(loadDB()) } catch { /* abaikan: PIN tetap tersimpan, migrasi dicoba lagi nanti */ }
     setDb(loadDB())
     setForm(EMPTY_FORM)
     flash(`${rec.name} terdaftar. Ia bisa login di halaman Absen dengan username dan PIN ini.`)
@@ -119,7 +127,11 @@ export default function Employees() {
         baseSalary: Number(edit.baseSalary || 0), allowance: Number(edit.allowance || 0),
       } : x),
     }
-    persist(next); setEditId(null)
+    try { persist(next) } catch (err) {
+      flash('Gagal menyimpan perubahan: ' + (err?.message || 'penyimpanan perangkat bermasalah.'))
+      return
+    }
+    setEditId(null)
     const baru = next.employees.find(x => x.id === editId)
     logAction({
       action: 'ubah', entity: 'pegawai', entityId: editId,
@@ -256,9 +268,9 @@ export default function Employees() {
           return (
             <div key={emp.id} className={'py-3 border-b border-line last:border-0' + (inactive ? ' opacity-60' : '')}>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-ocean to-blue-600 text-white grid place-items-center font-bold text-xs">{emp.name.slice(0, 2).toUpperCase()}</div>
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-ocean to-blue-600 text-white grid place-items-center font-bold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</div>
                 <div>
-                  <b className="text-[14px]">{emp.name}</b>
+                  <b className="text-[14px]">{emp.name || 'Tanpa nama'}</b>
                   <div className="text-[12px] text-muted-foreground">{emp.role}{emp.department ? ` · ${emp.department}` : ''}{emp.hireDate ? ` · masuk ${fmtDate(emp.hireDate)}` : ''}</div>
                   <div className="text-[12px] text-muted-foreground">
                     {contract ? `Kontrak ${contract.type} aktif · ${rp(pay.baseSalary)} + tunjangan ${rp(pay.allowance)}`
@@ -297,7 +309,7 @@ export default function Employees() {
         const pay = effectivePay(emp)
         return (
           <form onSubmit={simpanEdit} className="mt-4 card p-5 space-y-3">
-            <h3 className="font-disp font-bold text-[14.5px]">Ubah data — {emp.name}</h3>
+            <h3 className="font-disp font-bold text-[14.5px]">Ubah data — {emp.name || 'Tanpa nama'}</h3>
             {activeContract(emp.id) && <p className="text-[12px] text-amber-700 bg-amber-soft rounded-lg px-3 py-2">Pegawai ini punya kontrak aktif. Gaji yang dipakai di Slip Gaji mengikuti kontrak ({rp(pay.baseSalary)} + tunjangan {rp(pay.allowance)}). Ubah gaji lewat menu Kontrak.</p>}
             <div className="flex flex-wrap gap-2.5 items-end">
               <Input label="Nama" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} required />
@@ -346,7 +358,7 @@ export default function Employees() {
         const emp = db.employees.find(x => x.id === loginId)
         return (
           <form onSubmit={e => { e.preventDefault(); simpanLogin() }} className="mt-4 card p-5 space-y-3">
-            <h3 className="font-disp font-bold text-[14.5px]">Akses login — {emp.name}</h3>
+            <h3 className="font-disp font-bold text-[14.5px]">Akses login — {emp.name || 'Tanpa nama'}</h3>
             <div className="flex flex-wrap gap-2.5 items-end">
               <Input label="Username" value={login.username} onChange={e => setLogin({ ...login, username: e.target.value })} placeholder="cth. rina" required />
               {emp.pin ? (
