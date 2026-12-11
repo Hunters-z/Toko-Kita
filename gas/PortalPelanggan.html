@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Portal Pelanggan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+
+.nav-sep{color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;align-self:center;margin-left:6px}
+.nav-group-note{color:var(--muted);font-size:12px;margin:0 0 16px}
+.muted{color:var(--muted);font-size:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:140px}
+.btn.danger{background:var(--red);color:#fff}
+.btn.ghost{background:transparent;border:1px solid var(--card-border);color:var(--foreground)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{background:var(--card);border:1px solid var(--card-border);color:var(--foreground);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600}
+.tabs button.active{border-color:var(--primary);color:var(--primary)}
+.pos-layout{display:grid;grid-template-columns:1fr 360px;gap:16px;align-items:start}
+@media(max-width:900px){.pos-layout{grid-template-columns:1fr}}
+.prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.prod{cursor:pointer}
+.prod:hover{border-color:var(--primary)}
+.prod .pname{font-weight:700;font-size:13px}
+.prod .pprice{font-family:'Sora';font-weight:700;color:var(--primary);margin-top:4px}
+.prod .pstock{color:var(--muted);font-size:12px}
+.prod.out{opacity:.45;cursor:not-allowed}
+.kanban{display:grid;grid-template-columns:repeat(5,minmax(180px,1fr));gap:12px;overflow-x:auto}
+.kcol{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:12px}
+.kcol h3{font-size:13px;margin-bottom:10px}
+.lead-card{background:var(--background);border:1px solid var(--card-border);border-radius:12px;padding:10px;margin-bottom:8px}
+.bar-row{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px}
+.bar-row .bl{width:90px;color:var(--muted)}
+.bar-row .bt{flex:1;background:var(--card-border);border-radius:6px;height:12px;overflow:hidden}
+.bar-row .bf{height:100%;background:var(--primary)}
+.bar-row .bv{width:90px;text-align:right;font-variant-numeric:tabular-nums}
+@media print{ header, nav, .no-print{display:none !important} body{padding:0;background:#fff;color:#000} .panel,.card{border:1px solid #999;background:#fff;color:#000} }
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"></div>
+</header>
+
+
+<h1>Portal Pelanggan</h1>
+<p class="nav-group-note">Lihat quotation, pesanan, pengiriman, tagihan, pembayaran, dan poin loyalitas Anda sendiri. Read-only — tidak bisa bayar atau ubah dari portal.</p>
+<div class="panel" id="portal-login">
+  <h2>Masuk Portal</h2>
+  <label>Nomor HP terdaftar</label><input id="pt-phone" placeholder="08…">
+  <label>PIN Portal (4–6 angka)</label><input id="pt-pin" type="password" inputmode="numeric" placeholder="••••">
+  <button class="btn" onclick="portalLogin()">Masuk</button>
+  <p class="muted">PIN portal diatur admin per pelanggan (bukan 4 digit terakhir nomor HP — skema lama itu tidak aman dan tidak dipakai di versi GAS). Bila portal belum diaktifkan admin, login ditolak server.</p>
+</div>
+<div id="portal-main" style="display:none">
+  <div class="row"><div><h2 id="portal-welcome" style="margin:0"></h2></div>
+  <div style="flex:0 0 auto"><button class="btn secondary" onclick="portalLogout()">Keluar</button></div></div>
+  <div class="grid">
+    <div class="card"><div class="label">Quotation Saya</div><div class="val" id="pt-q-count">—</div></div>
+    <div class="card"><div class="label">Pesanan Saya</div><div class="val" id="pt-so-count">—</div></div>
+    <div class="card"><div class="label">Pengiriman</div><div class="val" id="pt-do-count">—</div></div>
+    <div class="card a"><div class="label">Sisa Tagihan</div><div class="val" id="pt-ar">—</div></div>
+    <div class="card g"><div class="label">Poin Loyalitas</div><div class="val" id="pt-poin">—</div></div>
+  </div>
+  <div class="panel"><h2>Quotation</h2><div id="pt-quos"><p class="empty">—</p></div></div>
+  <div class="panel"><h2>Pesanan Saya</h2><div id="pt-sos"><p class="empty">—</p></div></div>
+  <div class="panel"><h2>Pengiriman</h2><div id="pt-dos"><p class="empty">—</p></div></div>
+  <div class="panel"><h2>Tagihan</h2><div id="pt-invs"><p class="empty">—</p></div></div>
+  <div class="panel"><h2>Pembayaran Saya</h2><div id="pt-pays"><p class="empty">—</p></div></div>
+</div>
+
+<script>
+
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ // gas('gasGet','produk',TOKEN).then(res=>...); res = {ok:true/false, error?}
+  var args = Array.prototype.slice.call(arguments,1);
+  return new Promise(function(resolve,reject){
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[fn].apply(r,args);
+  });
+}
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- auth: token lewat URL (SHARED-UI Aturan 4) ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+function navWithToken(){
+  if(!TOKEN) return;
+  var links = document.querySelectorAll('#main-nav a[href^="?page="]');
+  for(var i=0;i<links.length;i++){
+    var u = new URLSearchParams(links[i].getAttribute('href').slice(1));
+    u.set('token', TOKEN);
+    links[i].setAttribute('href', '?' + u.toString());
+  }
+}
+// Probe auth portal memakai gasPortalData (putaran 2) — gasGetSettings
+// menolak peran portal, jadi tidak bisa dipakai sebagai probe di sini.
+// Bila token di URL valid, langsung tampilkan data; bila tidak, tetap di
+// form login portal halaman ini (bukan redirect ke ?page=login).
+function probeAuth(){
+  if(!TOKEN){ return; }
+  gas('gasPortalData', TOKEN).then(function(res){
+    if(!res || res.ok===false){ return; }
+    PORTAL_CUSTOMER_ID=res.customer?res.customer.id:null; PORTAL_NAME=res.customer?res.customer.name:'';
+    document.getElementById('portal-login').style.display='none';
+    document.getElementById('portal-main').style.display='block';
+    document.getElementById('portal-welcome').textContent='Halo, '+PORTAL_NAME;
+    renderPortal(res);
+  }).catch(function(){});
+}
+function doLogout(){ if(TOKEN){ gas('logout', TOKEN).catch(function(){}); } location.href='?page=login'; }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fmtDate(s){ return String(s||'').slice(0,10); }
+function num(v){ return Number(v)||0; }
+function effPrice(p){ return Math.round(num(p.price)*(1-num(p.discount)/100)); }
+function loadErr(e){ toast('Gagal memuat: '+((e&&e.message)||e)); }
+
+
+var PORTAL_CUSTOMER_ID=null, PORTAL_NAME='';
+function portalLogin(){
+  var phone=document.getElementById('pt-phone').value.trim();
+  var pin=document.getElementById('pt-pin').value.trim();
+  if(!phone||!pin){ toast('Isi nomor HP dan PIN.'); return; }
+  gas('loginPortal', phone, pin).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Login gagal.'); return; }
+    TOKEN=res.token; PORTAL_CUSTOMER_ID=res.customerId; PORTAL_NAME=res.name||'';
+    document.getElementById('portal-login').style.display='none';
+    document.getElementById('portal-main').style.display='block';
+    document.getElementById('portal-welcome').textContent='Halo, '+PORTAL_NAME;
+    loadPortal();
+  }).catch(loadErr);
+}
+function portalLogout(){
+  if(TOKEN) gas('logout', TOKEN).catch(function(){});
+  TOKEN=null; PORTAL_CUSTOMER_ID=null;
+  document.getElementById('portal-main').style.display='none';
+  document.getElementById('portal-login').style.display='block';
+}
+function loadPortal(){
+  // Satu panggilan server — data sudah difilter per pelanggan di server
+  // (gasPortalData), bukan filter klien atas sheet mentah.
+  gas('gasPortalData', TOKEN).then(function(res){
+    if(!res||!res.ok){ toast((res&&res.error)||'Sesi portal tidak valid.'); portalLogout(); return; }
+    renderPortal(res);
+  }).catch(loadErr);
+}
+function renderPortal(res){
+  var quos=res.quotations||[], sos=res.salesOrders||[], dos=res.deliveries||[];
+  var invs=res.invoices||[], pays=res.payments||[];
+  document.getElementById('pt-q-count').textContent=quos.length;
+  document.getElementById('pt-so-count').textContent=sos.length;
+  document.getElementById('pt-do-count').textContent=dos.length;
+  var ar=(res.totalTagihanSisa!=null)?num(res.totalTagihanSisa):0;
+  if(res.totalTagihanSisa==null){ invs.forEach(function(i){ ar+=Math.max(0,num(i.total)-num(i.paidAmount)); }); }
+  document.getElementById('pt-ar').textContent=rp(ar);
+  document.getElementById('pt-poin').textContent=num(res.loyaltyPoints);
+  document.getElementById('pt-quos').innerHTML = quos.length? '<table><thead><tr><th>Nomor</th><th>Status</th><th>Berlaku s.d.</th><th style="text-align:right">Total</th></tr></thead><tbody>'+
+    quos.map(function(q){ return '<tr><td class="num">'+esc(q.number)+'</td><td>'+esc(q.status)+'</td><td>'+fmtDate(q.validUntil)+'</td><td class="num" style="text-align:right">'+rp(q.total)+'</td></tr><tr><td colspan="4" class="muted">'+(q.lines||[]).map(function(l){ return esc(l.name)+' ×'+num(l.qty); }).join(' · ')+'</td></tr>'; }).join('')+'</tbody></table>' : '<p class="empty">Belum ada quotation.</p>';
+  document.getElementById('pt-sos').innerHTML = sos.length? '<table><thead><tr><th>Nomor</th><th>Tanggal</th><th>Status</th><th>Pengiriman</th><th style="text-align:right">Total</th></tr></thead><tbody>'+
+    sos.map(function(s){ return '<tr><td class="num">'+esc(s.number)+'</td><td>'+fmtDate(s.date)+'</td><td>'+esc(s.status)+'</td><td>'+esc(s.deliveryStatus||'')+'</td><td class="num" style="text-align:right">'+rp(s.total)+'</td></tr>'; }).join('')+'</tbody></table>' : '<p class="empty">Belum ada pesanan.</p>';
+  document.getElementById('pt-dos').innerHTML = dos.length? '<table><thead><tr><th>Nomor</th><th>SO</th><th>Tanggal</th><th>Status</th></tr></thead><tbody>'+
+    dos.map(function(d){ return '<tr><td class="num">'+esc(d.number)+'</td><td>'+esc(d.salesOrderNumber||'')+'</td><td>'+fmtDate(d.date)+'</td><td>'+esc(d.status)+'</td></tr>'; }).join('')+'</tbody></table>' : '<p class="empty">Belum ada pengiriman.</p>';
+  document.getElementById('pt-invs').innerHTML = invs.length? '<table><thead><tr><th>Nomor</th><th>Status</th><th>Jatuh Tempo</th><th style="text-align:right">Total</th><th style="text-align:right">Sisa</th></tr></thead><tbody>'+
+    invs.map(function(i){ var sisa=(i.remaining!=null)?num(i.remaining):Math.max(0,num(i.total)-num(i.paidAmount)); return '<tr><td class="num">'+esc(i.number||i.id)+'</td><td>'+esc(i.derivedStatus||i.status||'')+'</td><td>'+fmtDate(i.dueDate||i.due)+'</td><td class="num" style="text-align:right">'+rp(i.total)+'</td><td class="num" style="text-align:right">'+rp(sisa)+'</td></tr>'; }).join('')+'</tbody></table>' : '<p class="empty">Belum ada tagihan.</p>';
+  document.getElementById('pt-pays').innerHTML = pays.length? '<table><thead><tr><th>Tanggal</th><th>Invoice</th><th>Metode</th><th style="text-align:right">Jumlah</th></tr></thead><tbody>'+
+    pays.map(function(p){ return '<tr><td>'+fmtDate(p.date)+'</td><td class="num">'+esc(p.invoiceNumber||p.invoiceId)+'</td><td>'+esc(p.method||'')+'</td><td class="num" style="text-align:right">'+rp(p.amount)+'</td></tr>'; }).join('')+'</tbody></table>' : '<p class="empty">Belum ada pembayaran.</p>';
+}
+
+navWithToken();
+probeAuth();
+</script>
+</body>
+</html>

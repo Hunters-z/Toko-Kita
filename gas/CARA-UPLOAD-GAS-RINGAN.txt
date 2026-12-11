@@ -1,0 +1,117 @@
+CARA UPLOAD GAS RINGAN (Toko-Kita Ringan) DENGAN CLASP
+========================================================
+Folder ini adalah folder di dalam repo Toko-Kita (Hunters-z/Toko-Kita),
+BUKAN repo baru. Yang di-upload hanya isi folder "gas/" (19 file .gs +
+51 file .html + appsscript.json).
+
+PRASYARAT
+---------
+- Node.js terpasang di PC (cek: node -v). Kalau belum ada, install Node.js
+  LTS dari https://nodejs.org, lalu buka ulang terminal.
+- Akun Google yang sama dengan project Apps Script tujuan.
+- Project Apps Script tujuan sudah dibuat (atau buat dulu dari Spreadsheet:
+  Ekstensi -> Apps Script). Catat Script ID-nya.
+
+LANGKAH 1 — BUKA TERMINAL DI DALAM FOLDER "gas"
+------------------------------------------------
+- Di File Explorer, masuk ke folder "gas" (folder yang berisi file .gs
+  dan .html hasil ekstrak/clone ini).
+- Klik address bar Explorer, ketik: powershell
+  lalu tekan Enter. Terminal terbuka dengan posisi di dalam folder "gas".
+  (Alternatif: ketik cmd kalau mau pakai Command Prompt biasa.)
+- Periksa posisi dengan perintah: dir
+  Yang tampil harus langsung file .gs/.html (Code.gs, ApiPos.gs, ...),
+  BUKAN folder-folder. Kalau yang tampil malah folder, berarti salah
+  posisi — masuk dulu ke folder "gas" (cd gas).
+
+LANGKAH 2 — INSTALL CLASP
+-------------------------
+Di PowerShell, perintah npm harus pakai .cmd (PowerShell memblokir script
+.ps1 bawaan Node.js):
+
+  npm.cmd install -g @google/clasp
+
+(Di CMD biasa, cukup: npm install -g @google/clasp)
+
+LANGKAH 3 — LOGIN
+-----------------
+  clasp.cmd login
+
+Browser terbuka; pilih akun Google yang sama dengan project Apps Script
+tujuan, lalu izinkan (Allow).
+
+LANGKAH 4 — BUAT .clasp.json DI DALAM FOLDER "gas"
+--------------------------------------------------
+  notepad .clasp.json
+
+Isi file dengan SATU baris ini (ganti ID_SAJA dengan Script ID asli):
+
+  {"scriptId": "ID_SAJA"}
+
+PENTING — ID saja, TANPA yang lain:
+- Script ID adalah bagian TENGAH dari URL editor Apps Script:
+    script.google.com/home/projects/<SCRIPT_ID>/edit
+  Ambil hanya <SCRIPT_ID>-nya (sekitar 57 karakter: huruf, angka, tanda
+  - dan _ saja, tanpa spasi).
+- JANGAN ikutkan "https://script.google.com/home/projects/" di depan.
+- JANGAN ikutkan "/edit" di belakang.
+  Kalau "/edit" ikut masuk, push gagal dengan pesan:
+  "Request contains an invalid argument."
+- Simpan file (Ctrl+S), tutup Notepad.
+
+LANGKAH 5 — PUSH
+----------------
+  clasp.cmd push
+
+- Kalau ditanya "Manifest file has been updated. Do you want to push and
+  overwrite?" jawab: Yes
+- Kalau muncul "User has not enabled the Apps Script API":
+  buka https://script.google.com/home/usersettings di browser, nyalakan
+  toggle "Google Apps Script API" (ON), tunggu beberapa menit (kadang
+  sampai 10 menit), lalu ulangi clasp.cmd push. Pastikan akun di browser
+  SAMA dengan akun waktu clasp login.
+- Kalau masih gagal setelah toggle ON + tunggu + login ulang, hapus
+  kredensial lama lalu login ulang:
+    Remove-Item $env:USERPROFILE\.clasprc.json
+    clasp.cmd login
+  lalu ulangi clasp.cmd push.
+
+LANGKAH 6 — DEPLOY WEB APP
+--------------------------
+1. Buka editor Apps Script project tujuan di browser.
+2. Deploy -> New deployment (atau kelola deployment lama -> ikon pensil
+   -> buat versi baru, supaya URL tidak berubah; JANGAN buat deployment
+   baru kalau sudah ada yang lama).
+3. Pilih tipe: Web app.
+4. Jalankan sebagai: Saya (Me).
+5. Akses: Siapa saja (Anyone).
+6. Deploy. Kalau muncul peringatan, klik Advanced -> Go to ... (unsafe)
+   -> Allow.
+7. Salin URL yang berakhiran /exec.
+
+LANGKAH 7 — TES
+---------------
+Buka di browser:
+
+  <URL>/exec?action=ping
+
+Harus menjawab ok: true.
+
+Lalu:
+- Pilihan Vercel: tempel URL /exec itu di aplikasi React
+  (Pengaturan -> Koneksi Google Sheets), hubungkan dengan PIN admin GAS.
+  Endpoint ini dipakai aplikasi untuk upload foto ke Drive.
+- Pilihan GAS saja: buka URL Web App, login dengan PIN admin.
+  Login pertama wajib ganti PIN.
+
+MASALAH UMUM
+------------
+- "npm : File ... npm.ps1 cannot be loaded because running scripts is
+  disabled" -> pakai npm.cmd (PowerShell) atau pindah ke CMD.
+- "clash.cmd : The term ... is not recognized" -> ejaannya CLASP
+  (c-l-a-s-p), bukan CLASH: clasp.cmd push
+- "Request contains an invalid argument" -> periksa .clasp.json: ID saja,
+  tanpa /edit dan tanpa prefix URL; dan pastikan terminal berada DI DALAM
+  folder "gas" (bukan di folder luar hasil ekstrak).
+- Upload manual lewat editor web terasa hang -> coba browser lain atau
+  jendela incognito, dan mulai dari satu file kecil dulu.

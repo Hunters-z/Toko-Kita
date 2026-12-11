@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Rekonsiliasi Bank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+
+
+.nav-group{color:var(--muted);font-size:12px;font-weight:700;align-self:center;margin-left:8px}
+.muted{color:var(--muted);font-size:12px}
+.rowbtn{cursor:pointer}
+.detailrow{display:none}
+.detailrow td{background:#14161c;font-size:12px}
+input[type=date]{width:auto}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+.formgrid>div{margin-bottom:0}
+.tabbtn{margin-right:8px;margin-bottom:8px}
+.bar{height:10px;border-radius:6px;background:var(--card-border);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--primary)}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"></div>
+</header>
+<nav class="nav-links" id="main-nav">
+  <span class="nav-group">Utama:</span>
+  <a href="?page=dashboard" data-slug="dashboard">Dasbor</a>
+  <a href="?page=pos" data-slug="pos">Kasir</a>
+  <a href="?page=website" data-slug="website">Toko Online</a>
+  <span class="nav-group">Penjualan:</span>
+  
+  <a href="?page=quotation" data-slug="quotation">Quotation</a>
+  <a href="?page=sales-order" data-slug="sales-order">Sales Order</a>
+  <a href="?page=delivery" data-slug="delivery">Delivery</a>
+  <a href="?page=sales" data-slug="sales">Sales CRM</a>
+  <a href="?page=portal-pelanggan" data-slug="portal-pelanggan">Portal Pelanggan</a>
+  <a href="?page=pesanan-online" data-slug="pesanan-online">Pesanan Online</a>
+  
+  <span class="nav-group">Operasional:</span>
+  <a href="?page=inventori" data-slug="inventori">Inventori</a>
+  <a href="?page=gudang" data-slug="gudang">Gudang</a>
+  <a href="?page=lot" data-slug="lot">Lot</a>
+  <a href="?page=jejak-stok" data-slug="jejak-stok">Jejak Stok</a>
+  <a href="?page=stock-opname" data-slug="stock-opname">Stock Opname</a>
+  <a href="?page=pembelian" data-slug="pembelian">Pembelian</a>
+  
+  
+  
+  <a href="?page=pemasok" data-slug="pemasok">Pemasok</a>
+  
+  
+  
+  <span class="nav-group">Keuangan:</span>
+  <a href="?page=invoice" data-slug="invoice">Invoice</a>
+  <a href="?page=akuntansi" data-slug="akuntansi">Akuntansi</a>
+  <a href="?page=laporan-keuangan" data-slug="laporan-keuangan">Laporan Keuangan</a>
+  <a href="?page=aging-piutang" data-slug="aging-piutang">Aging Piutang</a>
+  <a href="?page=rekonsiliasi-bank" data-slug="rekonsiliasi-bank" class="active">Rekonsiliasi Bank</a>
+  <a href="?page=pengeluaran" data-slug="pengeluaran">Pengeluaran</a>
+  <a href="?page=keuangan" data-slug="keuangan">Keuangan</a>
+  <a href="?page=laporan" data-slug="laporan">Laporan</a>
+  <span class="nav-group">HR:</span>
+  <a href="?page=pegawai" data-slug="pegawai">Pegawai</a>
+  <a href="?page=absen" data-slug="absen">HR & Absensi</a>
+  <a href="?page=hr" data-slug="hr">HR Modul</a>
+  <a href="?page=kontrak" data-slug="kontrak">Kontrak</a>
+  <a href="?page=rekrutmen" data-slug="rekrutmen">Rekrutmen</a>
+  <a href="?page=jadwal-shift" data-slug="jadwal-shift">Jadwal/Shift</a>
+  <a href="?page=izin-cuti" data-slug="izin-cuti">Izin & Cuti</a>
+  <a href="?page=slip-gaji" data-slug="slip-gaji">Slip Gaji</a>
+  <a href="?page=klaim-pengeluaran" data-slug="klaim-pengeluaran">Klaim Pengeluaran</a>
+  <span class="nav-group">Toko:</span>
+  <a href="?page=pelanggan" data-slug="pelanggan">Pelanggan</a>
+  <a href="?page=website" data-slug="website">Website</a>
+  <a href="?page=outlet" data-slug="outlet">Outlet</a>
+  <span class="nav-group">Sistem:</span>
+  
+  
+  
+  
+  
+  
+  <a href="?page=jejak-audit" data-slug="jejak-audit">Jejak Audit</a>
+  <a href="?page=pengaturan" data-slug="pengaturan">Pengaturan</a>
+</nav>
+<h1>Rekonsiliasi Bank</h1>
+<p style="color:var(--muted);margin-bottom:20px">Rekonsiliasi manual: impor mutasi bank dari CSV, lalu cocokkan dengan jurnal akun Bank (1110). <b>Tanpa sinkron bank otomatis.</b> Tidak ada koneksi ke bank mana pun.</p>
+
+<div class="grid" id="cards"><div class="card"><div class="label">Memuat…</div></div></div>
+<div class="panel"><h2>Impor mutasi bank (CSV)</h2>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+  <input type="file" id="csv-file" accept=".csv,text/csv" style="width:auto">
+  <button class="btn" onclick="importCsv()">Impor CSV</button>
+  <span class="muted">Format: header <span style="font-family:monospace">tanggal,keterangan,debit,kredit</span>. Contoh: <span style="font-family:monospace">2026-11-28,Transfer masuk,500000,0</span></span>
+  <button class="btn secondary" style="margin-left:auto" onclick="clearAll()">Hapus semua impor</button>
+</div>
+<p class="muted">Impor berulang file yang sama tidak menduplikasi: server melewati baris dengan tanggal + keterangan + nominal yang sama persis.</p></div>
+<div class="panel"><h2>Mutasi bank yang belum cocok (<span id="unmatched-count">0</span>)</h2>
+<div id="unmatched-list"><p class="muted">Memuat…</p></div></div>
+<div class="panel"><h2>Sudah dicocokkan (<span id="matched-count">0</span>)</h2>
+<div id="matched-list"><p class="muted">Memuat…</p></div></div>
+
+<script>
+
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ // gas('gasGet','produk',TOKEN).then(res=>...); res = {ok:true/false, error?}
+  var args = Array.prototype.slice.call(arguments,1);
+  return new Promise(function(resolve,reject){
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[fn].apply(r,args);
+  });
+}
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- helper tambahan G3 ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+function num(v){ return Number(v)||0; }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function monthStart(){ return todayStr().slice(0,8)+'01'; }
+function daysAgo(n){ var d=new Date(); d.setDate(d.getDate()-n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function csvCell(v){ var s=String(v==null?'':v); if(/^[=+\-@|%]/.test(s)) s="'"+s; if(/[",\n]/.test(s)) s='"'+s.replace(/"/g,'""')+'"'; return s; }
+function downloadCsv(name, header, rows){
+  var csv='\ufeff'+header.map(csvCell).join(',')+'\n'+rows.map(function(r){ return r.map(csvCell).join(','); }).join('\n');
+  var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); },1000);
+}
+function navWithToken(){
+  var nav=document.getElementById('main-nav'); if(!nav) return;
+  var links=nav.getElementsByTagName('a');
+  for(var i=0;i<links.length;i++){
+    var slug=links[i].getAttribute('data-slug');
+    if(slug) links[i].setAttribute('href','?page='+slug+(TOKEN?('&token='+TOKEN):''));
+  }
+  var ub=document.getElementById('user-box');
+  if(ub) ub.innerHTML='<button class="btn secondary" onclick="logout()">Keluar</button>';
+}
+function logout(){ if(!TOKEN){ location.href='?page=login'; return; } gas('logout',TOKEN).then(function(){ location.href='?page=login'; }).catch(function(){ location.href='?page=login'; }); }
+function authProbe(){
+  if(!TOKEN){ location.href='?page=login'; return Promise.reject(new Error('tanpa token')); }
+  return gas('gasGetSettings',TOKEN).then(function(res){
+    if(!res||!res.ok){ location.href='?page=login'; throw new Error('sesi tidak valid'); }
+    return res;
+  }).catch(function(e){ location.href='?page=login'; throw e; });
+}
+function loadCoa(){ return gas('gasGet','tk_coa',TOKEN).then(function(res){ if(!res.ok) throw new Error(res.error||'gagal memuat CoA'); return res.rows||[]; }); }
+function loadJournal(){ return gas('gasGet','tk_journal',TOKEN).then(function(res){ if(!res.ok) throw new Error(res.error||'gagal memuat jurnal'); return res.rows||[]; }); }
+function journalTotal(e){ return (e.lines||[]).reduce(function(s,l){ return s+num(l.debit); },0); }
+function journalLinesHtml(e){
+  var h='';
+  if(e.ref) h+='<p>Referensi: <span style="font-family:monospace">'+esc(e.ref)+'</span></p>';
+  (e.lines||[]).forEach(function(l){
+    h+='<p style="display:flex;justify-content:space-between;gap:12px"><span>'+esc(l.account)+' — '+esc(l.accountName||'')+'</span><span>'
+      +(num(l.debit)>0?'<span style="color:#4ADE80">Debit '+rp(l.debit)+'</span>':'<span style="color:#F87171">Kredit '+rp(l.credit)+'</span>')
+      +'</span></p>';
+  });
+  return h;
+}
+function toggleDetail(id){ var el=document.getElementById(id); if(el) el.style.display=(el.style.display==='none'||!el.style.display)?'table-row':'none'; }
+
+
+var STMTS=[], RECON=[], BANKLINES=[], COA=[];
+function parseDateCsv(raw){
+  var s=String(raw||'').trim();
+  var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return m[1]+'-'+m[2]+'-'+m[3];
+  m=s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if(m) return m[3]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0');
+  return '';
+}
+function splitCsvLine(line){
+  var out=[], cur='', inQ=false;
+  for(var i=0;i<line.length;i++){
+    var ch=line[i];
+    if(ch==='"') inQ=!inQ;
+    else if(ch===','&&!inQ){ out.push(cur); cur=''; }
+    else cur+=ch;
+  }
+  out.push(cur);
+  return out.map(function(v){ return v.trim().replace(/^"|"$/g,''); });
+}
+function parseCsv(text){
+  var lines=text.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
+  if(lines.length<2) throw new Error('File CSV kosong atau hanya berisi header');
+  var header=splitCsvLine(lines[0]).map(function(h){ return h.toLowerCase(); });
+  var idx=function(names){ return header.findIndex(function(h){ return names.some(function(n){ return h.indexOf(n)>=0; }); }); };
+  var iDate=idx(['tanggal','date']), iDesc=idx(['keterangan','deskripsi','description']);
+  var iDebit=idx(['debit','masuk']), iCredit=idx(['kredit','credit','keluar']);
+  if(iDate<0||iDebit<0||iCredit<0) throw new Error('Header CSV tidak dikenali. Butuh kolom: tanggal, keterangan, debit, kredit.');
+  var rows=[];
+  for(var k=1;k<lines.length;k++){
+    var c=splitCsvLine(lines[k]);
+    var date=parseDateCsv(c[iDate]);
+    if(!date) continue;
+    var debit=Math.round(num(String(c[iDebit]||'').replace(/[^0-9.-]/g,'')));
+    var credit=Math.round(num(String(c[iCredit]||'').replace(/[^0-9.-]/g,'')));
+    if(debit===0&&credit===0) continue;
+    rows.push({date:date, desc:iDesc>=0?(c[iDesc]||'-'):'-', debit:debit, credit:credit});
+  }
+  if(!rows.length) throw new Error('Tidak ada baris mutasi yang bisa dibaca dari CSV');
+  return rows;
+}
+function importCsv(){
+  var input=document.getElementById('csv-file');
+  var file=input.files&&input.files[0];
+  if(!file){ toast('Pilih dulu file CSV'); return; }
+  var reader=new FileReader();
+  reader.onload=function(){
+    var rows;
+    try{ rows=parseCsv(String(reader.result||'')); }
+    catch(err){ toast('Impor gagal: '+err.message); return; }
+    gas('gasBankImport',TOKEN,rows).then(function(res){
+      if(!res.ok){ toast(res.error||'Impor gagal'); return; }
+      input.value='';
+      toast(num(res.added)+' mutasi bank diimpor'+(num(res.skipped)?' ('+num(res.skipped)+' dilewati/duplikat)':'')+'. Cocokkan satu per satu dengan jurnal Bank (1110) di bawah.');
+      loadAll();
+    }).catch(function(e){ toast('Impor gagal: '+(e&&e.message?e.message:e)); });
+  };
+  reader.readAsText(file);
+}
+function matchStmt(stmtId){
+  var sel=document.getElementById('match-'+stmtId);
+  var journalId=sel?sel.value:'';
+  if(!journalId){ toast('Pilih dulu baris jurnal Bank yang cocok'); return; }
+  gas('gasBankMatch',TOKEN,stmtId,journalId).then(function(res){
+    if(!res.ok){ toast(res.error||'Gagal menandai cocok'); return; }
+    toast(res.amountMatch?'Mutasi ditandai cocok dengan '+journalId+' · Nominal sama.':'Mutasi ditandai cocok dengan '+journalId+' · Nominal berbeda. Cek selisihnya.');
+    loadAll();
+  }).catch(function(e){ toast('Gagal menandai cocok: '+(e&&e.message?e.message:e)); });
+}
+function adjustStmt(stmtId){
+  var typeEl=document.getElementById('adjtype-'+stmtId);
+  var accEl=document.getElementById('adjacc-'+stmtId);
+  var kind=typeEl?typeEl.value:'biaya';
+  var acc=accEl?accEl.value:'5200';
+  gas('gasBankAdjustment',TOKEN,stmtId,kind,acc).then(function(res){
+    if(!res.ok){ toast(res.error||'Penyesuaian gagal'); return; }
+    toast('Jurnal penyesuaian '+(res.journalId||'')+' dibuat');
+    loadAll();
+  }).catch(function(e){ toast('Penyesuaian gagal: '+(e&&e.message?e.message:e)); });
+}
+function unmatch(recId){
+  gas('gasDelete',TOKEN,'tk_bank_recon',recId).then(function(res){
+    if(!res.ok){ toast(res.error||'Gagal membatalkan'); return; }
+    toast('Pencocokan dibatalkan. Jurnal penyesuaian yang sudah dibuat tetap ada.');
+    loadAll();
+  }).catch(function(e){ toast('Gagal membatalkan: '+(e&&e.message?e.message:e)); });
+}
+function clearAll(){
+  if(!confirm('Hapus semua mutasi bank yang diimpor dan semua pencocokan? Jurnal yang sudah dibuat tetap ada.')) return;
+  var jobs=[];
+  RECON.forEach(function(r){ jobs.push(gas('gasDelete',TOKEN,'tk_bank_recon',r.id)); });
+  STMTS.forEach(function(s){ jobs.push(gas('gasDelete',TOKEN,'tk_bank_statements',s.id)); });
+  Promise.all(jobs).then(function(){ toast('Semua impor dan pencocokan dihapus'); loadAll(); })
+    .catch(function(e){ toast('Gagal menghapus semua: '+(e&&e.message?e.message:e)); loadAll(); });
+}
+function loadAll(){
+  Promise.all([
+    gas('gasGet','tk_bank_statements',TOKEN), gas('gasGet','tk_bank_recon',TOKEN), loadJournal(), loadCoa(),
+    gas('gasCashSummary',TOKEN,'','')
+  ]).then(function(parts){
+    STMTS=(parts[0].rows||[]); RECON=(parts[1].rows||[]); COA=parts[3];
+    var journal=parts[2];
+    BANKLINES=[];
+    journal.forEach(function(e){
+      (e.lines||[]).forEach(function(l){
+        if(l.account==='1110') BANKLINES.push({journalId:e.id,date:e.date,memo:e.memo,ref:e.ref,source:e.source,debit:num(l.debit),credit:num(l.credit)});
+      });
+    });
+    BANKLINES.sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
+    var bankBalance=parts[4].ok?num(parts[4].bank):0;
+    var matchedStmtIds={}; RECON.forEach(function(r){ matchedStmtIds[r.statementId]=true; });
+    var matchedJournalIds={}; RECON.forEach(function(r){ if(r.journalId) matchedJournalIds[r.journalId]=true; });
+    var unmatchedStmts=STMTS.filter(function(s){ return !matchedStmtIds[s.id]; });
+    var unmatchedLines=BANKLINES.filter(function(l){ return !matchedJournalIds[l.journalId]; });
+    var stmtTotal=STMTS.reduce(function(s,x){ return s+num(x.debit)-num(x.credit); },0);
+    var matchedTotal=RECON.reduce(function(s,r){
+      var st=STMTS.filter(function(x){ return x.id===r.statementId; })[0];
+      return s+(st?num(st.debit)-num(st.credit):0);
+    },0);
+    document.getElementById('cards').innerHTML=
+      '<div class="card"><div class="label">Saldo Bank di buku (1110)</div><div class="val">'+rp(bankBalance)+'</div></div>'
+      +'<div class="card"><div class="label">Mutasi bank diimpor ('+STMTS.length+' baris)</div><div class="val">'+rp(stmtTotal)+'</div><div class="muted">Sudah dicocokkan: '+rp(matchedTotal)+'</div></div>'
+      +'<div class="card"><div class="label">Belum cocok</div><div class="val">'+unmatchedStmts.length+' mutasi · '+unmatchedLines.length+' baris jurnal</div><div class="muted">Selisih mutasi belum cocok: '+rp(stmtTotal-matchedTotal)+'</div></div>';
+    document.getElementById('unmatched-count').textContent=unmatchedStmts.length;
+    document.getElementById('matched-count').textContent=RECON.length;
+    var counterOpts=COA.filter(function(a){ return a.active!==false&&a.code!=='1110'; }).map(function(a){ return '<option value="'+esc(a.code)+'"'+(a.code==='5200'?' selected':'')+'>'+esc(a.code)+' — '+esc(a.name)+'</option>'; }).join('');
+    document.getElementById('unmatched-list').innerHTML=unmatchedStmts.length?unmatchedStmts.map(function(s){
+      var sid=esc(s.id);
+      var opts=unmatchedLines.map(function(l){
+        return '<option value="'+esc(l.journalId)+'">'+esc(l.date||'')+' · '+esc(l.journalId)+' · '+esc(l.memo||'')+' · '+(num(l.debit)>0?'+'+rp(l.debit):'−'+rp(l.credit))+'</option>';
+      }).join('');
+      return '<div style="padding:12px 0;border-bottom:1px solid var(--card-border)"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><span>'+esc(s.date||'')+'</span><b>'+esc(s.desc||'')+'</b>'
+        +'<span style="margin-left:auto;font-weight:700;color:'+(num(s.debit)>0?'#4ADE80':'#F87171')+'">'+(num(s.debit)>0?'+ '+rp(s.debit):'− '+rp(s.credit))+'</span></div>'
+        +'<div class="formgrid" style="margin-top:10px"><div><label>Cocok dengan jurnal Bank</label><select id="match-'+sid+'"><option value="">— pilih baris jurnal —</option>'+opts+'</select></div>'
+        +'<div><button class="btn" type="button" onclick="matchStmt(\''+sid+'\')">Tandai cocok</button></div>'
+        +'<div><label>Jenis penyesuaian</label><select id="adjtype-'+sid+'"><option value="biaya">Biaya bank / potongan (keluar)</option><option value="masuk">Pemasukan belum tercatat (masuk)</option></select></div>'
+        +'<div><label>Akun lawan</label><select id="adjacc-'+sid+'">'+counterOpts+'</select></div>'
+        +'<div><button class="btn secondary" type="button" onclick="adjustStmt(\''+sid+'\')">Buat jurnal penyesuaian</button></div></div>'
+        +'<p class="muted">Nominal penyesuaian diambil dari mutasi (bukan input bebas).</p></div>';
+    }).join(''):'<p class="muted">Semua mutasi sudah dicocokkan, atau belum ada impor CSV.</p>';
+    document.getElementById('matched-list').innerHTML=RECON.length?RECON.map(function(r){
+      var s=STMTS.filter(function(x){ return x.id===r.statementId; })[0];
+      return '<div style="display:flex;flex-wrap:wrap;gap:12px;padding:10px 0;border-bottom:1px solid var(--card-border);align-items:center"><span>'+(s?esc(s.date||'')+' · '+esc(s.desc||'')+' · '+(num(s.debit)>0?'+'+rp(s.debit):'−'+rp(s.credit)):'(mutasi dihapus)')+'</span>'
+        +'<span class="muted">↔ jurnal '+esc(r.journalId||'')+'</span>'
+        +(r.adjustment?'<span class="badge">Jurnal penyesuaian</span>':'')
+        +(!r.amountMatch?'<span class="badge red">Nominal berbeda</span>':'')
+        +'<button class="btn secondary" style="margin-left:auto" onclick="unmatch(\''+esc(r.id)+'\')">Batalkan cocok</button></div>';
+    }).join(''):'<p class="muted">Belum ada pencocokan.</p>';
+  }).catch(function(e){ toast('Gagal memuat data: '+(e&&e.message?e.message:e)); });
+}
+function initPage(){
+  navWithToken();
+  authProbe().then(function(){ loadAll(); }).catch(function(){});
+}
+initPage();
+
+</script>
+</body>
+</html>

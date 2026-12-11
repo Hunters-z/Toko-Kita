@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Pesanan Online</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+
+.nav-sep{color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;align-self:center;margin-left:6px}
+.nav-group-note{color:var(--muted);font-size:12px;margin:0 0 16px}
+.muted{color:var(--muted);font-size:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:140px}
+.btn.danger{background:var(--red);color:#fff}
+.btn.ghost{background:transparent;border:1px solid var(--card-border);color:var(--foreground)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{background:var(--card);border:1px solid var(--card-border);color:var(--foreground);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600}
+.tabs button.active{border-color:var(--primary);color:var(--primary)}
+.pos-layout{display:grid;grid-template-columns:1fr 360px;gap:16px;align-items:start}
+@media(max-width:900px){.pos-layout{grid-template-columns:1fr}}
+.prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.prod{cursor:pointer}
+.prod:hover{border-color:var(--primary)}
+.prod .pname{font-weight:700;font-size:13px}
+.prod .pprice{font-family:'Sora';font-weight:700;color:var(--primary);margin-top:4px}
+.prod .pstock{color:var(--muted);font-size:12px}
+.prod.out{opacity:.45;cursor:not-allowed}
+.kanban{display:grid;grid-template-columns:repeat(5,minmax(180px,1fr));gap:12px;overflow-x:auto}
+.kcol{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:12px}
+.kcol h3{font-size:13px;margin-bottom:10px}
+.lead-card{background:var(--background);border:1px solid var(--card-border);border-radius:12px;padding:10px;margin-bottom:8px}
+.bar-row{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px}
+.bar-row .bl{width:90px;color:var(--muted)}
+.bar-row .bt{flex:1;background:var(--card-border);border-radius:6px;height:12px;overflow:hidden}
+.bar-row .bf{height:100%;background:var(--primary)}
+.bar-row .bv{width:90px;text-align:right;font-variant-numeric:tabular-nums}
+@media print{ header, nav, .no-print{display:none !important} body{padding:0;background:#fff;color:#000} .panel,.card{border:1px solid #999;background:#fff;color:#000} }
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"></div>
+</header>
+<nav class="nav-links" id="main-nav"><span class="nav-sep">Utama</span><a href="?page=dashboard" data-page="dashboard">Dasbor</a><a href="?page=pos" data-page="pos">Kasir</a><a href="?page=website" data-page="website">Toko Online</a><span class="nav-sep">Penjualan</span><a href="?page=quotation" data-page="quotation">Quotation</a><a href="?page=sales-order" data-page="sales-order">Sales Order</a><a href="?page=delivery" data-page="delivery">Delivery</a><a href="?page=sales" data-page="sales">Sales CRM</a><a href="?page=portal-pelanggan" data-page="portal-pelanggan">Portal Pelanggan</a><a href="?page=pesanan-online" data-page="pesanan-online" class="active">Pesanan Online</a><span class="nav-sep">Operasional</span><a href="?page=inventori" data-page="inventori">Inventori</a><a href="?page=gudang" data-page="gudang">Gudang</a><a href="?page=lot" data-page="lot">Lot</a><a href="?page=jejak-stok" data-page="jejak-stok">Jejak Stok</a><a href="?page=stock-opname" data-page="stock-opname">Stock Opname</a><a href="?page=pembelian" data-page="pembelian">Pembelian</a><a href="?page=pemasok" data-page="pemasok">Pemasok</a><span class="nav-sep">Keuangan</span><a href="?page=invoice" data-page="invoice">Invoice</a><a href="?page=akuntansi" data-page="akuntansi">Akuntansi</a><a href="?page=laporan-keuangan" data-page="laporan-keuangan">Laporan Keuangan</a><a href="?page=aging-piutang" data-page="aging-piutang">Aging Piutang</a><a href="?page=rekonsiliasi-bank" data-page="rekonsiliasi-bank">Rekonsiliasi Bank</a><a href="?page=pengeluaran" data-page="pengeluaran">Pengeluaran</a><a href="?page=keuangan" data-page="keuangan">Keuangan</a><a href="?page=laporan" data-page="laporan">Laporan</a><span class="nav-sep">HR</span><a href="?page=pegawai" data-page="pegawai">Pegawai</a><a href="?page=absen" data-page="absen">HR & Absensi</a><a href="?page=hr" data-page="hr">HR Modul</a><a href="?page=kontrak" data-page="kontrak">Kontrak</a><a href="?page=rekrutmen" data-page="rekrutmen">Rekrutmen</a><a href="?page=jadwal-shift" data-page="jadwal-shift">Jadwal/Shift</a><a href="?page=izin-cuti" data-page="izin-cuti">Izin & Cuti</a><a href="?page=slip-gaji" data-page="slip-gaji">Slip Gaji</a><a href="?page=klaim-pengeluaran" data-page="klaim-pengeluaran">Klaim Pengeluaran</a><span class="nav-sep">Toko</span><a href="?page=pelanggan" data-page="pelanggan">Pelanggan</a><a href="?page=website" data-page="website">Website</a><a href="?page=outlet" data-page="outlet">Outlet</a><span class="nav-sep">Sistem</span><a href="?page=jejak-audit" data-page="jejak-audit">Jejak Audit</a><a href="?page=pengaturan" data-page="pengaturan">Pengaturan</a></nav>
+
+<h1>Pesanan Online</h1>
+<p class="nav-group-note">Kelola pesanan dari toko online: tandai bayar → kirim (resi) → selesai, atau batalkan. Stok baru berkurang saat ditandai Dibayar.</p>
+<div class="grid">
+  <div class="card"><div class="label">Nilai Pesanan Aktif</div><div class="val" id="on-active-val">—</div></div>
+  <div class="card"><div class="label">Menunggu Bayar</div><div class="val" id="on-wait">—</div></div>
+  <div class="card"><div class="label">Dibayar</div><div class="val" id="on-paid">—</div></div>
+  <div class="card"><div class="label">Dikirim</div><div class="val" id="on-ship">—</div></div>
+  <div class="card g"><div class="label">Selesai</div><div class="val" id="on-done">—</div></div>
+  <div class="card r"><div class="label">Dibatalkan</div><div class="val" id="on-cancel">—</div></div>
+</div>
+<div class="panel"><h2>Daftar Pesanan</h2>
+  <div class="row"><div><input id="on-search" placeholder="Cari nomor / nama / HP…" oninput="renderOnline()"></div>
+  <div><select id="on-filter" onchange="renderOnline()"><option value="">Semua status</option><option>Menunggu Bayar</option><option>Dibayar</option><option>Dikirim</option><option>Selesai</option><option>Dibatalkan</option></select></div>
+  <div style="flex:0 0 auto"><button class="btn secondary" onclick="loadOnline()">Muat Ulang</button></div></div>
+  <div id="on-list"><p class="empty">Memuat…</p></div>
+  <p class="muted">PPN pesanan online selalu 0. Total = max(0, subtotal − diskon + ongkir); ambil di toko ongkir 0.</p>
+</div>
+
+<script>
+
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ // gas('gasGet','produk',TOKEN).then(res=>...); res = {ok:true/false, error?}
+  var args = Array.prototype.slice.call(arguments,1);
+  return new Promise(function(resolve,reject){
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[fn].apply(r,args);
+  });
+}
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- auth: token lewat URL (SHARED-UI Aturan 4) ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+function navWithToken(){
+  if(!TOKEN) return;
+  var links = document.querySelectorAll('#main-nav a[href^="?page="]');
+  for(var i=0;i<links.length;i++){
+    var u = new URLSearchParams(links[i].getAttribute('href').slice(1));
+    u.set('token', TOKEN);
+    links[i].setAttribute('href', '?' + u.toString());
+  }
+}
+function probeAuth(){
+  if(!TOKEN){ location.href='?page=login'; return; }
+  gas('gasGetSettings', TOKEN).then(function(res){
+    if(!res || res.ok===false){ location.href='?page=login'; return; }
+    var ub=document.getElementById('user-box');
+    if(ub) ub.innerHTML='<button class="btn secondary" style="padding:8px 14px" onclick="doLogout()">Keluar</button>';
+    if(window.onAuthOk) window.onAuthOk(res.settings||{});
+  }).catch(function(){ location.href='?page=login'; });
+}
+function doLogout(){ if(TOKEN){ gas('logout', TOKEN).catch(function(){}); } location.href='?page=login'; }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fmtDate(s){ return String(s||'').slice(0,10); }
+function num(v){ return Number(v)||0; }
+function effPrice(p){ return Math.round(num(p.price)*(1-num(p.discount)/100)); }
+function loadErr(e){ toast('Gagal memuat: '+((e&&e.message)||e)); }
+
+
+var ORDERS=[];
+function loadOnline(){ gas('gasGet','tk_online_orders',TOKEN).then(function(r){ ORDERS=r.rows||[]; renderOnline(); }).catch(loadErr); }
+window.onAuthOk=function(){ loadOnline(); };
+function countStatus(s){ return ORDERS.filter(function(o){return o.status===s;}).length; }
+function renderOnline(){
+  var q=(document.getElementById('on-search').value||'').toLowerCase();
+  var f=document.getElementById('on-filter').value;
+  var activeVal=0; ORDERS.forEach(function(o){ if(o.status!=='Selesai' && o.status!=='Dibatalkan') activeVal+=num(o.total); });
+  document.getElementById('on-active-val').textContent=rp(activeVal);
+  document.getElementById('on-wait').textContent=countStatus('Menunggu Bayar');
+  document.getElementById('on-paid').textContent=countStatus('Dibayar');
+  document.getElementById('on-ship').textContent=countStatus('Dikirim');
+  document.getElementById('on-done').textContent=countStatus('Selesai');
+  document.getElementById('on-cancel').textContent=countStatus('Dibatalkan');
+  var list=ORDERS.slice().sort(function(a,b){return String(b.createdAt||'').localeCompare(String(a.createdAt||''));});
+  list=list.filter(function(o){ if(f && o.status!==f) return false; if(q && ((o.number||'')+' '+(o.customerName||'')+' '+(o.phone||'')).toLowerCase().indexOf(q)===-1) return false; return true; });
+  if(!list.length){ document.getElementById('on-list').innerHTML='<p class="empty">Tidak ada pesanan.</p>'; return; }
+  document.getElementById('on-list').innerHTML='<table><thead><tr><th>Nomor</th><th>Pelanggan</th><th>Status</th><th style="text-align:right">Total</th><th>Aksi</th></tr></thead><tbody>'+
+    list.map(function(o){
+      var badge = o.status==='Selesai'?'green':(o.status==='Dibatalkan'?'red':(o.status==='Menunggu Bayar'?'amber':'green'));
+      var acts='';
+      if(o.status==='Menunggu Bayar') acts+='<button class="btn" style="padding:6px 10px" onclick="payOrder(\''+esc(o.id)+'\')">Tandai Bayar</button> ';
+      if(o.status==='Dibayar') acts+='<button class="btn" style="padding:6px 10px" onclick="shipOrder(\''+esc(o.id)+'\')">Tandai Kirim</button> ';
+      if(o.status==='Dikirim') acts+='<button class="btn" style="padding:6px 10px" onclick="completeOrder(\''+esc(o.id)+'\')">Selesai</button> ';
+      if(o.status==='Menunggu Bayar'||o.status==='Dibayar') acts+='<button class="btn danger" style="padding:6px 10px" onclick="cancelOrder(\''+esc(o.id)+'\')">Batalkan</button>';
+      return '<tr><td class="num">'+esc(o.number)+'</td><td>'+esc(o.customerName)+'<br><span class="muted">'+esc(o.phone||'')+'</span></td><td><span class="badge '+badge+'">'+esc(o.status)+'</span></td><td class="num" style="text-align:right">'+rp(o.total)+'</td><td>'+acts+'</td></tr>'
+        +'<tr><td colspan="5" class="muted">'+(o.items||[]).map(function(it){ return num(it.qty)+'× '+esc(it.name)+' — '+rp(num(it.price)*num(it.qty)); }).join(' · ')
+        +'<br>Subtotal '+rp(o.subtotal)+' · Diskon '+rp(o.discount)+(o.couponCode?' ('+esc(o.couponCode)+')':'')+' · Ongkir '+rp(o.shippingCost)+' ('+esc(o.courierName||'ambil di toko')+') · Bayar: '+esc(o.paymentMethod||'')
+        +'<br>Alamat: '+esc(o.address||'ambil di toko')+(o.resi?' · Resi: '+esc(o.resi):'')+(o.txId?' · Tx: '+esc(o.txId):'')+(o.salesOrderCreated===false?' · <span class="badge amber">SO gagal dibuat</span>':'')+'</td></tr>';
+    }).join('')+'</tbody></table>';
+}
+function payOrder(id){
+  gas('gasOnlineOrderPay', TOKEN, id).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Gagal tandai bayar (stok kurang?).'); return; }
+    toast('Pesanan dibayar. Tx: '+(res.txId||'')); loadOnline();
+  }).catch(loadErr);
+}
+function shipOrder(id){
+  var resi=prompt('Nomor resi (wajib):');
+  if(!resi){ toast('Nomor resi wajib diisi.'); return; }
+  gas('gasOnlineOrderShip', TOKEN, id, resi).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Gagal tandai kirim.'); return; } toast('Pesanan dikirim.'); loadOnline();
+  }).catch(loadErr);
+}
+function completeOrder(id){
+  gas('gasOnlineOrderComplete', TOKEN, id).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Gagal selesaikan.'); return; }
+    toast(res.order && res.order.salesOrderCreated===false? 'Pesanan selesai, tapi SO gagal dibuat (peringatan).' : 'Pesanan selesai.'); loadOnline();
+  }).catch(loadErr);
+}
+function cancelOrder(id){
+  if(!confirm('Batalkan pesanan ini? Bila sudah dibayar, stok dikembalikan.')) return;
+  gas('gasOnlineOrderCancel', TOKEN, id).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Gagal batalkan.'); return; } toast('Pesanan dibatalkan.'); loadOnline();
+  }).catch(loadErr);
+}
+
+navWithToken(); probeAuth();
+</script>
+</body>
+</html>

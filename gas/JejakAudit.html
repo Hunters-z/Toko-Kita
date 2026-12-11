@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Jejak Audit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+
+</style>
+<style>
+/* Tambahan khusus halaman G6 (di bawah blok Style.html bersama). */
+.nav-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.nav-group-label { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; min-width: 86px; }
+.frow { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.frow > div { flex: 1 1 160px; min-width: 0; }
+.frow input, .frow select, .frow textarea { margin-bottom: 0; }
+textarea { width: 100%; background: var(--background); border: 1px solid var(--card-border); border-radius: var(--radius-ctl); color: var(--foreground); padding: 11px 12px; font-family: 'Plus Jakarta Sans'; font-size: 14px; margin-bottom: 14px; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+.warn { background: var(--amber-bg); border: 1px solid var(--amber); color: #FBBF24; border-radius: var(--radius-ctl); padding: 10px 12px; font-size: 12.5px; margin-bottom: 14px; }
+.err { color: #F87171; font-size: 12.5px; font-weight: 600; }
+.okmsg { color: #4ADE80; font-size: 12.5px; font-weight: 600; }
+.btn.sm { padding: 8px 14px; font-size: 13px; }
+.btn.danger { background: var(--red); color: #fff; }
+.btn.danger.secondary { background: var(--card-border); color: var(--foreground); }
+.sw { width: 44px; height: 24px; border-radius: 999px; background: var(--card-border); position: relative; cursor: pointer; flex: none; display: inline-block; vertical-align: middle; }
+.sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; display: block; }
+.sw.on { background: var(--primary); }
+.sw.on i { left: 23px; }
+.tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.tabbtn { flex: 1; background: var(--card); border: 1px solid var(--card-border); color: var(--foreground); border-radius: var(--radius-ctl); padding: 11px; font-weight: 700; cursor: pointer; font-family: 'Plus Jakarta Sans'; font-size: 14px; }
+.tabbtn.active { border-color: var(--primary); color: var(--primary); }
+.item { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+.item .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.item .sub { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.mono { font-family: monospace; font-size: 12px; }
+.badge.gray { color: var(--muted); background: var(--card-border); }
+select.inline, input.inline { width: auto; margin-bottom: 0; padding: 7px 9px; font-size: 13px; }
+.subrow { background: var(--background); border-radius: var(--radius-ctl); padding: 10px 12px; margin-top: 8px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.center { max-width: 480px; margin: 40px auto; }
+.center-wide { max-width: 720px; margin: 0 auto; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"><button class="btn secondary sm" id="btn-logout" onclick="logout()">Keluar</button></div>
+</header>
+<nav class="nav-links" id="main-nav">
+<div class="nav-group"><span class="nav-group-label">Utama</span>
+<a href="?page=dashboard">Dasbor</a>
+<a href="?page=pos">Kasir</a>
+<a href="?page=website">Toko Online</a>
+</div>
+<div class="nav-group"><span class="nav-group-label">Penjualan</span>
+
+<a href="?page=quotation">Quotation</a>
+<a href="?page=sales-order">Sales Order</a>
+<a href="?page=delivery">Delivery</a>
+<a href="?page=sales">Sales CRM</a>
+<a href="?page=portal-pelanggan">Portal Pelanggan</a>
+<a href="?page=pesanan-online">Pesanan Online</a>
+
+</div>
+<div class="nav-group"><span class="nav-group-label">Operasional</span>
+<a href="?page=inventori">Inventori</a>
+<a href="?page=gudang">Gudang</a>
+<a href="?page=lot">Lot</a>
+<a href="?page=jejak-stok">Jejak Stok</a>
+<a href="?page=stock-opname">Stock Opname</a>
+<a href="?page=pembelian">Pembelian</a>
+
+
+
+<a href="?page=pemasok">Pemasok</a>
+
+
+
+</div>
+<div class="nav-group"><span class="nav-group-label">Keuangan</span>
+<a href="?page=invoice">Invoice</a>
+<a href="?page=akuntansi">Akuntansi</a>
+<a href="?page=laporan-keuangan">Laporan Keuangan</a>
+<a href="?page=aging-piutang">Aging Piutang</a>
+<a href="?page=rekonsiliasi-bank">Rekonsiliasi Bank</a>
+<a href="?page=pengeluaran">Pengeluaran</a>
+<a href="?page=keuangan">Keuangan</a>
+<a href="?page=laporan">Laporan</a>
+</div>
+<div class="nav-group"><span class="nav-group-label">HR</span>
+<a href="?page=pegawai">Pegawai</a>
+<a href="?page=absen">HR & Absensi</a>
+<a href="?page=hr">HR Modul</a>
+<a href="?page=kontrak">Kontrak</a>
+<a href="?page=rekrutmen">Rekrutmen</a>
+<a href="?page=jadwal-shift">Jadwal/Shift</a>
+<a href="?page=izin-cuti">Izin & Cuti</a>
+<a href="?page=slip-gaji">Slip Gaji</a>
+<a href="?page=klaim-pengeluaran">Klaim Pengeluaran</a>
+</div>
+<div class="nav-group"><span class="nav-group-label">Toko</span>
+<a href="?page=pelanggan">Pelanggan</a>
+<a href="?page=website">Website</a>
+<a href="?page=outlet">Outlet</a>
+</div>
+<div class="nav-group"><span class="nav-group-label">Sistem</span>
+
+
+
+
+
+
+<a href="?page=jejak-audit">Jejak Audit</a>
+<a href="?page=pengaturan">Pengaturan</a>
+</div>
+</nav>
+
+<h1 style="font-size:20px">Jejak Audit</h1>
+<p class="muted" style="margin-bottom:18px">Riwayat perubahan data toko. Di versi GAS log tersimpan di Sheet <span class="mono">tk_audit_log</span> di server (bukan lokal browser seperti React), terbaru dulu, maksimal 500 entri.</p>
+<div class="panel"><h2>Filter</h2><div class="frow">
+<div><label>Dari tanggal</label><input type="date" id="a-dari" onchange="render()"></div>
+<div><label>Sampai tanggal</label><input type="date" id="a-sampai" onchange="render()"></div>
+<div><label>Pengguna</label><select id="a-user" onchange="render()"><option value="">Semua pengguna</option></select></div>
+<div><label>Aksi</label><select id="a-action" onchange="render()"><option value="">Semua aksi</option></select></div>
+<div><label>Entitas</label><select id="a-entity" onchange="render()"><option value="">Semua entitas</option></select></div>
+</div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+<button class="btn secondary sm" type="button" onclick="resetFilter()">Reset filter</button>
+<button class="btn danger sm" type="button" onclick="hapusLog()">Hapus log</button>
+<button class="btn secondary sm" type="button" onclick="muat()">Muat ulang</button>
+</div></div>
+<div id="list"></div>
+<p class="muted" id="hitung" style="margin-top:12px"></p>
+<p class="note">Tidak tersedia di versi GAS: pencatatan otomatis untuk modul Proyek / Timesheet / Perawatan / Perbaikan / Armada / Helpdesk (sama seperti React &mdash; modul-modul itu tidak memanggil audit). Hapus log tidak butuh konfirmasi PIN (sama seperti React).</p>
+
+<script>
+
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- util halaman G6 ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+function qv(id){ var el=document.getElementById(id); return el?el.value:''; }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function newId(p){ return p + Date.now().toString(36) + Math.floor(Math.random()*1296).toString(36); }
+function fmtWaktu(iso){ var d=new Date(iso); if(isNaN(d)) return iso||'\u2014'; return d.toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}); }
+function asArr(v){ if(Array.isArray(v)) return v; if(typeof v==='string'&&v){ try{ var p=JSON.parse(v); return Array.isArray(p)?p:[]; }catch(e){ return []; } } return []; }
+function navWithToken(){ var cur=(new URLSearchParams(location.search).get('page')||'').toLowerCase(); var links=document.querySelectorAll('#main-nav a'); for(var i=0;i<links.length;i++){ var a=links[i]; var href=a.getAttribute('href'); if(!href) continue; var slug=href.replace('?page=','').split('&')[0]; if(slug===cur) a.classList.add('active'); if(TOKEN) a.setAttribute('href','?page='+slug+'&token='+encodeURIComponent(TOKEN)); } var lb=document.getElementById('btn-logout'); if(lb) lb.style.display=TOKEN?'':'none'; }
+function logout(){ if(!TOKEN){ location.href='?page=login'; return; } gas('logout',TOKEN).catch(function(){}).then(function(){ location.href='?page=login'; }); }
+function guardAdmin(){ if(!TOKEN){ location.href='?page=login'; return Promise.reject(new Error('tanpa token')); } return gas('gasAuditLog',TOKEN,{}).then(function(res){ if(!res||!res.ok){ location.href='?page=login'; return Promise.reject(new Error('sesi tidak valid')); } return res; }, function(){ location.href='?page=login'; return Promise.reject(new Error('gagal memeriksa sesi')); }); }
+
+
+var ROWS=[];
+function distinct(vals){ var out=[]; vals.forEach(function(v){ if(v && out.indexOf(v)===-1) out.push(v); }); return out.sort(); }
+function isiOpsi(id, vals){ var el=document.getElementById(id); var cur=el.value; el.innerHTML='<option value="">Semua</option>'+vals.map(function(v){ return '<option value="'+esc(v)+'">'+esc(v)+'</option>'; }).join(''); el.value=cur; }
+function muat(){ return gas('gasAuditLog', TOKEN, {}).then(function(res){ if(!res||!res.ok){ toast('Gagal memuat log: '+((res&&res.error)||'')); return; } ROWS=res.rows||[]; isiOpsi('a-user', distinct(ROWS.map(function(e){ return e.user; }))); isiOpsi('a-action', distinct(ROWS.map(function(e){ return e.action; }))); isiOpsi('a-entity', distinct(ROWS.map(function(e){ return e.entity; }))); render(); }, function(){ toast('Gagal menghubungi server.'); }); }
+function render(){ var dari=qv('a-dari'), sampai=qv('a-sampai'), user=qv('a-user'), aksi=qv('a-action'), entitas=qv('a-entity'); var rows=ROWS.filter(function(e){ if(dari && new Date(e.at)<new Date(dari+'T00:00:00')) return false; if(sampai && new Date(e.at)>new Date(sampai+'T23:59:59')) return false; if(user && e.user!==user) return false; if(aksi && e.action!==aksi) return false; if(entitas && e.entity!==entitas) return false; return true; });
+  var list=document.getElementById('list'); if(!rows.length){ list.innerHTML='<div class="empty">Belum ada jejak audit yang cocok dengan filter. Setiap perubahan data yang disimpan akan tercatat di sini.</div>'; }
+  else { list.innerHTML=rows.map(function(e){ return '<div class="item"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="badge">'+esc(e.action||'')+'</span><b style="font-size:13.5px">'+esc(e.entity||'')+'</b>'+(e.entityId?'<span class="muted mono">'+esc(e.entityId)+'</span>':'')+'</div><div style="font-size:13px;margin-top:6px">'+esc(e.detail||'\u2014')+'</div><div class="muted" style="margin-top:4px">'+fmtWaktu(e.at)+' \u00b7 '+esc(e.user||'')+' ('+esc(e.role||'')+')</div></div>'; }).join(''); }
+  document.getElementById('hitung').textContent='Menampilkan '+rows.length+' dari '+ROWS.length+' entri (terbaru dulu, maksimal 500 entri tersimpan).'; }
+function resetFilter(){ ['a-dari','a-sampai'].forEach(function(id){ document.getElementById(id).value=''; }); ['a-user','a-action','a-entity'].forEach(function(id){ document.getElementById(id).value=''; }); render(); }
+function hapusLog(){ if(!window.confirm('Hapus seluruh jejak audit? Tindakan ini tidak bisa dibatalkan.')) return; gas('gasClearAuditLog', TOKEN).then(function(res){ if(!res||!res.ok){ toast('Gagal menghapus log: '+((res&&res.error)||'')); return; } ROWS=[]; render(); toast('Jejak audit dihapus.'); }, function(){ toast('Gagal menghubungi server.'); }); }
+navWithToken();
+guardAdmin().then(function(res){ ROWS=(res&&res.rows)||[]; isiOpsi('a-user', distinct(ROWS.map(function(e){ return e.user; }))); isiOpsi('a-action', distinct(ROWS.map(function(e){ return e.action; }))); isiOpsi('a-entity', distinct(ROWS.map(function(e){ return e.entity; }))); render(); }).catch(function(){});
+
+</script>
+</body>
+</html>

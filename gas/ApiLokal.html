@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — API Lokal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+</style>
+<style>
+textarea{width:100%;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);color:var(--foreground);padding:11px 12px;font-family:'Plus Jakarta Sans';font-size:14px;margin-bottom:14px;min-height:90px;resize:vertical}
+input[type=checkbox]{width:auto;margin-bottom:0;accent-color:var(--primary)}
+.muted{color:var(--muted);font-size:13px}
+.warn{background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;font-size:13px}
+.ok-note{background:var(--green-bg);border:1px solid var(--green);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;font-size:13px}
+.nav-links{flex-direction:column;align-items:stretch;gap:10px}
+.nav-group{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.nav-group b{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;min-width:96px}
+pre.json{background:#0B0D10;color:#86EFAC;border:1px solid var(--card-border);border-radius:var(--radius-ctl);padding:14px;font-size:12px;overflow:auto;max-height:300px;white-space:pre-wrap;word-break:break-word}
+pre.code{background:#0B0D10;color:#86EFAC;border:1px solid var(--card-border);border-radius:var(--radius-ctl);padding:14px;font-size:12px;overflow-x:auto;white-space:pre}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"><button class="btn secondary" onclick="logout()">Keluar</button></div>
+</header>
+<nav class="nav-links" id="main-nav"></nav>
+
+<h1 style="font-size:24px;margin-bottom:8px">API Lokal</h1>
+<p class="muted" style="margin-bottom:20px">Antarmuka baca/tulis data toko — padanan Web App GAS dari <span style="font-family:monospace">window.TokoKitaAPI</span> di aplikasi utama.</p>
+
+<div class="warn">
+  <b>Penting: API lokal aplikasi utama BUKAN API server — dan tidak ada di GAS.</b>
+  <ul style="margin:8px 0 0 18px;line-height:1.7">
+    <li>Di aplikasi utama, <span style="font-family:monospace">window.TokoKitaAPI</span> berjalan <b>di browser saja</b>, membaca/menulis penyimpanan lokal browser. Tidak ada endpoint HTTP, tidak ada server, tidak ada sinkronisasi antar perangkat, dan tidak ada autentikasi server: siapa pun yang membuka browser bisa memanggilnya dari konsol DevTools.</li>
+    <li>Di versi GAS halaman ini <b>tidak</b> dibuat ulang sebagai dokumentasi API lokal. Padanan GAS yang benar adalah <b>fungsi server <span style="font-family:monospace">google.script.run</span> dan endpoint HTTP Web App <span style="font-family:monospace">doGet/doPost</span></b> — yang justru lebih dari API lokal karena bisa diakses lintas perangkat.</li>
+    <li>Perbedaan keamanan: fungsi <span style="font-family:monospace">gasApi*</span> di bawah <b>butuh login</b> (token sesi sebagai argumen pertama). Tanpa token yang valid server menjawab <span style="font-family:monospace">{ ok:false, error:'Sesi tidak valid…' }</span>.</li>
+  </ul>
+</div>
+
+<div class="panel">
+  <h2>Endpoint HTTP Web App (doGet / doPost)</h2>
+  <p class="muted" style="margin-bottom:12px">URL dasarnya adalah URL deployment Web App (…/exec). Respons selalu JSON <span style="font-family:monospace">{ ok:true, … }</span> atau <span style="font-family:monospace">{ ok:false, error:'…' }</span>. Sheet sensitif (counters, tk_sessions, tk_login_attempts, tk_portal_pins) tidak pernah keluar lewat endpoint ini. <b>Sejak 29 Nov 2026 (N1) semua endpoint di bawah — kecuali <span style="font-family:monospace">ping</span> — wajib token sesi admin.</b> Token didapat lewat <span style="font-family:monospace">POST { action:'login', pin }</span> (PIN admin Web App), berlaku 12 jam; penolakan auth menjawab <span style="font-family:monospace">{ ok:false, code:'UNAUTHORIZED'/'FORBIDDEN', error }</span> (Web App selalu HTTP 200 — baca field <span style="font-family:monospace">code</span>, bukan status HTTP).</p>
+  <table>
+    <thead><tr><th>Permintaan</th><th>Hasil</th></tr></thead>
+    <tbody>
+      <tr><td style="font-family:monospace">GET ?action=ping</td><td><span style="font-family:monospace">{ ok:true, app:'Toko Kita', time }</span> — uji koneksi (terbuka, tanpa token).</td></tr>
+      <tr><td style="font-family:monospace">GET ?action=all&amp;token=…</td><td>JSON semua sheet non-sensitif. Wajib token admin.</td></tr>
+      <tr><td style="font-family:monospace">GET ?action=&lt;nama-sheet&gt;&amp;token=…</td><td><span style="font-family:monospace">{ &lt;sheet&gt;: […] }</span> untuk satu sheet (cth: ?action=produk). Wajib token admin.</td></tr>
+      <tr><td style="font-family:monospace">POST { action:'login', pin }</td><td><span style="font-family:monospace">{ ok, token, role:'admin', expiresAt }</span> — login admin HTTP (dipakai aplikasi React).</td></tr>
+      <tr><td style="font-family:monospace">POST { table, row, token }</td><td>Append satu baris ke sheet (dipakai sinkron aplikasi React). Wajib token admin.</td></tr>
+      <tr><td style="font-family:monospace">POST { action:'replace', table, rows, token }</td><td>Ganti SELURUH isi sheet. Jurnal tidak bisa diganti massal. Wajib token admin.</td></tr>
+      <tr><td style="font-family:monospace">GET ?page=&lt;slug&gt;</td><td>Halaman Web App (cth: ?page=pelanggan, ?page=belanja).</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="panel">
+  <h2>Cara pakai dari kode (google.script.run)</h2>
+  <pre class="code">// Lihat semua produk (butuh login — token dari halaman ini)
+google.script.run
+  .withSuccessHandler(function(res){ console.log(res.products); })
+  .gasApiGetProducts(TOKEN);
+
+// Buat penjualan 2x produk id p1, bayar Tunai
+google.script.run
+  .withSuccessHandler(function(res){ console.log(res); })
+  .gasApiCreateSale(TOKEN, { items: [{ productId: 'p1', qty: 2 }], method: 'Tunai' });
+
+// Laporan hari ini
+google.script.run
+  .withSuccessHandler(function(res){ console.log(res); })
+  .gasApiGetReports(TOKEN, 'day');</pre>
+  <p class="muted" style="margin-top:12px">Token sesi didapat dari login (PIN admin/pegawai), berlaku 12 jam, dan dikirim sebagai argumen pertama fungsi yang butuh login. Kegagalan bisnis dikembalikan sebagai <span style="font-family:monospace">{ ok:false, error }</span> — bukan throw — jadi selalu cek <span style="font-family:monospace">res.ok</span>.</p>
+</div>
+
+<div id="fn-list"></div>
+
+<p class="muted">Tidak tersedia di versi GAS: <span style="font-family:monospace">window.TokoKitaAPI</span> tanpa login; pemanggilan API data toko (gasGet/gasAll/dll.) tanpa token sesi — sejak perbaikan F1 (Des 2026) semua endpoint baca/tulis data wajib token admin/pegawai. Yang tetap bisa tanpa token hanyalah jalur toko publik: <span style="font-family:monospace">gasGetPublicStore</span>, <span style="font-family:monospace">gasStoreCheckout</span>, <span style="font-family:monospace">gasValidateCoupon</span>, dan <span style="font-family:monospace">gasGetWebsiteSettings</span>. Endpoint HTTP tanpa autentikasi untuk tulis data tidak ada (tulis lewat doPost tetap mengikuti aturan sheet sensitif di atas). Sejak 29 Nov 2026 (N1) endpoint HTTP baca/tulis juga wajib token admin — hanya <span style="font-family:monospace">?action=ping</span> yang terbuka.</p>
+
+<script>
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- token lewat URL + navigasi (SHARED-UI Aturan 2 & 4) ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+var NAV_GROUPS = [
+  { label: 'Utama', links: [['dashboard','Dasbor'],['pos','Kasir'],['website','Toko Online']] },
+  { label: 'Penjualan', links: [['quotation','Quotation'],['sales-order','Sales Order'],['delivery','Delivery'],['sales','Sales CRM'],['portal-pelanggan','Portal Pelanggan'],['pesanan-online','Pesanan Online'],] },
+  { label: 'Operasional', links: [['inventori','Inventori'],['gudang','Gudang'],['lot','Lot'],['jejak-stok','Jejak Stok'],['stock-opname','Stock Opname'],['pembelian','Pembelian'],['pemasok','Pemasok'],] },
+  { label: 'Keuangan', links: [['invoice','Invoice'],['akuntansi','Akuntansi'],['laporan-keuangan','Laporan Keuangan'],['aging-piutang','Aging Piutang'],['rekonsiliasi-bank','Rekonsiliasi Bank'],['pengeluaran','Pengeluaran'],['keuangan','Keuangan'],['laporan','Laporan']] },
+  { label: 'HR', links: [['pegawai','Pegawai'],['absen','HR & Absensi'],['hr','HR Modul'],['kontrak','Kontrak'],['rekrutmen','Rekrutmen'],['jadwal-shift','Jadwal/Shift'],['izin-cuti','Izin & Cuti'],['slip-gaji','Slip Gaji'],['klaim-pengeluaran','Klaim Pengeluaran']] },
+  { label: 'Toko', links: [['pelanggan','Pelanggan'],['website','Website'],['outlet','Outlet']] },
+  { label: 'Sistem', links: [['jejak-audit','Jejak Audit'],['pengaturan','Pengaturan']] }
+];
+function buildNav(active){
+  var nav = document.getElementById('main-nav'); if(!nav) return;
+  nav.innerHTML = NAV_GROUPS.map(function(g){
+    return '<div class="nav-group"><b>' + esc(g.label) + '</b>' + g.links.map(function(l){
+      var href = '?page=' + l[0] + (TOKEN ? '&token=' + encodeURIComponent(TOKEN) : '');
+      return '<a href="' + href + '"' + (l[0] === active ? ' class="active"' : '') + '>' + esc(l[1]) + '</a>';
+    }).join('') + '</div>';
+  }).join('');
+}
+function logout(){ if(TOKEN){ gas('logout', TOKEN).catch(function(){}); } location.href = '?page=login'; }
+// Probe sesi: halaman terproteksi wajib login; bila sesi tidak valid -> login.
+function authProbe(okFn){
+  if(!TOKEN){ location.href = '?page=login'; return; }
+  gas('gasGetSettings', TOKEN).then(function(res){
+    if(!res || !res.ok){ location.href = '?page=login'; return; }
+    okFn();
+  }).catch(function(){ location.href = '?page=login'; });
+}
+var FUNGSI = [
+  { name: 'getProducts', gas: 'gasApiGetProducts', desc: 'Daftar produk: id, nama, harga, diskon, harga efektif, stok, stok minimum.', params: null,
+    run: function(p){ return gas('gasApiGetProducts', TOKEN); } },
+  { name: 'getTransactions', gas: 'gasGet(TOKEN, \'transaksi\')', desc: 'Daftar transaksi penjualan, terbaru dulu. Parameter: limit (angka, default 50). Di GAS: seluruh sheet dibaca lalu dibatasi di klien.', params: { label: 'Limit', key: 'limit', placeholder: '50' },
+    run: function(p){
+      var limit = Number(p.limit) || 50;
+      return gas('gasGet','transaksi',TOKEN).then(function(res){
+        if(!res.ok) return res;
+        var rows = (res.rows || []).slice().sort(function(a,b){ return String(b.date || '').localeCompare(String(a.date || '')); });
+        return { ok: true, transactions: rows.slice(0, limit) };
+      });
+    } },
+  { name: 'getCustomers', gas: 'gasGet(TOKEN, \'pelanggan\')', desc: 'Daftar pelanggan: id, nama, telepon, catatan. Di GAS ikut terbaca email dan pricelistId.', params: null,
+    run: function(p){ return gas('gasGet','pelanggan',TOKEN); } },
+  { name: 'getStock', gas: 'gasApiGetProducts (dihitung di klien)', desc: 'Ringkasan stok: total produk, total stok, dan produk yang stoknya menipis (stok ≤ minStock, default min 5).', params: null,
+    run: function(p){
+      return gas('gasApiGetProducts', TOKEN).then(function(res){
+        if(!res.ok) return res;
+        var prods = res.products || [];
+        var low = prods.filter(function(x){ return Number(x.stock) <= (Number(x.minStock) || 5); });
+        return { ok: true, totalProduk: prods.length,
+          totalStok: prods.reduce(function(s,x){ return s + (Number(x.stock) || 0); }, 0),
+          produkMenipis: low.length, daftar: low };
+      });
+    } },
+  { name: 'createSale', gas: 'gasApiCreateSale', desc: 'Buat penjualan: kurangi stok dan simpan transaksi. Parameter: productId dan qty (jumlah). Mengembalikan struk transaksi atau pesan galat bila stok kurang. Memakai sesi kasir yang terbuka (atau membuka sesi darurat).', params: { label: 'ID produk', key: 'productId', placeholder: 'p1' }, extra: 'sale',
+    run: function(p){
+      var methodMap = { Tunai: 'cash', QRIS: 'qris', Transfer: 'transfer', Debit: 'debit' };
+      return gas('gasApiCreateSale', TOKEN, { items: [{ productId: p.productId, qty: Math.max(1, Math.round(Number(p.qty) || 1)) }], method: methodMap[p.method] || 'cash' });
+    } },
+  { name: 'getReports', gas: 'gasApiGetReports', desc: 'Laporan ringkas dari transaksi & pengeluaran nyata. Parameter: period: day (hari ini) atau week (minggu berjalan).', params: { label: 'Periode (day/week)', key: 'period', placeholder: 'day' },
+    run: function(p){ return gas('gasApiGetReports', TOKEN, p.period === 'week' ? 'week' : 'day'); } }
+];
+var param = {}, hasil = {};
+
+buildNav('api-lokal');
+authProbe(renderFns);
+
+function renderFns(){
+  document.getElementById('fn-list').innerHTML = FUNGSI.map(function(f){
+    var inputs = '';
+    if(f.params){
+      inputs += '<div><label>' + esc(f.params.label) + '</label><input style="width:160px;margin-bottom:0" placeholder="' + esc(f.params.placeholder) + '" value="' + esc((param[f.name] || {})[f.params.key] || '') + '" onchange="setP(\'' + f.name + '\',\'' + f.params.key + '\',this.value)"></div>';
+    }
+    if(f.extra === 'sale'){
+      inputs += '<div><label>Jumlah (qty)</label><input type="number" min="1" style="width:100px;margin-bottom:0" placeholder="1" value="' + esc((param[f.name] || {}).qty || '') + '" onchange="setP(\'' + f.name + '\',\'qty\',this.value)"></div>';
+      inputs += '<div><label>Metode bayar</label><select style="width:140px;margin-bottom:0" onchange="setP(\'' + f.name + '\',\'method\',this.value)">'
+        + ['Tunai','QRIS','Transfer','Debit'].map(function(m){
+          return '<option' + (((param[f.name] || {}).method || 'Tunai') === m ? ' selected' : '') + '>' + m + '</option>';
+        }).join('') + '</select></div>';
+    }
+    return '<div class="panel"><h2>' + esc(f.name) + '() <span class="muted" style="font-weight:400;font-size:12px">→ ' + esc(f.gas) + '</span></h2>'
+      + '<p class="muted">' + esc(f.desc) + '</p>'
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px">' + inputs
+      + '<button class="btn" onclick="jalankan(\'' + f.name + '\')">Jalankan</button></div>'
+      + '<div id="out-' + f.name + '">' + (hasil[f.name] ? '<pre class="json" style="margin-top:12px">' + esc(JSON.stringify(hasil[f.name], null, 2)) + '</pre>' : '') + '</div>'
+      + '</div>';
+  }).join('');
+}
+
+function setP(name, key, value){
+  param[name] = param[name] || {};
+  param[name][key] = value;
+}
+
+function jalankan(name){
+  var f = FUNGSI.find(function(x){ return x.name === name; });
+  if(!f) return;
+  var out = document.getElementById('out-' + name);
+  out.innerHTML = '<p class="muted" style="margin-top:12px">Menjalankan…</p>';
+  Promise.resolve().then(function(){ return f.run(param[name] || {}); }).then(function(res){
+    hasil[name] = res && res.ok !== false ? { ok: true, data: res } : { ok: false, error: (res && res.error) || 'Gagal.' };
+    renderFns();
+  }).catch(function(e){
+    hasil[name] = { ok: false, error: String((e && e.message) || e) };
+    renderFns();
+  });
+}
+</script>
+</body>
+</html>

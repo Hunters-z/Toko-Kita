@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Slip Gaji</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+:root {
+  --background: #111114;
+  --card: #1A1D24;
+  --card-border: #262A33;
+  --foreground: #F4F6FA;
+  --muted: #8A8F9C;
+  --primary: #F97316;
+  --primary-fg: #111114;
+  --green: #16A34A;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --amber: #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.14);
+  --red: #DC2626;
+  --red-bg: rgba(220, 38, 38, 0.14);
+  --radius: 20px;
+  --radius-ctl: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Sora';
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.nav-links a {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #4ADE80; background: var(--green-bg); }
+.badge.amber { color: #FBBF24; background: var(--amber-bg); }
+.badge.red { color: #F87171; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: 'Plus Jakarta Sans';
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+.status-ok { color: #4ADE80; font-weight: 600; }
+</style>
+<style>
+
+.nav-group{color:var(--muted);font-size:12px;font-weight:700;align-self:center;margin:0 2px 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:12px;color:var(--muted)}
+.row-flex{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-family:'Sora';font-weight:800;font-size:18px;flex:none}
+.emp-card{display:flex;gap:14px;align-items:flex-start}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tab{background:var(--card);border:1px solid var(--card-border);color:var(--foreground);border-radius:999px;padding:8px 18px;font-weight:700;cursor:pointer;font-family:'Plus Jakarta Sans';font-size:13px}
+.tab.active{border-color:var(--primary);color:var(--primary)}
+.btn.danger{background:var(--red);color:#fff}
+.btn.sm{padding:8px 12px;font-size:13px}
+input[type=checkbox]{width:auto;margin:0 6px 0 0}
+.checks label{display:inline-flex;align-items:center;margin:0 14px 8px 0;color:var(--foreground);font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+textarea{width:100%;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);color:var(--foreground);padding:11px 12px;font-family:'Plus Jakarta Sans';font-size:14px;margin-bottom:14px;min-height:70px}
+.table-wrap{overflow-x:auto}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"></div>
+</header>
+<nav class="nav-links" id="main-nav">
+  <span class="nav-group">Utama:</span>
+  <a href="?page=dashboard">Dasbor</a>
+  <a href="?page=pos">Kasir</a>
+  <a href="?page=website">Toko Online</a>
+  <span class="nav-group">Penjualan:</span>
+  
+  <a href="?page=quotation">Quotation</a>
+  <a href="?page=sales-order">Sales Order</a>
+  <a href="?page=delivery">Delivery</a>
+  <a href="?page=sales">Sales CRM</a>
+  <a href="?page=portal-pelanggan">Portal Pelanggan</a>
+  <a href="?page=pesanan-online">Pesanan Online</a>
+  
+  <span class="nav-group">Operasional:</span>
+  <a href="?page=inventori">Inventori</a>
+  <a href="?page=gudang">Gudang</a>
+  <a href="?page=lot">Lot</a>
+  <a href="?page=jejak-stok">Jejak Stok</a>
+  <a href="?page=stock-opname">Stock Opname</a>
+  <a href="?page=pembelian">Pembelian</a>
+  
+  
+  
+  <a href="?page=pemasok">Pemasok</a>
+  
+  
+  
+  <span class="nav-group">Keuangan:</span>
+  <a href="?page=invoice">Invoice</a>
+  <a href="?page=akuntansi">Akuntansi</a>
+  <a href="?page=laporan-keuangan">Laporan Keuangan</a>
+  <a href="?page=aging-piutang">Aging Piutang</a>
+  <a href="?page=rekonsiliasi-bank">Rekonsiliasi Bank</a>
+  <a href="?page=pengeluaran">Pengeluaran</a>
+  <a href="?page=keuangan">Keuangan</a>
+  <a href="?page=laporan">Laporan</a>
+  <span class="nav-group">HR:</span>
+  <a href="?page=pegawai">Pegawai</a>
+  <a href="?page=absen">HR & Absensi</a>
+  <a href="?page=hr">HR Modul</a>
+  <a href="?page=kontrak">Kontrak</a>
+  <a href="?page=rekrutmen">Rekrutmen</a>
+  <a href="?page=jadwal-shift">Jadwal/Shift</a>
+  <a href="?page=izin-cuti">Izin & Cuti</a>
+  <a href="?page=slip-gaji" class="active">Slip Gaji</a>
+  <a href="?page=klaim-pengeluaran">Klaim Pengeluaran</a>
+  <span class="nav-group">Toko:</span>
+  <a href="?page=pelanggan">Pelanggan</a>
+  <a href="?page=website">Website</a>
+  <a href="?page=outlet">Outlet</a>
+  <span class="nav-group">Sistem:</span>
+  
+  
+  
+  
+  
+  
+  <a href="?page=jejak-audit">Jejak Audit</a>
+  <a href="?page=pengaturan">Pengaturan</a>
+</nav>
+
+<h1>Slip Gaji</h1>
+<p class="muted" style="margin-bottom:20px">Slip gaji bulanan dari absensi + kontrak aktif + aturan lembur. Bonus &amp; potongan lain <b>disimpan</b> per pegawai per bulan (di aplikasi utama nilainya hilang saat halaman dimuat ulang).</p>
+<div class="panel">
+  <h2>Periode</h2>
+  <div class="row-flex"><input id="bulan" type="month" style="max-width:220px;margin-bottom:0"><button class="btn" onclick="hitungGaji()">Hitung Slip Bulan Ini</button><button class="btn secondary" onclick="muatSlip()">Muat Ulang</button></div>
+</div>
+<div class="grid" id="stat-gaji"></div>
+<div class="panel">
+  <h2>Slip Gaji — <span id="bulan-label"></span></h2>
+  <div id="tabel-slip"></div>
+</div>
+<div class="grid2">
+<div class="panel">
+  <h2>Aturan Lembur &amp; Denda</h2>
+  <label>Jam normal / hari</label><input id="ot-normal" type="number" min="1" step="0.5" value="8">
+  <label>Pengali lembur (× gaji/jam)</label><input id="ot-mult" type="number" min="0" step="0.1" value="1.5">
+  <label>Tarif lembur tetap / jam (kosongkan = gaji pokok ÷ 173 × pengali)</label><input id="ot-rate" type="number" min="0" placeholder="cth. 25000">
+  <label>Denda telat / kejadian (Rp)</label><input id="ot-fine" type="number" min="0" value="10000">
+  <button class="btn" onclick="simpanAturanLembur()">Simpan Aturan</button>
+  <p class="small">Lembur dihitung per rekaman: durasi kerja − jam normal, dibulatkan ke bawah per 0,5 jam; 0 bila belum check-out atau status izin. Pembagi gaji bulanan ke tarif/jam: 173 jam/bulan.</p>
+</div>
+<div class="panel">
+  <h2>Tarif Gaji Harian per Jabatan</h2>
+  <p class="small">Dipakai hanya untuk pegawai <b>tanpa</b> kontrak aktif (gaji pokok = hari hadir × tarif jabatan). Default: Kasir Rp120.000, Gudang Rp110.000, Manager Rp220.000, lainnya Rp100.000.</p>
+  <div id="tabel-tarif"></div>
+  <label>Jabatan</label><input id="rate-role" placeholder="cth. Kasir">
+  <label>Tarif harian (Rp)</label><input id="rate-val" type="number" min="0">
+  <button class="btn" onclick="simpanTarif()">Simpan Tarif</button>
+</div>
+</div>
+
+<script>
+
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- helper tambahan halaman HR ---
+var TOKEN = new URLSearchParams(location.search).get('token') || null;
+function num(v,d){ var n=Number(v); return isNaN(n)?(d||0):n; }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function curMonth(){ return todayStr().slice(0,7); }
+function fmtTgl(s){ if(!s) return '-'; s=String(s).slice(0,10); var p=s.split('-'); return p.length===3 ? p[2]+'/'+p[1]+'/'+p[0] : s; }
+function fmtJam(iso){ if(!iso) return '-'; var d=new Date(iso); if(isNaN(d.getTime())) return '-'; return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function durasi(a,b){ if(!a||!b) return '-'; var m=Math.round((new Date(b).getTime()-new Date(a).getTime())/60000); if(m<0) return '-'; return Math.floor(m/60)+'j '+(m%60)+'m'; }
+function haversineM(lat1,lng1,lat2,lng2){ var R=6371000, t=Math.PI/180; var dLa=(lat2-lat1)*t, dLo=(lng2-lng1)*t; var a=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(lat1*t)*Math.cos(lat2*t)*Math.sin(dLo/2)*Math.sin(dLo/2); return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)); }
+function navWithToken(){ if(!TOKEN) return; var links=document.querySelectorAll('#main-nav a'); for(var i=0;i<links.length;i++){ var href=links[i].getAttribute('href'); if(href && href.indexOf('?page=')===0 && href.indexOf('token=')===-1){ links[i].setAttribute('href', href+'&token='+encodeURIComponent(TOKEN)); } } }
+function doLogout(){ gas('logout',TOKEN).then(function(){ location.href='?page=login'; }).catch(function(){ location.href='?page=login'; }); }
+function probeAuth(){ if(!TOKEN){ location.href='?page=login'; return Promise.reject(new Error('tanpa token')); } return gas('gasGetSettings',TOKEN).then(function(res){ if(!res || !res.ok){ location.href='?page=login'; throw new Error('sesi tidak valid'); } var ub=document.getElementById('user-box'); if(ub){ ub.innerHTML='<span class="muted" style="font-size:13px">Sesi aktif</span> <button class="btn secondary" style="padding:8px 14px" onclick="doLogout()">Keluar</button>'; } return res.settings||{}; }).catch(function(e){ if(e && e.message==='sesi tidak valid') throw e; location.href='?page=login'; throw e; }); }
+function getGPS(){ return new Promise(function(resolve,reject){ if(!navigator.geolocation){ reject(new Error('Perangkat tidak mendukung GPS.')); return; } navigator.geolocation.getCurrentPosition(function(pos){ resolve({lat:pos.coords.latitude, lng:pos.coords.longitude, accuracy:pos.coords.accuracy}); }, function(err){ reject(new Error('Lokasi gagal didapat: '+err.message+' — izinkan akses lokasi di browser.')); }, {enableHighAccuracy:true, timeout:12000, maximumAge:0}); }); }
+function compressImage(dataUrl, cb){ var img=new Image(); img.onload=function(){ var max=1024; var w=img.width, h=img.height; var s=Math.min(1, max/Math.max(w,h)); var c=document.createElement('canvas'); c.width=Math.round(w*s); c.height=Math.round(h*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); cb(c.toDataURL('image/jpeg',0.7)); }; img.onerror=function(){ cb(null); }; img.src=dataUrl; }
+function fileToDataURL(file, cb){ var r=new FileReader(); r.onload=function(){ compressImage(r.result, cb); }; r.onerror=function(){ cb(null); }; r.readAsDataURL(file); }
+function isActive(p){ return !(p.active===false || String(p.active).toLowerCase()==='false'); }
+function badgeStatusAbsen(st){ if(st==='hadir') return '<span class="badge green">Hadir</span>'; if(st==='terlambat') return '<span class="badge amber">Terlambat</span>'; if(st==='izin') return '<span class="badge amber">Izin</span>'; return '<span class="badge">'+esc(st||'-')+'</span>'; }
+function driveLink(fileId){ return fileId ? 'https://drive.google.com/file/d/'+encodeURIComponent(fileId)+'/view' : ''; }
+function mapsLink(lat,lng){ return 'https://maps.google.com/?q='+encodeURIComponent(lat+','+lng); }
+
+
+var SLIPS=[], RATES=[], SETTINGS={}, BULAN='';
+function muatSlip(){ BULAN=document.getElementById('bulan').value||curMonth(); document.getElementById('bulan-label').textContent=BULAN; return Promise.all([gas('gasPayrollCompute', TOKEN, BULAN), gas('gasGet','tk_salaries',TOKEN)]).then(function(rs){ if(!rs[0].ok) throw new Error(rs[0].error||'gagal menghitung gaji'); SLIPS=rs[0].slips||[]; RATES=rs[1].rows||[]; renderSlip(); renderTarif(); }); }
+function hitungGaji(){ document.getElementById('tabel-slip').innerHTML='<div class="empty">Menghitung…</div>'; muatSlip().then(function(){ toast('Slip gaji bulan '+BULAN+' dihitung & disimpan.'); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function renderSlip(){ var totHadir=0, totTelat=0, totOt=0, totGaji=0; SLIPS.forEach(function(s){ totHadir+=num(s.hadir); totTelat+=num(s.telat); totOt+=num(s.otHours); totGaji+=num(s.total); }); document.getElementById('stat-gaji').innerHTML='<div class="card"><div class="label">Pegawai Dihitung</div><div class="val">'+SLIPS.length+'</div></div><div class="card g"><div class="label">Total Hari Hadir</div><div class="val">'+totHadir+'</div></div><div class="card a"><div class="label">Total Lembur (jam)</div><div class="val">'+totOt+'</div></div><div class="card"><div class="label">Total Gaji</div><div class="val">'+rp(totGaji)+'</div></div>'; var el=document.getElementById('tabel-slip'); if(!SLIPS.length){ el.innerHTML='<div class="empty">Tidak ada pegawai aktif untuk bulan ini.</div>'; return; } el.innerHTML='<div class="table-wrap"><table><thead><tr><th>Pegawai</th><th>Hadir</th><th>Telat</th><th>Izin</th><th>Lembur</th><th>Pokok</th><th>Tunjangan</th><th>Lembur (Rp)</th><th>Denda</th><th>Bonus</th><th>Potongan</th><th>Total</th><th></th></tr></thead><tbody>'+SLIPS.map(function(s){ return '<tr><td><b>'+esc(s.name)+'</b><br><span class="small">'+esc(s.role||'')+' · '+(s.paySource==='kontrak'?'kontrak':'tarif harian')+'</span></td><td class="num">'+num(s.hadir)+'</td><td class="num">'+num(s.telat)+'</td><td class="num">'+num(s.izinHari)+'</td><td class="num">'+num(s.otHours)+' jam</td><td class="num">'+rp(s.base)+'</td><td class="num">'+rp(s.allowance)+'</td><td class="num">'+rp(s.otPay)+'</td><td class="num">'+rp(s.lateFine)+'</td><td><input type="number" min="0" value="'+num(s.bonus)+'" id="bonus-'+esc(s.employeeId)+'" style="width:110px;margin-bottom:0"></td><td><input type="number" min="0" value="'+num(s.potonganLain)+'" id="pot-'+esc(s.employeeId)+'" style="width:110px;margin-bottom:0"></td><td class="num"><b>'+rp(s.total)+'</b></td><td><button class="btn sm secondary" onclick="simpanAdj(\''+esc(s.employeeId)+'\')">Simpan</button> <button class="btn sm" onclick="unduhSlip(\''+esc(s.employeeId)+'\')">Unduh .txt</button></td></tr>'; }).join('')+'</tbody></table></div><p class="small">Rumus: total = pokok + tunjangan + lembur + bonus − (potongan lain + denda telat). Izin dihitung sebagai hari tidak dibayar (tidak menambah hadir).</p>'; }
+function simpanAdj(empId){ var bonus=num(document.getElementById('bonus-'+empId).value); var pot=num(document.getElementById('pot-'+empId).value); gas('gasPayrollSetAdjustments', TOKEN, empId, BULAN, bonus, pot).then(function(res){ if(!res.ok){ toast(res.error||'Gagal menyimpan.'); return; } toast('Bonus/potongan tersimpan untuk bulan '+BULAN+'.'); return muatSlip(); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function teksSlip(s){ var L=[]; L.push('SLIP GAJI'); L.push('Periode: '+BULAN); L.push('Karyawan: '+s.name+' ('+(s.role||'-')+')'); L.push('Sumber gaji pokok: '+(s.paySource==='kontrak'?'Kontrak aktif':'Tarif harian jabatan')); L.push('----------------------------------------'); L.push('Hadir: '+num(s.hadir)+' hari'); L.push('Terlambat: '+num(s.telat)+' kali'); L.push('Izin: '+num(s.izinHari)+' hari'); L.push('Lembur: '+num(s.otHours)+' jam'); L.push('Gaji pokok: '+rp(s.base)); L.push('Tunjangan: '+rp(s.allowance)); L.push('Upah lembur: '+rp(s.otPay)); L.push('Denda telat: -'+rp(s.lateFine)); L.push('Bonus: '+rp(s.bonus)); L.push('Potongan lain: -'+rp(s.potonganLain)); L.push('----------------------------------------'); L.push('TOTAL GAJI: '+rp(s.total)); return L.join('\n'); }
+function unduhSlip(empId){ var s=SLIPS.filter(function(x){ return String(x.employeeId)===String(empId); })[0]; if(!s) return; var blob=new Blob([teksSlip(s)],{type:'text/plain'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='slip-gaji-'+String(s.name||'').replace(/\s+/g,'-').toLowerCase()+'-'+BULAN+'.txt'; a.click(); }
+function renderTarif(){ var el=document.getElementById('tabel-tarif'); var rows=[{role:'Kasir', rate:120000},{role:'Gudang', rate:110000},{role:'Manager', rate:220000}].concat(RATES.filter(function(r){ return ['Kasir','Gudang','Manager'].indexOf(r.role)===-1; })); var map={}; RATES.forEach(function(r){ map[String(r.role)]=num(r.rate); }); el.innerHTML='<div class="table-wrap"><table><thead><tr><th>Jabatan</th><th>Tarif Harian</th><th></th></tr></thead><tbody>'+rows.map(function(r){ var val=map[r.role]!=null?map[r.role]:r.rate; var custom=map[r.role]!=null; return '<tr><td>'+esc(r.role)+'</td><td class="num">'+rp(val)+(custom?'':' <span class="small">(default)</span>')+'</td><td><button class="btn sm secondary" onclick="editTarif(\''+esc(r.role)+'\','+val+')">Ubah</button></td></tr>'; }).join('')+'</tbody></table></div>'; }
+function editTarif(role, val){ document.getElementById('rate-role').value=role; document.getElementById('rate-val').value=val; }
+function simpanTarif(){ var role=document.getElementById('rate-role').value.trim(); var val=num(document.getElementById('rate-val').value); if(!role){ toast('Isi jabatan.'); return; } if(val<0){ toast('Tarif tidak boleh negatif.'); return; } var lama=RATES.filter(function(r){ return String(r.role)===role; })[0]; gas('gasSave',TOKEN,'tk_salaries',{id:lama?lama.id:'sal_'+Date.now(), role:role, rate:val}).then(function(res){ if(!res.ok){ toast(res.error||'Gagal menyimpan tarif.'); return; } toast('Tarif '+role+' disimpan.'); document.getElementById('rate-role').value=''; document.getElementById('rate-val').value=''; return muatSlip(); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+function simpanAturanLembur(){ var normal=num(document.getElementById('ot-normal').value,8); var mult=num(document.getElementById('ot-mult').value,1.5); var rate=document.getElementById('ot-rate').value.trim(); var fine=num(document.getElementById('ot-fine').value,10000); var calls=[['overtime.normalHoursPerDay',String(normal)],['overtime.multiplier',String(mult)],['overtime.ratePerHour',rate],['overtime.lateFine',String(fine)]]; var p=Promise.resolve(); calls.forEach(function(kv){ p=p.then(function(){ return gas('gasSetSetting',TOKEN,kv[0],kv[1]); }).then(function(r){ if(!r.ok) throw new Error(r.error||'gagal'); }); }); p.then(function(){ SETTINGS['overtime.normalHoursPerDay']=normal; toast('Aturan lembur disimpan. Hitung ulang slip untuk menerapkan.'); }).catch(function(e){ toast('Gagal: '+e.message); }); }
+probeAuth().then(function(s){ SETTINGS=s||{}; navWithToken(); document.getElementById('bulan').value=curMonth(); document.getElementById('ot-normal').value=num(SETTINGS['overtime.normalHoursPerDay'],8); document.getElementById('ot-mult').value=num(SETTINGS['overtime.multiplier'],1.5); document.getElementById('ot-rate').value=SETTINGS['overtime.ratePerHour']||''; document.getElementById('ot-fine').value=num(SETTINGS['overtime.lateFine'],10000); return muatSlip(); }).catch(function(){});
+
+</script>
+</body>
+</html>
