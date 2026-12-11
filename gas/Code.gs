@@ -35,7 +35,7 @@
  *   - gasAll(TOKEN) / gasGet(table, TOKEN) -> objek semua sheet / satu
  *     sheet (bentuk sama spt all()). Token WAJIB sejak perbaikan F1
  *     toko-ringan-1 (2026-12-11): tanpa token / token palsu / kedaluwarsa /
- *     peran portal -> { ok:false, error }; toko publik memakai
+ *     peran lain -> { ok:false, error }; toko publik memakai
  *     gasGetPublicStore() + gasValidateCoupon() yang memang tanpa token.
  *   - 10 sheet sinkron (produk, transaksi, pelanggan, invoice, pegawai,
  *     absen, pemasok, pengeluaran, pembelian, opname): NAMA + KOLOM AWAL
@@ -51,11 +51,11 @@
  *     (sheet tk_pin_change_tokens, hanya hash yang disimpan) khusus untuk
  *     changePegawaiPin pegawai itu — bukan sesi.
  *   - API generik gasSave/gasDelete/gasReplace WAJIB token (argumen pertama)
- *     + aturan peran per tabel (API-SERVER.md §2); peran portal tidak boleh
- *     menulis lewat API generik dan hanya boleh memakai gasPortalData.
+ *     + aturan peran per tabel (API-SERVER.md §2); hanya admin/pegawai yang
+ *     boleh menulis lewat API generik (portal pelanggan dihapus 2026-12-12).
  *   - gasGet/gasAll menyaring per peran: hash PIN pegawai (pin/credId) hanya
  *     keluar untuk token admin; klaim/absen/cuti/gaji pegawai hanya baris
- *     miliknya; peran portal ditolak di gasGet/gasAll.
+ *     miliknya; hanya token admin/pegawai yang diterima.
  *   - HTTP (N1, 2026-11-29): doGet ?action=all / ?action=<sheet> dan SEMUA
  *     mutasi doPost (replace + append) WAJIB token sesi ADMIN; ?action=ping
  *     tetap terbuka. Token diperoleh via doPost {action:'login', pin}.
@@ -85,8 +85,6 @@
  *   - Throttle server-side: 5 gagal -> kunci 5 menit (sheet tk_login_attempts).
  *   - Sesi 12 jam, token acak, yang disimpan hanya HASH token (sheet tk_sessions).
  *   - Halaman hanya boleh simpan token di variabel JS memori (bukan localStorage).
- *   - Portal pelanggan JANGAN pakai 4 digit terakhir HP: portalPin diatur admin
- *     (sheet tk_portal_pins, hash); kosong = portal nonaktif.
  *   - Jurnal HANYA lewat postJournal_ (validasi debit=kredit, akun aktif di CoA).
  *   - Nomor dokumen HANYA dari sheet counters + LockService (bukan jumlah baris+1).
  *   - Aksi multi-tulis (checkout POS, terima PO, MO, bayar klaim, ...) SATU call
@@ -154,13 +152,10 @@ var SHEETS = {
   tk_sessions: ['tokenHash','role','employeeId','username','loginAt','expiresAt'],
   tk_pin_change_tokens: ['tokenHash','employeeId','expiresAt','createdAt'],
   tk_login_attempts: ['key','failCount','lockedUntil'],
-  tk_portal_pins:    ['customerId','pinHash','updatedAt'],
   // --- Keuangan (G3) ---
   tk_coa:      ['code','name','type','active'],
   tk_journal:  ['id','date','memo','ref','source','lines','createdAt'],
   tk_ar_followups:   ['id','invoiceId','customer','date','method','note','nextDate'],
-  tk_bank_statements:['id','date','desc','debit','credit','importedAt'],
-  tk_bank_recon:     ['id','statementId','journalId','matchedAt','amountMatch','adjustment'],
   tk_expense_claims: ['id','employeeId','date','desc','amount','note','status','createdAt','decidedAt','paidAt'],
   // --- Penjualan & kasir (G1) ---
   tk_quotations:  ['id','number','customerId','customerName','pricelistId','date','validUntil','lines','subtotal','tax','total','status','salesOrderId','createdAt'],
@@ -200,11 +195,7 @@ var SHEETS = {
   tk_salaries:    ['id','role','rate'],
   tk_shifts:      ['id','name','start','end','days'],
   tk_shift_assignments: ['id','employeeId','shiftId','weekStart'],
-  tk_recruitment_jobs:       ['id','title','department','salaryOffer','status','createdAt'],
-  tk_recruitment_applicants: ['id','jobId','name','phone','notes','stage','employeeId','createdAt'],
   // --- Pelanggan & pemasaran (G4) ---
-  tk_outlets:     ['id','name','address','phone','currency','warehouse'],
-  tk_currency_rates: ['currency','rate'],
   tk_product_images: ['productId','fileId','url','createdAt'],
   // --- Modul sistem (G6) ---
   tk_audit_log:   ['id','at','user','role','action','entity','entityId','detail']
@@ -217,7 +208,7 @@ var SYNC_SHEETS = ['produk','transaksi','pelanggan','invoice','pegawai','absen',
 
 // Sheet sensitif: TIDAK PERNAH keluar lewat gasAll()/gasGet()/?action= dan
 // TIDAK BISA ditulis lewat API generik (hanya fungsi server internal).
-var SENSITIVE_SHEETS = ['counters','tk_sessions','tk_pin_change_tokens','tk_login_attempts','tk_portal_pins','tk_wajah'];
+var SENSITIVE_SHEETS = ['counters','tk_sessions','tk_pin_change_tokens','tk_login_attempts','tk_wajah'];
 
 
 // Kolom yang di Sheet tersimpan sebagai string JSON (dibaca kembali jadi objek).
@@ -258,12 +249,18 @@ var COA_TYPES = ['aset','kewajiban','modal','pendapatan','beban'];
 
 // Peta slug ?page= -> file HTML. Pengecualian lama dipertahankan; sisanya
 // mengikuti konvensi: kapital tiap bagian yang dipisah hyphen.
+// Slug halaman yang dihapus 2026-12-12: doGet MENOLAK, bukan menyajikan
+// Index — slugToFile_ akan memetakan konvensi PascalCase bila tidak dicegat.
+var REMOVED_PAGES = ['portal-pelanggan','outlet','rekrutmen','sales',
+  'rekonsiliasi-bank','kontrak','jadwal-shift'];
+
+
 var PAGE_MAP = {
   index: 'Index', admin: 'Admin', pos: 'Pos', absen: 'Absen',
   inventori: 'Inventori', opname: 'Opname', store: 'Storefront',
   belanja: 'Storefront', dashboard: 'Dashboard', login: 'Login',
-  pegawai: 'Pegawai', hr: 'Hr', 'jadwal-shift': 'JadwalShift',
-  rekrutmen: 'Rekrutmen', kontrak: 'Kontrak', 'izin-cuti': 'IzinCuti',
+  pegawai: 'Pegawai', hr: 'Hr',
+  'izin-cuti': 'IzinCuti',
   izin: 'KaryawanIzin', 'slip-gaji': 'SlipGaji', gaji: 'SlipGaji',
   'karyawan-absen': 'KaryawanAbsen', 'karyawan-riwayat': 'KaryawanRiwayat',
   'karyawan-izin': 'KaryawanIzin', 'karyawan-gaji': 'KaryawanGaji',
@@ -271,13 +268,13 @@ var PAGE_MAP = {
   'karyawan-klaim': 'KaryawanKlaim',
   riwayat: 'KaryawanRiwayat', profil: 'KaryawanProfil',
   invoice: 'Invoice', quotation: 'Quotation', 'sales-order': 'SalesOrder',
-  delivery: 'Delivery', sales: 'Sales', 'portal-pelanggan': 'PortalPelanggan', 'pesanan-online': 'PesananOnline',
+  delivery: 'Delivery', 'pesanan-online': 'PesananOnline',
   gudang: 'Gudang', lot: 'Lot', 'jejak-stok': 'JejakStok',
   'stock-opname': 'StockOpname', pembelian: 'Pembelian', pemasok: 'Pemasok', keuangan: 'Keuangan', akuntansi: 'Akuntansi',
   'laporan-keuangan': 'LaporanKeuangan', 'aging-piutang': 'AgingPiutang',
-  'rekonsiliasi-bank': 'RekonsiliasiBank', pengeluaran: 'Pengeluaran',
+  pengeluaran: 'Pengeluaran',
   'klaim-pengeluaran': 'KlaimPengeluaran', klaim: 'KlaimPengeluaran',
-  laporan: 'Laporan', pelanggan: 'Pelanggan', website: 'Website', outlet: 'Outlet',
+  laporan: 'Laporan', pelanggan: 'Pelanggan', website: 'Website',
   'api-lokal': 'ApiLokal', 'jejak-audit': 'JejakAudit', pengaturan: 'Pengaturan'
 };
 
@@ -290,7 +287,7 @@ var LOCK_HELD_ = false;
 
 
 // Tabel yang boleh dibaca/ditulis lewat jalur HTTP generik & API generik.
-// = semua sheet KECUALI yang sensitif (counters/sesi/throttle/portal PIN).
+// = semua sheet KECUALI yang sensitif (counters/sesi/throttle).
 var TABLES_FOR_POST = Object.keys(SHEETS).filter(function (k) {
   return SENSITIVE_SHEETS.indexOf(k) === -1;
 });
@@ -298,7 +295,6 @@ var TABLES_FOR_POST = Object.keys(SHEETS).filter(function (k) {
 
 // Tabel yang boleh ditulis lewat API generik oleh peran pegawai
 // (putaran 2 — lihat API-SERVER.md §2). Admin: semua tabel non-sensitif.
-// Portal: tidak boleh menulis lewat API generik sama sekali.
 // Kupon & gift card HANYA admin (karyawan murni, 2026-12-11): pegawai tidak
 // boleh menulis tk_coupons/tk_gift_cards; pemakaian kupon saat checkout
 // tetap jalan lewat gasPosCheckout/gasStoreCheckout (server-side).
@@ -326,7 +322,7 @@ function json_(obj) {
 
 // Guard HTTP (N1, 2026-11-29): jalur baca/tulis HTTP untuk sinkron hanya
 // boleh dipakai pemegang token sesi ADMIN. Sinkron (tarik semua sheet +
-// replace per tabel) adalah operasi admin — token pegawai/portal ditolak
+// replace per tabel) adalah operasi admin — token pegawai ditolak
 // dengan FORBIDDEN, token hilang/kedaluwarsa dengan UNAUTHORIZED.
 // Kembalikan { ok:false, code, error } — Web App GAS selalu HTTP 200, jadi
 // pemanggil WAJIB membaca field `code`, bukan status HTTP.
@@ -346,9 +342,18 @@ function doGet(e) {
     const page = (params.page || 'index').toLowerCase();
     const action = params.action || '';
 
+    if (REMOVED_PAGES.indexOf(page) !== -1) {
+      return HtmlService.createHtmlOutput('<h3>Halaman tidak tersedia.</h3>'
+        + '<p>Modul ini dihapus dari Toko-Kita Ringan.</p>');
+    }
+
     if (action === 'ping') return json_({ ok: true, app: 'Toko Kita', time: new Date().toISOString() });
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    ensureSheets_(ss);
+    // toko-ringan-4: halaman HTML biasa tidak lagi menjalankan ensureSheets_
+    // (biaya sekitar 340 panggilan per load di state segar). Jalur ?action=all
+    // dan baca 1 sheet tetap memastikan, karena jalur itu membaca sheet
+    // langsung di doGet dan wajib jalan walau sheet belum ada.
+    if (action === 'all' || TABLES_FOR_POST.indexOf(action) !== -1) ensureSheets_(ss);
     if (action === 'all') {
       // N1: dump semua sheet HANYA untuk token admin — sebelumnya siapa pun
       // yang punya URL bisa membaca semua baris termasuk hash PIN pegawai.
@@ -427,7 +432,7 @@ function doPost(e) {
   // Foto produk ke Drive (2026-11-30): unggah base64/data URL -> Drive,
   // kembalikan URL gambar LANGSUNG untuk disimpan di produk.photoUrl.
   //   - WAJIB token admin (cek requireHttpAdmin_ di atas) — tidak ada
-  //     jalur anonim; token pegawai/portal ditolak FORBIDDEN.
+  //     jalur anonim; token pegawai ditolak FORBIDDEN.
   //   - Hanya mime gambar (ALLOWED_IMAGE_MIME_), maks 2 MB (perkiraan
   //     dari panjang base64; sama seperti src/lib/productPhoto.js).
   //   - File di-sharing "siapa pun yang punya link bisa lihat" HANYA di

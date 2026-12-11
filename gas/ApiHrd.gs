@@ -1,7 +1,8 @@
-// ApiHrd.gs — izin/cuti, kontrak, slip gaji, rekrutmen. Dipecah dari Code.gs 2026-11-30, tanpa perubahan logika.
+// ApiHrd.gs — izin/cuti, slip gaji (gaji ikut kontrak aktif bila ada). Dipecah dari Code.gs 2026-11-30, tanpa perubahan logika.
 
 // Admin mencatat izin (rekaman status 'izin', tanpa check-in/out).
 function gasRecordIzinAdmin(token, employeeId, date, note) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -52,6 +53,7 @@ function leaveBalances_(ss, year) {
 }
 
 function gasLeaveBalances(token, year) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -67,6 +69,7 @@ function gasLeaveBalances(token, year) {
 }
 
 function gasLeaveApply(token, leave) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const employeeId = (auth.session.role === 'admin' && leave.employeeId) ? leave.employeeId : auth.session.employeeId;
@@ -96,6 +99,7 @@ function gasLeaveApply(token, leave) {
 }
 
 function gasLeaveDecide(token, leaveId, approve) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -116,34 +120,6 @@ function gasLeaveDecide(token, leaveId, approve) {
 }
 
 
-// --- Kontrak: satu pegawai hanya satu kontrak aktif.
-function gasCreateContract(token, contract) {
-  const auth = requireAuth_(token, ['admin']);
-  if (!auth.ok) return auth;
-  if (!contract || !contract.employeeId) return { ok: false, error: 'Pegawai wajib dipilih.' };
-  if (!contract.startDate) return { ok: false, error: 'Tanggal mulai wajib diisi.' };
-  if (contract.endDate && contract.endDate < contract.startDate) {
-    return { ok: false, error: 'Tanggal berakhir tidak boleh sebelum tanggal mulai.' };
-  }
-  if (num_(contract.baseSalary) < 0 || num_(contract.allowance) < 0) {
-    return { ok: false, error: 'Gaji/tunjangan tidak boleh negatif.' };
-  }
-  return withLock_(function () {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    for (const c of readSheet_(ss, 'tk_contracts')) {
-      if (String(c.employeeId) === String(contract.employeeId) && c.status === 'aktif') {
-        c.status = 'berakhir'; upsertRow_(ss, 'tk_contracts', c);
-      }
-    }
-    const row = { id: uid_('ct_'), employeeId: contract.employeeId,
-      type: contract.type || 'Kontrak', startDate: contract.startDate,
-      endDate: contract.endDate || '', baseSalary: round_(contract.baseSalary),
-      allowance: round_(contract.allowance), status: 'aktif', createdAt: nowIso_() };
-    appendRow_(ss, 'tk_contracts', row);
-    return { ok: true, contract: row };
-  });
-}
-
 function activeContract_(ss, employeeId) {
   const today = todayStr_();
   for (const c of readSheet_(ss, 'tk_contracts')) {
@@ -163,6 +139,7 @@ function effectivePay_(ss, emp) {
 
 // --- Slip gaji (G5 §8). Bonus/potongan DISIMPAN di sheet gaji (temuan G5 #4).
 function gasPayrollCompute(token, month) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -221,6 +198,7 @@ function gasPayrollCompute(token, month) {
 }
 
 function gasPayrollSetAdjustments(token, employeeId, month, bonus, potonganLain) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -234,33 +212,3 @@ function gasPayrollSetAdjustments(token, employeeId, month, bonus, potonganLain)
 }
 
 
-// --- Rekrutmen: angkat pelamar jadi pegawai (PIN awal acak, bukan 1234).
-function gasRecruitHire(token, applicantId) {
-  const auth = requireAuth_(token, ['admin']);
-  if (!auth.ok) return auth;
-  return withLock_(function () {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const apl = findRow_(ss, 'tk_recruitment_applicants', applicantId);
-    if (!apl) return { ok: false, error: 'Pelamar tidak ditemukan.' };
-    if (apl.stage !== 'Diterima') return { ok: false, error: 'Pelamar belum di tahap Diterima.' };
-    if (apl.employeeId) return { ok: false, error: 'Pelamar sudah jadi pegawai.' };
-    const job = findRow_(ss, 'tk_recruitment_jobs', apl.jobId);
-    if (!job) return { ok: false, error: 'Lowongan sudah tidak ada.' };
-    let username = String(apl.name).toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '') || 'pegawai';
-    const taken = {};
-    for (const e of readSheet_(ss, 'pegawai')) taken[String(e.username || '').toLowerCase()] = true;
-    let n = 1, uname = username;
-    while (taken[uname]) { n++; uname = username + n; }
-    let pin = '';
-    do { pin = String(Math.floor(1000 + Math.random() * 9000)); } while (pin === '1234');
-    const emp = { id: 'e' + Date.now(), name: apl.name, role: job.title,
-      department: job.department || '', hireDate: todayStr_(), contractType: 'Kontrak',
-      baseSalary: num_(job.salaryOffer), allowance: 0, phone: apl.phone || '', address: '',
-      username: uname, pin: hashPin_(pin), active: true, mustChangePin: true };
-    appendRow_(ss, 'pegawai', emp);
-    apl.employeeId = emp.id; apl.stage = 'Diterima';
-    upsertRow_(ss, 'tk_recruitment_applicants', apl);
-    return { ok: true, employee: emp, pinAwal: pin,
-      note: 'Sampaikan PIN awal ini ke pegawai dan minta segera mengganti PIN.' };
-  });
-}

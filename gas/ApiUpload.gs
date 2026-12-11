@@ -11,6 +11,7 @@
 // (ALLOWED_IMAGE_MIME_) dan ukuran maks 2 MB — sama seperti jalur doPost
 // 'upload' (Code.gs), yang tetap memvalidasi duluan sebelum memanggil ini.
 function gasUploadDrive(token, dataBase64, namaFile, mimeType, sharePublic) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!dataBase64 || !namaFile) return { ok: false, error: 'Data file dan nama file wajib diisi.' };

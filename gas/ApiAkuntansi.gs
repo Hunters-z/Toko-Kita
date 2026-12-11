@@ -66,6 +66,7 @@ function journalLine_(account, debit, credit) {
 
 // Jurnal manual dari halaman Akuntansi (source='manual').
 function gasPostManualJournal(token, entry) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   return withLock_(function () {
@@ -83,6 +84,7 @@ function gasPostManualJournal(token, entry) {
 
 // CoA: tambah akun baru (admin). Kode 4 digit unik, jenis dari 5 jenis.
 function gasCoaAdd(token, account) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   if (!/^\d{4}$/.test(String(account.code || ''))) return { ok: false, error: 'Kode akun harus 4 digit angka.' };
@@ -95,6 +97,7 @@ function gasCoaAdd(token, account) {
 }
 
 function gasCoaSetActive(token, code, active) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -135,6 +138,7 @@ function accountBalance_(ss, code, end) {
 }
 
 function gasTrialBalance(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -157,6 +161,7 @@ function gasTrialBalance(token) {
 }
 
 function gasLedger(token, code, start, end) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -183,6 +188,7 @@ function gasLedger(token, code, start, end) {
 }
 
 function gasProfitLoss(token, start, end) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -204,6 +210,7 @@ function gasProfitLoss(token, start, end) {
 }
 
 function gasBalanceSheet(token, end) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -233,6 +240,7 @@ function gasBalanceSheet(token, end) {
 }
 
 function gasCashSummary(token, start, end) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -259,6 +267,7 @@ function gasCashSummary(token, start, end) {
 //   operasi: lawan 1200/2100/2200/2210/1400, atau jenis pendapatan/beban;
 //   pendanaan: lawan 3xxx, atau 2xxx lain; investasi: sisanya (aset non-kas).
 function gasCashFlow(token, start, end) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();

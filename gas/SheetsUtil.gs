@@ -58,9 +58,6 @@ function ensureSeedData_(ss) {
       ['rate-manager', 'Manager', 220000]
     ]);
   }
-  if (sh('tk_currency_rates').getLastRow() < 2) {
-    sh('tk_currency_rates').getRange(2, 1, 2, 2).setValues([['USD', 16000], ['SGD', 12000]]);
-  }
   if (sh('settings').getLastRow() < 2) {
     sh('settings').getRange(2, 1, 5, 2).setValues([
       ['shopName', 'Toko Kita'], ['ppnOn', 'true'], ['shiftStart', '08:00'],

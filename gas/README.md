@@ -8,7 +8,7 @@ GAS saja (Web App + Sheets sebagai database + foto di Drive).
 
 Isi folder ini:
 
-- `gas/` — 19 file `.gs` (4.184 baris) + 51 file `.html` (19.337 baris) +
+- `gas/` — 19 file `.gs` (4.047 baris) + 44 file `.html` (18.017 baris) +
   `appsscript.json` (V8, zona waktu Asia/Jakarta)
 - `README.md` — dokumen ini (Indonesia)
 - `README.en.md` — versi Inggris
@@ -18,9 +18,10 @@ Isi folder ini:
 - `harness-ringan.cjs` — harness mock-run untuk versi ringan
 
 Versi penuh (88 file, 80 sheet, 67 rute) tetap ada di folder GAS utama repo
-Toko-Kita. Versi ringan ini memangkasnya menjadi 62 sheet dan modul yang
+Toko-Kita. Versi ringan ini memangkasnya menjadi 55 sheet dan modul yang
 benar-benar inti saja (restore-b 2026-12-11 mengembalikan kupon, gift card,
-dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8).
+dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8; penghapusan
+7 modul 2026-12-12 — lihat `BUKTI.md` §15).
 
 ## Fitur yang ada
 
@@ -35,22 +36,22 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8).
   buat kupon/gift card dari halaman Kasir — HANYA admin (kasir pegawai
   tidak bisa: form buat tidak ada di halaman Kasir pegawai dan server
   menolak tulis pegawai ke `tk_coupons`/`tk_gift_cards`); poin tampil
-  di halaman Pelanggan dan Portal Pelanggan
+  di halaman Pelanggan
 - **Pembelian** — PO, terima barang, vendor bill + bayar (backend RFQ dan
   harga pemasok tetap ada; layarnya tidak ada di versi ini, lihat bawah)
-- **Pelanggan** — data pelanggan, riwayat, portal pelanggan
-- **Keuangan & akuntansi** — pengeluaran, klaim, bank, jurnal double-entry,
+- **Pelanggan** — data pelanggan, riwayat
+- **Keuangan & akuntansi** — pengeluaran, klaim, jurnal double-entry,
   CoA, trial balance, laba rugi, neraca, arus kas
 - **Laporan** — dashboard, aging piutang, ringkasan penjualan
 - **Toko online** — storefront publik, checkout, pesanan online (checkout
   online bisa memakai kupon; kupon baru terpakai saat pesanan dibayar,
   min. belanja ditegakkan; rekomendasi "sering dibeli bersama" dihitung
   server-side)
-- **HRD** — pegawai, kontrak, cuti/izin, payroll (slip gaji)
+- **HRD** — pegawai, cuti/izin, payroll (slip gaji)
 - **Absensi** — check-in/out, verifikasi wajah
 - **Foto** — upload foto produk ke Google Drive (file dishare "siapa pun yang
   punya link bisa lihat" supaya bisa dimuat `<img>` tanpa login Google)
-- **Auth** — login PIN admin / pegawai / portal, sesi 12 jam, throttle;
+- **Auth** — login PIN admin / pegawai, sesi 12 jam, throttle;
   semua endpoint baca data (`gasAll`/`gasGet`/dst.) wajib token sesi
   admin/pegawai — toko publik tetap jalan tanpa login lewat jalur publik
   (`gasGetPublicStore`, `gasStoreCheckout`, `gasValidateCoupon`)
@@ -76,7 +77,8 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8).
 - **Layar GAS yang dicopot** — Marketing, Kampanye, Leads,
   KeranjangTerbengkalai, Produksi, Manufaktur, Armada, Perawatan, Perbaikan,
   Proyek, Timesheet, Helpdesk, SupplyChain, Rfq, HargaPemasok,
-  TagihanPemasok, CMS (17 file).
+  TagihanPemasok, CMS (17 file) + PortalPelanggan, Outlet, Rekrutmen, Sales,
+  RekonsiliasiBank, Kontrak, JadwalShift (7 file, 2026-12-12).
 
 ## Pilihan deploy
 
@@ -97,7 +99,7 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8).
 1. Upload folder `gas/` ini sebagai project Apps Script dan deploy sebagai
    Web App — caranya di `CARA-UPLOAD-GAS-RINGAN.txt`.
 2. Buka URL Web App. Saat pertama dipakai, sheet + header yang belum ada
-   dibuat otomatis (62 sheet).
+   dibuat otomatis (55 sheet).
 3. Login pertama dengan PIN admin wajib ganti PIN.
 4. Semua data tinggal di Spreadsheet itu; foto produk tersimpan di Google
    Drive (folder dibuat otomatis).
@@ -105,7 +107,7 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8).
 ## Batasan yang jujur
 
 - **Auth PIN masih simpan di Sheet kecil** — PIN admin, sesi login, dan
-  token perubahan PIN tersimpan di Spreadsheet yang sama (6 sheet sensitif
+  token perubahan PIN tersimpan di Spreadsheet yang sama (5 sheet sensitif
   yang tidak pernah keluar lewat jalur `?action=all`), bukan di Supabase.
   Ini bawaan dari versi penuh, bukan hal baru.
 - **Tanpa kampanye / leads / keranjang terbengkalai by design** — lihat
@@ -129,12 +131,24 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8).
 - **PIN plaintext warisan masih diterima** — nilai PIN lama yang tersimpan
   bukan hash masih bisa dipakai login sampai baris itu dimigrasi ke hash
   (pegawai dimigrasi otomatis saat login sukses).
-- **Verifikasi baru mock-run, bukan live** — kode diuji dengan harness
-  mock (`vm` Node + mock SpreadsheetApp/DriveApp): **499 PASS, 2 FAIL dari
-  501 tes** (sesudah perbaikan follow-up N1–N3 2026-12-11; sebelumnya
+- **Verifikasi baru mock-run, bukan live**. Kode diuji dengan harness
+  mock (`vm` Node + mock SpreadsheetApp/DriveApp): **536 PASS, 2 FAIL dari
+  538 tes** (sesudah penghapusan 7 modul 2026-12-12, yang menambah 20 tes
+  §37 dan menghapus 19 tes portal; sebelumnya 535 PASS, 2 FAIL dari 537
+  sesudah peringan server toko-ringan-4 2026-12-11, yang
+  menambah 20 tes §36; sebelumnya 515 PASS, 2 FAIL dari 517 sesudah menu hamburger drawer toko-ringan-3 2026-12-11, yang
+  menambah 16 tes §35 perilaku drawer di Chromium headless; sebelumnya
+  499 PASS, 2 FAIL dari 501 sesudah perbaikan follow-up N1–N3 2026-12-11,
   464 PASS, 2 FAIL dari 466 sesudah perbaikan toko-ringan-1 2026-12-11,
   406 PASS, 2 FAIL dari 408 sesudah keputusan (c)).
   Dua FAIL itu artefak tanggal di harness (tes menanyakan
   November 2026 sementara data harness bertanggal 11 Des 2026) dan gagal
   identik di versi penuh (328 PASS, 2 FAIL dari 330), jadi bukan regresi.
   Belum dites terhadap Apps Script / Spreadsheet sungguhan.
+- **Tampilan Web App GAS sudah tema terang seperti project utama**. Restyle
+  2026-12-11 (BUKTI.md §12): latar #F8FAFC, kartu putih, primary biru
+  #2563EB; tanpa Google Fonts dan tanpa fetch eksternal (kecuali face-api di
+  3 halaman absensi). Navigasi pil sudah diganti menu hamburger drawer
+  seperti Toko-Kita React (BUKTI.md §13, 2026-12-11): tombol ☰ di header,
+  drawer 256px dengan kolom "Cari menu...". Sisi server sudah lebih ringan sejak toko-ringan-4 (BUKTI.md §14, 2026-12-11): `doGet` tidak lagi
+  menjalankan `ensureSheets_` untuk halaman HTML biasa, dan tiap fungsi server kini memastikan sheet sendiri di awal. Jalur `?action=all` dan baca 1 sheet tetap memastikan. Beban per load halaman turun untuk Kasir dan Toko, tapi naik untuk Dashboard yang memanggil banyak fungsi gas sekaligus (angka ukur di BUKTI.md §14.4). Tujuh modul dihapus 2026-12-12 (BUKTI.md §15): PortalPelanggan, Outlet, Rekrutmen, Sales, RekonsiliasiBank, Kontrak, JadwalShift — drawer kini 31 link, sheet 55.

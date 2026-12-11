@@ -1,4 +1,4 @@
-// ApiAuth.gs — PIN/sesi/login/logout/ganti PIN (admin, pegawai, portal). Dipecah dari Code.gs 2026-11-30, tanpa perubahan logika.
+// ApiAuth.gs — PIN/sesi/login/logout/ganti PIN (admin, pegawai). Dipecah dari Code.gs 2026-11-30, tanpa perubahan logika.
 
 
 /* ------------------------------------------------------------------ */
@@ -148,8 +148,9 @@ function consumeChangeToken_(ss, token) {
 
 
 // "Siapa saya" — identitas pemilik token sesi (putaran 2). Dipakai halaman
-// karyawan/portal sebagai pengganti param URL &emp= / username yang diketik.
+// karyawan sebagai pengganti param URL &emp= / username yang diketik.
 function gasMe(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const s = validateSession_(token);
   if (!s) return { ok: false, error: 'Sesi tidak valid atau sudah kedaluwarsa. Silakan login ulang.' };
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -225,7 +226,7 @@ function loginPegawai(username, pin) {
     upsertRow_(ss, 'pegawai', emp);
   }
   // PIN wajib diganti: PIN default 1234 ATAU flag mustChangePin (mis. pegawai
-  // baru dari Rekrutmen yang PIN awalnya acak). TIDAK membuat sesi — sebagai
+  // baru yang PIN awalnya acak). TIDAK membuat sesi — sebagai
   // gantinya kembalikan changeToken 10 menit sekali pakai untuk changePegawaiPin.
   if (String(pin) === '1234' || emp.mustChangePin === true || String(emp.mustChangePin).toLowerCase() === 'true') {
     return { ok: false, mustChangePin: true, employeeId: emp.id,
@@ -241,38 +242,9 @@ function loginPegawai(username, pin) {
 }
 
 
-// Login portal pelanggan: PIN diatur admin (tk_portal_pins). Tanpa PIN
-// (default kosong) portal NONAKTIF. JANGAN pakai 4 digit terakhir HP.
-function loginPortal(phoneOrId, pin) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheets_(ss);
-  const q = String(phoneOrId || '').trim();
-  const custs = readSheet_(ss, 'pelanggan');
-  let cust = null;
-  for (const c of custs) {
-    if (String(c.id) === q || phoneDigits_(c.phone) === phoneDigits_(q)) { cust = c; break; }
-  }
-  if (!cust) return { ok: false, error: 'Pelanggan tidak ditemukan.' };
-  const key = 'portal:' + cust.id;
-  const locked = lockError_(ss, key);
-  if (locked) return locked;
-  const pinRow = findRow_(ss, 'tk_portal_pins', cust.id);
-  if (!pinRow || !pinRow.pinHash) {
-    return { ok: false, error: 'Portal pelanggan belum diaktifkan untuk akun ini. Hubungi toko.' };
-  }
-  if (!verifyPin_(pinRow.pinHash, pin)) {
-    recordLoginFail_(ss, key);
-    return { ok: false, error: 'PIN portal salah.' };
-  }
-  clearLoginAttempt_(ss, key);
-  const token = createSession_(ss, 'portal', cust.id, cust.name);
-  return { ok: true, token: token, role: 'portal', customerId: cust.id, name: cust.name,
-    expiresAt: new Date(Date.now() + SESSION_MS_).toISOString() };
-}
-
-
 function logout(token) {
   if (!token) return { ok: true };
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   deleteRowById_(ss, 'tk_sessions', sha256Hex_(String(token)));
   return { ok: true };
@@ -282,6 +254,7 @@ function logout(token) {
 // Ganti PIN admin (butuh sesi admin; atau setup pertama: PIN lama 1234 dan
 // belum ada hash tersimpan).
 function changeAdminPin(pinLama, pinBaru, token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const props = PropertiesService.getScriptProperties();
   const stored = props.getProperty('ADMIN_PIN_HASH');
   if (stored) {
@@ -303,6 +276,7 @@ function changeAdminPin(pinLama, pinBaru, token) {
 // sekali pakai dari loginPegawai mustChangePin (pegawai itu saja, tanpa sesi).
 // changeToken dipakai sekali lalu dihapus; PIN lama tetap diverifikasi.
 function changePegawaiPin(employeeId, pinLama, pinBaru, token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let viaChangeToken = false;
   const auth = requireAuth_(token, ['admin', 'pegawai']);
@@ -332,6 +306,7 @@ function changePegawaiPin(employeeId, pinLama, pinBaru, token) {
 
 // Admin mengatur PIN awal pegawai (untuk pegawai baru tanpa PIN).
 function setPegawaiPin(employeeId, pinBaru, token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const err = validatePin_(pinBaru, null);
@@ -347,18 +322,3 @@ function setPegawaiPin(employeeId, pinBaru, token) {
 }
 
 
-// Admin mengatur PIN portal pelanggan (kosongkan pin untuk menonaktifkan portal).
-function setPortalPin(customerId, pin, token) {
-  const auth = requireAuth_(token, ['admin']);
-  if (!auth.ok) return auth;
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!findRow_(ss, 'pelanggan', customerId)) return { ok: false, error: 'Pelanggan tidak ditemukan.' };
-  if (pin == null || String(pin) === '') {
-    deleteRowById_(ss, 'tk_portal_pins', customerId);
-    return { ok: true, active: false };
-  }
-  const err = validatePin_(pin, null);
-  if (err) return { ok: false, error: err };
-  upsertRow_(ss, 'tk_portal_pins', { customerId: customerId, pinHash: hashPin_(pin), updatedAt: nowIso_() });
-  return { ok: true, active: true };
-}

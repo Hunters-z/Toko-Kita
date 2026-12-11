@@ -2,6 +2,7 @@
 
 // Catat pengeluaran: jurnal DULU, baru simpan baris expense (dengan journalId).
 function gasRecordExpense(token, exp) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!exp || !exp.desc) return { ok: false, error: 'Keterangan wajib diisi.' };
@@ -28,6 +29,7 @@ function gasRecordExpense(token, exp) {
 // Sinkronisasi pengeluaran lama tanpa jurnal (idempotent via journalId;
 // pakai source tersimpan bila ada, fallback Kas 1100).
 function gasSyncLegacyExpenses(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   return withLock_(function () {
@@ -51,6 +53,7 @@ function gasSyncLegacyExpenses(token) {
 
 // Buku kas cepat (G3 §1): pemasukan/pengeluaran via jurnal 2 baris.
 function gasRecordCashBook(token, entry) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!entry || !entry.category) return { ok: false, error: 'Kategori wajib diisi.' };
@@ -81,6 +84,7 @@ function gasRecordCashBook(token, entry) {
 // Bayar klaim (G3 §7): SATU jalur jurnal + isi journalId & expenseAccount
 // pada baris expense (perbaikan celah duplikasi beban).
 function gasPayClaim(token, claimId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   try {
@@ -107,6 +111,7 @@ function gasPayClaim(token, claimId) {
 }
 
 function gasDecideClaim(token, claimId, approve) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -120,6 +125,7 @@ function gasDecideClaim(token, claimId, approve) {
 }
 
 function gasSubmitClaim(token, claim) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['pegawai']);
   if (!auth.ok) return auth;
   if (!claim || !claim.desc) return { ok: false, error: 'Keterangan wajib diisi.' };
@@ -130,78 +136,4 @@ function gasSubmitClaim(token, claim) {
     note: claim.note || '', status: 'Diajukan', createdAt: nowIso_(), decidedAt: '', paidAt: '' };
   appendRow_(ss, 'tk_expense_claims', row);
   return { ok: true, claim: row };
-}
-
-// Rekonsiliasi bank: impor mutasi (baris sudah diparse klien dari CSV),
-// tandai cocok, jurnal penyesuaian, batalkan cocok.
-function gasBankImport(token, rows) {
-  const auth = requireAuth_(token, ['admin']);
-  if (!auth.ok) return auth;
-  if (!Array.isArray(rows) || rows.length < 1) return { ok: false, error: 'Tidak ada baris mutasi.' };
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const existing = readSheet_(ss, 'tk_bank_statements');
-  const seen = {};
-  for (const r of existing) seen[[r.date, r.desc, r.debit, r.credit].join('|')] = true;
-  let added = 0, skipped = 0;
-  for (const r of rows) {
-    if (!r.date || (num_(r.debit) === 0 && num_(r.credit) === 0)) { skipped++; continue; }
-    const key = [r.date, r.desc || '', num_(r.debit), num_(r.credit)].join('|');
-    if (seen[key]) { skipped++; continue; } // dedup impor ulang file yang sama
-    seen[key] = true;
-    appendRow_(ss, 'tk_bank_statements', { id: 'STMT-' + new Date().getTime().toString(36) + '-' + added,
-      date: String(r.date).slice(0, 10), desc: r.desc || '', debit: num_(r.debit),
-      credit: num_(r.credit), importedAt: nowIso_() });
-    added++;
-  }
-  if (added === 0) return { ok: false, error: 'Tidak ada baris valid / semua duplikat.', added: 0, skipped: skipped };
-  return { ok: true, added: added, skipped: skipped };
-}
-
-function gasBankMatch(token, statementId, journalId) {
-  const auth = requireAuth_(token, ['admin']);
-  if (!auth.ok) return auth;
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const stmt = findRow_(ss, 'tk_bank_statements', statementId);
-  if (!stmt) return { ok: false, error: 'Mutasi tidak ditemukan.' };
-  const journal = findRow_(ss, 'tk_journal', journalId);
-  if (!journal) return { ok: false, error: 'Jurnal tidak ditemukan.' };
-  const already = readSheet_(ss, 'tk_bank_recon').some(function (r) { return String(r.journalId) === String(journalId); });
-  if (already) return { ok: false, error: 'Baris jurnal ini sudah dicocokkan.' };
-  const jLines = journal.lines || [];
-  const jNet = jLines.filter(function (l) { return String(l.account) === '1110'; })
-    .reduce(function (s, l) { return s + num_(l.debit) - num_(l.credit); }, 0);
-  const sNet = num_(stmt.debit) - num_(stmt.credit);
-  const rec = { id: 'REC-' + new Date().getTime().toString(36), statementId: statementId,
-    journalId: journalId, matchedAt: nowIso_(), amountMatch: jNet === sNet, adjustment: false };
-  appendRow_(ss, 'tk_bank_recon', rec);
-  return { ok: true, recon: rec, amountMatch: rec.amountMatch };
-}
-
-function gasBankAdjustment(token, statementId, kind, counterAccount) {
-  const auth = requireAuth_(token, ['admin']);
-  if (!auth.ok) return auth;
-  try {
-    return withLock_(function () {
-      const ss = SpreadsheetApp.getActiveSpreadsheet();
-      const stmt = findRow_(ss, 'tk_bank_statements', statementId);
-      if (!stmt) return { ok: false, error: 'Mutasi tidak ditemukan.' };
-      const nominal = num_(stmt.debit) > 0 ? num_(stmt.debit) : num_(stmt.credit);
-      if (nominal <= 0) return { ok: false, error: 'Nominal mutasi 0.' };
-      let jr;
-      if (kind === 'biaya') {
-        jr = postJournal_({ memo: 'Penyesuaian rekonsiliasi bank: ' + (stmt.desc || ''),
-          ref: stmt.id, source: 'penyesuaian',
-          lines: [journalLine_(counterAccount || '5200', nominal, 0), journalLine_('1110', 0, nominal)] });
-      } else if (kind === 'masuk') {
-        jr = postJournal_({ memo: 'Penyesuaian rekonsiliasi bank: ' + (stmt.desc || ''),
-          ref: stmt.id, source: 'penyesuaian',
-          lines: [journalLine_('1110', nominal, 0), journalLine_(counterAccount || '5200', 0, nominal)] });
-      } else return { ok: false, error: 'Jenis penyesuaian harus biaya/masuk.' };
-      if (!jr.ok) return jr;
-      const rec = { id: 'REC-' + new Date().getTime().toString(36), statementId: statementId,
-        journalId: jr.id, matchedAt: nowIso_(), amountMatch: true, adjustment: true };
-      appendRow_(ss, 'tk_bank_recon', rec);
-      return { ok: true, recon: rec, journalId: jr.id };
-    });
-  } catch (e) { return { ok: false, error: e.message }; }
 }

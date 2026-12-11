@@ -5,6 +5,7 @@
 /* POS — checkout dkk. SATU call server + LockService (G1 §2, G2 §14). */
 /* ------------------------------------------------------------------ */
 function gasOpenPosSession(token, cashier, openingCash) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   return withLock_(function () {
@@ -22,6 +23,7 @@ function gasOpenPosSession(token, cashier, openingCash) {
 }
 
 function gasClosePosSession(token, sessionId, closingCash) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   return withLock_(function () {
@@ -44,6 +46,7 @@ function gasClosePosSession(token, sessionId, closingCash) {
 // method, pays:[{method,paid,tendered}], couponCode, giftCardCode,
 // loyaltyPointsUsed, sessionId, ppnOn, cashier }
 function gasPosCheckout(token, payload) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -233,6 +236,7 @@ function posCheckout_(session, payload) {
 
 // Retur POS: kembalikan stok, kurangi poin proporsional, jurnal retur.
 function gasPosReturn(token, txId, items, reason, method) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -290,6 +294,7 @@ function gasPosReturn(token, txId, items, reason, method) {
 
 // Lunasi hutang pelanggan (bayar nanti) — pelunasan penuh.
 function gasPayReceivable(token, arId, method) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -318,6 +323,7 @@ function gasPayReceivable(token, arId, method) {
 /* ------------------------------------------------------------------ */
 // Buat paket: komponen keluar stok (boleh minus — hanya peringatan), paket masuk stok.
 function gasCreateBundle(token, bundle) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!bundle || !bundle.name) return { ok: false, error: 'Nama paket wajib diisi.' };

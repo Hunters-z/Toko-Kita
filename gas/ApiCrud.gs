@@ -54,15 +54,15 @@ function preservePegawaiPin_(ss, row) {
 
 // gasAll(token) — dump semua sheet non-sensitif. Bentuk keluaran SAMA seperti
 // all() lama (objek { sheet: [baris...] }); hanya sheet-nya bertambah.
-// F1 (toko-ringan-1): token WAJIB — requireAuth_ admin/pegawai; peran portal
-// ditolak (pakai gasPortalData). Tanpa token / token palsu / kedaluwarsa
+// F1 (toko-ringan-1): token WAJIB — requireAuth_ admin/pegawai.
+// Tanpa token / token palsu / kedaluwarsa
 // -> { ok:false, error }. Jalur anonim lama DIHAPUS.
 function gasAll(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const session = auth.session;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheets_(ss);
   const out = {};
   for (const key of Object.keys(SHEETS)) {
     if (SENSITIVE_SHEETS.indexOf(key) !== -1) continue;
@@ -80,13 +80,13 @@ function all(token) { return gasAll(token); }
 // F1 (toko-ringan-1): token WAJIB sebagai argumen ke-2; cek auth DULU baru
 // cek nama tabel — tanpa token kini error auth, bukan 'Unknown table'.
 function gasGet(table, token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!table || TABLES_FOR_POST.indexOf(table) === -1) {
     return { ok: false, error: 'Unknown table: ' + table };
   }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheets_(ss);
   return { ok: true, table: table, rows: filterRowsForSession_(table, readSheet_(ss, table), auth.session) };
 }
 
@@ -97,6 +97,7 @@ function gasGet(table, token) {
 // Pengaman: jurnal HANYA lewat postJournal_ (admin saja); PIN pegawai plaintext
 // ditolak; tabel sensitif ditolak; hash PIN dipertahankan bila update tak bawa pin.
 function gasSave(token, table, row) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   if (row === undefined) {
     return { ok: false, error: 'gasSave kini wajib token: gasSave(TOKEN, table, row). Lihat API-SERVER.md §2.' };
   }
@@ -121,7 +122,6 @@ function gasSave(token, table, row) {
     if (COA_TYPES.indexOf(row.type) === -1) return { ok: false, error: 'Jenis akun tidak dikenal.' };
   }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheets_(ss);
   if (table === 'pegawai') preservePegawaiPin_(ss, row);
   const saved = upsertRow_(ss, table, row);
   return { ok: true, row: saved };
@@ -132,6 +132,7 @@ function gasSave(token, table, row) {
 // yang sudah terpakai di jurnal tidak bisa dihapus.
 // Putaran 2: WAJIB token — gasDelete(TOKEN, table, id). Bentuk lama ditolak.
 function gasDelete(token, table, id) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   if (id === undefined) {
     return { ok: false, error: 'gasDelete kini wajib token: gasDelete(TOKEN, table, id). Lihat API-SERVER.md §2.' };
   }
@@ -142,7 +143,6 @@ function gasDelete(token, table, id) {
   const auth = genericWriteAuth_(token, table, null);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheets_(ss);
   if (table === 'tk_coa') {
     const used = readSheet_(ss, 'tk_journal').some(function (j) {
       return (j.lines || []).some(function (l) { return String(l.account) === String(id); });
@@ -159,6 +159,7 @@ function gasDelete(token, table, id) {
 // ditolak. doPost {action:'replace'} ikut wajib token admin sejak N1
 // (2026-11-29) — lihat doPost di atas; token dikirim di body.token.
 function gasReplace(token, table, rows) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   if (rows === undefined) {
     return { ok: false, error: 'gasReplace kini wajib token admin: gasReplace(TOKEN, table, rows). Lihat API-SERVER.md §2.' };
   }
@@ -170,7 +171,6 @@ function gasReplace(token, table, rows) {
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheets_(ss);
   if (table === 'pegawai') {
     for (const r of rows) preservePegawaiPin_(ss, r);
   }

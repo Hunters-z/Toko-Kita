@@ -5,6 +5,7 @@
 /* Gudang, lot, transfer, opname, reorder (G2 §1-§5).                 */
 /* ------------------------------------------------------------------ */
 function gasTransferStock(token, productId, qty, fromWarehouseId, fromLocationId, toWarehouseId, toLocationId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -55,6 +56,7 @@ function gasTransferStock(token, productId, qty, fromWarehouseId, fromLocationId
 // Simpan & koreksi opname: produk + opname + moves + lot — SATU call.
 // entries: [{productId, physicalStock, zone, lotId}]
 function gasApplyOpname(token, entries, opnameDate, warehouse, location) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!Array.isArray(entries) || !entries.length) return { ok: false, error: 'Tidak ada item yang diinput.' };
@@ -98,6 +100,7 @@ function gasApplyOpname(token, entries, opnameDate, warehouse, location) {
 // Saran reorder: stok <= minQty (aturan, else minStock). Dihitung ulang tiap
 // panggil; sheet tk_reorder_suggestions ikut diperbarui.
 function gasReorderSuggestions(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -124,6 +127,7 @@ function gasReorderSuggestions(token) {
 
 // Rekonsiliasi stok: products.stock (sumber kebenaran) vs jumlah lot.
 function gasReconcileStock(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();

@@ -10,16 +10,17 @@ function gasWaLink(phone, text) {
 
 // --- Pengaturan toko & website (satu baris 'site' di sheet website). ---
 function gasGetSettings(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheets_(ss);
   const out = {};
   for (const r of readSheet_(ss, 'settings')) out[String(r.key)] = r.value;
   return { ok: true, settings: out };
 }
 
 function gasSetSetting(token, key, value) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   if (!key) return { ok: false, error: 'Key wajib diisi.' };
@@ -41,6 +42,7 @@ function gasGetWebsiteSettings() {
 }
 
 function gasSaveWebsiteSettings(token, obj) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -55,6 +57,7 @@ function gasSaveWebsiteSettings(token, obj) {
 
 // --- Laporan operasional (G1 §1/§11, G3 §4/§8). ---
 function gasDashboard(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -84,6 +87,7 @@ function gasDashboard(token) {
 }
 
 function gasSalesSummary(token, start, end) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -118,6 +122,7 @@ function gasSalesSummary(token, start, end) {
 
 // Aging piutang (G3 §4): hanya invoice remaining > 0, urut paling telat dulu.
 function gasAging(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -141,6 +146,7 @@ function gasAging(token) {
 }
 
 function gasArFollowupAdd(token, fu) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!fu || !fu.invoiceId || !fu.note) return { ok: false, error: 'Invoice dan catatan wajib diisi.' };
@@ -159,6 +165,7 @@ function gasArFollowupAdd(token, fu) {
 // Beda dari versi React: butuh sesi (di React siapa pun bisa memanggil dari
 // DevTools — di GAS itu celah, jadi diwajibkan login kasir/admin).
 function gasApiGetProducts(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -169,6 +176,7 @@ function gasApiGetProducts(token) {
 }
 
 function gasApiCreateSale(token, sale) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!sale || !Array.isArray(sale.items) || !sale.items.length) {
@@ -187,6 +195,7 @@ function gasApiCreateSale(token, sale) {
 }
 
 function gasApiGetReports(token, period) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const today = todayStr_();

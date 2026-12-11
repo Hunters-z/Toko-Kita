@@ -6,6 +6,7 @@
 /* ------------------------------------------------------------------ */
 // Terima barang PO: stok masuk HANYA di sini (bukan saat PO dibuat).
 function gasReceivePO(token, poId, receiveLines, note) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -53,6 +54,7 @@ function gasReceivePO(token, poId, receiveLines, note) {
 
 
 function gasSetPOStatus(token, poId, status) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const allowed = ['Draft', 'Terkirim', 'Diterima Sebagian', 'Diterima Penuh', 'Selesai', 'Dibatalkan'];
@@ -74,6 +76,7 @@ function gasSetPOStatus(token, poId, status) {
 
 // RFQ -> PO dari penawaran termurah (RFQ ditutup otomatis).
 function gasRFQToPO(token, rfqId, supplierId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -106,10 +109,10 @@ function gasRFQToPO(token, rfqId, supplierId) {
 // adalah informasi biaya/margin, tidak boleh dibaca anonim. Tidak ada
 // pemanggil di HTML/.gs saat ini; pemanggil baru wajib teruskan TOKEN.
 function gasCheapestPrice(token, productId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheets_(ss);
   const today = todayStr_();
   let best = null;
   for (const r of readSheet_(ss, 'tk_supplier_prices')) {
@@ -121,10 +124,10 @@ function gasCheapestPrice(token, productId) {
 }
 
 function gasLatestSupplierPrice(token, supplierId, productId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheets_(ss);
   const rows = readSheet_(ss, 'tk_supplier_prices').filter(function (r) {
     return String(r.supplierId) === String(supplierId) && String(r.productId) === String(productId);
   });
@@ -135,6 +138,7 @@ function gasLatestSupplierPrice(token, supplierId, productId) {
 
 // Buat tagihan pemasok dari porsi PO yang sudah diterima & belum ditagih.
 function gasCreateVendorBill(token, poId, dueDate, ppnOn) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -174,6 +178,7 @@ function gasCreateVendorBill(token, poId, dueDate, ppnOn) {
 
 // Bayar tagihan pemasok (sebagian/penuh). Jurnal: D Hutang 2100 / K Kas/Bank.
 function gasPayVendorBill(token, billId, amount, method, note) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {

@@ -22,6 +22,7 @@ function logAudit_(ss, user, role, action, entity, entityId, detail) {
 }
 
 function gasAuditLog(token, filters) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -37,6 +38,7 @@ function gasAuditLog(token, filters) {
 }
 
 function gasClearAuditLog(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -63,6 +65,7 @@ function nextNumber_(prefix) {
 // Nomor dokumen siap pakai (dipakai fungsi aksi + halaman).
 // kind: INV, SO, QUO, DO, JU, MO, ONL, SES, RTN, CPN, GC, AR, HLD, CAM, FU, STMT, REC
 function gasNextDocNumber(kind, token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   switch (kind) {

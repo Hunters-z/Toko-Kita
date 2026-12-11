@@ -135,6 +135,7 @@ function gasGetPublicStore() {
 
 
 function gasStoreCheckout(order) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   if (!order || !order.customerName || !order.phone) return { ok: false, error: 'Nama dan nomor HP wajib diisi.' };
   if (!Array.isArray(order.items) || !order.items.length) return { ok: false, error: 'Keranjang kosong.' };
   try {
@@ -197,6 +198,7 @@ function gasStoreCheckout(order) {
 
 // Tandai Bayar: cek stok + kurangi stok + tulis tx — SATU transaksi atomik.
 function gasOnlineOrderPay(token, orderId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -238,6 +240,7 @@ function gasOnlineOrderPay(token, orderId) {
 }
 
 function gasOnlineOrderShip(token, orderId, resi) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!resi) return { ok: false, error: 'Nomor resi wajib diisi.' };
@@ -251,6 +254,7 @@ function gasOnlineOrderShip(token, orderId, resi) {
 }
 
 function gasOnlineOrderComplete(token, orderId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -273,6 +277,7 @@ function gasOnlineOrderComplete(token, orderId) {
 }
 
 function gasOnlineOrderCancel(token, orderId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {

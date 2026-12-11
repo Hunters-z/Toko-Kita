@@ -3,7 +3,7 @@
 
 /* ------------------------------------------------------------------ */
 /* HR: absensi SATU tabel `absen` (G5 Temuan 1), izin/cuti, gaji,      */
-/* kontrak, rekrutmen, klaim (G3 §7, G5).                              */
+/* klaim (G3 §7, G5).                                                  */
 /* ------------------------------------------------------------------ */
 // Jam mulai shift pegawai hari itu (penugasan shift, else settings.shiftStart).
 function shiftStartFor_(ss, employeeId, dateStr) {
@@ -30,6 +30,7 @@ function minutesLate_(dateStr, timeHHMM, nowDate) {
 
 // Check-in: selfie (fileId Drive) + GPS dalam radius. Satu rekaman/hari.
 function gasCheckIn(token, payload) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -83,6 +84,7 @@ function gasCheckIn(token, payload) {
 }
 
 function gasCheckOut(token, payload) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -144,6 +146,7 @@ function wajahRow_(row) {
 
 // Admin mendaftarkan / mengubah wajah pegawai (tulis di bawah LockService).
 function gasSimpanWajah(token, employeeId, descriptor) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   if (!employeeId) return { ok: false, error: 'Pegawai tidak diketahui.' };
@@ -166,6 +169,7 @@ function gasSimpanWajah(token, employeeId, descriptor) {
 // admin boleh mengambil wajah pegawai mana pun; pegawai TIDAK boleh mengambil
 // wajah pegawai lain.
 function gasAmbilWajah(token, employeeId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const id = employeeId || auth.session.employeeId;
@@ -183,6 +187,7 @@ function gasAmbilWajah(token, employeeId) {
 // Daftar pegawai yang wajahnya sudah terdaftar (hanya id — admin saja).
 // Dipakai halaman Pegawai untuk badge "Wajah terdaftar" tanpa mengunduh deskriptor.
 function gasWajahTerdaftar(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -195,6 +200,7 @@ function gasWajahTerdaftar(token) {
 // Admin menghapus wajah terdaftar pegawai (pegawai itu tidak bisa absen
 // wajah sampai didaftarkan ulang).
 function gasHapusWajah(token, employeeId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   if (!employeeId) return { ok: false, error: 'Pegawai tidak diketahui.' };
@@ -211,6 +217,7 @@ function gasHapusWajah(token, employeeId) {
 // Radius TIDAK menolak di sini — jarak hanya dicatat (server tetap menolak
 // radius di gasCheckIn/gasCheckOut untuk absen sah).
 function gasCatatVerifikasiGagal(token, payload) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {

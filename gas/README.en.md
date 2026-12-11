@@ -8,7 +8,7 @@ alone (Web App + Sheets as the database + photos in Drive).
 
 Contents of this folder:
 
-- `gas/` — 19 `.gs` files (4,184 lines) + 51 `.html` files (19,337 lines) +
+- `gas/` — 19 `.gs` files (4,047 lines) + 44 `.html` files (18,017 lines) +
   `appsscript.json` (V8, Asia/Jakarta timezone)
 - `README.md` — the Indonesian version of this document
 - `README.en.md` — this document (English)
@@ -19,10 +19,11 @@ Contents of this folder:
 - `harness-ringan.cjs` — mock-run harness for the light version
 
 The full version (88 files, 80 sheets, 67 routes) stays in the main GAS
-folder of the Toko-Kita repo. This light version trims it down to 62 sheets
+folder of the Toko-Kita repo. This light version trims it down to 55 sheets
 and only the truly core modules (restore-b on 2026-12-11 brought back
 coupons, gift cards, and loyalty points as part of the cashier — see
-`BUKTI.md` §8).
+`BUKTI.md` §8; the removal of 7 modules on 2026-12-12 — see `BUKTI.md`
+§15).
 
 ## Included features
 
@@ -40,24 +41,24 @@ coupons, gift cards, and loyalty points as part of the cashier — see
   from the Cashier page — admin ONLY (employee cashiers cannot: the
   creation form is absent from the employee Cashier page and the server
   rejects employee writes to `tk_coupons`/`tk_gift_cards`); points are
-  shown on the Customers page and in the Customer Portal
+  shown on the Customers page
 - **Purchasing** — purchase orders, goods receipt, vendor bills + payment
   (the RFQ and supplier-price backend stays; its screens are not included,
   see below)
-- **Customers** — customer data, history, customer portal
-- **Finance & accounting** — expenses, claims, bank, double-entry journals,
+- **Customers** — customer data, history
+- **Finance & accounting** — expenses, claims, double-entry journals,
   chart of accounts, trial balance, profit & loss, balance sheet, cash flow
 - **Reports** — dashboard, receivables aging, sales summary
 - **Online store** — public storefront, checkout, online orders (online
   checkout can use a coupon; a coupon is only consumed when the order is
   paid, and the minimum purchase is enforced; "frequently bought together"
   recommendations are computed server-side)
-- **HR** — employees, contracts, leave/permits, payroll (pay slips)
+- **HR** — employees, leave/permits, payroll (pay slips)
 - **Attendance** — check-in/out, face verification
 - **Photos** — product photo upload to Google Drive (files are shared as
   "anyone with the link can view" so they load in `<img>` without a Google
   login)
-- **Auth** — admin / employee / portal PIN login, 12-hour sessions, throttling;
+- **Auth** — admin / employee PIN login, 12-hour sessions, throttling;
   every data-read endpoint (`gasAll`/`gasGet`/etc.) requires an admin/employee
   session token — the public store still works without login through the
   public endpoints (`gasGetPublicStore`, `gasStoreCheckout`,
@@ -85,7 +86,8 @@ coupons, gift cards, and loyalty points as part of the cashier — see
 - **Removed GAS screens** — Marketing, Kampanye, Leads,
   KeranjangTerbengkalai, Produksi, Manufaktur, Armada, Perawatan, Perbaikan,
   Proyek, Timesheet, Helpdesk, SupplyChain, Rfq, HargaPemasok,
-  TagihanPemasok, CMS (17 files).
+  TagihanPemasok, CMS (17 files) + PortalPelanggan, Outlet, Rekrutmen, Sales,
+  RekonsiliasiBank, Kontrak, JadwalShift (7 files, 2026-12-12).
 
 ## Deployment options
 
@@ -107,7 +109,7 @@ coupons, gift cards, and loyalty points as part of the cashier — see
 1. Upload this `gas/` folder as an Apps Script project and deploy it as a
    Web App — see `CARA-UPLOAD-GAS-RINGAN.txt`.
 2. Open the Web App URL. On first use, missing sheets + headers are
-   created automatically (62 sheets).
+   created automatically (55 sheets).
 3. The first login with the admin PIN requires changing the PIN.
 4. All data lives in that Spreadsheet; product photos are stored in
    Google Drive (folder created automatically).
@@ -115,7 +117,7 @@ coupons, gift cards, and loyalty points as part of the cashier — see
 ## Honest limitations
 
 - **The admin PIN is still stored in a small Sheet** — the admin PIN, login
-  sessions, and PIN-change tokens live in the same Spreadsheet (6
+  sessions, and PIN-change tokens live in the same Spreadsheet (5
   sensitive sheets that never leave through the `?action=all` route), not
   in Supabase. This is inherited from the full version, not something new.
 - **No campaigns / leads / abandoned carts by design** — see the list
@@ -140,12 +142,25 @@ coupons, gift cards, and loyalty points as part of the cashier — see
 - **Legacy plaintext PINs are still accepted** — old PIN values stored
   without a hash can still log in until that row is migrated to a hash
   (employees migrate automatically on successful login).
-- **Verified by mock-run only, not live** — the code was tested with a mock
-  harness (Node `vm` + mocked SpreadsheetApp/DriveApp): **499 PASS, 2 FAIL
-  out of 501 tests** (after the N1–N3 follow-up fixes on 2026-12-11; before
-  that 464 PASS, 2 FAIL out of 466 after the toko-ringan-1 fixes on
+- **Verified by mock-run only, not live**. The code was tested with a mock
+  harness (Node `vm` + mocked SpreadsheetApp/DriveApp): **536 PASS, 2 FAIL
+  out of 538 tests** (after the removal of 7 modules on 2026-12-12, which
+  added 20 §37 tests and removed 19 portal tests; before that 535 PASS, 2
+  FAIL out of 537 after the server-lightening work, toko-ringan-4, on
+  2026-12-11, which added 20 §36 tests; before that 515 PASS, 2 FAIL out of
+  517 after the hamburger drawer work, toko-ringan-3, on
+  2026-12-11, which added 16 §35 drawer-behavior tests in headless Chromium;
+  before that 499 PASS, 2 FAIL out of 501 after the N1–N3 follow-up fixes on
+  2026-12-11, 464 PASS, 2 FAIL out of 466 after the toko-ringan-1 fixes on
   2026-12-11, 406 PASS, 2 FAIL out of 408 after decision (c)). The two failures are date artifacts in the harness
   (tests ask about November 2026 while harness data is dated 11 Dec 2026)
   and fail identically in the full version (328 PASS, 2 FAIL out of 330),
   so they are not regressions. Not yet tested against a real Apps Script /
   Spreadsheet.
+- **The GAS Web App UI now uses the light theme of the main project**.
+  Restyled 2026-12-11 (BUKTI.md §12): #F8FAFC background, white cards, blue
+  #2563EB primary; no Google Fonts and no external fetches (except face-api
+  on 3 attendance pages). The pill navigation is now a hamburger drawer like
+  the React Toko-Kita app (BUKTI.md §13, 2026-12-11): a ☰ button in the
+  header and a 256px drawer with a "Cari menu..." search box. The server side is lighter since toko-ringan-4 (BUKTI.md §14, 2026-12-11): `doGet` no longer
+  runs `ensureSheets_` for plain HTML pages, and each server function now ensures its sheets first. The `?action=all` and single-sheet read paths still ensure. Per-page load cost went down for Kasir and Toko, but up for Dashboard, which calls many gas functions at once (measured numbers in BUKTI.md §14.4). Seven modules were removed on 2026-12-12 (BUKTI.md §15): PortalPelanggan, Outlet, Rekrutmen, Sales, RekonsiliasiBank, Kontrak, JadwalShift — the drawer now has 31 links, 55 sheets.

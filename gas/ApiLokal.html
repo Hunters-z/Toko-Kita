@@ -5,26 +5,25 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Toko Kita — API Lokal</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+/* CSS Desain Sistem (Terang) untuk Google Apps Script */
 :root {
-  --background: #111114;
-  --card: #1A1D24;
-  --card-border: #262A33;
-  --foreground: #F4F6FA;
-  --muted: #8A8F9C;
-  --primary: #F97316;
-  --primary-fg: #111114;
+  --background: #F8FAFC;
+  --card: #FFFFFF;
+  --card-border: #E2E8F0;
+  --foreground: #0F172A;
+  --muted: #64748B;
+  --primary: #2563EB;
+  --primary-fg: #FFFFFF;
   --green: #16A34A;
-  --green-bg: rgba(22, 163, 74, 0.14);
+  --green-bg: #F0FDF4;
   --amber: #D97706;
-  --amber-bg: rgba(217, 119, 6, 0.14);
+  --amber-bg: #FEF3E2;
   --red: #DC2626;
-  --red-bg: rgba(220, 38, 38, 0.14);
-  --radius: 20px;
-  --radius-ctl: 12px;
+  --red-bg: #FEF2F2;
+  --radius: 12px;
+  --radius-ctl: 8px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -32,13 +31,13 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font);
   font-size: 14px;
   padding: 24px;
   min-height: 100vh;
 }
 
-h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-family: var(--font); font-variant-numeric: tabular-nums; }
 
 header {
   display: flex;
@@ -54,42 +53,50 @@ header {
 .logo {
   width: 40px;
   height: 40px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--primary);
   color: var(--primary-fg);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Sora';
+  font-family: var(--font);
   font-weight: 800;
   font-size: 20px;
 }
 
-.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span { font-family: var(--font); font-weight: 700; font-size: 18px; }
 .brand span b { color: var(--primary); }
 
-.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
-.nav-links a {
-  background: var(--card);
-  border: 1px solid var(--card-border);
-  padding: 8px 16px;
-  border-radius: 999px;
-  color: var(--foreground);
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
-}
-.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+.menu-btn{width:40px;height:40px;flex:none;display:grid;place-items:center;background:var(--card);border:1px solid var(--card-border);border-radius:8px;color:var(--foreground);font-size:20px;line-height:1;cursor:pointer;padding:0}
+.menu-btn:hover{border-color:var(--primary);color:var(--primary)}
+.drawer-overlay{position:fixed;inset:0;background:rgba(15,23,42,.30);opacity:0;visibility:hidden;transition:opacity .2s;z-index:60}
+.drawer-overlay.open{opacity:1;visibility:visible}
+.drawer{position:fixed;top:0;left:0;width:256px;height:100%;background:#FFFFFF;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(15,23,42,.18);transform:translateX(-100%);transition:transform .2s;z-index:61}
+.drawer.open{transform:none}
+.drawer-head{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 16px;border-bottom:1px solid var(--card-border)}
+.drawer-close{width:32px;height:32px;flex:none;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:0}
+.drawer-close:hover{background:#F1F5F9;color:var(--foreground)}
+.drawer-search{flex:none;padding:12px 16px 4px}
+.drawer-search input{width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid var(--card-border);border-radius:8px;font:inherit;font-size:13px;color:var(--foreground);background:var(--card)}
+.drawer-search input:focus{outline:2px solid var(--primary);border-color:var(--primary)}
+#main-nav{display:flex;flex-direction:column;gap:2px;padding:8px 12px 16px;overflow-y:auto}
+#main-nav a{display:block;padding:9px 12px;border-radius:8px;color:var(--foreground);text-decoration:none;font-size:13px;font-weight:600}
+#main-nav a:hover{background:#F1F5F9}
+#main-nav a.active{background:var(--primary);color:#FFFFFF}
+#main-nav>span.nav-sep,#main-nav>span.nav-group{display:block;align-self:stretch;margin:10px 0 2px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+#main-nav>div.nav-group{display:flex;flex-direction:column;gap:2px}
+#main-nav div.nav-group b{display:block;margin:10px 12px 2px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
 
 .hero {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16,19,26,.06);
   padding: 24px;
   margin-bottom: 20px;
 }
 .hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
-.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+.hero .big { font-family: var(--font); font-weight: 800; font-size: 36px; }
 
 .grid {
   display: grid;
@@ -102,11 +109,12 @@ header {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16,19,26,.06);
   padding: 18px;
   border-left: 3px solid var(--primary);
 }
 .card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card .val { font-family: var(--font); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
 .card.g { border-left-color: var(--green); }
 .card.a { border-left-color: var(--amber); }
 .card.r { border-left-color: var(--red); }
@@ -115,6 +123,7 @@ header {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16,19,26,.06);
   padding: 20px;
   margin-bottom: 20px;
 }
@@ -132,7 +141,7 @@ th {
 }
 td { padding: 12px; border-bottom: 1px solid var(--card-border); }
 tr:last-child td { border-bottom: none; }
-td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--font); font-weight: 600; }
 
 .badge {
   display: inline-flex;
@@ -143,9 +152,9 @@ td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 6
   font-size: 12px;
   font-weight: 600;
 }
-.badge.green { color: #4ADE80; background: var(--green-bg); }
-.badge.amber { color: #FBBF24; background: var(--amber-bg); }
-.badge.red { color: #F87171; background: var(--red-bg); }
+.badge.green { color: #15803D; background: var(--green-bg); }
+.badge.amber { color: #B45309; background: var(--amber-bg); }
+.badge.red { color: #B91C1C; background: var(--red-bg); }
 
 .empty { color: var(--muted); text-align: center; padding: 24px; }
 
@@ -156,7 +165,7 @@ td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 6
   border-radius: var(--radius-ctl);
   padding: 12px 20px;
   font-weight: 700;
-  font-family: 'Plus Jakarta Sans';
+  font-family: var(--font);
   font-size: 14px;
   cursor: pointer;
   text-decoration: none;
@@ -172,39 +181,42 @@ select, input {
   border-radius: var(--radius-ctl);
   color: var(--foreground);
   padding: 11px 12px;
-  font-family: 'Plus Jakarta Sans';
+  font-family: var(--font);
   font-size: 14px;
   margin-bottom: 14px;
 }
 label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
 
-.status-ok { color: #4ADE80; font-weight: 600; }
 </style>
 <style>
-textarea{width:100%;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);color:var(--foreground);padding:11px 12px;font-family:'Plus Jakarta Sans';font-size:14px;margin-bottom:14px;min-height:90px;resize:vertical}
+textarea{width:100%;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);color:var(--foreground);padding:11px 12px;font-family:var(--font);font-size:14px;margin-bottom:14px;min-height:90px;resize:vertical}
 input[type=checkbox]{width:auto;margin-bottom:0;accent-color:var(--primary)}
 .muted{color:var(--muted);font-size:13px}
 .warn{background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;font-size:13px}
 .ok-note{background:var(--green-bg);border:1px solid var(--green);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;font-size:13px}
-.nav-links{flex-direction:column;align-items:stretch;gap:10px}
-.nav-group{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .nav-group b{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;min-width:96px}
-pre.json{background:#0B0D10;color:#86EFAC;border:1px solid var(--card-border);border-radius:var(--radius-ctl);padding:14px;font-size:12px;overflow:auto;max-height:300px;white-space:pre-wrap;word-break:break-word}
-pre.code{background:#0B0D10;color:#86EFAC;border:1px solid var(--card-border);border-radius:var(--radius-ctl);padding:14px;font-size:12px;overflow-x:auto;white-space:pre}
+pre.json{background:#F1F5F9;color:#0F172A;border:1px solid var(--card-border);border-radius:var(--radius-ctl);padding:14px;font-size:12px;overflow:auto;max-height:300px;white-space:pre-wrap;word-break:break-word}
+pre.code{background:#F1F5F9;color:#0F172A;border:1px solid var(--card-border);border-radius:var(--radius-ctl);padding:14px;font-size:12px;overflow-x:auto;white-space:pre}
 </style>
 </head>
 <body>
 <header>
+  <button class="menu-btn" id="menu-btn" aria-label="Buka menu">☰</button>
   <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
   <div id="user-box"><button class="btn secondary" onclick="logout()">Keluar</button></div>
 </header>
-<nav class="nav-links" id="main-nav"></nav>
+<div class="drawer-overlay" id="drawer-overlay"></div>
+<aside class="drawer" id="drawer" aria-label="Menu utama">
+  <div class="drawer-head"><div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div><button class="drawer-close" id="drawer-close" aria-label="Tutup menu">✕</button></div>
+  <div class="drawer-search"><input id="drawer-search" type="search" placeholder="Cari menu..." aria-label="Cari menu"></div>
+  <nav id="main-nav"></nav>
+</aside>
 
 <h1 style="font-size:24px;margin-bottom:8px">API Lokal</h1>
-<p class="muted" style="margin-bottom:20px">Antarmuka baca/tulis data toko — padanan Web App GAS dari <span style="font-family:monospace">window.TokoKitaAPI</span> di aplikasi utama.</p>
+<p class="muted" style="margin-bottom:20px">Antarmuka baca/tulis data toko, versi Web App GAS dari <span style="font-family:monospace">window.TokoKitaAPI</span> di aplikasi utama.</p>
 
 <div class="warn">
-  <b>Penting: API lokal aplikasi utama BUKAN API server — dan tidak ada di GAS.</b>
+  <b>Penting: API lokal di aplikasi utama bukan API server, dan tidak ada di GAS.</b>
   <ul style="margin:8px 0 0 18px;line-height:1.7">
     <li>Di aplikasi utama, <span style="font-family:monospace">window.TokoKitaAPI</span> berjalan <b>di browser saja</b>, membaca/menulis penyimpanan lokal browser. Tidak ada endpoint HTTP, tidak ada server, tidak ada sinkronisasi antar perangkat, dan tidak ada autentikasi server: siapa pun yang membuka browser bisa memanggilnya dari konsol DevTools.</li>
     <li>Di versi GAS halaman ini <b>tidak</b> dibuat ulang sebagai dokumentasi API lokal. Padanan GAS yang benar adalah <b>fungsi server <span style="font-family:monospace">google.script.run</span> dan endpoint HTTP Web App <span style="font-family:monospace">doGet/doPost</span></b> — yang justru lebih dari API lokal karena bisa diakses lintas perangkat.</li>
@@ -214,7 +226,7 @@ pre.code{background:#0B0D10;color:#86EFAC;border:1px solid var(--card-border);bo
 
 <div class="panel">
   <h2>Endpoint HTTP Web App (doGet / doPost)</h2>
-  <p class="muted" style="margin-bottom:12px">URL dasarnya adalah URL deployment Web App (…/exec). Respons selalu JSON <span style="font-family:monospace">{ ok:true, … }</span> atau <span style="font-family:monospace">{ ok:false, error:'…' }</span>. Sheet sensitif (counters, tk_sessions, tk_login_attempts, tk_portal_pins) tidak pernah keluar lewat endpoint ini. <b>Sejak 29 Nov 2026 (N1) semua endpoint di bawah — kecuali <span style="font-family:monospace">ping</span> — wajib token sesi admin.</b> Token didapat lewat <span style="font-family:monospace">POST { action:'login', pin }</span> (PIN admin Web App), berlaku 12 jam; penolakan auth menjawab <span style="font-family:monospace">{ ok:false, code:'UNAUTHORIZED'/'FORBIDDEN', error }</span> (Web App selalu HTTP 200 — baca field <span style="font-family:monospace">code</span>, bukan status HTTP).</p>
+  <p class="muted" style="margin-bottom:12px">URL dasarnya adalah URL deployment Web App (…/exec). Respons selalu JSON <span style="font-family:monospace">{ ok:true, … }</span> atau <span style="font-family:monospace">{ ok:false, error:'…' }</span>. Sheet sensitif (counters, tk_sessions, tk_login_attempts) tidak pernah keluar lewat endpoint ini. <b>Sejak 29 Nov 2026 (N1) semua endpoint di bawah — kecuali <span style="font-family:monospace">ping</span> — wajib token sesi admin.</b> Token didapat lewat <span style="font-family:monospace">POST { action:'login', pin }</span> (PIN admin Web App), berlaku 12 jam; penolakan auth menjawab <span style="font-family:monospace">{ ok:false, code:'UNAUTHORIZED'/'FORBIDDEN', error }</span> (Web App selalu HTTP 200 — baca field <span style="font-family:monospace">code</span>, bukan status HTTP).</p>
   <table>
     <thead><tr><th>Permintaan</th><th>Hasil</th></tr></thead>
     <tbody>
@@ -250,23 +262,23 @@ google.script.run
 
 <div id="fn-list"></div>
 
-<p class="muted">Tidak tersedia di versi GAS: <span style="font-family:monospace">window.TokoKitaAPI</span> tanpa login; pemanggilan API data toko (gasGet/gasAll/dll.) tanpa token sesi — sejak perbaikan F1 (Des 2026) semua endpoint baca/tulis data wajib token admin/pegawai. Yang tetap bisa tanpa token hanyalah jalur toko publik: <span style="font-family:monospace">gasGetPublicStore</span>, <span style="font-family:monospace">gasStoreCheckout</span>, <span style="font-family:monospace">gasValidateCoupon</span>, dan <span style="font-family:monospace">gasGetWebsiteSettings</span>. Endpoint HTTP tanpa autentikasi untuk tulis data tidak ada (tulis lewat doPost tetap mengikuti aturan sheet sensitif di atas). Sejak 29 Nov 2026 (N1) endpoint HTTP baca/tulis juga wajib token admin — hanya <span style="font-family:monospace">?action=ping</span> yang terbuka.</p>
+<p class="muted">Di versi ini tidak ada <span style="font-family:monospace">window.TokoKitaAPI</span> tanpa login. Semua pemanggilan API data toko (gasGet/gasAll/dll.) wajib pakai token sesi, sejak perbaikan F1 (Des 2026) semua endpoint baca/tulis data wajib token admin/pegawai. Yang tetap bisa tanpa token hanyalah jalur toko publik: <span style="font-family:monospace">gasGetPublicStore</span>, <span style="font-family:monospace">gasStoreCheckout</span>, <span style="font-family:monospace">gasValidateCoupon</span>, dan <span style="font-family:monospace">gasGetWebsiteSettings</span>. Endpoint HTTP tanpa autentikasi untuk tulis data tidak ada (tulis lewat doPost tetap mengikuti aturan sheet sensitif di atas). Sejak 29 Nov 2026 (N1) endpoint HTTP baca/tulis juga wajib token admin — hanya <span style="font-family:monospace">?action=ping</span> yang terbuka.</p>
 
 <script>
 // --- helper bersama (jangan diubah) ---
 function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
-function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1A1D24;border:1px solid #F97316;color:#F4F6FA;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#FFFFFF;border:1px solid #2563EB;color:#0F172A;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
 // --- token lewat URL + navigasi (SHARED-UI Aturan 2 & 4) ---
 var TOKEN = new URLSearchParams(location.search).get('token') || null;
 var NAV_GROUPS = [
   { label: 'Utama', links: [['dashboard','Dasbor'],['pos','Kasir'],['website','Toko Online']] },
-  { label: 'Penjualan', links: [['quotation','Quotation'],['sales-order','Sales Order'],['delivery','Delivery'],['sales','Sales CRM'],['portal-pelanggan','Portal Pelanggan'],['pesanan-online','Pesanan Online'],] },
+  { label: 'Penjualan', links: [['quotation','Quotation'],['sales-order','Sales Order'],['delivery','Delivery'],['pesanan-online','Pesanan Online'],] },
   { label: 'Operasional', links: [['inventori','Inventori'],['gudang','Gudang'],['lot','Lot'],['jejak-stok','Jejak Stok'],['stock-opname','Stock Opname'],['pembelian','Pembelian'],['pemasok','Pemasok'],] },
-  { label: 'Keuangan', links: [['invoice','Invoice'],['akuntansi','Akuntansi'],['laporan-keuangan','Laporan Keuangan'],['aging-piutang','Aging Piutang'],['rekonsiliasi-bank','Rekonsiliasi Bank'],['pengeluaran','Pengeluaran'],['keuangan','Keuangan'],['laporan','Laporan']] },
-  { label: 'HR', links: [['pegawai','Pegawai'],['absen','HR & Absensi'],['hr','HR Modul'],['kontrak','Kontrak'],['rekrutmen','Rekrutmen'],['jadwal-shift','Jadwal/Shift'],['izin-cuti','Izin & Cuti'],['slip-gaji','Slip Gaji'],['klaim-pengeluaran','Klaim Pengeluaran']] },
-  { label: 'Toko', links: [['pelanggan','Pelanggan'],['website','Website'],['outlet','Outlet']] },
+  { label: 'Keuangan', links: [['invoice','Invoice'],['akuntansi','Akuntansi'],['laporan-keuangan','Laporan Keuangan'],['aging-piutang','Aging Piutang'],['pengeluaran','Pengeluaran'],['keuangan','Keuangan'],['laporan','Laporan']] },
+  { label: 'HR', links: [['pegawai','Pegawai'],['absen','HR & Absensi'],['hr','HR Modul'],['izin-cuti','Izin & Cuti'],['slip-gaji','Slip Gaji'],['klaim-pengeluaran','Klaim Pengeluaran']] },
+  { label: 'Toko', links: [['pelanggan','Pelanggan'],['website','Website'],] },
   { label: 'Sistem', links: [['jejak-audit','Jejak Audit'],['pengaturan','Pengaturan']] }
 ];
 function buildNav(active){
@@ -365,6 +377,26 @@ function jalankan(name){
     renderFns();
   });
 }
+</script>
+
+<script>
+// Drawer menu (hamburger): buka/tutup + cari menu. Tanpa library.
+(function(){var d=document.getElementById('drawer'),o=document.getElementById('drawer-overlay'),b=document.getElementById('menu-btn'),x=document.getElementById('drawer-close'),s=document.getElementById('drawer-search'),n=document.getElementById('main-nav');
+function openDrawer(){d.classList.add('open');o.classList.add('open');}
+function closeDrawer(){d.classList.remove('open');o.classList.remove('open');}
+if(b)b.addEventListener('click',openDrawer);
+if(x)x.addEventListener('click',closeDrawer);
+if(o)o.addEventListener('click',closeDrawer);
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDrawer();});
+if(n)n.addEventListener('click',function(e){if(e.target.closest('a'))closeDrawer();});
+if(s&&n)s.addEventListener('input',function(){var q=s.value.toLowerCase();var secs=[],cur=null;
+function newSec(){cur={links:[],head:null,box:null};secs.push(cur);return cur;}
+Array.prototype.forEach.call(n.children,function(el){
+if(el.classList.contains('nav-sep')||(el.tagName==='SPAN'&&el.classList.contains('nav-group'))){cur=newSec();cur.head=el;}
+else if(el.tagName==='DIV'&&el.classList.contains('nav-group')){cur=newSec();cur.box=el;cur.head=el.querySelector('b');cur.links=Array.prototype.slice.call(el.querySelectorAll('a'));}
+else if(el.tagName==='A'){if(!cur)cur=newSec();cur.links.push(el);}});
+secs.forEach(function(sc){var any=false;sc.links.forEach(function(a){var ok=a.textContent.toLowerCase().indexOf(q)!==-1;a.style.display=ok?'':'none';if(ok)any=true;});if(sc.head)sc.head.style.display=any?'':'none';if(sc.box)sc.box.style.display=any?'':'none';});});
+})();
 </script>
 </body>
 </html>

@@ -16,6 +16,7 @@ function calcDocTotals_(lines, taxOn) {
 
 // Buat quotation (nomor dari counter). Lines dinormalisasi (qty<=0 dibuang).
 function gasCreateQuotation(token, q) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!q || !q.customerId) return { ok: false, error: 'Pelanggan wajib dipilih.' };
@@ -39,6 +40,7 @@ function gasCreateQuotation(token, q) {
 
 // Konversi quotation -> SO: atomik (cek salesOrderId + tulis SO + ubah status).
 function gasConvertQuotationToSO(token, quotationId) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -64,6 +66,7 @@ function gasConvertQuotationToSO(token, quotationId) {
 
 // Buat SO manual (mis. dari halaman Sales Order / pesanan online selesai).
 function gasCreateSalesOrder(token, so) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!so || (!so.customerId && !so.customerName)) return { ok: false, error: 'Pelanggan wajib diisi.' };
@@ -89,6 +92,7 @@ function gasCreateSalesOrder(token, so) {
 // Ubah status SO (dropdown bebas ke semua SO_STATUSES — sesuai perilaku
 // React; tanpa guard transisi, kecuali Cancelled memblokir aksi lain).
 function gasSetSOStatus(token, soId, status) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   const allowed = ['Quotation', 'Confirmed', 'Delivered', 'Invoiced', 'Done', 'Cancelled'];
@@ -104,6 +108,7 @@ function gasSetSOStatus(token, soId, status) {
 
 // Kirim sebagian/penuh dari SO -> delivery; stok berkurang (kecuali dropship).
 function gasCreateDelivery(token, soId, lines, note) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -152,6 +157,7 @@ function gasCreateDelivery(token, soId, lines, note) {
 
 
 function gasSetDeliveryStatus(token, deliveryId, status) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (['Siap', 'Dikirim', 'Selesai'].indexOf(status) === -1) return { ok: false, error: 'Status tidak dikenal.' };
@@ -168,6 +174,7 @@ function gasSetDeliveryStatus(token, deliveryId, status) {
 
 // Buat invoice dari SO (satu SO hanya satu invoice; DP <= total).
 function gasCreateInvoiceFromSO(token, soId, dpAmount) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -193,6 +200,7 @@ function gasCreateInvoiceFromSO(token, soId, dpAmount) {
 
 // Terbitkan invoice manual + jurnal penerbitan (idempotent via journalId).
 function gasCreateInvoice(token, inv) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   if (!inv || !inv.customer) return { ok: false, error: 'Nama pelanggan wajib diisi.' };
@@ -235,6 +243,7 @@ function createInvoice_(ss, inv, session) {
 
 // Catat pembayaran invoice (nominal <= sisa). Jurnal bayar otomatis.
 function gasRecordInvoicePayment(token, invoiceId, amount, method, isDP) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin', 'pegawai']);
   if (!auth.ok) return auth;
   try {
@@ -266,6 +275,7 @@ function gasRecordInvoicePayment(token, invoiceId, amount, method, isDP) {
 
 // Buatkan jurnal penerbitan untuk invoice dari SO yang belum punya jurnal.
 function gasSyncInvoiceJournals(token) {
+  ensureSheets_(SpreadsheetApp.getActiveSpreadsheet());
   const auth = requireAuth_(token, ['admin']);
   if (!auth.ok) return auth;
   return withLock_(function () {

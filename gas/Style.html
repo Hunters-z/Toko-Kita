@@ -1,20 +1,21 @@
-/* CSS Desain Sistem (FinPoint Dark) untuk Google Apps Script */
+/* CSS Desain Sistem (Terang) untuk Google Apps Script */
 :root {
-  --background: #111114;
-  --card: #1A1D24;
-  --card-border: #262A33;
-  --foreground: #F4F6FA;
-  --muted: #8A8F9C;
-  --primary: #F97316;
-  --primary-fg: #111114;
+  --background: #F8FAFC;
+  --card: #FFFFFF;
+  --card-border: #E2E8F0;
+  --foreground: #0F172A;
+  --muted: #64748B;
+  --primary: #2563EB;
+  --primary-fg: #FFFFFF;
   --green: #16A34A;
-  --green-bg: rgba(22, 163, 74, 0.14);
+  --green-bg: #F0FDF4;
   --amber: #D97706;
-  --amber-bg: rgba(217, 119, 6, 0.14);
+  --amber-bg: #FEF3E2;
   --red: #DC2626;
-  --red-bg: rgba(220, 38, 38, 0.14);
-  --radius: 20px;
-  --radius-ctl: 12px;
+  --red-bg: #FEF2F2;
+  --radius: 12px;
+  --radius-ctl: 8px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -22,13 +23,13 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font);
   font-size: 14px;
   padding: 24px;
   min-height: 100vh;
 }
 
-h1, h2, h3 { font-family: 'Sora', sans-serif; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-family: var(--font); font-variant-numeric: tabular-nums; }
 
 header {
   display: flex;
@@ -44,42 +45,50 @@ header {
 .logo {
   width: 40px;
   height: 40px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--primary);
   color: var(--primary-fg);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Sora';
+  font-family: var(--font);
   font-weight: 800;
   font-size: 20px;
 }
 
-.brand span { font-family: 'Sora'; font-weight: 700; font-size: 18px; }
+.brand span { font-family: var(--font); font-weight: 700; font-size: 18px; }
 .brand span b { color: var(--primary); }
 
-.nav-links { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
-.nav-links a {
-  background: var(--card);
-  border: 1px solid var(--card-border);
-  padding: 8px 16px;
-  border-radius: 999px;
-  color: var(--foreground);
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
-}
-.nav-links a:hover, .nav-links a.active { border-color: var(--primary); color: var(--primary); }
+.menu-btn{width:40px;height:40px;flex:none;display:grid;place-items:center;background:var(--card);border:1px solid var(--card-border);border-radius:8px;color:var(--foreground);font-size:20px;line-height:1;cursor:pointer;padding:0}
+.menu-btn:hover{border-color:var(--primary);color:var(--primary)}
+.drawer-overlay{position:fixed;inset:0;background:rgba(15,23,42,.30);opacity:0;visibility:hidden;transition:opacity .2s;z-index:60}
+.drawer-overlay.open{opacity:1;visibility:visible}
+.drawer{position:fixed;top:0;left:0;width:256px;height:100%;background:#FFFFFF;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(15,23,42,.18);transform:translateX(-100%);transition:transform .2s;z-index:61}
+.drawer.open{transform:none}
+.drawer-head{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 16px;border-bottom:1px solid var(--card-border)}
+.drawer-close{width:32px;height:32px;flex:none;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:0}
+.drawer-close:hover{background:#F1F5F9;color:var(--foreground)}
+.drawer-search{flex:none;padding:12px 16px 4px}
+.drawer-search input{width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid var(--card-border);border-radius:8px;font:inherit;font-size:13px;color:var(--foreground);background:var(--card)}
+.drawer-search input:focus{outline:2px solid var(--primary);border-color:var(--primary)}
+#main-nav{display:flex;flex-direction:column;gap:2px;padding:8px 12px 16px;overflow-y:auto}
+#main-nav a{display:block;padding:9px 12px;border-radius:8px;color:var(--foreground);text-decoration:none;font-size:13px;font-weight:600}
+#main-nav a:hover{background:#F1F5F9}
+#main-nav a.active{background:var(--primary);color:#FFFFFF}
+#main-nav>span.nav-sep,#main-nav>span.nav-group{display:block;align-self:stretch;margin:10px 0 2px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+#main-nav>div.nav-group{display:flex;flex-direction:column;gap:2px}
+#main-nav div.nav-group b{display:block;margin:10px 12px 2px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
 
 .hero {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16,19,26,.06);
   padding: 24px;
   margin-bottom: 20px;
 }
 .hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
-.hero .big { font-family: 'Sora'; font-weight: 800; font-size: 36px; }
+.hero .big { font-family: var(--font); font-weight: 800; font-size: 36px; }
 
 .grid {
   display: grid;
@@ -92,11 +101,12 @@ header {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16,19,26,.06);
   padding: 18px;
   border-left: 3px solid var(--primary);
 }
 .card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-.card .val { font-family: 'Sora'; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card .val { font-family: var(--font); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
 .card.g { border-left-color: var(--green); }
 .card.a { border-left-color: var(--amber); }
 .card.r { border-left-color: var(--red); }
@@ -105,6 +115,7 @@ header {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16,19,26,.06);
   padding: 20px;
   margin-bottom: 20px;
 }
@@ -122,7 +133,7 @@ th {
 }
 td { padding: 12px; border-bottom: 1px solid var(--card-border); }
 tr:last-child td { border-bottom: none; }
-td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 600; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--font); font-weight: 600; }
 
 .badge {
   display: inline-flex;
@@ -133,9 +144,9 @@ td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 6
   font-size: 12px;
   font-weight: 600;
 }
-.badge.green { color: #4ADE80; background: var(--green-bg); }
-.badge.amber { color: #FBBF24; background: var(--amber-bg); }
-.badge.red { color: #F87171; background: var(--red-bg); }
+.badge.green { color: #15803D; background: var(--green-bg); }
+.badge.amber { color: #B45309; background: var(--amber-bg); }
+.badge.red { color: #B91C1C; background: var(--red-bg); }
 
 .empty { color: var(--muted); text-align: center; padding: 24px; }
 
@@ -146,7 +157,7 @@ td.num { font-variant-numeric: tabular-nums; font-family: 'Sora'; font-weight: 6
   border-radius: var(--radius-ctl);
   padding: 12px 20px;
   font-weight: 700;
-  font-family: 'Plus Jakarta Sans';
+  font-family: var(--font);
   font-size: 14px;
   cursor: pointer;
   text-decoration: none;
@@ -162,10 +173,9 @@ select, input {
   border-radius: var(--radius-ctl);
   color: var(--foreground);
   padding: 11px 12px;
-  font-family: 'Plus Jakarta Sans';
+  font-family: var(--font);
   font-size: 14px;
   margin-bottom: 14px;
 }
 label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
 
-.status-ok { color: #4ADE80; font-weight: 600; }
