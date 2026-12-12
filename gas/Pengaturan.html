@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<base target="_top">
+<base href="<?= baseUrl ?>" target="_top">
+<script>var BASE_URL=<?!= baseUrlJson ?>;var URL_TOKEN=<?!= urlTokenJson ?>;var URL_PAGE=<?!= urlPageJson ?>;function bounceTo(u,l){try{top.location.href=u}catch(e){}setTimeout(function(){document.body.innerHTML='<div style="font-family:system-ui,sans-serif;text-align:center;padding:64px 24px"><p style="margin-bottom:18px;color:#0F172A">Sesi tidak valid atau sudah berakhir. Silakan masuk lagi.</p><a href="'+u+'" target="_top" style="display:inline-block;background:#2563EB;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700">'+l+'</a></div>'},400)}function bounceToLogin(){bounceTo(BASE_URL+'?page=login','Masuk')}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Toko Kita — Pengaturan</title>
@@ -366,15 +367,15 @@ function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,
 function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
 function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#FFFFFF;border:1px solid #2563EB;color:#0F172A;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
 // --- util halaman G6 ---
-var TOKEN = new URLSearchParams(location.search).get('token') || null;
+var TOKEN = (typeof URL_TOKEN !== 'undefined' && URL_TOKEN) || new URLSearchParams(location.search).get('token') || null;
 function qv(id){ var el=document.getElementById(id); return el?el.value:''; }
 function todayStr(){ return new Date().toISOString().slice(0,10); }
 function newId(p){ return p + Date.now().toString(36) + Math.floor(Math.random()*1296).toString(36); }
 function fmtWaktu(iso){ var d=new Date(iso); if(isNaN(d)) return iso||'\u2014'; return d.toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}); }
 function asArr(v){ if(Array.isArray(v)) return v; if(typeof v==='string'&&v){ try{ var p=JSON.parse(v); return Array.isArray(p)?p:[]; }catch(e){ return []; } } return []; }
 function navWithToken(){ var cur=(new URLSearchParams(location.search).get('page')||'').toLowerCase(); var links=document.querySelectorAll('#main-nav a'); for(var i=0;i<links.length;i++){ var a=links[i]; var href=a.getAttribute('href'); if(!href) continue; var slug=href.replace('?page=','').split('&')[0]; if(slug===cur) a.classList.add('active'); if(TOKEN) a.setAttribute('href','?page='+slug+'&token='+encodeURIComponent(TOKEN)); } var lb=document.getElementById('btn-logout'); if(lb) lb.style.display=TOKEN?'':'none'; }
-function logout(){ if(!TOKEN){ location.href='?page=login'; return; } gas('logout',TOKEN).catch(function(){}).then(function(){ location.href='?page=login'; }); }
-function guardAdmin(){ if(!TOKEN){ location.href='?page=login'; return Promise.reject(new Error('tanpa token')); } return gas('gasAuditLog',TOKEN,{}).then(function(res){ if(!res||!res.ok){ location.href='?page=login'; return Promise.reject(new Error('sesi tidak valid')); } return res; }, function(){ location.href='?page=login'; return Promise.reject(new Error('gagal memeriksa sesi')); }); }
+function logout(){ if(!TOKEN){ bounceToLogin(); return; } gas('logout',TOKEN).catch(function(){}).then(function(){ bounceToLogin(); }); }
+function guardAdmin(){ if(!TOKEN){ bounceToLogin(); return Promise.reject(new Error('tanpa token')); } return gas('gasAuditLog',TOKEN,{}).then(function(res){ if(!res||!res.ok){ bounceToLogin(); return Promise.reject(new Error('sesi tidak valid')); } return res; }, function(){ bounceToLogin(); return Promise.reject(new Error('gagal memeriksa sesi')); }); }
 
 
 var SETTINGS = {};

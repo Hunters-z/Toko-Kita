@@ -316,6 +316,13 @@ function json_(obj) {
 }
 
 
+// String JSON aman disuntikkan ke <script> halaman lewat <?!= ... ?>:
+// JSON.stringify + escape '<' agar tidak bisa menutup tag script.
+function jsonStr_(v) {
+  return JSON.stringify(String(v || '')).replace(/</g, '\\u003c');
+}
+
+
 /* ------------------------------------------------------------------ */
 /* HTTP entry points + API generik (google.script.run)                 */
 /* ------------------------------------------------------------------ */
@@ -377,12 +384,29 @@ function doGet(e) {
 
     // Routing halaman: peta eksplisit -> konvensi PascalCase -> Index
     // bila file tidak ada (jangan error mentah).
+    // Halaman disajikan sebagai TEMPLATE agar URL Web App (/exec) bisa
+    // disuntikkan ke halaman: di dalam iframe Apps Script, URL relatif
+    // '?page=...' ter-resolve ke domain googleusercontent
+    // (userCodeAppPanel), BUKAN ke /exec — klik menu membuka alamat itu
+    // di tab utama dan google.script.run tidak bisa dipanggil di sana.
+    // <base href> + BASE_URL memperbaikinya. Token & slug halaman ikut
+    // disuntikkan karena location.search di dalam iframe tidak memuat
+    // parameter URL /exec.
     const fileName = slugToFile_(page);
+    const baseUrl = ScriptApp.getService().getUrl() || '';
+    const servePage_ = function (name) {
+      const tpl = HtmlService.createTemplateFromFile(name);
+      tpl.baseUrl = baseUrl;
+      tpl.baseUrlJson = jsonStr_(baseUrl);
+      tpl.urlTokenJson = jsonStr_(params.token || '');
+      tpl.urlPageJson = jsonStr_(page);
+      return tpl.evaluate();
+    };
     let out;
     try {
-      out = HtmlService.createHtmlOutputFromFile(fileName);
+      out = servePage_(fileName);
     } catch (err) {
-      out = HtmlService.createHtmlOutputFromFile('Index');
+      out = servePage_('Index');
     }
     return out.setTitle('Toko Kita — ' + page.toUpperCase())
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');

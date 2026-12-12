@@ -2,7 +2,7 @@ CARA UPLOAD GAS RINGAN (Toko-Kita Ringan) DENGAN CLASP
 ========================================================
 Folder ini adalah folder di dalam repo Toko-Kita (Hunters-z/Toko-Kita),
 BUKAN repo baru. Yang di-upload hanya isi folder "gas/" (19 file .gs +
-51 file .html + appsscript.json).
+44 file .html + appsscript.json).
 
 PRASYARAT
 ---------

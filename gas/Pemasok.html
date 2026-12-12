@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<base target="_top">
+<base href="<?= baseUrl ?>" target="_top">
+<script>var BASE_URL=<?!= baseUrlJson ?>;var URL_TOKEN=<?!= urlTokenJson ?>;var URL_PAGE=<?!= urlPageJson ?>;function bounceTo(u,l){try{top.location.href=u}catch(e){}setTimeout(function(){document.body.innerHTML='<div style="font-family:system-ui,sans-serif;text-align:center;padding:64px 24px"><p style="margin-bottom:18px;color:#0F172A">Sesi tidak valid atau sudah berakhir. Silakan masuk lagi.</p><a href="'+u+'" target="_top" style="display:inline-block;background:#2563EB;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700">'+l+'</a></div>'},400)}function bounceToLogin(){bounceTo(BASE_URL+'?page=login','Masuk')}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Toko Kita — Pemasok</title>
@@ -259,7 +260,7 @@ function gas(fn){ // gas('gasGet','produk',TOKEN).then(res=>...); res = {ok:true
 }
 function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#FFFFFF;border:1px solid #2563EB;color:#0F172A;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
 // --- auth token lewat URL (SHARED-UI §4) ---
-var TOKEN = new URLSearchParams(location.search).get('token') || null;
+var TOKEN = (typeof URL_TOKEN !== 'undefined' && URL_TOKEN) || new URLSearchParams(location.search).get('token') || null;
 function navWithToken(){
   if(!TOKEN) return;
   document.querySelectorAll('#main-nav a[data-slug]').forEach(function(a){
@@ -268,11 +269,11 @@ function navWithToken(){
   var ub = document.getElementById('user-box');
   if(ub) ub.innerHTML = '<button class="btn secondary" onclick="logout()">Keluar</button>';
 }
-function logout(){ gas('logout', TOKEN).catch(function(){}).then(function(){ location.href='?page=login'; }); }
+function logout(){ gas('logout', TOKEN).catch(function(){}).then(function(){ bounceToLogin(); }); }
 function authProbe(){
-  if(!TOKEN){ location.href='?page=login'; return Promise.reject(new Error('no token')); }
+  if(!TOKEN){ bounceToLogin(); return Promise.reject(new Error('no token')); }
   return gas('gasGetSettings', TOKEN).then(function(res){
-    if(!res || res.ok===false){ location.href='?page=login'; return Promise.reject(new Error('bad session')); }
+    if(!res || res.ok===false){ bounceToLogin(); return Promise.reject(new Error('bad session')); }
     return res.settings||{};
   });
 }

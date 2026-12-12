@@ -8,7 +8,7 @@ GAS saja (Web App + Sheets sebagai database + foto di Drive).
 
 Isi folder ini:
 
-- `gas/` — 19 file `.gs` (4.047 baris) + 44 file `.html` (18.017 baris) +
+- `gas/` — 19 file `.gs` (4.071 baris) + 44 file `.html` (18.060 baris) +
   `appsscript.json` (V8, zona waktu Asia/Jakarta)
 - `README.md` — dokumen ini (Indonesia)
 - `README.en.md` — versi Inggris
@@ -132,8 +132,10 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8; penghapusan
   bukan hash masih bisa dipakai login sampai baris itu dimigrasi ke hash
   (pegawai dimigrasi otomatis saat login sukses).
 - **Verifikasi baru mock-run, bukan live**. Kode diuji dengan harness
-  mock (`vm` Node + mock SpreadsheetApp/DriveApp): **536 PASS, 2 FAIL dari
-  538 tes** (sesudah penghapusan 7 modul 2026-12-12, yang menambah 20 tes
+  mock (`vm` Node + mock SpreadsheetApp/DriveApp): **538 PASS, 2 FAIL dari
+  540 tes** (sesudah perbaikan navigasi iframe 2026-12-12, yang menambah
+  2 tes suntikan baseUrl/token di doGet; sebelumnya 536 PASS, 2 FAIL dari
+  538 tes sesudah penghapusan 7 modul 2026-12-12, yang menambah 20 tes
   §37 dan menghapus 19 tes portal; sebelumnya 535 PASS, 2 FAIL dari 537
   sesudah peringan server toko-ringan-4 2026-12-11, yang
   menambah 20 tes §36; sebelumnya 515 PASS, 2 FAIL dari 517 sesudah menu hamburger drawer toko-ringan-3 2026-12-11, yang
@@ -145,6 +147,16 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8; penghapusan
   November 2026 sementara data harness bertanggal 11 Des 2026) dan gagal
   identik di versi penuh (328 PASS, 2 FAIL dari 330), jadi bukan regresi.
   Belum dites terhadap Apps Script / Spreadsheet sungguhan.
+- **Navigasi antar-halaman lewat URL /exec yang disuntikkan server** —
+  halaman disajikan sebagai template; `doGet` menyuntikkan URL Web App
+  (`ScriptApp.getService().getUrl()`) sebagai `<base href>` + `BASE_URL`,
+  plus token dan slug halaman. Tanpa itu, link relatif `?page=...` di
+  dalam iframe Apps Script ter-resolve ke domain googleusercontent
+  (userCodeAppPanel) dan login/fitur tidak bisa dipanggil (diperbaiki
+  2026-12-12, BUKTI.md §16). Konsekuensi sandbox Apps Script: pindah
+  halaman tanpa klik (mis. sesi kedaluwarsa saat halaman dibuka)
+  tidak bisa otomatis — halaman menampilkan tombol **Masuk** untuk
+  diklik. Redirect sesudah klik (login sukses, keluar) tetap otomatis.
 - **Tampilan Web App GAS sudah tema terang seperti project utama**. Restyle
   2026-12-11 (BUKTI.md §12): latar #F8FAFC, kartu putih, primary biru
   #2563EB; tanpa Google Fonts dan tanpa fetch eksternal (kecuali face-api di

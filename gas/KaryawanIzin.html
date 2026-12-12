@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<base target="_top">
+<base href="<?= baseUrl ?>" target="_top">
+<script>var BASE_URL=<?!= baseUrlJson ?>;var URL_TOKEN=<?!= urlTokenJson ?>;var URL_PAGE=<?!= urlPageJson ?>;function bounceTo(u,l){try{top.location.href=u}catch(e){}setTimeout(function(){document.body.innerHTML='<div style="font-family:system-ui,sans-serif;text-align:center;padding:64px 24px"><p style="margin-bottom:18px;color:#0F172A">Sesi tidak valid atau sudah berakhir. Silakan masuk lagi.</p><a href="'+u+'" target="_top" style="display:inline-block;background:#2563EB;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700">'+l+'</a></div>'},400)}function bounceToLogin(){bounceTo(BASE_URL+'?page=login','Masuk')}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Toko Kita — Izin & Cuti Saya</title>
@@ -261,7 +262,7 @@ function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,
 function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
 function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#FFFFFF;border:1px solid #2563EB;color:#0F172A;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
 // --- helper tambahan halaman HR ---
-var TOKEN = new URLSearchParams(location.search).get('token') || null;
+var TOKEN = (typeof URL_TOKEN !== 'undefined' && URL_TOKEN) || new URLSearchParams(location.search).get('token') || null;
 function num(v,d){ var n=Number(v); return isNaN(n)?(d||0):n; }
 function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function curMonth(){ return todayStr().slice(0,7); }
@@ -270,8 +271,8 @@ function fmtJam(iso){ if(!iso) return '-'; var d=new Date(iso); if(isNaN(d.getTi
 function durasi(a,b){ if(!a||!b) return '-'; var m=Math.round((new Date(b).getTime()-new Date(a).getTime())/60000); if(m<0) return '-'; return Math.floor(m/60)+'j '+(m%60)+'m'; }
 function haversineM(lat1,lng1,lat2,lng2){ var R=6371000, t=Math.PI/180; var dLa=(lat2-lat1)*t, dLo=(lng2-lng1)*t; var a=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(lat1*t)*Math.cos(lat2*t)*Math.sin(dLo/2)*Math.sin(dLo/2); return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)); }
 function navWithToken(){ if(!TOKEN) return; var links=document.querySelectorAll('#main-nav a'); for(var i=0;i<links.length;i++){ var href=links[i].getAttribute('href'); if(href && href.indexOf('?page=')===0 && href.indexOf('token=')===-1){ links[i].setAttribute('href', href+'&token='+encodeURIComponent(TOKEN)); } } }
-function doLogout(){ gas('logout',TOKEN).then(function(){ location.href='?page=login'; }).catch(function(){ location.href='?page=login'; }); }
-function probeAuth(){ if(!TOKEN){ location.href='?page=login'; return Promise.reject(new Error('tanpa token')); } return gas('gasGetSettings',TOKEN).then(function(res){ if(!res || !res.ok){ location.href='?page=login'; throw new Error('sesi tidak valid'); } var ub=document.getElementById('user-box'); if(ub){ ub.innerHTML='<span class="muted" style="font-size:13px">Sesi aktif</span> <button class="btn secondary" style="padding:8px 14px" onclick="doLogout()">Keluar</button>'; } return res.settings||{}; }).catch(function(e){ if(e && e.message==='sesi tidak valid') throw e; location.href='?page=login'; throw e; }); }
+function doLogout(){ gas('logout',TOKEN).then(function(){ bounceToLogin(); }).catch(function(){ bounceToLogin(); }); }
+function probeAuth(){ if(!TOKEN){ bounceToLogin(); return Promise.reject(new Error('tanpa token')); } return gas('gasGetSettings',TOKEN).then(function(res){ if(!res || !res.ok){ bounceToLogin(); throw new Error('sesi tidak valid'); } var ub=document.getElementById('user-box'); if(ub){ ub.innerHTML='<span class="muted" style="font-size:13px">Sesi aktif</span> <button class="btn secondary" style="padding:8px 14px" onclick="doLogout()">Keluar</button>'; } return res.settings||{}; }).catch(function(e){ if(e && e.message==='sesi tidak valid') throw e; bounceToLogin(); throw e; }); }
 function getGPS(){ return new Promise(function(resolve,reject){ if(!navigator.geolocation){ reject(new Error('Perangkat tidak mendukung GPS.')); return; } navigator.geolocation.getCurrentPosition(function(pos){ resolve({lat:pos.coords.latitude, lng:pos.coords.longitude, accuracy:pos.coords.accuracy}); }, function(err){ reject(new Error('Lokasi gagal didapat: '+err.message+' — izinkan akses lokasi di browser.')); }, {enableHighAccuracy:true, timeout:12000, maximumAge:0}); }); }
 function compressImage(dataUrl, cb){ var img=new Image(); img.onload=function(){ var max=1024; var w=img.width, h=img.height; var s=Math.min(1, max/Math.max(w,h)); var c=document.createElement('canvas'); c.width=Math.round(w*s); c.height=Math.round(h*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); cb(c.toDataURL('image/jpeg',0.7)); }; img.onerror=function(){ cb(null); }; img.src=dataUrl; }
 function fileToDataURL(file, cb){ var r=new FileReader(); r.onload=function(){ compressImage(r.result, cb); }; r.onerror=function(){ cb(null); }; r.readAsDataURL(file); }
