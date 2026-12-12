@@ -8,7 +8,7 @@ GAS saja (Web App + Sheets sebagai database + foto di Drive).
 
 Isi folder ini:
 
-- `gas/` — 19 file `.gs` (4.071 baris) + 44 file `.html` (18.060 baris) +
+- `gas/` — 19 file `.gs` (4.098 baris) + 44 file `.html` (18.060 baris) +
   `appsscript.json` (V8, zona waktu Asia/Jakarta)
 - `README.md` — dokumen ini (Indonesia)
 - `README.en.md` — versi Inggris
@@ -147,6 +147,12 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8; penghapusan
   November 2026 sementara data harness bertanggal 11 Des 2026) dan gagal
   identik di versi penuh (328 PASS, 2 FAIL dari 330), jadi bukan regresi.
   Belum dites terhadap Apps Script / Spreadsheet sungguhan.
+- **Load halaman ringan sesudah pemeriksaan pertama** — pemeriksaan
+  55 sheet di awal tiap fungsi server kini ditandai di CacheService
+  (kunci hash skema, TTL 6 jam); panggilan berikutnya langsung lewat.
+  Beban terukur buka Dashboard turun 1.204 -> 54 panggilan sheet
+  (2026-12-12, BUKTI.md §17). Load pertama sesudah cache kedaluwarsa
+  tetap membayar pemeriksaan penuh sekali.
 - **Navigasi antar-halaman lewat URL /exec yang disuntikkan server** —
   halaman disajikan sebagai template; `doGet` menyuntikkan URL Web App
   (`ScriptApp.getService().getUrl()`) sebagai `<base href>` + `BASE_URL`,
@@ -156,7 +162,9 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8; penghapusan
   2026-12-12, BUKTI.md §16). Konsekuensi sandbox Apps Script: pindah
   halaman tanpa klik (mis. sesi kedaluwarsa saat halaman dibuka)
   tidak bisa otomatis — halaman menampilkan tombol **Masuk** untuk
-  diklik. Redirect sesudah klik (login sukses, keluar) tetap otomatis.
+  diklik; sesudah login, bila dasbor tidak terbuka otomatis karena
+  server lambat, muncul tombol **Buka Dasbor** / **Buka Absensi**
+  (2026-12-12, BUKTI.md §18).
 - **Tampilan Web App GAS sudah tema terang seperti project utama**. Restyle
   2026-12-11 (BUKTI.md §12): latar #F8FAFC, kartu putih, primary biru
   #2563EB; tanpa Google Fonts dan tanpa fetch eksternal (kecuali face-api di

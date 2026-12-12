@@ -4,7 +4,32 @@
 /* ------------------------------------------------------------------ */
 /* Akses Sheet                                                         */
 /* ------------------------------------------------------------------ */
+// Jalur cepat ensureSheets_: pemeriksaan penuh menyentuh 55 sheet
+// (getSheetByName + getLastRow + baca header per sheet, ~175 panggilan
+// SpreadsheetApp) dan dulu dijalankan di awal SETIAP fungsi gas — itu
+// penyebab utama halaman terasa sangat lama. Sekarang hasil pemeriksaan
+// ditandai di CacheService dengan kunci hash skema: selama skema SHEETS
+// tidak berubah, panggilan berikutnya langsung lewat. Skema berubah ->
+// kunci berubah -> pemeriksaan penuh jalan lagi sekali. TTL 6 jam
+// (maksimum CacheService) supaya sheet yang terhapus manual tetap
+// dibuat ulang paling lambat sesudah cache kedaluwarsa.
+var ENSURED_THIS_RUN_ = false;
+
+function sheetsSchemaKey_() {
+  var s = JSON.stringify(SHEETS);
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return 'tk_sheets_ready_' + (h >>> 0).toString(36);
+}
+
 function ensureSheets_(ss) {
+  if (ENSURED_THIS_RUN_) return;
+  var cache = null, key = null;
+  try {
+    cache = CacheService.getScriptCache();
+    key = sheetsSchemaKey_();
+    if (cache.get(key)) { ENSURED_THIS_RUN_ = true; return; }
+  } catch (e) { cache = null; }
   for (const name of Object.keys(SHEETS)) {
     const cols = SHEETS[name];
     let sh = ss.getSheetByName(name);
@@ -29,6 +54,8 @@ function ensureSheets_(ss) {
     }
   }
   ensureSeedData_(ss);
+  ENSURED_THIS_RUN_ = true;
+  if (cache) { try { cache.put(key, '1', 21600); } catch (e) { /* abaikan */ } }
 }
 
 

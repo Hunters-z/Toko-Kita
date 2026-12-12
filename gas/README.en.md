@@ -8,7 +8,7 @@ alone (Web App + Sheets as the database + photos in Drive).
 
 Contents of this folder:
 
-- `gas/` — 19 `.gs` files (4,071 lines) + 44 `.html` files (18,060 lines) +
+- `gas/` — 19 `.gs` files (4,098 lines) + 44 `.html` files (18,060 lines) +
   `appsscript.json` (V8, Asia/Jakarta timezone)
 - `README.md` — the Indonesian version of this document
 - `README.en.md` — this document (English)
