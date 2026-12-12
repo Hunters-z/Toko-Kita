@@ -216,8 +216,106 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); 
 .bar-row .bt{flex:1;background:var(--card-border);border-radius:6px;height:12px;overflow:hidden}
 .bar-row .bf{height:100%;background:var(--primary)}
 .bar-row .bv{width:90px;text-align:right;font-variant-numeric:tabular-nums}
-@media print{ header, nav, .no-print{display:none !important} body{padding:0;background:#fff;color:#000} .panel,.card{border:1px solid #999;background:#fff;color:#000} }
+/* toko-ringan-7: struk */
+#receipt{font-family:ui-monospace,Menlo,Consolas,'Courier New',monospace;font-size:12px;line-height:1.5}
+#receipt table{white-space:normal}
+@media print{
+  @page{size:80mm auto;margin:4mm}
+  body{padding:0;background:#fff;color:#000}
+  body>*:not(.pos-layout){display:none !important}
+  .pos-layout{display:block !important}
+  .pos-layout .panel{display:none !important}
+  #receipt-panel{display:block !important;width:72mm;max-width:100%;border:none;box-shadow:none;padding:0;margin:0;background:#fff;color:#000}
+  #receipt-panel h2{display:none}
+  #receipt-panel .no-print{display:none !important}
+  #receipt{font-size:11px}
+  #receipt th,#receipt td{padding:2px 0;border-bottom:1px dashed #999;font-size:11px;color:#000}
+}
 
+/* toko-ringan-7: mobile */
+@media (max-width:640px){
+  body{padding:12px;overflow-x:hidden}
+  header{gap:8px;margin-bottom:16px}
+  .brand span{font-size:16px}
+  h1{font-size:22px}
+  .hero{padding:16px}
+  .hero .big{font-size:26px}
+  .panel{padding:14px;margin-bottom:14px}
+  .grid{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .card{padding:12px}
+  .card .val{font-size:17px;overflow-wrap:anywhere}
+  .prod-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .prod{padding:12px}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th,td{padding:8px}
+  .row{flex-direction:column;align-items:stretch}
+  .row>*{min-width:0;width:100%;align-self:stretch !important}
+  .row .btn{width:100%}
+  .row .btn+.btn{margin-top:8px}
+  select,input{font-size:16px}
+  .btn{padding:12px 14px}
+  .drawer{width:min(256px,85vw)}
+  .bar-row .bl{width:72px}
+  .bar-row .bv{width:76px}
+  .kanban{grid-template-columns:repeat(5,minmax(150px,1fr))}
+  img,video{max-width:100%}
+  .pos-layout>*,.grid>*,.prod-grid>*,.grid2>*,.formgrid>*{min-width:0}
+  table{max-width:100%}
+  thead,tbody{display:table;width:100%}
+  #cart-list table{white-space:normal}
+  #cart-list td:first-child{overflow-wrap:anywhere}
+  #cart-list td:nth-child(3){white-space:nowrap}
+}
+
+/* toko-ringan-8: kasir bersih seperti React (produk + keranjang, sisanya tab) */
+.pos-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.pos-head h1{font-size:22px;line-height:1.2}
+.session-status{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:999px;background:var(--amber-bg);color:#B45309;font-size:12.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.session-status.open{background:var(--green-bg);color:#15803D}
+.session-alert{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);box-shadow:0 2px 12px rgba(16,19,26,.06);padding:16px;margin-bottom:16px}
+.session-alert p{flex:1;min-width:220px}
+.pos-layout{grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr);gap:16px;margin-bottom:20px}
+.pos-layout>.panel{margin-bottom:0;min-width:0}
+#cart-panel{position:sticky;top:16px}
+#product-panel input{margin-bottom:10px}
+#product-panel .ppn-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 4px}
+#product-panel .ppn-row label{display:inline-flex;align-items:center;gap:7px;margin:0;font-size:13px;color:var(--foreground)}
+#product-panel .ppn-row input{margin:0}
+.pos-tabs-panel{padding:16px}
+.pos-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.pos-tab{appearance:none;border:1px solid var(--card-border);background:var(--background);color:var(--foreground);border-radius:999px;padding:9px 15px;min-height:40px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.pos-tab:hover{border-color:var(--primary);color:var(--primary)}
+.pos-tab.active{background:var(--primary);border-color:var(--primary);color:#fff}
+.pos-tab .badge{padding:1px 8px;background:#fff;color:var(--primary)}
+.pos-tab:not(.active) .badge{background:var(--amber-bg);color:#B45309}
+.pos-tab-panel[hidden]{display:none !important}
+.pos-tab-panel>.panel{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+.pos-tab-panel>.panel>h2{display:none}
+#receipt-panel{margin-bottom:20px}
+#product-panel .prod{border-left:1px solid var(--card-border)}
+#product-panel .prod:hover{border-color:var(--primary)}
+#cart-list td:nth-child(3){white-space:nowrap}
+#cart-list td:nth-child(3) .btn{padding:4px 9px !important}
+@media(max-width:1023px){
+  .pos-layout{grid-template-columns:minmax(0,1fr)}
+  #cart-panel{position:static}
+}
+@media(max-width:640px){
+  .pos-head{gap:8px;margin-bottom:12px}
+  .pos-head h1{font-size:21px}
+  .session-status{width:100%;border-radius:10px;padding:8px 10px}
+  .session-alert{padding:14px;margin-bottom:14px}
+  .session-alert p{min-width:0}
+  .session-alert .btn{width:100%}
+  .pos-layout{gap:14px;margin-bottom:14px}
+  .pos-tabs-panel{padding:14px}
+  .pos-tabs{gap:6px;margin-bottom:14px}
+  .pos-tab{flex:1 1 auto;justify-content:center;padding:9px 10px;font-size:12.5px}
+}
+@media print{
+  body>*:not(#receipt-panel){display:none !important}
+  #receipt-panel{display:block !important;width:72mm;max-width:100%;border:none;box-shadow:none;padding:0;margin:0;background:#fff;color:#000}
+}
 </style>
 </head>
 <body>
@@ -233,33 +331,23 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); 
   <nav id="main-nav"><span class="nav-sep">Utama</span><a href="?page=dashboard" data-page="dashboard">Dasbor</a><a href="?page=pos" data-page="pos" class="active">Kasir</a><a href="?page=website" data-page="website">Toko Online</a><span class="nav-sep">Penjualan</span><a href="?page=quotation" data-page="quotation">Quotation</a><a href="?page=sales-order" data-page="sales-order">Sales Order</a><a href="?page=delivery" data-page="delivery">Delivery</a><a href="?page=pesanan-online" data-page="pesanan-online">Pesanan Online</a><span class="nav-sep">Operasional</span><a href="?page=inventori" data-page="inventori">Inventori</a><a href="?page=gudang" data-page="gudang">Gudang</a><a href="?page=lot" data-page="lot">Lot</a><a href="?page=jejak-stok" data-page="jejak-stok">Jejak Stok</a><a href="?page=stock-opname" data-page="stock-opname">Stock Opname</a><a href="?page=pembelian" data-page="pembelian">Pembelian</a><a href="?page=pemasok" data-page="pemasok">Pemasok</a><span class="nav-sep">Keuangan</span><a href="?page=invoice" data-page="invoice">Invoice</a><a href="?page=akuntansi" data-page="akuntansi">Akuntansi</a><a href="?page=laporan-keuangan" data-page="laporan-keuangan">Laporan Keuangan</a><a href="?page=aging-piutang" data-page="aging-piutang">Aging Piutang</a><a href="?page=pengeluaran" data-page="pengeluaran">Pengeluaran</a><a href="?page=keuangan" data-page="keuangan">Keuangan</a><a href="?page=laporan" data-page="laporan">Laporan</a><span class="nav-sep">HR</span><a href="?page=pegawai" data-page="pegawai">Pegawai</a><a href="?page=absen" data-page="absen">HR & Absensi</a><a href="?page=hr" data-page="hr">HR Modul</a><a href="?page=izin-cuti" data-page="izin-cuti">Izin & Cuti</a><a href="?page=slip-gaji" data-page="slip-gaji">Slip Gaji</a><a href="?page=klaim-pengeluaran" data-page="klaim-pengeluaran">Klaim Pengeluaran</a><span class="nav-sep">Toko</span><a href="?page=pelanggan" data-page="pelanggan">Pelanggan</a><a href="?page=website" data-page="website">Website</a><span class="nav-sep">Sistem</span><a href="?page=jejak-audit" data-page="jejak-audit">Jejak Audit</a><a href="?page=pengaturan" data-page="pengaturan">Pengaturan</a></nav>
 </aside>
 
-<h1>Kasir (POS)</h1>
-<p class="nav-group-note">Sesi kasir wajib dibuka dulu sebelum jualan. Satu sesi terbuka per toko.</p>
-<div class="panel" id="session-panel"><h2>Sesi Kasir</h2>
-  <div id="session-info"><p class="empty">Memuat sesi…</p></div>
-  <div class="row" id="session-form">
-    <div><label>Nama Kasir</label><input id="ses-cashier" value="Admin"></div>
-    <div><label>Kas Awal (Rp)</label><input id="ses-opening" type="number" min="0" value="0"></div>
-    <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="openSession()">Buka Sesi</button></div>
-  </div>
-  <div class="row" id="session-close" style="display:none">
-    <div><label>Kas Akhir (Rp) — hitung uang di laci</label><input id="ses-closing" type="number" min="0"></div>
-    <div style="flex:0 0 auto;align-self:flex-end"><button class="btn danger" onclick="closeSession()">Tutup Sesi</button></div>
-  </div>
-  <p class="muted">Expected cash = kas awal + penjualan tunai − retur tunai. Selisih = kas akhir − expected cash.</p>
-  <h3 style="margin-top:14px">Riwayat Sesi (8 terakhir)</h3>
-  <div id="session-history"><p class="empty">—</p></div>
+<div class="pos-head">
+  <h1>Kasir</h1>
+  <span class="session-status" id="session-status">Memuat sesi…</span>
+</div>
+<div class="session-alert" id="session-alert" style="display:none">
+  <p><b>Buka sesi kasir dulu</b> sebelum jualan. Isi kas awal laci, lalu tutup sesi di akhir shift untuk menghitung selisih kas.</p>
+  <button class="btn" onclick="openSessionTab()">Buka Sesi</button>
 </div>
 <div class="pos-layout">
-  <div>
-    <div class="panel"><h2>Produk</h2>
+<div class="panel" id="product-panel"><h2>Produk</h2>
       <div class="row"><div><input id="prod-search" placeholder="Cari nama produk / paket…" oninput="renderProducts()"></div>
       <div><input id="prod-scan" placeholder="Scan / ketik barcode / kode / SKU lalu Enter" onkeydown="if(event.key==='Enter'){scanCode(this.value); this.value='';}"></div></div>
-      <label><input type="checkbox" id="ppn-toggle" style="width:auto" onchange="togglePpn(this.checked)"> PPN 11% aktif</label>
-      <span class="muted">Scan barcode lewat kamera tidak bisa di sini, getUserMedia/BarcodeDetector tidak andal di iframe GAS. Pakai input kode manual di atas.</span>
+      <div class="ppn-row"><label><input type="checkbox" id="ppn-toggle" style="width:auto" onchange="togglePpn(this.checked)"> PPN 11% aktif</label>
+      <span class="muted">Scan kamera tidak tersedia di GAS. Ketik kode manual di atas.</span></div>
       <div class="prod-grid" id="prod-grid" style="margin-top:12px"><p class="empty">Memuat produk…</p></div>
     </div>
-    <div class="panel"><h2>Keranjang</h2>
+<div class="panel" id="cart-panel"><h2>Keranjang <span class="badge green" id="cart-count">0</span></h2>
       <div class="row"><div><label>Pelanggan</label><select id="cart-customer"><option value="">Umum</option></select></div>
       <div style="flex:0 0 auto;align-self:flex-end"><button class="btn ghost" onclick="holdOrder()">Tahan Order</button>
       <button class="btn ghost" onclick="clearCart()">Kosongkan</button></div></div>
@@ -289,16 +377,41 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); 
         <button class="btn" style="width:100%;margin-top:10px" onclick="checkout()">Bayar &amp; Selesai</button>
       </div>
     </div>
-    <div class="panel" id="receipt-panel" style="display:none"><h2>Struk</h2><div id="receipt"></div>
+</div>
+<div class="panel" id="receipt-panel" style="display:none"><h2>Struk</h2><div id="receipt"></div>
       <div class="row no-print"><button class="btn" onclick="window.print()">Cetak Struk</button>
       <button class="btn secondary" onclick="newTx()">Transaksi Baru</button></div>
       <p class="muted no-print">Cetak thermal/ESC-POS langsung tidak bisa di sini, struk dicetak lewat halaman print browser.</p>
     </div>
+<div class="panel pos-tabs-panel" id="pos-tabs-panel">
+  <div class="pos-tabs" role="tablist" aria-label="Panel kasir">
+    <button type="button" class="pos-tab active" data-pos-tab="sesi" role="tab" aria-selected="true" onclick="showPosTab('sesi')">Sesi Kasir</button>
+    <button type="button" class="pos-tab" data-pos-tab="tahan" role="tab" aria-selected="false" onclick="showPosTab('tahan')">Order Tertahan <span class="badge" id="held-count">0</span></button>
+    <button type="button" class="pos-tab" data-pos-tab="retur" role="tab" aria-selected="false" onclick="showPosTab('retur')">Retur</button>
+    <button type="button" class="pos-tab" data-pos-tab="promo" role="tab" aria-selected="false" onclick="showPosTab('promo')">Kupon &amp; Gift Card</button>
+    <button type="button" class="pos-tab" data-pos-tab="hutang" role="tab" aria-selected="false" onclick="showPosTab('hutang')">Hutang Pelanggan <span class="badge" id="ar-count">0</span></button>
   </div>
-  <div>
-    <div class="panel"><h2>Order Tertahan <span class="badge amber" id="held-count">0</span></h2><div id="held-list"><p class="empty">—</p></div></div>
-    <div class="panel"><h2>Retur</h2>
-      <label>Transaksi (30 terakhir)</label><select id="ret-tx" onchange="renderReturnForm()"><option value="">— pilih transaksi —</option></select>
+  <div class="pos-tab-panel" data-pos-panel="sesi" role="tabpanel">
+<div class="panel" id="session-panel"><div id="session-info"><p class="empty">Memuat sesi…</p></div>
+  <div class="row" id="session-form">
+    <div><label>Nama Kasir</label><input id="ses-cashier" value="Admin"></div>
+    <div><label>Kas Awal (Rp)</label><input id="ses-opening" type="number" min="0" value="0"></div>
+    <div style="flex:0 0 auto;align-self:flex-end"><button class="btn" onclick="openSession()">Buka Sesi</button></div>
+  </div>
+  <div class="row" id="session-close" style="display:none">
+    <div><label>Kas Akhir (Rp) — hitung uang di laci</label><input id="ses-closing" type="number" min="0"></div>
+    <div style="flex:0 0 auto;align-self:flex-end"><button class="btn danger" onclick="closeSession()">Tutup Sesi</button></div>
+  </div>
+  <p class="muted">Expected cash = kas awal + penjualan tunai − retur tunai. Selisih = kas akhir − expected cash.</p>
+  <h3 style="margin-top:14px">Riwayat Sesi (8 terakhir)</h3>
+  <div id="session-history"><p class="empty">—</p></div>
+</div>
+  </div>
+  <div class="pos-tab-panel" data-pos-panel="tahan" role="tabpanel" hidden>
+<div class="panel"><div id="held-list"><p class="empty">—</p></div></div>
+  </div>
+  <div class="pos-tab-panel" data-pos-panel="retur" role="tabpanel" hidden>
+<div class="panel"><label>Transaksi (30 terakhir)</label><select id="ret-tx" onchange="renderReturnForm()"><option value="">— pilih transaksi —</option></select>
       <div id="ret-form"></div>
       <label>Alasan</label><input id="ret-reason" placeholder="Alasan retur">
       <label>Metode pengembalian</label><select id="ret-method"><option value="cash">Tunai</option><option value="qris">QRIS</option><option value="transfer">Transfer</option><option value="debit">Debit</option></select>
@@ -306,8 +419,9 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); 
       <p class="muted">Paket (bundel) tidak bisa diretur per item. PPN retur tidak dihitung di sini, dicatat di Keuangan kalau perlu.</p>
       <h3 style="margin-top:14px">Riwayat Retur (10 terakhir)</h3><div id="ret-history"><p class="empty">—</p></div>
     </div>
-    <div class="panel"><h2>Kupon &amp; Gift Card</h2>
-      <h3 style="font-size:13px">Buat Kupon</h3>
+  </div>
+  <div class="pos-tab-panel" data-pos-panel="promo" role="tabpanel" hidden>
+<div class="panel"><h3 style="font-size:13px">Buat Kupon</h3>
       <div class="row"><div><input id="cpn-code" placeholder="KODE"></div><div><select id="cpn-type"><option value="percent">Persen (%)</option><option value="fixed">Nominal (Rp)</option></select></div></div>
       <div class="row"><div><input id="cpn-value" type="number" placeholder="Nilai"></div><div><input id="cpn-min" type="number" placeholder="Min. belanja (Rp)"></div></div>
       <div class="row"><div><input id="cpn-exp" type="date" placeholder="Berlaku s.d."></div><div><input id="cpn-limit" type="number" placeholder="Batas pakai (0=tak terbatas)"></div></div>
@@ -317,7 +431,9 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); 
       <button class="btn secondary" onclick="createGiftCard()">Simpan Gift Card</button>
       <div id="cpn-list" style="margin-top:12px"></div>
     </div>
-    <div class="panel"><h2>Hutang Pelanggan <span class="badge amber" id="ar-count">0</span></h2><div id="ar-list"><p class="empty">—</p></div></div>
+  </div>
+  <div class="pos-tab-panel" data-pos-panel="hutang" role="tabpanel" hidden>
+<div class="panel"><div id="ar-list"><p class="empty">—</p></div></div>
   </div>
 </div>
 
@@ -398,6 +514,24 @@ function loadAll(){
   });
 }
 window.onAuthOk=function(s){ PPN_ON = String((s&&s.ppnOn)!=null? s.ppnOn:'true')!=='false'; var t=document.getElementById('ppn-toggle'); if(t) t.checked=PPN_ON; loadAll(); };
+
+function showPosTab(name){
+  var buttons=document.querySelectorAll('[data-pos-tab]');
+  var panels=document.querySelectorAll('[data-pos-panel]');
+  buttons.forEach(function(btn){
+    var active=btn.getAttribute('data-pos-tab')===name;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-selected',active?'true':'false');
+  });
+  panels.forEach(function(panel){ panel.hidden=panel.getAttribute('data-pos-panel')!==name; });
+}
+function openSessionTab(){
+  showPosTab('sesi');
+  var panel=document.getElementById('pos-tabs-panel');
+  if(panel) panel.scrollIntoView({behavior:'smooth',block:'start'});
+  var input=document.getElementById('ses-cashier');
+  if(input) setTimeout(function(){ input.focus(); },350);
+}
 function renderSession(){
   var el=document.getElementById('session-info');
   if(OPEN_SESSION){
@@ -406,10 +540,18 @@ function renderSession(){
       +'<p>Kas awal '+rp(OPEN_SESSION.openingCash)+' · Tunai '+rp(OPEN_SESSION.cashSales)+' · Non-tunai '+rp(OPEN_SESSION.nonCashSales)
       +' · Transaksi '+num(OPEN_SESSION.txCount)+' · Retur tunai '+rp(OPEN_SESSION.cashReturns)+'</p>'
       +'<p>Expected cash saat ini: <b>'+rp(exp)+'</b></p>';
+    var st=document.getElementById('session-status');
+    st.textContent='Sesi '+OPEN_SESSION.id+' · '+OPEN_SESSION.cashier+' · kas seharusnya '+rp(exp);
+    st.className='session-status open';
+    document.getElementById('session-alert').style.display='none';
     document.getElementById('session-form').style.display='none';
     document.getElementById('session-close').style.display='flex';
   } else {
     el.innerHTML='<p class="empty">Belum ada sesi terbuka — buka sesi dulu sebelum jualan.</p>';
+    var st=document.getElementById('session-status');
+    st.textContent='Belum ada sesi kasir';
+    st.className='session-status';
+    document.getElementById('session-alert').style.display='flex';
     document.getElementById('session-form').style.display='flex';
     document.getElementById('session-close').style.display='none';
   }
@@ -461,7 +603,7 @@ function scanCode(code){
   addToCart(p.id,false);
 }
 function addToCart(id,isBundle){
-  if(!OPEN_SESSION){ toast('Buka sesi kasir dulu.'); return; }
+  if(!OPEN_SESSION){ toast('Buka sesi kasir dulu.'); openSessionTab(); return; }
   var it = isBundle? BUNDLES.filter(function(b){return String(b.id)===String(id);})[0]
                    : PRODUCTS.filter(function(p){return String(p.id)===String(id);})[0];
   if(!it) return;
@@ -489,6 +631,7 @@ function renderLoyaltyInfo(){
   document.getElementById('loyalty-info').textContent = cid? ('Saldo poin pelanggan: '+loyaltyBalance(cid)+' poin (1 poin = Rp100; dapat '+ 'floor(total setelah diskon / Rp10.000) poin baru).') : 'Pilih pelanggan untuk memakai / mendapat poin.';
 }
 function renderCart(){
+  document.getElementById('cart-count').textContent=CART.length;
   var list=document.getElementById('cart-list');
   if(!CART.length){ list.innerHTML='<p class="empty">Keranjang kosong.</p>'; }
   else list.innerHTML='<table><thead><tr><th>Item</th><th>Harga</th><th>Qty</th><th style="text-align:right">Jumlah</th></tr></thead><tbody>'+
@@ -549,7 +692,7 @@ function renderPayInputs(){
   if(a) a.oninput=function(){ var r=document.getElementById('split-rest'); if(r) r.textContent=rp(Math.max(0,c.total-num(a.value))); };
 }
 function checkout(){
-  if(!OPEN_SESSION){ toast('Buka sesi kasir dulu.'); return; }
+  if(!OPEN_SESSION){ toast('Buka sesi kasir dulu.'); openSessionTab(); return; }
   if(!CART.length){ toast('Keranjang kosong.'); return; }
   var c=cartCalc(); var method=document.getElementById('pay-method').value;
   var cid=document.getElementById('cart-customer').value||'';
@@ -608,7 +751,7 @@ function holdOrder(){
   var note=prompt('Catatan order tertahan (opsional):')||'';
   gas('gasSave',TOKEN,'tk_held_orders',{id:'',items:CART.map(function(it){return {productId:it.productId,qty:it.qty,isBundle:it.isBundle};}),customerId:cid,customerName:cust,note:note,createdAt:new Date().toISOString()}).then(function(res){
     if(!res||!res.ok){ toast(res&&res.error||'Gagal menahan order.'); return; }
-    toast('Order ditahan.'); clearCart(); loadAll();
+    toast('Order ditahan.'); clearCart(); loadAll(); showPosTab('tahan');
   }).catch(loadErr);
 }
 function resumeHeld(id){
@@ -625,6 +768,7 @@ function resumeHeld(id){
   var sel=document.getElementById('cart-customer'); sel.value=h.customerId||'';
   gas('gasDelete',TOKEN,'tk_held_orders',id).then(function(){ loadAll(); }).catch(function(){ renderCart(); });
   renderCart();
+  document.getElementById('cart-panel').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function deleteHeld(id){ if(!confirm('Hapus order tertahan ini?')) return; gas('gasDelete',TOKEN,'tk_held_orders',id).then(function(){ toast('Order tertahan dihapus.'); loadAll(); }).catch(loadErr); }
 function renderHeld(){

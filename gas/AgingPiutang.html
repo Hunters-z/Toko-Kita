@@ -201,6 +201,40 @@ input[type=date]{width:auto}
 .bar{height:10px;border-radius:6px;background:var(--card-border);overflow:hidden}
 .bar>i{display:block;height:100%;background:var(--primary)}
 
+/* toko-ringan-7: mobile */
+@media (max-width:640px){
+  body{padding:12px;overflow-x:hidden}
+  header{gap:8px;margin-bottom:16px}
+  .brand span{font-size:16px}
+  h1{font-size:22px}
+  .hero{padding:16px}
+  .hero .big{font-size:26px}
+  .panel{padding:14px;margin-bottom:14px}
+  .grid{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .card{padding:12px}
+  .card .val{font-size:17px;overflow-wrap:anywhere}
+  .prod-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .prod{padding:12px}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th,td{padding:8px}
+  .row{flex-direction:column;align-items:stretch}
+  .row>*{min-width:0;width:100%;align-self:stretch !important}
+  .row .btn{width:100%}
+  .row .btn+.btn{margin-top:8px}
+  select,input{font-size:16px}
+  .btn{padding:12px 14px}
+  .drawer{width:min(256px,85vw)}
+  .bar-row .bl{width:72px}
+  .bar-row .bv{width:76px}
+  .kanban{grid-template-columns:repeat(5,minmax(150px,1fr))}
+  img,video{max-width:100%}
+  .pos-layout>*,.grid>*,.prod-grid>*,.grid2>*,.formgrid>*{min-width:0}
+  table{max-width:100%}
+  thead,tbody{display:table;width:100%}
+  #cart-list table{white-space:normal}
+  #cart-list td:first-child{overflow-wrap:anywhere}
+  #cart-list td:nth-child(3){white-space:nowrap}
+}
 </style>
 </head>
 <body>

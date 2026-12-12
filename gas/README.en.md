@@ -8,7 +8,7 @@ alone (Web App + Sheets as the database + photos in Drive).
 
 Contents of this folder:
 
-- `gas/` — 19 `.gs` files (4,098 lines) + 44 `.html` files (18,060 lines) +
+- `gas/` — 19 `.gs` files (4,098 lines) + 44 `.html` files (19,773 lines) +
   `appsscript.json` (V8, Asia/Jakarta timezone)
 - `README.md` — the Indonesian version of this document
 - `README.en.md` — this document (English)
@@ -31,6 +31,11 @@ coupons, gift cards, and loyalty points as part of the cashier — see
   stock transfers
 - **Sales & cashier (POS)** — cashier sessions, cash checkout, pay-later,
   returns, bundles as sellable items; per-product discount % is kept;
+  the cashier layout is clean like the React version (compact session
+  status, Products + Cart as the focus, then Cashier Session / Held
+  Orders / Returns / Coupons & Gift Cards / Customer Debt tabs), the
+  phone layout fits the screen width (wide tables scroll sideways),
+  and Print Receipt prints only the receipt (80mm paper width);
   coupons, gift cards, and loyalty points (see below) are applied at
   checkout
 - **Coupons, gift cards & loyalty points (part of the cashier)** — percent /

@@ -8,7 +8,7 @@ GAS saja (Web App + Sheets sebagai database + foto di Drive).
 
 Isi folder ini:
 
-- `gas/` — 19 file `.gs` (4.098 baris) + 44 file `.html` (18.060 baris) +
+- `gas/` — 19 file `.gs` (4.098 baris) + 44 file `.html` (19.773 baris) +
   `appsscript.json` (V8, zona waktu Asia/Jakarta)
 - `README.md` — dokumen ini (Indonesia)
 - `README.en.md` — versi Inggris
@@ -28,6 +28,11 @@ dan poin loyalitas sebagai bagian kasir — lihat `BUKTI.md` §8; penghapusan
 - **Produk & stok** — produk, stok multi-gudang, lot, opname, transfer stok
 - **Penjualan & kasir (POS)** — sesi kasir, checkout tunai, bayar nanti,
   retur, paket/bundle sebagai barang jualan; diskon % per produk tetap ada;
+  tampilan kasir bersih seperti versi React (status sesi ringkas,
+  Produk + Keranjang sebagai fokus, lalu tab Sesi Kasir / Order
+  Tertahan / Retur / Kupon & Gift Card / Hutang Pelanggan), tampilan
+  HP pas selebar layar (tabel bisa digeser samping), dan tombol Cetak
+  Struk hanya mencetak struknya (lebar kertas 80mm);
   kupon, gift card, dan poin loyalitas (lihat bawah) diterapkan di checkout
 - **Kupon, gift card & poin loyalitas (bagian kasir)** — kupon persen/nominal
   (batas pakai, min. belanja, masa berlaku), gift card (saldo), poin
