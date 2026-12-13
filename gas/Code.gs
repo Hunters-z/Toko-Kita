@@ -257,8 +257,14 @@ var REMOVED_PAGES = ['portal-pelanggan','outlet','rekrutmen','sales',
 
 var PAGE_MAP = {
   index: 'Index', admin: 'Admin', pos: 'Pos', absen: 'Absen',
-  inventori: 'Inventori', opname: 'Opname', store: 'Storefront',
-  belanja: 'Storefront', dashboard: 'Dashboard', login: 'Login',
+  inventori: 'Inventori', opname: 'Opname', dashboard: 'Dashboard', login: 'Login',
+  kupon: 'Kupon',
+  // Toko online disembunyikan: rute lama jatuh ke Beranda. Wajib eksplisit —
+  // tanpa ini slugToFile_ memetakan PascalCase (website->Website,
+  // pesanan-online->PesananOnline) dan halamannya tetap terbuka di live.
+  // File + data + API toko online tetap ada.
+  website: 'Index', store: 'Index', belanja: 'Index',
+  'pesanan-online': 'Index', storefront: 'Index',
   pegawai: 'Pegawai', hr: 'Hr',
   'izin-cuti': 'IzinCuti',
   izin: 'KaryawanIzin', 'slip-gaji': 'SlipGaji', gaji: 'SlipGaji',
@@ -268,13 +274,13 @@ var PAGE_MAP = {
   'karyawan-klaim': 'KaryawanKlaim',
   riwayat: 'KaryawanRiwayat', profil: 'KaryawanProfil',
   invoice: 'Invoice', quotation: 'Quotation', 'sales-order': 'SalesOrder',
-  delivery: 'Delivery', 'pesanan-online': 'PesananOnline',
+  delivery: 'Delivery',
   gudang: 'Gudang', lot: 'Lot', 'jejak-stok': 'JejakStok',
   'stock-opname': 'StockOpname', pembelian: 'Pembelian', pemasok: 'Pemasok', keuangan: 'Keuangan', akuntansi: 'Akuntansi',
   'laporan-keuangan': 'LaporanKeuangan', 'aging-piutang': 'AgingPiutang',
   pengeluaran: 'Pengeluaran',
   'klaim-pengeluaran': 'KlaimPengeluaran', klaim: 'KlaimPengeluaran',
-  laporan: 'Laporan', pelanggan: 'Pelanggan', website: 'Website',
+  laporan: 'Laporan', pelanggan: 'Pelanggan',
   'api-lokal': 'ApiLokal', 'jejak-audit': 'JejakAudit', pengaturan: 'Pengaturan'
 };
 

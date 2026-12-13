@@ -8,22 +8,18 @@ alone (Web App + Sheets as the database + photos in Drive).
 
 Contents of this folder:
 
-- `gas/` — 19 `.gs` files (4,098 lines) + 44 `.html` files (19,773 lines) +
+- `gas/` — 19 `.gs` files (4,104 lines) + 45 `.html` files (20,067 lines) +
   `appsscript.json` (V8, Asia/Jakarta timezone)
 - `README.md` — the Indonesian version of this document
 - `README.en.md` — this document (English)
 - `CARA-UPLOAD-GAS-RINGAN.txt` — steps to upload the `gas/` folder with clasp
   (in Indonesian)
-- `BUKTI.md` — build evidence + mock-run verification results (in Indonesian)
-- `ANALISIS.md` — pre-build analysis report (in Indonesian)
 - `harness-ringan.cjs` — mock-run harness for the light version
+- `drawer-test.cjs` — drawer menu behavior tests in headless Chromium
 
 The full version (88 files, 80 sheets, 67 routes) stays in the main GAS
 folder of the Toko-Kita repo. This light version trims it down to 55 sheets
-and only the truly core modules (restore-b on 2026-12-11 brought back
-coupons, gift cards, and loyalty points as part of the cashier — see
-`BUKTI.md` §8; the removal of 7 modules on 2026-12-12 — see `BUKTI.md`
-§15).
+and only the truly core modules.
 
 ## Included features
 
@@ -33,7 +29,7 @@ coupons, gift cards, and loyalty points as part of the cashier — see
   returns, bundles as sellable items; per-product discount % is kept;
   the cashier layout is clean like the React version (compact session
   status, Products + Cart as the focus, then Cashier Session / Held
-  Orders / Returns / Coupons & Gift Cards / Customer Debt tabs), the
+  Orders / Returns / Customer Debt tabs), the
   phone layout fits the screen width (wide tables scroll sideways),
   and Print Receipt prints only the receipt (80mm paper width);
   coupons, gift cards, and loyalty points (see below) are applied at
@@ -43,9 +39,11 @@ coupons, gift cards, and loyalty points as part of the cashier — see
   cards (balance), loyalty points (1 point per Rp10,000 spent, 1 point =
   Rp100; returns cut points proportionally); the `tk_coupons`,
   `tk_gift_cards`, and `tk_loyalty` sheets; create coupons/gift cards
-  from the Cashier page — admin ONLY (employee cashiers cannot: the
-  creation form is absent from the employee Cashier page and the server
-  rejects employee writes to `tk_coupons`/`tk_gift_cards`); points are
+  from the **Coupons & Gift Cards** menu (its own page; at the Cashier,
+  vouchers are only applied during a transaction) — admin ONLY (employee
+  cashiers cannot: the creation form is absent from the employee Cashier
+  page and the server rejects employee writes to
+  `tk_coupons`/`tk_gift_cards`); points are
   shown on the Customers page
 - **Purchasing** — purchase orders, goods receipt, vendor bills + payment
   (the RFQ and supplier-price backend stays; its screens are not included,
@@ -54,10 +52,12 @@ coupons, gift cards, and loyalty points as part of the cashier — see
 - **Finance & accounting** — expenses, claims, double-entry journals,
   chart of accounts, trial balance, profit & loss, balance sheet, cash flow
 - **Reports** — dashboard, receivables aging, sales summary
-- **Online store** — public storefront, checkout, online orders (online
-  checkout can use a coupon; a coupon is only consumed when the order is
-  paid, and the minimum purchase is enforced; "frequently bought together"
-  recommendations are computed server-side)
+- **Online store — HIDDEN** — the Online Store / Online Orders / Website
+  menus are not in the navigation, and their old routes
+  (`?page=website|store|belanja|pesanan-online|storefront`) fall back to
+  the home page. The data (`website`, `tk_online_orders`) and API
+  (`gasGetPublicStore`, `gasStoreCheckout`, `gasValidateCoupon`, etc.)
+  remain, so it can be brought back by restoring the routes + menu links
 - **HR** — employees, leave/permits, payroll (pay slips)
 - **Attendance** — check-in/out, face verification
 - **Photos** — product photo upload to Google Drive (files are shared as
@@ -65,14 +65,14 @@ coupons, gift cards, and loyalty points as part of the cashier — see
   login)
 - **Auth** — admin / employee PIN login, 12-hour sessions, throttling;
   every data-read endpoint (`gasAll`/`gasGet`/etc.) requires an admin/employee
-  session token — the public store still works without login through the
-  public endpoints (`gasGetPublicStore`, `gasStoreCheckout`,
-  `gasValidateCoupon`)
+  session token — the public online-store API still works without login
+  (`gasGetPublicStore`, `gasStoreCheckout`, `gasValidateCoupon`),
+  even though its pages are hidden
 - **Audit trail** — activity log
 
 ## Removed features (by design)
 
-- **Marketing (what stays removed)** — campaigns, leads, abandoned carts,
+- **Marketing** — campaigns, leads, abandoned carts,
   and click tracking (`?ref=`). There is no Marketing / Kampanye / Leads /
   KeranjangTerbengkalai page, no lead/campaign functions, and no
   `gasSaveAbandonedCart` / `gasRecordClick`. Coupons, gift cards, and
@@ -91,8 +91,8 @@ coupons, gift cards, and loyalty points as part of the cashier — see
 - **Removed GAS screens** — Marketing, Kampanye, Leads,
   KeranjangTerbengkalai, Produksi, Manufaktur, Armada, Perawatan, Perbaikan,
   Proyek, Timesheet, Helpdesk, SupplyChain, Rfq, HargaPemasok,
-  TagihanPemasok, CMS (17 files) + PortalPelanggan, Outlet, Rekrutmen, Sales,
-  RekonsiliasiBank, Kontrak, JadwalShift (7 files, 2026-12-12).
+  TagihanPemasok, CMS, PortalPelanggan, Outlet, Rekrutmen, Sales,
+  RekonsiliasiBank, Kontrak, JadwalShift.
 
 ## Deployment options
 
@@ -126,18 +126,16 @@ coupons, gift cards, and loyalty points as part of the cashier — see
   sensitive sheets that never leave through the `?action=all` route), not
   in Supabase. This is inherited from the full version, not something new.
 - **No campaigns / leads / abandoned carts by design** — see the list
-  above. Coupons, gift cards, and loyalty points are back since restore-b
-  (the 7 `transaksi` columns + `couponCode` in `tk_online_orders` are
-  back exactly as in the full version), so code that relies on
-  `transaksi` column indexes no longer needs a special adjustment for
-  this.
+  above. Coupons, gift cards, and loyalty points are part of the cashier
+  (the 7 `transaksi` columns + `couponCode` in `tk_online_orders` match
+  the full version), so code that relies on
+  `transaksi` column indexes needs no special adjustment for this.
 - **No production / fleet / projects / helpdesk** — by design.
-- **`doPost replace` is now guarded** — since the toko-ringan-1 fixes
-  (2026-12-11), HTTP `replace` rejects mass replacement of `tk_journal`
-  and preserves employee PIN hashes, just like `gasReplace`. This used to
-  be an inherited gap from the full version. Do not expose the `/exec` URL
+- **`doPost replace` is guarded** — HTTP `replace` rejects mass
+  replacement of `tk_journal` and preserves employee PIN hashes, just like
+  `gasReplace`. Do not expose the `/exec` URL
   publicly without access restrictions.
-- **Unbalanced journal when `pays.paid > total`** — now guarded: a POS
+- **Unbalanced journal when `pays.paid > total`** — guarded: a POS
   checkout paid above the total is rejected by the server before anything
   is written. Residual: the checkout write order (stock/transactions
   first, journal last, no rollback) is still as in the full version.
@@ -148,24 +146,34 @@ coupons, gift cards, and loyalty points as part of the cashier — see
   without a hash can still log in until that row is migrated to a hash
   (employees migrate automatically on successful login).
 - **Verified by mock-run only, not live**. The code was tested with a mock
-  harness (Node `vm` + mocked SpreadsheetApp/DriveApp): **536 PASS, 2 FAIL
-  out of 538 tests** (after the removal of 7 modules on 2026-12-12, which
-  added 20 §37 tests and removed 19 portal tests; before that 535 PASS, 2
-  FAIL out of 537 after the server-lightening work, toko-ringan-4, on
-  2026-12-11, which added 20 §36 tests; before that 515 PASS, 2 FAIL out of
-  517 after the hamburger drawer work, toko-ringan-3, on
-  2026-12-11, which added 16 §35 drawer-behavior tests in headless Chromium;
-  before that 499 PASS, 2 FAIL out of 501 after the N1–N3 follow-up fixes on
-  2026-12-11, 464 PASS, 2 FAIL out of 466 after the toko-ringan-1 fixes on
-  2026-12-11, 406 PASS, 2 FAIL out of 408 after decision (c)). The two failures are date artifacts in the harness
-  (tests ask about November 2026 while harness data is dated 11 Dec 2026)
-  and fail identically in the full version (328 PASS, 2 FAIL out of 330),
-  so they are not regressions. Not yet tested against a real Apps Script /
+  harness (Node `vm` + mocked SpreadsheetApp/DriveApp): **544 PASS, 3 FAIL
+  out of 547 tests**, plus drawer tests **16/16 passing** in headless
+  Chromium. The three failures are date artifacts in the harness, not
+  regressions: the vendor-bill test uses a fixed due date that has passed,
+  so its status is "overdue" (not "partial"), and the pay-slip and
+  sales-summary tests ask about November while the harness data is dated
+  the day the tests run. Not yet tested against a real Apps Script /
   Spreadsheet.
-- **The GAS Web App UI now uses the light theme of the main project**.
-  Restyled 2026-12-11 (BUKTI.md §12): #F8FAFC background, white cards, blue
-  #2563EB primary; no Google Fonts and no external fetches (except face-api
-  on 3 attendance pages). The pill navigation is now a hamburger drawer like
-  the React Toko-Kita app (BUKTI.md §13, 2026-12-11): a ☰ button in the
-  header and a 256px drawer with a "Cari menu..." search box. The server side is lighter since toko-ringan-4 (BUKTI.md §14, 2026-12-11): `doGet` no longer
-  runs `ensureSheets_` for plain HTML pages, and each server function now ensures its sheets first. The `?action=all` and single-sheet read paths still ensure. Per-page load cost went down for Kasir and Toko, but up for Dashboard, which calls many gas functions at once (measured numbers in BUKTI.md §14.4). Seven modules were removed on 2026-12-12 (BUKTI.md §15): PortalPelanggan, Outlet, Rekrutmen, Sales, RekonsiliasiBank, Kontrak, JadwalShift — the drawer now has 31 links, 55 sheets.
+- **Light page loads after the first check** — the 55-sheet check at the
+  start of each server function is marked in CacheService (schema-hash
+  key, 6-hour TTL); later calls pass straight through. Measured cost of
+  opening the Dashboard: 54 sheet calls. The first load after the cache
+  expires still pays the full check once. `doGet` does not run the sheet
+  check for plain HTML pages; the `?action=all` and single-sheet read
+  paths still ensure.
+- **Page navigation goes through the server-injected /exec URL** — pages
+  are served as templates; `doGet` injects the Web App URL
+  (`ScriptApp.getService().getUrl()`) as `<base href>` + `BASE_URL`,
+  plus the token and page slug. Without it, relative `?page=...` links
+  inside the Apps Script iframe resolve to the googleusercontent domain
+  (userCodeAppPanel) and login/features cannot be called.
+  Apps Script sandbox consequence: navigating without a click (e.g. a
+  session expiring while a page is open) cannot be automatic — the page
+  shows a **Masuk** (sign-in) button to click; after login, if the
+  dashboard does not open automatically because the server is slow, a
+  **Buka Dasbor** / **Buka Absensi** button appears.
+- **The GAS Web App UI uses the light theme of the main project** —
+  #F8FAFC background, white cards, blue #2563EB primary; no Google Fonts
+  and no external fetches (except face-api on 3 attendance pages).
+  Navigation uses a hamburger drawer like the React Toko-Kita app: a ☰
+  button in the header and a 256px drawer with a "Cari menu..." search box.

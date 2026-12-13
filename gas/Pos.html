@@ -328,7 +328,7 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); 
 <aside class="drawer" id="drawer" aria-label="Menu utama">
   <div class="drawer-head"><div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div><button class="drawer-close" id="drawer-close" aria-label="Tutup menu">✕</button></div>
   <div class="drawer-search"><input id="drawer-search" type="search" placeholder="Cari menu..." aria-label="Cari menu"></div>
-  <nav id="main-nav"><span class="nav-sep">Utama</span><a href="?page=dashboard" data-page="dashboard">Dasbor</a><a href="?page=pos" data-page="pos" class="active">Kasir</a><a href="?page=website" data-page="website">Toko Online</a><span class="nav-sep">Penjualan</span><a href="?page=quotation" data-page="quotation">Quotation</a><a href="?page=sales-order" data-page="sales-order">Sales Order</a><a href="?page=delivery" data-page="delivery">Delivery</a><a href="?page=pesanan-online" data-page="pesanan-online">Pesanan Online</a><span class="nav-sep">Operasional</span><a href="?page=inventori" data-page="inventori">Inventori</a><a href="?page=gudang" data-page="gudang">Gudang</a><a href="?page=lot" data-page="lot">Lot</a><a href="?page=jejak-stok" data-page="jejak-stok">Jejak Stok</a><a href="?page=stock-opname" data-page="stock-opname">Stock Opname</a><a href="?page=pembelian" data-page="pembelian">Pembelian</a><a href="?page=pemasok" data-page="pemasok">Pemasok</a><span class="nav-sep">Keuangan</span><a href="?page=invoice" data-page="invoice">Invoice</a><a href="?page=akuntansi" data-page="akuntansi">Akuntansi</a><a href="?page=laporan-keuangan" data-page="laporan-keuangan">Laporan Keuangan</a><a href="?page=aging-piutang" data-page="aging-piutang">Aging Piutang</a><a href="?page=pengeluaran" data-page="pengeluaran">Pengeluaran</a><a href="?page=keuangan" data-page="keuangan">Keuangan</a><a href="?page=laporan" data-page="laporan">Laporan</a><span class="nav-sep">HR</span><a href="?page=pegawai" data-page="pegawai">Pegawai</a><a href="?page=absen" data-page="absen">HR & Absensi</a><a href="?page=hr" data-page="hr">HR Modul</a><a href="?page=izin-cuti" data-page="izin-cuti">Izin & Cuti</a><a href="?page=slip-gaji" data-page="slip-gaji">Slip Gaji</a><a href="?page=klaim-pengeluaran" data-page="klaim-pengeluaran">Klaim Pengeluaran</a><span class="nav-sep">Toko</span><a href="?page=pelanggan" data-page="pelanggan">Pelanggan</a><a href="?page=website" data-page="website">Website</a><span class="nav-sep">Sistem</span><a href="?page=jejak-audit" data-page="jejak-audit">Jejak Audit</a><a href="?page=pengaturan" data-page="pengaturan">Pengaturan</a></nav>
+  <nav id="main-nav"><span class="nav-sep">Utama</span><a href="?page=dashboard" data-page="dashboard">Dasbor</a><a href="?page=pos" data-page="pos" class="active">Kasir</a><a href="?page=kupon" data-page="kupon">Kupon &amp; Gift Card</a><span class="nav-sep">Penjualan</span><a href="?page=quotation" data-page="quotation">Quotation</a><a href="?page=sales-order" data-page="sales-order">Sales Order</a><a href="?page=delivery" data-page="delivery">Delivery</a><span class="nav-sep">Operasional</span><a href="?page=inventori" data-page="inventori">Inventori</a><a href="?page=gudang" data-page="gudang">Gudang</a><a href="?page=lot" data-page="lot">Lot</a><a href="?page=jejak-stok" data-page="jejak-stok">Jejak Stok</a><a href="?page=stock-opname" data-page="stock-opname">Stock Opname</a><a href="?page=pembelian" data-page="pembelian">Pembelian</a><a href="?page=pemasok" data-page="pemasok">Pemasok</a><span class="nav-sep">Keuangan</span><a href="?page=invoice" data-page="invoice">Invoice</a><a href="?page=akuntansi" data-page="akuntansi">Akuntansi</a><a href="?page=laporan-keuangan" data-page="laporan-keuangan">Laporan Keuangan</a><a href="?page=aging-piutang" data-page="aging-piutang">Aging Piutang</a><a href="?page=pengeluaran" data-page="pengeluaran">Pengeluaran</a><a href="?page=keuangan" data-page="keuangan">Keuangan</a><a href="?page=laporan" data-page="laporan">Laporan</a><span class="nav-sep">HR</span><a href="?page=pegawai" data-page="pegawai">Pegawai</a><a href="?page=absen" data-page="absen">HR & Absensi</a><a href="?page=hr" data-page="hr">HR Modul</a><a href="?page=izin-cuti" data-page="izin-cuti">Izin & Cuti</a><a href="?page=slip-gaji" data-page="slip-gaji">Slip Gaji</a><a href="?page=klaim-pengeluaran" data-page="klaim-pengeluaran">Klaim Pengeluaran</a><span class="nav-sep">Toko</span><a href="?page=pelanggan" data-page="pelanggan">Pelanggan</a><span class="nav-sep">Sistem</span><a href="?page=jejak-audit" data-page="jejak-audit">Jejak Audit</a><a href="?page=pengaturan" data-page="pengaturan">Pengaturan</a></nav>
 </aside>
 
 <div class="pos-head">
@@ -388,7 +388,6 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); 
     <button type="button" class="pos-tab active" data-pos-tab="sesi" role="tab" aria-selected="true" onclick="showPosTab('sesi')">Sesi Kasir</button>
     <button type="button" class="pos-tab" data-pos-tab="tahan" role="tab" aria-selected="false" onclick="showPosTab('tahan')">Order Tertahan <span class="badge" id="held-count">0</span></button>
     <button type="button" class="pos-tab" data-pos-tab="retur" role="tab" aria-selected="false" onclick="showPosTab('retur')">Retur</button>
-    <button type="button" class="pos-tab" data-pos-tab="promo" role="tab" aria-selected="false" onclick="showPosTab('promo')">Kupon &amp; Gift Card</button>
     <button type="button" class="pos-tab" data-pos-tab="hutang" role="tab" aria-selected="false" onclick="showPosTab('hutang')">Hutang Pelanggan <span class="badge" id="ar-count">0</span></button>
   </div>
   <div class="pos-tab-panel" data-pos-panel="sesi" role="tabpanel">
@@ -418,18 +417,6 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); 
       <button class="btn secondary" onclick="submitReturn()">Proses Retur</button>
       <p class="muted">Paket (bundel) tidak bisa diretur per item. PPN retur tidak dihitung di sini, dicatat di Keuangan kalau perlu.</p>
       <h3 style="margin-top:14px">Riwayat Retur (10 terakhir)</h3><div id="ret-history"><p class="empty">—</p></div>
-    </div>
-  </div>
-  <div class="pos-tab-panel" data-pos-panel="promo" role="tabpanel" hidden>
-<div class="panel"><h3 style="font-size:13px">Buat Kupon</h3>
-      <div class="row"><div><input id="cpn-code" placeholder="KODE"></div><div><select id="cpn-type"><option value="percent">Persen (%)</option><option value="fixed">Nominal (Rp)</option></select></div></div>
-      <div class="row"><div><input id="cpn-value" type="number" placeholder="Nilai"></div><div><input id="cpn-min" type="number" placeholder="Min. belanja (Rp)"></div></div>
-      <div class="row"><div><input id="cpn-exp" type="date" placeholder="Berlaku s.d."></div><div><input id="cpn-limit" type="number" placeholder="Batas pakai (0=tak terbatas)"></div></div>
-      <button class="btn secondary" onclick="createCoupon()">Simpan Kupon</button>
-      <h3 style="font-size:13px;margin-top:14px">Buat Gift Card</h3>
-      <div class="row"><div><input id="gc-code" placeholder="KODE"></div><div><input id="gc-bal" type="number" placeholder="Saldo awal (Rp)"></div></div>
-      <button class="btn secondary" onclick="createGiftCard()">Simpan Gift Card</button>
-      <div id="cpn-list" style="margin-top:12px"></div>
     </div>
   </div>
   <div class="pos-tab-panel" data-pos-panel="hutang" role="tabpanel" hidden>
@@ -510,7 +497,7 @@ function loadAll(){
     ['tk_loyalty',function(r){LOYALTY=r.rows||[];}]];
   return Promise.all(need.map(function(n){ return gas('gasGet',n[0],TOKEN).then(n[1]).catch(function(){}); })).then(function(){
     OPEN_SESSION = SESSIONS.filter(function(s){return s.status==='open';})[0]||null;
-    renderSession(); renderProducts(); renderCustomers(); renderHeld(); renderReturns(); renderReceivables(); renderCoupons(); renderCart(); renderPayInputs();
+    renderSession(); renderProducts(); renderCustomers(); renderHeld(); renderReturns(); renderReceivables(); renderCart(); renderPayInputs();
   });
 }
 window.onAuthOk=function(s){ PPN_ON = String((s&&s.ppnOn)!=null? s.ppnOn:'true')!=='false'; var t=document.getElementById('ppn-toggle'); if(t) t.checked=PPN_ON; loadAll(); };
@@ -812,32 +799,6 @@ function renderReturns(){
   sel.value=cur;
   var hist=RETURNS.slice().sort(function(a,b){return String(b.date).localeCompare(String(a.date));}).slice(0,10);
   document.getElementById('ret-history').innerHTML = hist.length? hist.map(function(r){ return '<div class="lead-card"><b>'+esc(r.id)+'</b> · '+rp(r.total)+' · '+esc(r.reason||'')+'<br><span class="muted">'+esc(String(r.date||'').slice(0,16).replace('T',' '))+'</span></div>'; }).join('') : '<p class="empty">Belum ada retur.</p>';
-}
-function createCoupon(){
-  var code=(document.getElementById('cpn-code').value||'').trim().toUpperCase();
-  var type=document.getElementById('cpn-type').value, value=num(document.getElementById('cpn-value').value);
-  if(!code){ toast('Kode kupon wajib diisi.'); return; }
-  if(COUPONS.some(function(c){return String(c.code).toUpperCase()===code;})){ toast('Kode kupon sudah ada.'); return; }
-  if(type==='percent' && (value<1||value>100)){ toast('Kupon persen harus 1–100.'); return; }
-  if(type==='fixed' && value<=0){ toast('Kupon nominal harus > 0.'); return; }
-  gas('gasSave',TOKEN,'tk_coupons',{id:'',code:code,type:type,value:value,minPurchase:num(document.getElementById('cpn-min').value),expiresAt:document.getElementById('cpn-exp').value||'',usageLimit:num(document.getElementById('cpn-limit').value),usedCount:0,active:true,createdAt:new Date().toISOString()}).then(function(res){
-    if(!res||!res.ok){ toast(res&&res.error||'Gagal simpan kupon.'); return; } toast('Kupon disimpan.'); loadAll();
-  }).catch(loadErr);
-}
-function createGiftCard(){
-  var code=(document.getElementById('gc-code').value||'').trim().toUpperCase();
-  var bal=num(document.getElementById('gc-bal').value);
-  if(!code){ toast('Kode gift card wajib diisi.'); return; }
-  if(GIFTCARDS.some(function(g){return String(g.code).toUpperCase()===code;})){ toast('Kode gift card sudah ada.'); return; }
-  if(bal<=0){ toast('Saldo awal harus > 0.'); return; }
-  gas('gasSave',TOKEN,'tk_gift_cards',{id:'',code:code,balance:bal,createdAt:new Date().toISOString()}).then(function(res){
-    if(!res||!res.ok){ toast(res&&res.error||'Gagal simpan gift card.'); return; } toast('Gift card disimpan.'); loadAll();
-  }).catch(loadErr);
-}
-function renderCoupons(){
-  document.getElementById('cpn-list').innerHTML =
-    '<h3 style="font-size:13px">Kupon aktif</h3>'+(COUPONS.filter(function(c){return c.active!==false && String(c.active).toLowerCase()!=='false';}).map(function(c){ return '<div class="lead-card"><b>'+esc(c.code)+'</b> — '+(c.type==='percent'? num(c.value)+'%':'Rp '+num(c.value))+' · min '+rp(c.minPurchase)+' · dipakai '+num(c.usedCount)+'/'+(num(c.usageLimit)||'∞')+'</div>'; }).join('')||'<p class="empty">Belum ada kupon.</p>')
-    +'<h3 style="font-size:13px;margin-top:10px">Gift card</h3>'+(GIFTCARDS.map(function(g){ return '<div class="lead-card"><b>'+esc(g.code)+'</b> — saldo '+rp(g.balance)+'</div>'; }).join('')||'<p class="empty">Belum ada gift card.</p>');
 }
 function renderReceivables(){
   var open=RECEIVABLES.filter(function(a){return a.status!=='Lunas';});

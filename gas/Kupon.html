@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base href="<?= baseUrl ?>" target="_top">
+<script>var BASE_URL=<?!= baseUrlJson ?>;var URL_TOKEN=<?!= urlTokenJson ?>;var URL_PAGE=<?!= urlPageJson ?>;function bounceTo(u,l,msg){try{top.location.href=u}catch(e){}setTimeout(function(){document.body.innerHTML='<div style="font-family:system-ui,sans-serif;text-align:center;padding:64px 24px"><p style="margin-bottom:18px;color:#0F172A">'+(msg||'Sesi tidak valid atau sudah berakhir. Silakan masuk lagi.')+'</p><a href="'+u+'" target="_top" style="display:inline-block;background:#2563EB;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700">'+l+'</a></div>'},400)}function bounceToLogin(){bounceTo(BASE_URL+'?page=login','Masuk')}</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toko Kita — Kupon &amp; Gift Card</title>
+<style>
+/* CSS Desain Sistem (Terang) untuk Google Apps Script */
+:root {
+  --background: #F8FAFC;
+  --card: #FFFFFF;
+  --card-border: #E2E8F0;
+  --foreground: #0F172A;
+  --muted: #64748B;
+  --primary: #2563EB;
+  --primary-fg: #FFFFFF;
+  --green: #16A34A;
+  --green-bg: #F0FDF4;
+  --amber: #D97706;
+  --amber-bg: #FEF3E2;
+  --red: #DC2626;
+  --red-bg: #FEF2F2;
+  --radius: 12px;
+  --radius-ctl: 8px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font);
+  font-size: 14px;
+  padding: 24px;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: var(--font); font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font);
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand span { font-family: var(--font); font-weight: 700; font-size: 18px; }
+.brand span b { color: var(--primary); }
+
+.menu-btn{width:40px;height:40px;flex:none;display:grid;place-items:center;background:var(--card);border:1px solid var(--card-border);border-radius:8px;color:var(--foreground);font-size:20px;line-height:1;cursor:pointer;padding:0}
+.menu-btn:hover{border-color:var(--primary);color:var(--primary)}
+.drawer-overlay{position:fixed;inset:0;background:rgba(15,23,42,.30);opacity:0;visibility:hidden;transition:opacity .2s;z-index:60}
+.drawer-overlay.open{opacity:1;visibility:visible}
+.drawer{position:fixed;top:0;left:0;width:256px;height:100%;background:#FFFFFF;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(15,23,42,.18);transform:translateX(-100%);transition:transform .2s;z-index:61}
+.drawer.open{transform:none}
+.drawer-head{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 16px;border-bottom:1px solid var(--card-border)}
+.drawer-close{width:32px;height:32px;flex:none;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:0}
+.drawer-close:hover{background:#F1F5F9;color:var(--foreground)}
+.drawer-search{flex:none;padding:12px 16px 4px}
+.drawer-search input{width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid var(--card-border);border-radius:8px;font:inherit;font-size:13px;color:var(--foreground);background:var(--card)}
+.drawer-search input:focus{outline:2px solid var(--primary);border-color:var(--primary)}
+#main-nav{display:flex;flex-direction:column;gap:2px;padding:8px 12px 16px;overflow-y:auto}
+#main-nav a{display:block;padding:9px 12px;border-radius:8px;color:var(--foreground);text-decoration:none;font-size:13px;font-weight:600}
+#main-nav a:hover{background:#F1F5F9}
+#main-nav a.active{background:var(--primary);color:#FFFFFF}
+#main-nav>span.nav-sep,#main-nav>span.nav-group{display:block;align-self:stretch;margin:10px 0 2px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+#main-nav>div.nav-group{display:flex;flex-direction:column;gap:2px}
+#main-nav div.nav-group b{display:block;margin:10px 12px 2px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+
+.hero {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16,19,26,.06);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.hero .label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.hero .big { font-family: var(--font); font-weight: 800; font-size: 36px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16,19,26,.06);
+  padding: 18px;
+  border-left: 3px solid var(--primary);
+}
+.card .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.card .val { font-family: var(--font); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.card.g { border-left-color: var(--green); }
+.card.a { border-left-color: var(--amber); }
+.card.r { border-left-color: var(--red); }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16,19,26,.06);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 16px; margin-bottom: 14px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+td { padding: 12px; border-bottom: 1px solid var(--card-border); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--font); font-weight: 600; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.green { color: #15803D; background: var(--green-bg); }
+.badge.amber { color: #B45309; background: var(--amber-bg); }
+.badge.red { color: #B91C1C; background: var(--red-bg); }
+
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+
+.btn {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border: none;
+  border-radius: var(--radius-ctl);
+  padding: 12px 20px;
+  font-weight: 700;
+  font-family: var(--font);
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.secondary { background: var(--card-border); color: var(--foreground); }
+
+select, input {
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-ctl);
+  color: var(--foreground);
+  padding: 11px 12px;
+  font-family: var(--font);
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+/* toko-ringan-7: mobile */
+@media (max-width:640px){
+  body{padding:12px;overflow-x:hidden}
+  header{gap:8px;margin-bottom:16px}
+  .brand span{font-size:16px}
+  h1{font-size:22px}
+  .hero{padding:16px}
+  .hero .big{font-size:26px}
+  .panel{padding:14px;margin-bottom:14px}
+  .grid{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .card{padding:12px}
+  .card .val{font-size:17px;overflow-wrap:anywhere}
+  .prod-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .prod{padding:12px}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  th,td{padding:8px}
+  .row{flex-direction:column;align-items:stretch}
+  .row>*{min-width:0;width:100%;align-self:stretch !important}
+  .row .btn{width:100%}
+  .row .btn+.btn{margin-top:8px}
+  select,input{font-size:16px}
+  .btn{padding:12px 14px}
+  .drawer{width:min(256px,85vw)}
+  .bar-row .bl{width:72px}
+  .bar-row .bv{width:76px}
+  .kanban{grid-template-columns:repeat(5,minmax(150px,1fr))}
+  img,video{max-width:100%}
+  .pos-layout>*,.grid>*,.prod-grid>*,.grid2>*,.formgrid>*{min-width:0}
+  table{max-width:100%}
+  thead,tbody{display:table;width:100%}
+  #cart-list table{white-space:normal}
+  #cart-list td:first-child{overflow-wrap:anywhere}
+  #cart-list td:nth-child(3){white-space:nowrap}
+}
+</style>
+<style>
+textarea{width:100%;background:var(--background);border:1px solid var(--card-border);border-radius:var(--radius-ctl);color:var(--foreground);padding:11px 12px;font-family:var(--font);font-size:14px;margin-bottom:14px;min-height:90px;resize:vertical}
+input[type=checkbox]{width:auto;margin-bottom:0;accent-color:var(--primary)}
+.muted{color:var(--muted);font-size:13px}
+.warn{background:var(--amber-bg);border:1px solid var(--amber);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;font-size:13px}
+.nav-group b{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;min-width:96px}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-family:var(--font);font-weight:800;font-size:13px}
+.cust-card{cursor:pointer}
+.cust-card:hover{border-color:var(--primary)}
+.hist-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--card-border);font-size:13px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header>
+  <button class="menu-btn" id="menu-btn" aria-label="Buka menu">☰</button>
+  <div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div>
+  <div id="user-box"><button class="btn secondary" onclick="logout()">Keluar</button></div>
+</header>
+<div class="drawer-overlay" id="drawer-overlay"></div>
+<aside class="drawer" id="drawer" aria-label="Menu utama">
+  <div class="drawer-head"><div class="brand"><div class="logo">T</div><span>Toko<b>Kita</b></span></div><button class="drawer-close" id="drawer-close" aria-label="Tutup menu">✕</button></div>
+  <div class="drawer-search"><input id="drawer-search" type="search" placeholder="Cari menu..." aria-label="Cari menu"></div>
+  <nav id="main-nav"></nav>
+</aside>
+
+<h1 style="font-size:24px;margin-bottom:8px">Kupon &amp; Gift Card</h1>
+<p class="muted" style="margin-bottom:20px">Buat kupon dan gift card di sini. Di menu Kasir, voucher hanya diterapkan saat transaksi lewat kolom Kode Kupon / Kode Gift Card.</p>
+
+<div class="panel"><h2>Buat Kupon</h2>
+  <div class="row"><div><label>Kode</label><input id="cpn-code" placeholder="KODE"></div><div><label>Tipe</label><select id="cpn-type"><option value="percent">Persen (%)</option><option value="fixed">Nominal (Rp)</option></select></div></div>
+  <div class="row"><div><label>Nilai</label><input id="cpn-value" type="number" placeholder="Nilai"></div><div><label>Min. belanja (Rp)</label><input id="cpn-min" type="number" placeholder="Min. belanja (Rp)"></div></div>
+  <div class="row"><div><label>Berlaku s.d.</label><input id="cpn-exp" type="date"></div><div><label>Batas pakai (0 = tak terbatas)</label><input id="cpn-limit" type="number" placeholder="Batas pakai (0=tak terbatas)"></div></div>
+  <button class="btn secondary" onclick="createCoupon()">Simpan Kupon</button>
+</div>
+
+<div class="panel"><h2>Buat Gift Card</h2>
+  <div class="row"><div><label>Kode</label><input id="gc-code" placeholder="KODE"></div><div><label>Saldo awal (Rp)</label><input id="gc-bal" type="number" placeholder="Saldo awal (Rp)"></div></div>
+  <button class="btn secondary" onclick="createGiftCard()">Simpan Gift Card</button>
+</div>
+
+<div class="panel"><div id="cpn-list"><p class="empty">Memuat kupon…</p></div></div>
+
+<script>
+// --- helper bersama (jangan diubah) ---
+function rp(n){ return 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gas(fn){ var args = Array.prototype.slice.call(arguments,1); return new Promise(function(resolve,reject){ var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject); r[fn].apply(r,args); }); }
+function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#FFFFFF;border:1px solid #2563EB;color:#0F172A;padding:10px 18px;border-radius:12px;z-index:99'; document.body.appendChild(t);} t.textContent=msg; t.style.display='block'; setTimeout(function(){t.style.display='none';},3500); }
+// --- token lewat URL + navigasi (SHARED-UI Aturan 2 & 4) ---
+var TOKEN = (typeof URL_TOKEN !== 'undefined' && URL_TOKEN) || new URLSearchParams(location.search).get('token') || null;
+var NAV_GROUPS = [
+  { label: 'Utama', links: [['dashboard','Dasbor'],['pos','Kasir'],['kupon','Kupon & Gift Card']] },
+  { label: 'Penjualan', links: [['quotation','Quotation'],['sales-order','Sales Order'],['delivery','Delivery'],] },
+  { label: 'Operasional', links: [['inventori','Inventori'],['gudang','Gudang'],['lot','Lot'],['jejak-stok','Jejak Stok'],['stock-opname','Stock Opname'],['pembelian','Pembelian'],['pemasok','Pemasok'],] },
+  { label: 'Keuangan', links: [['invoice','Invoice'],['akuntansi','Akuntansi'],['laporan-keuangan','Laporan Keuangan'],['aging-piutang','Aging Piutang'],['pengeluaran','Pengeluaran'],['keuangan','Keuangan'],['laporan','Laporan']] },
+  { label: 'HR', links: [['pegawai','Pegawai'],['absen','HR & Absensi'],['hr','HR Modul'],['izin-cuti','Izin & Cuti'],['slip-gaji','Slip Gaji'],['klaim-pengeluaran','Klaim Pengeluaran']] },
+  { label: 'Toko', links: [['pelanggan','Pelanggan'],] },
+  { label: 'Sistem', links: [['jejak-audit','Jejak Audit'],['pengaturan','Pengaturan']] }
+];
+function buildNav(active){
+  var nav = document.getElementById('main-nav'); if(!nav) return;
+  nav.innerHTML = NAV_GROUPS.map(function(g){
+    return '<div class="nav-group"><b>' + esc(g.label) + '</b>' + g.links.map(function(l){
+      var href = '?page=' + l[0] + (TOKEN ? '&token=' + encodeURIComponent(TOKEN) : '');
+      return '<a href="' + href + '"' + (l[0] === active ? ' class="active"' : '') + '>' + esc(l[1]) + '</a>';
+    }).join('') + '</div>';
+  }).join('');
+}
+function logout(){ if(TOKEN){ gas('logout', TOKEN).catch(function(){}); } bounceToLogin(); }
+// Probe sesi: halaman terproteksi wajib login; bila sesi tidak valid -> login.
+function authProbe(okFn){
+  if(!TOKEN){ bounceToLogin(); return; }
+  gas('gasGetSettings', TOKEN).then(function(res){
+    if(!res || !res.ok){ bounceToLogin(); return; }
+    okFn();
+  }).catch(function(){ bounceToLogin(); });
+}
+var COUPONS = [], GIFTCARDS = [];
+function num(v){ return Number(v)||0; }
+function loadErr(e){ toast('Gagal memuat: '+((e&&e.message)||e)); }
+function loadAll(){
+  Promise.all([gas('gasGet','tk_coupons',TOKEN), gas('gasGet','tk_gift_cards',TOKEN)]).then(function(rs){
+    COUPONS = (rs[0]&&rs[0].rows)||[];
+    GIFTCARDS = (rs[1]&&rs[1].rows)||[];
+    renderCoupons();
+  }).catch(loadErr);
+}
+function createCoupon(){
+  var code=(document.getElementById('cpn-code').value||'').trim().toUpperCase();
+  var type=document.getElementById('cpn-type').value, value=num(document.getElementById('cpn-value').value);
+  if(!code){ toast('Kode kupon wajib diisi.'); return; }
+  if(COUPONS.some(function(c){return String(c.code).toUpperCase()===code;})){ toast('Kode kupon sudah ada.'); return; }
+  if(type==='percent' && (value<1||value>100)){ toast('Kupon persen harus 1–100.'); return; }
+  if(type==='fixed' && value<=0){ toast('Kupon nominal harus > 0.'); return; }
+  gas('gasSave',TOKEN,'tk_coupons',{id:'',code:code,type:type,value:value,minPurchase:num(document.getElementById('cpn-min').value),expiresAt:document.getElementById('cpn-exp').value||'',usageLimit:num(document.getElementById('cpn-limit').value),usedCount:0,active:true,createdAt:new Date().toISOString()}).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Gagal simpan kupon.'); return; } toast('Kupon disimpan.'); loadAll();
+  }).catch(loadErr);
+}
+function createGiftCard(){
+  var code=(document.getElementById('gc-code').value||'').trim().toUpperCase();
+  var bal=num(document.getElementById('gc-bal').value);
+  if(!code){ toast('Kode gift card wajib diisi.'); return; }
+  if(GIFTCARDS.some(function(g){return String(g.code).toUpperCase()===code;})){ toast('Kode gift card sudah ada.'); return; }
+  if(bal<=0){ toast('Saldo awal harus > 0.'); return; }
+  gas('gasSave',TOKEN,'tk_gift_cards',{id:'',code:code,balance:bal,createdAt:new Date().toISOString()}).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Gagal simpan gift card.'); return; } toast('Gift card disimpan.'); loadAll();
+  }).catch(loadErr);
+}
+function renderCoupons(){
+  document.getElementById('cpn-list').innerHTML =
+    '<h3 style="font-size:13px">Kupon aktif</h3>'+(COUPONS.filter(function(c){return c.active!==false && String(c.active).toLowerCase()!=='false';}).map(function(c){ return '<div class="lead-card"><b>'+esc(c.code)+'</b> — '+(c.type==='percent'? num(c.value)+'%':'Rp '+num(c.value))+' · min '+rp(c.minPurchase)+' · dipakai '+num(c.usedCount)+'/'+(num(c.usageLimit)||'∞')+'</div>'; }).join('')||'<p class="empty">Belum ada kupon.</p>')
+    +'<h3 style="font-size:13px;margin-top:10px">Gift card</h3>'+(GIFTCARDS.map(function(g){ return '<div class="lead-card"><b>'+esc(g.code)+'</b> — saldo '+rp(g.balance)+'</div>'; }).join('')||'<p class="empty">Belum ada gift card.</p>');
+}
+
+buildNav('kupon');
+authProbe(loadAll);
+</script>
+
+<script>
+// Drawer menu (hamburger): buka/tutup + cari menu. Tanpa library.
+(function(){var d=document.getElementById('drawer'),o=document.getElementById('drawer-overlay'),b=document.getElementById('menu-btn'),x=document.getElementById('drawer-close'),s=document.getElementById('drawer-search'),n=document.getElementById('main-nav');
+function openDrawer(){d.classList.add('open');o.classList.add('open');}
+function closeDrawer(){d.classList.remove('open');o.classList.remove('open');}
+if(b)b.addEventListener('click',openDrawer);
+if(x)x.addEventListener('click',closeDrawer);
+if(o)o.addEventListener('click',closeDrawer);
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDrawer();});
+if(n)n.addEventListener('click',function(e){if(e.target.closest('a'))closeDrawer();});
+if(s&&n)s.addEventListener('input',function(){var q=s.value.toLowerCase();var secs=[],cur=null;
+function newSec(){cur={links:[],head:null,box:null};secs.push(cur);return cur;}
+Array.prototype.forEach.call(n.children,function(el){
+if(el.classList.contains('nav-sep')||(el.tagName==='SPAN'&&el.classList.contains('nav-group'))){cur=newSec();cur.head=el;}
+else if(el.tagName==='DIV'&&el.classList.contains('nav-group')){cur=newSec();cur.box=el;cur.head=el.querySelector('b');cur.links=Array.prototype.slice.call(el.querySelectorAll('a'));}
+else if(el.tagName==='A'){if(!cur)cur=newSec();cur.links.push(el);}});
+secs.forEach(function(sc){var any=false;sc.links.forEach(function(a){var ok=a.textContent.toLowerCase().indexOf(q)!==-1;a.style.display=ok?'':'none';if(ok)any=true;});if(sc.head)sc.head.style.display=any?'':'none';if(sc.box)sc.box.style.display=any?'':'none';});});
+})();
+</script>
+</body>
+</html>

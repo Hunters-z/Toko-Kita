@@ -271,7 +271,7 @@ pre.code{background:#F1F5F9;color:#0F172A;border:1px solid var(--card-border);bo
       <tr><td style="font-family:monospace">POST { action:'login', pin }</td><td><span style="font-family:monospace">{ ok, token, role:'admin', expiresAt }</span> — login admin HTTP (dipakai aplikasi React).</td></tr>
       <tr><td style="font-family:monospace">POST { table, row, token }</td><td>Append satu baris ke sheet (dipakai sinkron aplikasi React). Wajib token admin.</td></tr>
       <tr><td style="font-family:monospace">POST { action:'replace', table, rows, token }</td><td>Ganti SELURUH isi sheet. Jurnal tidak bisa diganti massal. Wajib token admin.</td></tr>
-      <tr><td style="font-family:monospace">GET ?page=&lt;slug&gt;</td><td>Halaman Web App (cth: ?page=pelanggan, ?page=belanja).</td></tr>
+      <tr><td style="font-family:monospace">GET ?page=&lt;slug&gt;</td><td>Halaman Web App (cth: ?page=pelanggan, ?page=kupon).</td></tr>
     </tbody>
   </table>
 </div>
@@ -308,12 +308,12 @@ function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.
 // --- token lewat URL + navigasi (SHARED-UI Aturan 2 & 4) ---
 var TOKEN = (typeof URL_TOKEN !== 'undefined' && URL_TOKEN) || new URLSearchParams(location.search).get('token') || null;
 var NAV_GROUPS = [
-  { label: 'Utama', links: [['dashboard','Dasbor'],['pos','Kasir'],['website','Toko Online']] },
-  { label: 'Penjualan', links: [['quotation','Quotation'],['sales-order','Sales Order'],['delivery','Delivery'],['pesanan-online','Pesanan Online'],] },
+  { label: 'Utama', links: [['dashboard','Dasbor'],['pos','Kasir'],['kupon','Kupon & Gift Card']] },
+  { label: 'Penjualan', links: [['quotation','Quotation'],['sales-order','Sales Order'],['delivery','Delivery'],] },
   { label: 'Operasional', links: [['inventori','Inventori'],['gudang','Gudang'],['lot','Lot'],['jejak-stok','Jejak Stok'],['stock-opname','Stock Opname'],['pembelian','Pembelian'],['pemasok','Pemasok'],] },
   { label: 'Keuangan', links: [['invoice','Invoice'],['akuntansi','Akuntansi'],['laporan-keuangan','Laporan Keuangan'],['aging-piutang','Aging Piutang'],['pengeluaran','Pengeluaran'],['keuangan','Keuangan'],['laporan','Laporan']] },
   { label: 'HR', links: [['pegawai','Pegawai'],['absen','HR & Absensi'],['hr','HR Modul'],['izin-cuti','Izin & Cuti'],['slip-gaji','Slip Gaji'],['klaim-pengeluaran','Klaim Pengeluaran']] },
-  { label: 'Toko', links: [['pelanggan','Pelanggan'],['website','Website'],] },
+  { label: 'Toko', links: [['pelanggan','Pelanggan'],] },
   { label: 'Sistem', links: [['jejak-audit','Jejak Audit'],['pengaturan','Pengaturan']] }
 ];
 function buildNav(active){

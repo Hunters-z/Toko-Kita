@@ -343,12 +343,12 @@ function toast(msg){ var t=document.getElementById('toast'); if(!t){ t=document.
 // --- token lewat URL + navigasi (SHARED-UI Aturan 2 & 4) ---
 var TOKEN = (typeof URL_TOKEN !== 'undefined' && URL_TOKEN) || new URLSearchParams(location.search).get('token') || null;
 var NAV_GROUPS = [
-  { label: 'Utama', links: [['dashboard','Dasbor'],['pos','Kasir'],['website','Toko Online']] },
-  { label: 'Penjualan', links: [['quotation','Quotation'],['sales-order','Sales Order'],['delivery','Delivery'],['pesanan-online','Pesanan Online'],] },
+  { label: 'Utama', links: [['dashboard','Dasbor'],['pos','Kasir'],['kupon','Kupon & Gift Card']] },
+  { label: 'Penjualan', links: [['quotation','Quotation'],['sales-order','Sales Order'],['delivery','Delivery'],] },
   { label: 'Operasional', links: [['inventori','Inventori'],['gudang','Gudang'],['lot','Lot'],['jejak-stok','Jejak Stok'],['stock-opname','Stock Opname'],['pembelian','Pembelian'],['pemasok','Pemasok'],] },
   { label: 'Keuangan', links: [['invoice','Invoice'],['akuntansi','Akuntansi'],['laporan-keuangan','Laporan Keuangan'],['aging-piutang','Aging Piutang'],['pengeluaran','Pengeluaran'],['keuangan','Keuangan'],['laporan','Laporan']] },
   { label: 'HR', links: [['pegawai','Pegawai'],['absen','HR & Absensi'],['hr','HR Modul'],['izin-cuti','Izin & Cuti'],['slip-gaji','Slip Gaji'],['klaim-pengeluaran','Klaim Pengeluaran']] },
-  { label: 'Toko', links: [['pelanggan','Pelanggan'],['website','Website'],] },
+  { label: 'Toko', links: [['pelanggan','Pelanggan'],] },
   { label: 'Sistem', links: [['jejak-audit','Jejak Audit'],['pengaturan','Pengaturan']] }
 ];
 function buildNav(active){
