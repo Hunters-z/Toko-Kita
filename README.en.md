@@ -13,21 +13,21 @@ A complete ERP + cashier app for Indonesian small businesses — **lightweight, 
 **Sales**
 - 🛒 **Cashier (POS)** — catalog + fast search (the search box matches name, code, barcode, and SKU — case-insensitive, not just the name), cart, **automatic per-product discounts**, **VAT rate adjustable** (default rate 11%, decimals allowed, in Settings) + on/off toggle — note: VAT is off by default until the toggle is switched on, **flexible split payment** multi-method (max 4 rows, live remainder, change from cash handed over), **4 payment methods** (Cash / QRIS / Transfer / Debit), **change calculation**, compact receipt after payment — printable neatly at 80mm width (when printing, only the receipt comes out, not the whole page) — plus a **Session Closing Receipt** when closing a session (opening cash, cash, non-cash, total, returns, expected cash, closing cash, difference, transaction count + Print button), **real-time low-stock/out-of-stock toast warnings**, **cashier sessions** (open/close, cash difference; the cashier name when opening a session is filled in automatically from the logged-in account — employee → employee name, admin → 'Admin' — and can still be edited manually), **camera barcode scan** in search — scans match barcode / code / SKU, coupons / loyalty points / gift cards, **pay later**, **hold order**, returns (back to the item's origin rack), **choose the origin rack in the cart** (products with > 1 rack; default Automatic/FIFO, shortages are taken from other racks and the split shows on the receipt; empty racks cannot be selected; single-rack products have no picker). Limits: a physical thermal printer has not been tested (the PDF printout is a proxy); direct thermal printing (ESC/POS) is not available yet
 - 🧾 **Full sales flow** — Quotation → Sales Order → Delivery → Invoice → Payment, receivables tracked, **CRM** customer pipeline
-- 📦 **Inventory** — real-time stock, **low-stock panel on the Dashboard**, set product discounts, products have **photo, barcode, SKU, category, description, and unit** (default `pcs`; photos PNG/JPG/WebP/SVG max 2 MB, auto-shrunk to < ~200 KB; search also matches barcode/SKU/category/description), **stock per rack** (each product can be split across several racks, e.g. Rack A: 10 · Rack B: 2 — the total is still the global stock; sales reduce the first rack that still has stock (FIFO), incoming goods go to the first rack, returns go back to the rack of origin recorded at sale; stocktaking adjusts the rack; rack quantities must equal stock when saving, with a "Match to stock" button; if rack total ≠ stock a difference warning shows on the product row), **Stock Log** (in/out/sale/return/stocktake/transfer, actor + old → new stock, filter + CSV download; filters apply via the **Apply** button — typing/choosing in the form does not filter live), **stocktaking** (counted quantities can go into **global stock** without zoning or into a **specific rack** — the rack count becomes that rack's contents and global stock is recalculated from the racks; a **new rack** can be added straight from stocktaking; products without racks automatically go to global stock; the Stock Log records the target, e.g. "Stocktake Rack B: 4"). Old products keep working: no photo → emoji, no SKU → id used as SKU, no racks → one "Rak Utama" rack holding the whole stock. Racks sync to Google Sheets as JSON in the `racks` column (needs a GAS Web App redeploy by paduka to go live).
+- 📦 **Inventory** — real-time stock, **low-stock panel on the Dashboard**, set product discounts, products have **photo, barcode, SKU, category, description, and unit** (default `pcs`; photos PNG/JPG/WebP/SVG max 2 MB, auto-shrunk to < ~200 KB; search also matches barcode/SKU/category/description), **stock per rack** (each product can be split across several racks, e.g. Rack A: 10 · Rack B: 2 — the total is still the global stock; sales reduce the first rack that still has stock (FIFO), incoming goods go to the first rack, returns go back to the rack of origin recorded at sale; stocktaking adjusts the rack; rack quantities must equal stock when saving, with a "Match to stock" button; if rack total ≠ stock a difference warning shows on the product row), **Stock Log** (in/out/sale/return/stocktake/transfer, actor + old → new stock, filter + CSV download; filters apply via the **Apply** button — typing/choosing in the form does not filter live), **stocktaking** (counted quantities can go into **global stock** without zoning or into a **specific rack** — the rack count becomes that rack's contents and global stock is recalculated from the racks; a **new rack** can be added straight from stocktaking; products without racks automatically go to global stock; the Stock Log records the target, e.g. "Stocktake Rack B: 4"). Old products keep working: no photo → emoji, no SKU → id used as SKU, no racks → one "Rak Utama" rack holding the whole stock. Racks sync to Google Sheets as JSON in the `racks` column (needs a GAS Web App redeploy to go live).
 - 🎁 **Production & Bundles** — combine products into one bundle (e.g. Coffee+Tea Hamper); components **automatically leave stock**; bundles show up directly in the Cashier
 
 **Purchasing & Relations**
 - 📥 **Purchasing** — RFQ → **numbered PO** → receive goods → vendor bill → pay, **stock in automatically**, purchase history
 - 🏢 **Suppliers** — supplier list + contacts + main goods
 - 👥 **Customers** — compact CRM
-- 🚪 **Customer Portal** (2026-12-10) — customers sign in with phone number + PIN to see quotations, orders, deliveries, and invoices (every row opens a full detail view); **loyalty points** from `tk_loyalty` (1 point per Rp10,000 spent, 1 point = Rp100) + point history derived from cashier transactions; **payment confirmation** on unpaid invoices (amount, method Cash/Transfer/Bank, date, note/reference) — only a claim waiting for admin verification on the Invoice page (Accept = record payment + journal, Reject = rejected status + note); the invoice does not change until verified; **edit profile + address** (name, phone, address, note — if the phone number changes, the login PIN changes with the last 4 digits of the new number); **download/print invoice** via a print-ready view + Print/Save-as-PDF button (`window.print()`, no new library); **assign owner to legacy records** (2026-12-10, follow-up of audit toko-7 TK7-C7-F1): legacy invoices/quotations without an owner whose name matches 2+ customers cannot be backfilled automatically and are invisible in every portal until the admin assigns an owner on the Invoice/Quotation page ('Belum ada pemilik' badge + 'Hanya yang belum ada pemilik' filter); once assigned, the record is only visible in the rightful owner's portal, and the assignment is recorded in the Audit Trail. Limit: only invoices + quotations can be assigned an owner — sales orders (SO), deliveries (DO), and cashier transactions (TX) cannot yet. Limits: the portal PIN is still the last 4 digits of the phone number (see the security section) — the portal stays behind the admin route.
+- 🚪 **Customer Portal** — customers sign in with phone number + PIN to see quotations, orders, deliveries, and invoices (every row opens a full detail view); **loyalty points** from `tk_loyalty` (1 point per Rp10,000 spent, 1 point = Rp100) + point history derived from cashier transactions; **payment confirmation** on unpaid invoices (amount, method Cash/Transfer/Bank, date, note/reference) — only a claim waiting for admin verification on the Invoice page (Accept = record payment + journal, Reject = rejected status + note); the invoice does not change until verified; **edit profile + address** (name, phone, address, note — if the phone number changes, the login PIN changes with the last 4 digits of the new number); **download/print invoice** via a print-ready view + Print/Save-as-PDF button (`window.print()`, no new library); **assign owner to legacy records**: legacy invoices/quotations without an owner whose name matches 2+ customers cannot be backfilled automatically and are invisible in every portal until the admin assigns an owner on the Invoice/Quotation page ('Belum ada pemilik' badge + 'Hanya yang belum ada pemilik' filter); once assigned, the record is only visible in the rightful owner's portal, and the assignment is recorded in the Audit Trail. Limit: only invoices + quotations can be assigned an owner — sales orders (SO), deliveries (DO), and cashier transactions (TX) cannot yet. Limits: the portal PIN is still the last 4 digits of the phone number (see the security section) — the portal stays behind the admin route.
 
 **Finance & People**
 - 💸 **Expenses** — categories + totals
 - 📊 **Reports** — income vs expenses, cash profit, receivables, best-selling products (charts), daily attendance; **daily/weekly summary (revenue, gross profit, transaction count) on the Dashboard**
 - 🧮 **Double-entry accounting** — automatic journals for sales, purchases, and returns; detailed **Audit Trail** (who changed what, before → after)
-- 🧑‍💼 **Employees** — employee accounts with **username + PIN** login. **Pure employee mode (2026-12-10):** `/admin` is admin-only — employees opening `/admin` are redirected to `/karyawan/absen`. The employee menu is personal only (Attendance, Attendance History, Leave, Payslip, Expense Claims, My Profile, **My Settings**) + Cashier/POS when the role allows it (manager/cashier). **My Settings** (`/karyawan/pengaturan`) holds the access-PIN change (hash-aware, via `changePegawaiPin` — the old form in Profile always said "Old PIN wrong" because it compared plaintext with the already-hashed stored PIN) and the dark/light mode. **Coupon and gift-card creation is admin-only** — in the employee Cashier, the create form and the Deactivate button are hidden; cashiers can still apply coupon codes in the cart while selling
-- 📅 **Face + GPS attendance** — per-employee login, clock in/out with **face verification** (face-api.js, threshold 0.25; only the 128-number descriptor is stored at face enrollment, not the raw photo — attendance selfies are still saved as photos for history/verification) + **GPS location**: recorded inside/outside the office radius (coordinates + radius set by admin; if the store location has not been set, the location check is skipped — attendance still works), history with thumbnails + Google Maps links; a **"Needs verification"** queue with Approve/Reject by admin; a failed check-out does not damage the valid clock-in record. The camera button now attaches the stream after the video element mounts (fixed 2026-11-30; tested headless with a fake camera — video runs and "Take photo" shows a preview). Limits: verification is 100% client-side, a real camera has not been tested, all employees must re-enroll their face
+- 🧑‍💼 **Employees** — employee accounts with **username + PIN** login. **Pure employee mode:** `/admin` is admin-only — employees opening `/admin` are redirected to `/karyawan/absen`. The employee menu is personal only (Attendance, Attendance History, Leave, Payslip, Expense Claims, My Profile, **My Settings**) + Cashier/POS when the role allows it (manager/cashier). **My Settings** (`/karyawan/pengaturan`) holds the access-PIN change (hash-aware, via `changePegawaiPin`) and the dark/light mode. **Coupon and gift-card creation is admin-only** — in the employee Cashier, the create form and the Deactivate button are hidden; cashiers can still apply coupon codes in the cart while selling
+- 📅 **Face + GPS attendance** — per-employee login, clock in/out with **face verification** (face-api.js, threshold 0.25; only the 128-number descriptor is stored at face enrollment, not the raw photo — attendance selfies are still saved as photos for history/verification) + **GPS location**: recorded inside/outside the office radius (coordinates + radius set by admin; if the store location has not been set, the location check is skipped — attendance still works), history with thumbnails + Google Maps links; a **"Needs verification"** queue with Approve/Reject by admin; a failed check-out does not damage the valid clock-in record. Limits: verification is 100% client-side, a real camera has not been tested, all employees must re-enroll their face; **GPS does not work on the Vercel production deployment right now** — the Permissions-Policy in `vercel.json` contains `camera=(self)` and `geolocation=()`, so `navigator.geolocation.getCurrentPosition` is refused by policy until that header is changed
 - 📅 **Leave** — leave requests with quotas; employee **payslips** and **claims**
 
 **Other**
@@ -77,9 +77,9 @@ The **Marketplace Reservations** page (Sales menu, all business modes) — separ
 
 A store for buyers at `/` — catalog, cart, checkout, "Frequently bought together", coupons, and table self-order (Cafe/Restaurant mode). The old address `/belanja` redirects to `/`.
 
-Marketplace-style product cards: dominant photo (Drive photo preferred over the local data URL; no photo → gradient + big emoji), discount % badge (only when discount > 0), large effective price + crossed-out base price, stock indicator ("Low stock" when ≤ min. stock, "N <unit> left"), category chip, "Sold N" (only when there are real sales), and a clear Cart button; clicking a card opens Quick View (wide dialog, top bar "Product Preview • Category", one photo with zoom on hover on desktop / tap on phone, price box, Description section, quantity stepper + Subtotal, "+ Cart" and "Buy Now" buttons that open the cart directly; no photo gallery, ratings, reviews, or variants — that data does not exist). Since 2026-12-07: the Description section shows the real per-product description (products previously had no description, so only the same generic cashier note showed on every product; the 6 built-in products now have short Indonesian descriptions and old products get the same descriptions when loaded), the action row (stepper + Subtotal + both buttons) sticks to the bottom of the dialog so it is always visible without scrolling on phones; since 2026-12-07 (tidy-up) product photos on phones use a 16/10 ratio (desktop stays square) so the price box shows fully when the sheet opens without being covered by the action row, and the buyer cart is saved in localStorage (`tk_cart_v1`) and restored when the page reloads — previously the cart was lost after reload; restored carts adjust to the latest product prices/stock and drop items whose product no longer exists. The **Best Sellers** section is computed from real transactions (total qty sold per product) — it does not show at all when there are no transactions yet. What **does not exist** (honestly, because the data does not exist): ratings/stars, reviews, store location, and flash sales. Since 2026-12-09 (phone-tester findings fixes): the built-in catalog is now 12 products — 6 groceries + 6 toys (Teddy Bear Plush 30cm, Diecast Toy Car 1:32, Wooden Building Blocks 100 pcs, Wooden Animal Puzzle, Bunny Plush 25cm, Dancing Robot Toy) — stores saved before this get the 6 toys when loaded; all 12 products have real photos in `public/products/` (local only — the 12 JPGs have not been pushed to the repo; production still uses the emoji fallback; a Drive photo still wins when present); dark mode follows the system preference when no choice is saved (a manual choice still wins, applied before React loads so there is no flash); ID/EN language switcher in the store header (English product descriptions when EN; no Arabic, by paduka's decision on 2026-12-09); the Sort menu closes when the page scrolls; filter chips use short labels on phones so all three fit; product cards on phones use a 4:3 ratio and the hero is tightened ("View Products" button + payment info row only from sm up) so the first-row Cart button shows fully without scrolling on phones. Verified 11/11 headless checks (390×844, 360px) — local verification notes, 2026-12-09.
+Marketplace-style product cards: dominant photo (Drive photo preferred over the local data URL; no photo → gradient + big emoji), discount % badge (only when discount > 0), large effective price + crossed-out base price, stock indicator ("Low stock" when ≤ min. stock, "N <unit> left"), category chip, "Sold N" (only when there are real sales), and a clear Cart button; clicking a card opens Quick View (wide dialog, top bar "Product Preview • Category", one photo with zoom on hover on desktop / tap on phone, price box, Description section, quantity stepper + Subtotal, "+ Cart" and "Buy Now" buttons that open the cart directly; no photo gallery, ratings, reviews, or variants — that data does not exist). The Description section shows the real per-product description (the 6 built-in products have short Indonesian descriptions; old products get the same descriptions when loaded), the action row (stepper + Subtotal + both buttons) sticks to the bottom of the dialog so it is always visible without scrolling on phones, product photos on phones use a 16/10 ratio (desktop stays square) so the price box shows fully when the sheet opens, and the buyer cart is saved in localStorage (`tk_cart_v1`) and restored when the page reloads — restored carts adjust to the latest product prices/stock and drop items whose product no longer exists. The **Best Sellers** section is computed from real transactions (total qty sold per product) — it does not show at all when there are no transactions yet. What **does not exist** (honestly, because the data does not exist): ratings/stars, reviews, store location, and flash sales. The built-in catalog has 12 products — 6 groceries + 6 toys (Teddy Bear Plush 30cm, Diecast Toy Car 1:32, Wooden Building Blocks 100 pcs, Wooden Animal Puzzle, Bunny Plush 25cm, Dancing Robot Toy) — stores saved before this catalog existed get the 6 toys when loaded; the real photos of all 12 products in `public/products/` are still local only (the 12 JPGs are not in the repo; production uses the emoji fallback; a Drive photo still wins when present). Dark mode follows the system preference when no choice is saved (a manual choice still wins, applied before React loads so there is no flash). ID/EN language switcher in the store header (English product descriptions when EN; no Arabic). The Sort menu closes when the page scrolls, filter chips use short labels on phones, product cards on phones use a 4:3 ratio, and the hero is tightened on phones so the first-row Cart button shows fully without scrolling.
 
-**Sliding promo banner (carousel, 2026-12-13):** a large banner above the catalog that auto-slides every 5 seconds, with dot indicators, touch swipe on phones, arrow buttons on desktop, pausing on touch/hover/focus, and honoring `prefers-reduced-motion`. Managed without code edits in admin **Website & Online Store → Banner promo geser** (sliding promo banner): add/remove banners (max 12), move them up/down, toggle each active/inactive; each banner has an image URL (https/http or an internal `/…` path), title, subtitle, button text, and destination link (https/http, or an internal link such as `#katalog`; external links open in a new tab with `rel="noopener"`). Banners are stored with the other website settings in the main DB (`tk_website_settings`), so they follow the active data backend (Local/Supabase/MySQL) through the same save path — GAS/Sheets sync does not carry website configuration (a pre-existing limit, same as the hero). With no active banner the store looks exactly as before (hero + the old text promo badge still work); old settings data without the banner field stays safe.
+**Sliding promo banner (carousel):** a large banner at the very top (after the header, before the hero text, like the Blogger storefront) that auto-slides every 5 seconds, with dot indicators, touch swipe on phones, arrow buttons on desktop, pausing on touch/hover/focus, and honoring `prefers-reduced-motion`. Managed without code edits in admin **Website & Online Store → Banner promo geser** (sliding promo banner): add/remove banners (max 12), move them up/down, toggle each active/inactive; each banner has an image URL (https/http or an internal `/…` path), title, subtitle, button text, and destination link (https/http, or an internal link such as `#katalog`; external links open in a new tab with `rel="noopener"`). Banners are stored with the other website settings in the main DB (`tk_website_settings`), so they follow the active data backend (Local/Supabase/MySQL) through the same save path — GAS/Sheets sync does not carry website configuration (same as the hero). With no active banner the store looks exactly as before (hero + the old text promo badge still work); old settings data without the banner field stays safe.
 
 Rebuilt with **shadcn/ui** components: product cards (Card), discount/stock badges (Badge), all buttons (Button), cart as a **Sheet** sliding in from the right, and shadcn checkout forms (Input, Label, Textarea, Select). The logic is unchanged: effective price + crossed-out base price, cross-sell, coupons, and table parameters stay the same. Dark-mode note: product cards still use hardcoded colors (`bg-white` + `dark:`) — readable in both modes, but not shadcn theme tokens.
 
@@ -91,7 +91,7 @@ Rebuilt with **shadcn/ui** components: product cards (Card), discount/stock badg
 2. Framework is auto-detected: **Vite** · no env vars needed when using the Local backend (default). For Supabase/MySQL, fill in env vars in the dashboard — see the [Deploy](#-deploy-to-vercel) section.
 3. **Deploy** → URL is live right away
 
-Security headers (CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy — `camera=(self)` because barcode scanning & face attendance use the camera) are set in `vercel.json`.
+Security headers (CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy — `camera=(self)` because barcode scanning & face attendance use the camera, and `geolocation=()`, which currently blocks attendance GPS on the Vercel production deployment until that header is changed) are set in `vercel.json`.
 
 **Run locally:**
 ```bash
@@ -108,76 +108,56 @@ npm run build        # production build to dist/
 
 ---
 
-## 📊 Installation B — Google Apps Script (alternative, 1 Google project)
+## 📊 Installation B — Google Apps Script Ringan (alternative, 1 Google project)
 
 For when you **don't want to deploy anything** and want the data in your own Google Sheets.
-One Google project = database + backend + API.
+One Google project = database + backend + API. The GAS version in this repo is **Toko-Kita Ringan**
+in the `gas/` folder (19 `.gs` files + 45 `.html` files + `appsscript.json`).
 
-### Step by step
+> 📘 **Full guide for GAS Ringan + Blogger storefront:** [docs/PANDUAN-GAS-BLOGGER.md](docs/PANDUAN-GAS-BLOGGER.md) (in Indonesian) — detailed clasp steps, deploying the Web App, connecting it to the React app, and installing the store storefront on Blogger. The summary below is not a replacement for that guide.
 
-**1. Create the database spreadsheet**
-- Open 👉 [sheets.new](https://sheets.new)
-- Name it: **Toko Kita DB**
+### Installation summary
 
-**2. Open the Apps Script editor**
-- Menu **Extensions → Apps Script**
-- Delete everything in the `Code.gs` that appears
-- Open [`google-apps-script/Code.gs`](google-apps-script/Code.gs) in this repo → **copy its entire contents** → paste into the editor
-- Save (Ctrl+S), name the project: **Toko Kita API**
+1. **Prepare the project** — create the database spreadsheet (e.g. via [sheets.new](https://sheets.new)), then **Extensions → Apps Script** and note the Script ID.
+2. **Upload the `gas/` folder** — from inside the `gas/` folder, push all of it with clasp (`clasp push` replaces the whole Apps Script project; in PowerShell use `clasp.cmd`). Create `.clasp.json` containing only the Script ID. Details (installing clasp, login, enabling the Apps Script API) are in the guide.
+3. **Deploy as a Web App** — **Deploy → New deployment → Web app**, **Execute as: Me**, **Who has access: Anyone**, then copy the `/exec` URL that appears (with no `/u/1/` in the middle).
+4. **Test** — open `<URL>?action=ping`; it must answer JSON with `ok: true`. The first admin-PIN login must change the PIN. The database sheets are created automatically on first use — no manual sheet creation needed.
+5. **Whenever the `gas/` code changes** — run `clasp push` again, then deploy a **new version** via **Deploy → Manage deployments → ✏️ → New version** so the change actually goes live and the deployment URL stays the same.
 
-> Note 2026-11-30: the GAS code in the local tree has been split into 20 `.gs` files (`Code.gs` + 19 `Api*.gs`/`SheetsUtil.gs`/etc.) — that split is **not pushed** to the remote yet, so the steps above follow the current remote contents (a single `Code.gs`). Once the split is pushed, copy all 20 `.gs` files (plus the `.html` files used), not just `Code.gs` — `Code.gs` alone calls functions from the other files and the Web App would fail.
+### API — admin token required, except ping
 
-**3. Deploy as a Web App**
-- Button **Deploy → New deployment**
-- Click the gear icon → choose type **Web app**
-- Fill in:
-  - **Description**: `Toko Kita API v1`
-  - **Execute as**: **Me** (your Google account)
-  - **Who has access**: **Anyone**
-- Click **Deploy** → **Authorize access** → pick an account → *Advanced → Go to Toko Kita API (unsafe)* → **Allow**
-- **Copy the Web App URL** that appears. It looks like:
-  ```
-  https://script.google.com/macros/s/AKfycb..../exec
-  ```
+| Command | Function | Admin session token |
+|---|---|---|
+| `<URL>?action=ping` | Check the backend is alive | No |
+| `<URL>?action=all&token=<admin session token>` | Fetch **all** data (JSON) | **Required** |
+| `<URL>?action=produk&token=<admin session token>` | Fetch one table (produk/transaksi/pelanggan/invoice/pegawai/absen/pemasok/pengeluaran/pembelian) | **Required** |
+| `POST <URL>` body `{"table":"transaksi","row":{...},"token":"<admin session token>"}` | Add one row | **Required** |
 
-**4. Done — ready to use**
-
-Open that URL in a browser with extra parameters:
-
-| Command | Function |
-|---|---|
-| `<URL>?action=ping` | Check the backend is alive |
-| `<URL>?action=all` | Fetch **all** data (JSON) |
-| `<URL>?action=produk` | Fetch one table (produk/transaksi/pelanggan/invoice/pegawai/absen/pemasok/pengeluaran/pembelian) |
-| `POST <URL>` body `{"table":"transaksi","row":{...}}` | Add one row |
-
-**5. Sheets are created automatically**
-
-On first access, Apps Script creates 80 sheets with ready-made headers. Main sheets:
-
-`produk` · `transaksi` · `pelanggan` · `invoice` · `pegawai` · `absen` · `pemasok` · `pengeluaran` · `pembelian` · `izin` · `gaji` · `website` · `opname` · `tk_wajah` (face descriptors) · `tk_sales_orders` · `tk_journal` · `tk_audit_log` · …
-
-The full list of 80 sheets is in [`gas-build/SKEMA-SHEETS.md`](gas-build/SKEMA-SHEETS.md).
+The token comes from the admin PIN login (in the React app or the Web App Login page) and is valid for
+12 hours; without a token, or with an expired one, the server refuses data requests (`UNAUTHORIZED`).
+More than `ping` is open without a token: the Web App HTML pages (including the login/storefront pages),
+the `doPost` `login` action (throttled), and — when the Blogger snippet is installed — the three public
+storefront actions (`store`, `validate-coupon`, `store-checkout`). Sheet data via `action=all`/table
+name and data writes still require an admin token.
 
 You can **add/edit rows directly in Google Sheets** — the API will read the latest data.
 
 ### Using it together with the React app
 
 In the Toko Kita app (Vercel mode), open **Settings → Google Sheets Sync** and paste the `/exec` URL above.
-Then **connect with the GAS Web App admin PIN** (PIN field on the same card, "Connect" button) — since
-the security fix of 29 Nov 2026, sync **requires login**: without an admin session token, the server refuses to pull/push data.
+Then **connect with the GAS Web App admin PIN** (PIN field on the same card, "Connect" button) — sync **requires login**: without an admin session token, the server refuses to pull/push data.
 Sessions last 12 hours; when expired, connect again (local data is unchanged when sync is refused).
-**IMPORTANT — deploy together:** after updating `Code.gs`, redeploy the Web App (Deploy → Manage
+**IMPORTANT — deploy together:** after updating the `gas/` code, redeploy the Web App (Deploy → Manage
 deployments → ✏️ → New version) **together** with deploying the new React app. An old GAS deployment rejects
 sync from the new app, and the old app (without a token) is rejected by the new GAS deployment.
 
-**Product photos via Google Drive (photo sync):** when a product is saved in Inventory and GAS is connected (URL + admin session token), new photos are uploaded to Drive via `doPost` action `upload` (`uploadFotoGas` in `src/lib/gas-adapter.js`) and the direct image URL is saved in the `p.photoUrl` column — a short URL that also syncs to Sheets, while the local data URL (`p.photo`, ~200 KB) never enters Sheets (one cell holds max 50,000 characters) and stays as a fallback. Views use `p.photoUrl` first, then `p.photo` (`productPhotoSrc` in `src/lib/productPhoto.js`). **Requirement:** the new `Code.gs` MUST be redeployed as a Web App together with the new React app — make sure the Web App has been redeployed after 2026-11-30. Photo files in Drive are shared "anyone with the link can view" so images show without Google login (product photos only; attendance selfies & receipts stay private). If GAS is not connected, photos still save locally and the app shows a toast warning "Photo saved locally only". **Honest limit:** real Drive upload has not been tested live (mock only); a failed upload never blocks saving the product.
+**Product photos via Google Drive (photo sync):** when a product is saved in Inventory and GAS is connected (URL + admin session token), new photos are uploaded to Drive via `doPost` action `upload` (`uploadFotoGas` in `src/lib/gas-adapter.js`) and the direct image URL is saved in the `p.photoUrl` column — a short URL that also syncs to Sheets, while the local data URL (`p.photo`, ~200 KB) never enters Sheets (one cell holds max 50,000 characters) and stays as a fallback. Views use `p.photoUrl` first, then `p.photo` (`productPhotoSrc` in `src/lib/productPhoto.js`). **Requirement:** the new `gas/` code MUST be redeployed as a Web App together with the new React app — make sure the deployed Web App is the latest version. Photo files in Drive are shared "anyone with the link can view" so images show without Google login (product photos only; attendance selfies & receipts stay private). If GAS is not connected, photos still save locally and the app shows a toast warning "Photo saved locally only". **Honest limit:** real Drive upload has not been tested live (mock only); a failed upload never blocks saving the product.
 
 For now you can also use the Sheet as a data source for:
-- **Looker Studio** (Google's free dashboard) → Data source: URL `?action=all` — **no longer possible without
-  a token since 29 Nov 2026** (needs `?action=all&token=<admin session token>`, tokens expire after 12 hours; for
+- **Looker Studio** (Google's free dashboard) → Data source: URL `?action=all` — **not possible without
+  a token** (needs `?action=all&token=<admin session token>`, tokens expire after 12 hours; for
   a permanent dashboard, use the Sheets connector directly, not this URL)
-- **Add-ons / other scripts** calling the same API (must send the admin token, see `gas-build/API-SERVER.md` §1)
+- **Add-ons / other scripts** calling the same API (must send the admin token, as in the API table above)
 
 ### Parity gaps (honest)
 
@@ -190,12 +170,12 @@ The Google Apps Script version is not equal to the React app. What is **not yet*
 For parity, these need to be built separately and the Web App redeployed.
 
 ### Tips & notes
-- **Updating code**: after changing `Code.gs`, redeploy via **Deploy → Manage deployments → ✏️ → New version** (the deployment URL stays the same — Apps Script platform behavior).
+- **Updating code**: after changing the `gas/` code, push again with clasp, then redeploy via **Deploy → Manage deployments → ✏️ → New version** (the deployment URL stays the same — Apps Script platform behavior).
 - **Don't share the public URL** when data is sensitive — "Anyone" access means anyone with the URL can
-  open the Web App page. Since 29 Nov 2026, the URL alone is **not enough** to read/write data: `?action=all`,
-  `?action=<sheet>`, and `doPost` need an admin session token (obtained via PIN login in the app / Login page).
-  Only `?action=ping` (connection test) stays open without a token. For internal use, change access to **Me**
-  and use it with Google login.
+  open the Web App pages (including login/storefront) and call `?action=ping`, the `login` action, and the
+  three public Blogger actions when that snippet is installed. The URL alone is **not enough** to read/write
+  sheet data: `?action=all`, `?action=<sheet>`, and data `doPost` calls need an admin session token (obtained
+  via PIN login in the app / Login page). For internal use, change access to **Me** and use it with Google login.
 - Want a mode **fully spreadsheet-based without React**? Just use the `produk` + `transaksi` sheets and make an input form via **Data → Create a form**.
 
 ---
@@ -215,12 +195,12 @@ sync place between devices — not the main database.
 Full details — architecture, env vars, table schemas, merge/conflict rules,
 security, and limits — are in [`docs/data-layer.md`](docs/data-layer.md).
 
-**Exclusive rule (2026-12-10): only one data backend runs at a time.**
+**Exclusive rule: only one data backend runs at a time.**
 Google Sheets data sync (Installation B) is only active when the backend is
 Local. While the Supabase/MySQL backend is active, Sheets sync is rejected
 (`syncGas` throws an error) and the Sync Now button in Settings is disabled
 — switch Data backend back to Local to use Sheets sync again. **Exception:
-product photos may still go to Drive** (paduka's order, 2026-12-10): photo
+product photos may still go to Drive**: photo
 uploads to Drive via GAS keep working on any backend while GAS is connected
 (URL + session token), because a photo is a file, not data sync. The Connect
 and Test Connection buttons in Settings stay enabled on any backend. An
@@ -233,7 +213,7 @@ backends — the gates block sync use instead.
 
 1. Import this repo at [vercel.com/new](https://vercel.com/new).
 2. **Framework Preset**: **Vite** (usually auto-detected).
-3. **Build Command**: leave default (`npm run build`) — the build script only runs Vite.
+3. **Build Command**: leave default (`npm run build`) — the build runs `prebuild` (`scripts/copy-face-models.mjs`, copying the face models) and then Vite.
 4. **Output Directory**: `dist` (Vite default).
 5. **Environment Variables** — in the Vercel dashboard (Settings →
    Environment Variables), fill in only what you use:
@@ -295,99 +275,62 @@ details (server env, endpoints, schema) are in `server/README.md` and
 
 Note: `server/README.md` and `docs/data-layer.md` §4.2 still describe
 `GET /api/health` without auth — that is outdated; the truth: all `/api/*`
-including `/api/health` require `X-Api-Key` (see § Security fixes TK-1).
+including `/api/health` require `X-Api-Key` (see the Current security section).
 
 ---
 
 ## 🔒 Privacy
-- **Vercel mode**: data stays on the device (localStorage), never sent anywhere.
+- **Vercel mode**: store data stays local on the device (localStorage) while the Local backend is used and GAS is not connected. The browser still loads Google fonts and external images (e.g. banners/photos with outside URLs), and data is sent when a Supabase/MySQL backend or GAS is connected.
 - **Apps Script mode**: data stays in your own Google Sheets, in your Google account.
 - **Supabase/MySQL mode**: data syncs to your own chosen backend (your Supabase project / your MySQL server). The Supabase anon key and MySQL API key are visible in the browser — the real protection is RLS (Supabase) and API-key + CORS + HTTPS checks on the server (MySQL). Details in [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
 
 ---
 
-## 🔐 Security fixes TK-1 (2026-12-03)
+## 🔐 Current security
 
-A machine audit found **49 findings** (2 High, 11 Medium, 22 Low, 14 Info).
-The 2026-12-03 fix round fixed the following in this local tree (**already pushed 2026-12-03**, commits `0d6641d8` + `927582c1` + `160c71d6`; full per-finding report in `FIX-REPORT-TK1.md`, a local document not pushed to the repo):
-
-| Area | Fix |
-|---|---|
-| GAS server auth | **Server-side PIN auth (GAS):** `loginAdmin` (PIN → SHA-256+salt session token, valid 12 hours), `requireAdmin_`, throttle 5 failures / 5 minutes; `doGet`/`doPost` reject without a token (`doPost` without login → fails with a clear message). `?action=ping` stays open without auth (connection test). |
-| GAS response sanitization | Sensitive columns are not sent (`PIN_HASH`, `hash_pin`, `portal_pin`). |
-| Lockfile (TK1-B1-F1–F5) | **Lockfile regenerated** (`package-lock.json` v3) and toolchain upgraded (vite 6, react-router 7.18.5, esbuild 0.25.12); TK-2 re-audit: react-router/vite/esbuild 0 advisories; 4 dev-tooling advisories remain (cross-spawn, glob, minimatch). Verification against the new lockfile later ran in the TK-2 round (clean build, smoke 9/9 — local report) and in later machine audits (toko-2, toko-3, toko-4: OSV 0 vulnerable out of 682 packages, clean build). |
-| Vercel headers (TK1-E2-F1, Info) | `vercel.json` adds `Permissions-Policy` (still `camera=(self)` because barcode scanning & face attendance use the camera). |
-| Customer portal (TK1-A3-F1, Medium) | **Portal PIN = last 4 digits of the phone number**, login throttle 5/5 minutes, failed-login logging. **Note:** no Admin UI to show the current portal PIN. |
-| GAS deploy | **GAS redeploy + preview redeploy** by paduka; `?action=ping` without auth; `?action=all` requires an admin session token; audit trail `tk_audit_log` for sync |
-| Safe `doPost` | **Added safe `doPost`** with sanitization, schema and type validation, `?action=sync` + `syncGas` (pull/push whole DB, Sheets-win conflict resolution), `?action=sync` for Sync from the UI |
-| GAS API token | **Token extended to 12 hours** (admin session). |
-| MySQL server (TK1-D2-F3, Low) | All `/api/*` now require `X-Api-Key` (`server/index.js:280-283`), including `/api/health`; rate-limit 120 requests/minute/IP (`server/index.js:116,286`). |
-| MySQL server CORS | `server/index.js` only allows origins exactly matching env `ALLOWED_ORIGIN` (`server/index.js:86-87`); without the env, it rejects all origins. |
-| Server error sanitization | Server errors use generic messages (`server/index.js:206,211,247`) — raw MySQL messages are never sent to the client. |
-
-Note: the finding IDs in the previous draft (A1-F6, A3-F3, E2-F2, LS-1-F2, J1-J5, B1-B4, B5-B9, J4) did not match the TK-1 audit report, so they were removed; the IDs shown above were matched against the TK-1 audit report. The full per-finding mapping is in `FIX-REPORT-TK1.md` (local).
-
-Worth noting:
-- **Changes that do not apply to the old GAS deployment**: there is no random PIN per customer — portal PINs are always the last 4 digits of the phone number; there is no rotation mechanism (this scheme did not change in this round).
-- **Old seed PIN values are still written** in `src/lib/session.js` — these values **no longer work** for login; they are only kept as revoked values (`REVOKED_SEED_PINS`, 2 values) to make clear they can no longer be used. The values are not listed in this README.
-- **LocalStorage mode can be changed from DevTools** (there is no way to block it).
-- **Local → backend push still sends the whole DB including PIN hashes** to the backend (push `push()` in `src/lib/adapters/supabase.js:81` / `mysql.js:109` — sends `db` whole, without filtering PIN hashes), including employee PIN hashes. This happens every time data is synced; there is no way to block it without changing the architecture. PIN hashes are never shown in the UI.
-- **Customer portal PINs are still derived from phone numbers** (last 4 digits) + throttle 5/5 minutes.
-- **GAS server PIN logic was not changed** by this round (separate decision: syncing the GAS server PIN needs special handling and has not been discussed yet).
-
----
-
-## 🔐 Security fixes TK-2 (2026-12-03)
-
-A second machine audit found **5 new findings** (3 Low, 2 Info) after the TK-1 fixes, besides the 49 TK-1 findings re-checked (44 closed, 5 still open). All five new findings are now fixed in the current code (verified from code, 2026-12-09). The TK-1 fixes were already pushed on 2026-12-03 (including commit `160c71d6`) and dynamically verified on 2026-12-03 (local report `FIX-REPORT-TK1.md` §6.3 — document not pushed):
-
-| Finding | Evidence & fix |
-|---|---|
-| **TK2-A1-F1 (Low)** — First-come takeover via the forced-PIN-change form | Seed employees now have no PIN (`src/lib/store.js`: `pin:''`); the PIN is set by the admin in the Employees menu. |
-| **TK2-A2-F1 (Low)** — Dashboard "Unpaid" shown to all roles | Now gated by `canViewLaporan` (`src/pages/Dashboard.jsx:79`). |
-| **TK2-C1-F1 (Low)** — Stock edit failed `applyStockChanges`: stock saved without a move | A failed move write now CANCELS the save + shows an error toast (`src/pages/Inventory.jsx:174-180`). |
-| **TK2-C1-F2 (Info)** — Rental-return `rackAlloc` not validated against quantity | Now clamped to the return quantity (`src/pages/Rentals.jsx:98`, `clampRackAllocToQty`). |
-| **TK2-A1-F2 (Info)** — One `getAdminSession()` without `db` left | Now `getAdminSession(db)` (`src/pages/KaryawanGaji.jsx:41`). |
-
-The TK-1 fixes were already pushed on 2026-12-03. (Standing rule for the next push: README → audit → ask permission before pushing.) The TK-2 round was dynamically verified on 2026-12-03 (local report): clean build, smoke 9/9, re-proof 4/4 + 2/2 units — but still no end-to-end validation (live GAS).
+- **Server-side GAS auth** — admin PIN login yields a session token (SHA-256+salt, valid 12 hours) with a throttle of 5 failures / 5 minutes. Sheet data via `action=all`/table name and data writes require an admin token; open without a token are `?action=ping`, the Web App HTML pages (including login/storefront), the `doPost` `login` action (throttled), and — when the Blogger snippet is installed — the three public storefront actions (`store`, `validate-coupon`, `store-checkout`). The admin PIN hash is stored as a ScriptProperty, but employee rows are returned whole to an admin session during sync, so **employee PIN hashes are sent to the admin session** (not to the public). `replace`/`append` sync does not write a server audit log — `tk_audit_log` is not proof that sync was recorded.
+- **Customer portal** — the portal PIN is the last 4 digits of the phone number, with a login throttle of 5 failures / 5 minutes and failed-login logging. There is no admin UI to display the current portal PIN, and no random per-customer PIN or rotation mechanism.
+- **Thin MySQL server** — all `/api/*` require `X-Api-Key`, including `/api/health`; rate limit 120 requests/minute/IP; CORS only allows the exact origin in the `ALLOWED_ORIGIN` env (without the env, all origins are refused); errors use generic messages, raw MySQL messages are never sent to the client.
+- **Vercel security headers** — CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy (`camera=(self)` because barcode scanning & face attendance use the camera; `geolocation=()` blocks `navigator.geolocation.getCurrentPosition`, so attendance GPS does not work on the Vercel production deployment until that header is changed) are set in `vercel.json`.
+- **Toolchain** — vite 6, react-router 7.18.7 (per `package-lock.json`).
 
 ### Limits that still apply (honest)
 
-- **Supabase**: **Test Connection succeeded on 2026-12-10** — the `toko_kita_kv` table + block A policy are live in paduka's Supabase project (the earlier RLS error was fixed by running block A); first-account registration + login proven live on 2026-12-09. Local → Supabase sync was done on 2026-12-10 (confirmed by paduka); checking it on another device still awaits confirmation. **Live MySQL/GAS still not validated** (no credentials); the Supabase SQL schema was also executed and verified against local Postgres 16.2 (`supabase/schema.sql` — 1 table `toko_kita_kv` + RLS block A; 1 block A schema + 1 block B that this app does not use).
-- **Face attendance mode** still needs live validation (real camera not tested, employees must re-enroll their face).
-- **Other security markers not yet fixed**: old seed PIN values still written in `src/lib/session.js` (no longer valid, only kept as revoked values); no Admin UI to show the current portal PIN; **customer portal PINs still derived from phone numbers** (last 4 digits); **localStorage mode can be changed from DevTools** (no way to block it); local → backend push still sends the whole DB including PIN hashes to the backend (every time data is synced, no way to block it without changing the architecture).
+- **Supabase**: Test Connection succeeded — the `toko_kita_kv` table + block A policy run on the Supabase project in use; local → Supabase sync has been done, checking on another device is still awaiting confirmation. The SQL schema is also verified against a local Postgres 16.2 (`supabase/schema.sql` — 1 `toko_kita_kv` table + block A RLS; block B is not used by this app). **MySQL/GAS live are still not validated end-to-end** (no real-service credentials).
+- **Face attendance** still needs live validation (a real camera has not been tested, employees must re-enroll their face).
+- **Old seed PIN values are still written** in `src/lib/session.js` — they no longer work for login, kept only as revoked values (`REVOKED_SEED_PINS`) so it is clear they cannot be used. Their values are not listed in this README.
+- **localStorage mode can be changed from DevTools** (there is no way to block that).
+- **The local → backend push direction still sends the whole DB including PIN hashes** to the backend (`push()` in `src/lib/adapters/supabase.js` / `mysql.js` sends `db` whole, without filtering PIN hashes), including employee PIN hashes, every time data syncs. There is no way to block that without changing the architecture. PIN hashes are never shown in the UI.
+- **The customer portal PIN is still derived from the phone number** (last 4 digits) + 5/5-minute throttle.
+- **GAS server PIN sync** needs special handling and has not been discussed yet; the GAS server PIN logic is as-is.
 
 ---
 
 ## 🗺️ Roadmap
 
-- [x] **Online store** — catalog + cart + checkout, "Frequently bought together", coupons, table self-order (Cafe/Restaurant mode)
+- [x] **Online store** — catalog + cart + checkout, "Frequently bought together", coupons, table self-order (Cafe/Restaurant mode), real per-product descriptions, sticky Quick View action row, saved cart (`tk_cart_v1`), 12 built-in products (6 groceries + 6 toys; `public/products/` photos still local, production emoji fallback), ID/EN language, sliding promo banner managed from admin
 - [x] **Business Modes** — Retail, Cafe/Restaurant, Printing, Rental
-- [x] **Marketplace Reservations** (2026-12-09): stock drops when a reservation is created, revenue enters when Received, fee per marketplace (percent/nominal, editable), **money received editable per transaction**, custom marketplaces (add/edit/delete), balance per marketplace, auto-balanced journal (4100/1120/5210/5200/4200 + COGS when purchase price exists) — **already pushed 2026-12-09 (b2a7c4ae), audit toko-3 SIAP PUSH**; verified 41/41 browser checks by the builder (local verification notes)
-- [x] **Product search in Reservations + Supabase guide in Settings** (2026-12-09): Search products field in the reservation dialog (name/SKU, out-of-stock cannot be picked); 4-step Supabase guide (create project → run `supabase/schema.sql` + block A → fill in URL + anon key → Test Connection) + Indonesian Test Connection (5 error cases + read-write probe) — **already pushed 2026-12-09 (2be92ba1), audit toko-4 SIAP PUSH (119/119)**
-- [x] **Full per-product pricing + Pricelists + admin profile photo** (2026-12-10): the Inventory form now has Sale Price, Buy Price (used as the HPP/AVCO fallback when there is no purchase history), Discount %, and per-product Wholesale Price (overrides the global Grosir pricelist once the wholesale qty threshold is reached); the price column shows Buy/Wholesale when set; the Description textarea is enlarged (full width, resizable). Settings has a **Pricelists** card to change the % of Normal/Member/Grosir and add new lists (stored per device, not synced yet). The admin profile photo can be uploaded in Settings → Security — Admin PIN and shows in the sidebar instead of the initial — **not pushed yet, awaiting paduka's word**
-- [x] **Employees page blank after sync fix** (2026-12-10): an employee/customer row without a name (e.g. a sync/restore row that lost its `name` field) blanked the Employees, Payroll, and Customers pages entirely, because the avatar called `.slice` on `undefined` — adding and editing became impossible. Nameless rows now get a "Tanpa nama" fallback when data loads, avatar/name rendering is null-safe in Employees, Payroll, Customers, Attendance, and Login, and a failed employee save now shows an error message (it used to fail silently). Verified headless: the page renders again and adding an employee works on top of the previously breaking data — **not pushed yet, awaiting paduka's word**
-- [x] **Online store (2026-12-07)**: real per-product descriptions, Quick View action row pinned, 16/10 photos on phones, saved cart (`tk_cart_v1`) — **already pushed (c54ca4fd)**
-- [x] **Online store (2026-12-09)**: 12 products (6 groceries + 6 toys), real photos in `public/products/` (local only, not pushed), dark mode follows the system, ID/EN without Arabic, Sort menu closes on scroll, short filter chips on phones, 4:3 cards on phones, tightened hero — **already pushed (5e3de0cc)**; verified 11/11 headless checks (local verification notes, 2026-12-09)
-- [x] **Security fixes TK-1** (2026-12-03) — server-side PIN auth (GAS), response sanitization, lockfile regeneration, `Permissions-Policy` — **already pushed (0d6641d8 + 927582c1 + 160c71d6)**; machine audit: **DO NOT PUSH** at 49 findings (2 High + 11 Medium + 22 Low + 14 Info)
-- [x] **Security fixes TK-2** (2026-12-03) — `/api/health` requires auth, strict CORS, rate-limit 120/min, MySQL error sanitization — **already pushed (160c71d6)**; second machine audit: 5 new findings (3 Low + 2 Info)
-- [x] **POS + adjustable VAT %** (default rate 11%; VAT off by default) + 80mm receipts
+- [x] **Marketplace Reservations** — stock drops when a reservation is created, revenue enters when Received, per-marketplace fees (percent/nominal, editable), **money received can be entered manually per transaction**, custom marketplaces (add/edit/delete), per-marketplace balance, automatic balanced journals (4100/1120/5210/5200/4200 + COGS when purchase price exists), product search in the reservation dialog (name/SKU, out-of-stock cannot be picked)
+- [x] **Complete per-product pricing + Price Lists + admin profile photo** — the Inventory form has Selling Price, Purchase Price (COGS/AVCO fallback when there is no purchase history), Discount %, and per-product Wholesale Price (overrides the global Wholesale pricelist once qty reaches the wholesale threshold); the **Price Lists** card in Settings edits Normal/Member/Wholesale percentages and adds new lists (stored per device, not synced yet); admin profile photo in Settings → Security — Admin PIN, shown in the sidebar instead of initials
+- [x] **Customer portal** — phone number + PIN sign-in, quotation/order/delivery/invoice details, loyalty points, payment confirmation awaiting admin verification, edit profile + address, download/print invoice, assign owner to legacy records
+- [x] **Pure employee mode** — `/admin` admin-only, employee menu personal only + Cashier when the role allows, My Settings (PIN change + dark/light mode), coupon/gift-card creation admin-only
+- [x] **POS + adjustable VAT %** (default rate 11%; VAT off by default) + 80mm receipt
 - [x] **Cashier sessions + change + multi-method split payment** (max 4 rows) + session closing receipt
-- [x] **Purchasing + RFQ + PO** with automatic stock in + vendor bill
+- [x] **Purchasing + RFQ + PO** with automatic stock-in + vendor bill
 - [x] **Double-entry accounting** + detailed audit trail (who changed what)
-- [x] **Face + GPS attendance** (face verification + location, "Needs verification" queue)
+- [x] **Face + GPS attendance** (face verification + location, "Needs verification" queue; GPS is blocked by `geolocation=()` on the Vercel production deployment — see Current security)
 - [x] **Leave + payslips + claims** for employees
-- [x] **shadcn/ui + Lucide icons** (light blue theme; dark mode as a variant)
-- [x] **Two-way Google Sheets sync from the UI** (in the UI, not yet tested on a real deployment)
-- [x] **Google Sheets (Apps Script) expanded**: Finance, Sales, SCM, Marketing — 80 sheets total
-- [x] **Apps Script web pages** (public Home `Index.html` + per-role pages: Admin, Cashier, Employee)
-- [x] **Product photos** — upload product photos in Inventory (real Drive upload not tested live, mock only)
-- [x] **Hallmark Design System audit** (score 87/100, 2 issues found & fixed)
-- [x] **Supabase/MySQL adapter** — Supabase: registration + login proven live 2026-12-09, **Test Connection succeeded 2026-12-10** (table + block A live in paduka's Supabase project); MySQL still tested against a local mock, not the real service; local → Supabase sync done 2026-12-10 (confirmed by paduka), check on another device still awaits confirmation
-- [ ] **GAS dashboard `?page=ui`** — slug `ui` is not mapped yet (currently falls back to the public Home)
-- [ ] **Multi-outlet & multi-cashier** — an Outlets page exists (list + pick one active outlet per device), but it is not real multi-outlet
-- [ ] **Thermal receipt printing (ESC/POS)** — currently only PDF printout
-- [ ] **Leave approval & automatic PDF payslips** — Q4 roadmap (payslips currently download as `.txt`, not PDF)
+- [x] **shadcn/ui UI + Lucide icons** (light blue theme; dark mode as a variant)
+- [x] **Two-way Google Sheets sync from the UI** (present in the UI, not yet tested on a real deployment)
+- [x] **Google Apps Script** — the Ringan version in the `gas/` folder (19 `.gs` files + 45 `.html` files; core features + HR/attendance, Sheets database, Drive photos; guide in [docs/PANDUAN-GAS-BLOGGER.md](docs/PANDUAN-GAS-BLOGGER.md))
+- [x] **Blogger storefront** — a Blogger theme connected to the GAS public endpoint (catalog, cart, coupons, checkout; install guide in [docs/PANDUAN-GAS-BLOGGER.md](docs/PANDUAN-GAS-BLOGGER.md))
+- [x] **Product photos** — product photo upload in Inventory (real Drive upload not yet tested live, mock only)
+- [x] **Security** — server-side GAS PIN auth (sheet data requires an admin token; employee PIN hashes are sent to the admin session during sync), Vercel security headers, `/api/health` requires auth, strict CORS, MySQL server rate limit (see the Current security section)
+- [x] **Supabase/MySQL adapters** — Supabase: Test Connection succeeded and local → Supabase sync has been done (other-device check awaiting confirmation); MySQL still tested against a local mock, not a real service
+- [ ] **GAS dashboard `?page=ui`** — the `ui` slug is not mapped yet (currently falls back to the public Home)
+- [ ] **Multi-outlet & multi-cashier** — an Outlet page exists (list + pick one active outlet per device), but it is not true multi-outlet
+- [ ] **Thermal receipt printing (ESC/POS)** — currently only PDF printouts
+- [ ] **Leave approval & automatic payslip PDF** — Q4 roadmap (payslips are currently downloaded as `.txt`, not PDF)
 
 ---
 
@@ -408,7 +351,6 @@ The TK-1 fixes were already pushed on 2026-12-03. (Standing rule for the next pu
 |---|---|---|
 | anti-slop | miqdadbadjuber | [github.com/miqdadbadjuber/anti-slop](https://github.com/miqdadbadjuber/anti-slop) |
 | superpowers | obra | [github.com/obra/superpowers](https://github.com/obra/superpowers) |
-| architecture-diagram-generator | Cocoon AI | [github.com/cocoon-ai/architecture-diagram-generator](https://github.com/cocoon-ai/architecture-diagram-generator) |
 | hallmark | Nutlope | [github.com/Nutlope/hallmark](https://github.com/Nutlope/hallmark) |
 | frontend-design | Anthropic | [github.com/anthropics/claude-code](https://github.com/anthropics/claude-code) |
 | security-audit | Cloudflare | [github.com/cloudflare/security-audit](https://github.com/cloudflare/security-audit) |
