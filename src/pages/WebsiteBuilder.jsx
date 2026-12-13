@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { getWebsiteSettings, saveWebsiteSettings } from '../lib/websiteSettings';
+import { getWebsiteSettings, saveWebsiteSettings, safeBannerUrl, MAX_PROMO_BANNERS } from '../lib/websiteSettings';
 import { loadDB } from '../lib/store.js';
-import { Globe, Settings, Save, Truck, Star, Search, Megaphone, Plus, Trash2 } from 'lucide-react';
+import { getAdminSession } from '../lib/session.js';
+import { Globe, Settings, Save, Truck, Star, Search, Megaphone, Plus, Trash2, ArrowUp, ArrowDown, Images } from 'lucide-react';
 
 export default function WebsiteBuilder() {
   const [data, setData] = useState(null);
@@ -19,6 +20,19 @@ export default function WebsiteBuilder() {
   }, []);
 
   if (!data) return <div className="p-6 text-muted-foreground text-sm">Memuat pengaturan website…</div>;
+
+  // Hanya admin yang boleh mengubah pengaturan website (termasuk banner
+  // promo): matriks hak akses memberi manajer hak "lihat" modul outlet,
+  // bukan "ubah" — tanpa gerbang ini sesi pegawai yang lolos rute bisa
+  // ikut menyimpan (temuan audit toko-banner-1).
+  if (!getAdminSession(loadDB())) {
+    return (
+      <div className="p-6 space-y-2">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Website & Online Store</h1>
+        <p className="text-sm text-muted-foreground">Pengaturan website hanya bisa diubah oleh admin. Masuk sebagai admin untuk mengatur hero, banner promo, dan konten toko online.</p>
+      </div>
+    );
+  }
 
   const set = patch => setData({ ...data, ...patch });
 
@@ -45,6 +59,27 @@ export default function WebsiteBuilder() {
   };
 
   const featuredCount = (data.featuredProductIds || []).length;
+
+  // Banner promo carousel (2026-12-13): daftar banner geser di atas katalog
+  // toko online. Urutan daftar = urutan tampil (sortOrder ditulis ulang
+  // mengikuti posisi tiap kali daftar berubah). Tersimpan bersama pengaturan
+  // website lain lewat tombol Simpan di bawah — jalur simpan yang sama.
+  const banners = data.promoBanners || [];
+  const setBanners = list => set({ promoBanners: list.map((b, i) => ({ ...b, sortOrder: i })) });
+  const addBanner = () => setBanners([...banners, {
+    id: `banner-${Date.now()}`,
+    imageUrl: '', title: '', subtitle: '', buttonText: '', linkUrl: '', active: true,
+  }]);
+  const updateBanner = (id, patch) => setBanners(banners.map(b => (b.id === id ? { ...b, ...patch } : b)));
+  const removeBanner = id => setBanners(banners.filter(b => b.id !== id));
+  const moveBanner = (id, dir) => {
+    const i = banners.findIndex(b => b.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= banners.length) return;
+    const next = [...banners];
+    [next[i], next[j]] = [next[j], next[i]];
+    setBanners(next);
+  };
 
   return (
     <div className="p-6 space-y-6">
@@ -92,7 +127,7 @@ export default function WebsiteBuilder() {
               <span className="text-sm font-medium">Tampilkan banner promo di toko</span>
               <input type="checkbox" checked={!!data.promoBannerActive} onChange={e => set({ promoBannerActive: e.target.checked })} className="w-5 h-5" />
             </label>
-            <p className="text-xs text-muted-foreground">Banner hanya tampil bila teks terisi dan toggle ini aktif.</p>
+            <p className="text-xs text-muted-foreground">Banner hanya tampil bila teks terisi dan toggle ini aktif. Ini badge promo kecil di hero; banner geser besar diatur di kartu “Banner promo geser” di bawah.</p>
           </CardContent>
         </Card>
 
@@ -188,6 +223,77 @@ export default function WebsiteBuilder() {
         </Card>
       </div>
 
+      {/* Banner promo geser (carousel) */}
+      <Card className="card">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2"><Images className="w-4 h-4" /> Banner promo geser ({banners.filter(b => b.active !== false).length} aktif dari {banners.length})</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-xs text-muted-foreground">
+            Banner besar yang bergeser otomatis di atas katalog toko online. Isi judul dan/atau URL gambar, lalu klik
+            “Simpan Perubahan Website” di bawah. Urutan daftar ini adalah urutan tampilnya — pakai tombol naik/turun
+            untuk menggeser. Maksimal {MAX_PROMO_BANNERS} banner. Banner tanpa judul dan tanpa gambar tidak disimpan.
+            URL gambar dan link harus diawali https:// atau http:// (gambar juga boleh alamat internal seperti
+            /gambar/promo.jpg; link juga boleh alamat internal seperti #katalog). Tanpa banner aktif, toko tampil
+            seperti biasa (hero di atas).
+          </p>
+          {banners.length === 0 && (
+            <p className="text-sm text-muted-foreground">Belum ada banner geser. Tambahkan banner pertama di bawah ini.</p>
+          )}
+          {banners.map((b, i) => {
+            const imageInvalid = !!b.imageUrl?.trim() && !safeBannerUrl(b.imageUrl);
+            const linkInvalid = !!b.linkUrl?.trim() && !safeBannerUrl(b.linkUrl, { allowHash: true });
+            return (
+              <div key={b.id} className="space-y-3 rounded-xl border p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold">Banner {i + 1}</span>
+                  {b.title && <span className="text-sm text-muted-foreground">— {b.title}</span>}
+                  <span className="ml-auto flex items-center gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => moveBanner(b.id, -1)} disabled={i === 0} className="h-8 w-8" title="Geser ke atas" aria-label={`Geser banner ${i + 1} ke atas`}><ArrowUp className="w-4 h-4" /></Button>
+                    <Button variant="ghost" size="icon" onClick={() => moveBanner(b.id, 1)} disabled={i === banners.length - 1} className="h-8 w-8" title="Geser ke bawah" aria-label={`Geser banner ${i + 1} ke bawah`}><ArrowDown className="w-4 h-4" /></Button>
+                    <Button variant="ghost" size="icon" onClick={() => removeBanner(b.id)} className="h-8 w-8 text-red-500" title="Hapus banner" aria-label={`Hapus banner ${i + 1}`}><Trash2 className="w-4 h-4" /></Button>
+                  </span>
+                </div>
+                {b.imageUrl && !imageInvalid && (
+                  <img src={b.imageUrl} alt="" className="h-28 w-full rounded-lg object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />
+                )}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase">Judul banner</label>
+                    <Input value={b.title || ''} onChange={e => updateBanner(b.id, { title: e.target.value })} className="inp" placeholder="cth: Promo Mainan Anak" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase">Subjudul</label>
+                    <Input value={b.subtitle || ''} onChange={e => updateBanner(b.id, { subtitle: e.target.value })} className="inp" placeholder="cth: Diskon pilihan minggu ini, stok terbatas" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase">Gambar banner (URL gambar)</label>
+                    <Input value={b.imageUrl || ''} onChange={e => updateBanner(b.id, { imageUrl: e.target.value })} className="inp" placeholder="https://…" />
+                    {imageInvalid && <p className="text-xs text-red-600">URL gambar tidak valid — harus diawali https://, http://, atau / (alamat internal). Gambar ini tidak akan ditampilkan.</p>}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase">Link tujuan tombol</label>
+                    <Input value={b.linkUrl || ''} onChange={e => updateBanner(b.id, { linkUrl: e.target.value })} className="inp" placeholder="https://… atau #katalog" />
+                    {linkInvalid && <p className="text-xs text-red-600">Link tidak valid — harus diawali https://, http://, / atau #. Tombol tidak akan ditampilkan.</p>}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase">Teks tombol</label>
+                    <Input value={b.buttonText || ''} onChange={e => updateBanner(b.id, { buttonText: e.target.value })} className="inp" placeholder="cth: Belanja Sekarang" />
+                    <p className="text-xs text-muted-foreground">Tombol hanya tampil bila link tujuan terisi. Kosong = “Lihat Promo”.</p>
+                  </div>
+                  <label className="flex items-center justify-between gap-3 self-end py-2">
+                    <span className="text-sm font-medium">Banner aktif (tampil di toko)</span>
+                    <input type="checkbox" checked={b.active !== false} onChange={e => updateBanner(b.id, { active: e.target.checked })} className="w-5 h-5" />
+                  </label>
+                </div>
+              </div>
+            );
+          })}
+          <Button variant="outline" onClick={addBanner} disabled={banners.length >= MAX_PROMO_BANNERS}><Plus className="w-4 h-4 mr-1" /> Tambah Banner</Button>
+          {banners.length >= MAX_PROMO_BANNERS && <p className="text-xs text-muted-foreground">Sudah {MAX_PROMO_BANNERS} banner (maksimal). Hapus banner lain dulu untuk menambah.</p>}
+        </CardContent>
+      </Card>
+
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={handleSave} className="btn-primary"><Save className="w-4 h-4 mr-2" /> Simpan Perubahan Website</Button>
         {savedMsg && <span className="text-sm text-green-700">{savedMsg}</span>}
@@ -201,6 +307,20 @@ export default function WebsiteBuilder() {
           <h1 className="text-3xl font-bold text-primary">{data.heroTitle || data.storeName || 'Toko Kita'}</h1>
           <p className="text-muted-foreground mt-2">{data.heroSubtitle}</p>
           {data.promoBannerActive && data.promoBanner && <p className="mt-4 inline-block bg-amber-100 text-amber-800 text-sm font-semibold px-3 py-1 rounded-full">{data.promoBanner}</p>}
+          {banners.filter(b => b.active !== false && (b.title || b.imageUrl)).length > 0 && (
+            <div className="mx-auto mt-6 max-w-xl space-y-2 text-left">
+              <p className="text-xs font-semibold uppercase text-muted-foreground">Banner geser di atas katalog (urutan tampil)</p>
+              {banners.filter(b => b.active !== false && (b.title || b.imageUrl)).map((b, i) => (
+                <div key={b.id} className="flex items-center gap-3 rounded-lg bg-blue-600 px-4 py-3 text-white">
+                  <span className="text-xs font-bold">{i + 1}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold">{b.title || '(tanpa judul — gambar saja)'}</span>
+                    {b.subtitle && <span className="block truncate text-xs text-blue-100">{b.subtitle}</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="mt-6 text-sm text-muted-foreground">
             {data.contactPhone ? `WhatsApp: ${data.contactPhone}` : 'Nomor WhatsApp belum diisi'}
             {data.openingHours ? ` · ${data.openingHours}` : ''}

@@ -12,7 +12,8 @@ import { getTheme, applyTheme } from '../lib/theme.js';
 import { t, getLang, setLang, nextLang, LANG_LABEL, productDescription } from '../lib/storefront-i18n.js';
 import { getStore, setStore } from '../lib/erpModulesStore';
 import { nextNumber } from '../lib/crm.js';
-import { getWebsiteSettings } from '../lib/websiteSettings';
+import { getWebsiteSettings, activePromoBanners } from '../lib/websiteSettings';
+import PromoBannerCarousel from '../components/PromoBannerCarousel.jsx';
 import { recordClick } from '../lib/marketing';
 import { loadDB, effPrice } from '../lib/store.js';
 import { productPhotoSrc } from '../lib/productPhoto.js';
@@ -534,6 +535,9 @@ export default function PublicStore() {
     .map(id => products.find(p => p.id === id))
     .filter(p => p && p.stock > 0);
   const regularProducts = products.filter(p => p.stock > 0 && !(website.featuredProductIds || []).includes(p.id));
+  // Banner promo carousel (2026-12-13): hanya banner aktif + valid dari
+  // pengaturan website. Kosong = tidak dirender, toko seperti sebelumnya.
+  const promoBanners = activePromoBanners(website);
 
   if (!website.isOnlineStoreActive) {
     return (
@@ -652,6 +656,25 @@ export default function PublicStore() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 pb-20 sm:px-6 md:pb-6 lg:px-8">
+        {/* Banner promo geser paling atas (2026-12-13, permintaan paduka:
+            seperti etalase Blogger): sesudah header, sebelum hero teks.
+            Tampil hanya bila paduka mengisi banner aktif di Website &
+            Online Store. Tanpa banner, bagian ini tidak ada, hero
+            tetap paling atas dan tidak ada celah kosong. */}
+        {promoBanners.length > 0 && (
+          <PromoBannerCarousel
+            banners={promoBanners}
+            labels={{
+              region: t(lang, 'promoBannerRegion'),
+              prev: t(lang, 'promoBannerPrev'),
+              next: t(lang, 'promoBannerNext'),
+              goTo: n => t(lang, 'promoBannerGoTo', { n }),
+              promo: t(lang, 'promoLabel'),
+              viewPromo: t(lang, 'viewPromo'),
+            }}
+          />
+        )}
+
         {/* Hero banner minimalis & ringkas (referensi): latar zinc-50,
             badge promo kecil, headline simpel, tombol "Lihat Produk" gelap.
             Isi badge: banner promo ASLI dari pengaturan toko bila aktif;
