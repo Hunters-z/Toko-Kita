@@ -176,4 +176,4 @@ and only the truly core modules.
   #F8FAFC background, white cards, blue #2563EB primary; no Google Fonts
   and no external fetches (except face-api on 3 attendance pages).
   Navigation uses a hamburger drawer like the React Toko-Kita app: a ☰
-  button in the header and a 256px drawer with a "Cari menu..." search box.
+  button in the header and a 256px drawer with a "Cari menu" search box.

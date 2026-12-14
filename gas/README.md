@@ -169,4 +169,4 @@ benar-benar inti saja.
   #2563EB; tanpa Google Fonts dan tanpa fetch eksternal (kecuali face-api di
   3 halaman absensi). Navigasi memakai menu hamburger drawer
   seperti Toko-Kita React: tombol ☰ di header,
-  drawer 256px dengan kolom "Cari menu...".
+  drawer 256px dengan kolom "Cari menu".
