@@ -195,6 +195,7 @@ h1 { font-size: 24px; font-weight: 600; line-height: 1.25; }
 h2 { font-size: 16px; font-weight: 600; }
 h3 { font-size: 14px; font-weight: 600; }
 .card.main { grid-column: span 2; }
+.spark{margin-top:8px}.spark svg{display:block;width:100%;height:44px}
 .card.main .val { font-size: 28px; }
 .num, .pprice, .price { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -285,9 +286,9 @@ h3 { font-size: 14px; font-weight: 600; }
 <h1>Dasbor</h1>
 <p class="nav-group-note">Ringkasan penjualan &amp; stok toko. Data dihitung dari transaksi nyata.</p>
 <div class="grid">
-  <div class="card main"><div class="label">Penjualan hari ini</div><div class="val" id="d-today">—</div></div>
-  <div class="card"><div class="label">Transaksi hari ini</div><div class="val" id="d-tx-today">—</div></div>
-  <div class="card g"><div class="label">Total penjualan (semua)</div><div class="val" id="d-total">—</div></div>
+  <div class="card main"><div class="label">Penjualan hari ini</div><div class="val" id="d-today">—</div><div class="spark" id="spark-omzet" aria-label="Tren penjualan 7 hari terakhir"></div></div>
+  <div class="card"><div class="label">Transaksi hari ini</div><div class="val" id="d-tx-today">—</div><div class="spark" id="spark-tx" aria-label="Tren transaksi 7 hari terakhir"></div></div>
+  <div class="card g"><div class="label">Total penjualan (semua)</div><div class="val" id="d-total">—</div><div class="spark" id="spark-total" aria-label="Tren penjualan 7 hari terakhir"></div></div>
   <div class="card a"><div class="label">Belum dibayar (piutang)</div><div class="val" id="d-unpaid">—</div></div>
   <div class="card g"><div class="label">Laba bersih (kotor − pengeluaran)</div><div class="val" id="d-profit">—</div></div>
   <div class="card"><div class="label">Pelanggan</div><div class="val" id="d-cust">—</div></div>
@@ -349,6 +350,28 @@ function effPrice(p){ return Math.round(num(p.price)*(1-num(p.discount)/100)); }
 function loadErr(e){ toast('Gagal memuat: '+((e&&e.message)||e)); }
 
 
+
+// Sparkline tren 7 hari: garis halus melengkung (Catmull-Rom -> Bezier), bukan patah tajam.
+function sparklineSvg(values){
+  // Skala vertikal penuh nilai terendah-tertinggi 7 hari (bukan dari nol) supaya lekukannya dalam.
+  var w=120,h=44,pad=2,max=Math.max.apply(null,values),min=Math.min.apply(null,values),range=max-min;
+  var pts=values.map(function(v,i){return [pad+i*(w-pad*2)/Math.max(values.length-1,1), range===0?h/2:h-pad-((v-min)/range)*(h-pad*2)];});
+  var d='M '+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+  for(var i=0;i<pts.length-1;i++){
+    var p0=pts[Math.max(i-1,0)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(i+2,pts.length-1)];
+    d+=' C '+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+' '+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+', '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+' '+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+', '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);
+  }
+  var last=pts[pts.length-1];
+  return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" role="img"><path d="'+d+' L '+(w-pad)+' '+h+' L '+pad+' '+h+' Z" fill="#2563EB" opacity="0.08"/><path d="'+d+'" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/><circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="2.5" fill="#2563EB"/></svg>';
+}
+function renderSparks(rows){
+  var omzet=[],tx=[],end=new Date();
+  for(var i=6;i>=0;i--){ var d=new Date(end); d.setDate(end.getDate()-i); var k=dayKey(d),o=0,c=0;
+    rows.forEach(function(t){ if(String(t.date||'').slice(0,10)===k){ o+=num(t.total); c++; } });
+    omzet.push(o); tx.push(c); }
+  var a=document.getElementById('spark-omzet'),b=document.getElementById('spark-tx'),e=document.getElementById('spark-total');
+  if(a)a.innerHTML=sparklineSvg(omzet); if(b)b.innerHTML=sparklineSvg(tx); if(e)e.innerHTML=sparklineSvg(omzet);
+}
 var RANGE_DAYS = 7;
 function setRange(n){ RANGE_DAYS=n; document.getElementById('tab7').className = n===7?'active':''; document.getElementById('tab30').className = n===30?'active':''; loadDash(); }
 function dayKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -379,7 +402,7 @@ function loadDash(){
   }).catch(function(){});
   // Grafik omzet harian dari transaksi nyata.
   gas('gasGet','transaksi',TOKEN).then(function(res){
-    var rows = (res&&res.rows)||[];
+    var rows = (res&&res.rows)||[]; renderSparks(rows);
     var byDay = {};
     rows.forEach(function(t){ var k=String(t.date||'').slice(0,10); if(k>=s && k<=e) byDay[k]=(byDay[k]||0)+num(t.total); });
     var days=[]; var d=new Date(start);

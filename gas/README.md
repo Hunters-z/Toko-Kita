@@ -46,7 +46,7 @@ benar-benar inti saja.
 - **Pelanggan** — data pelanggan, riwayat
 - **Keuangan & akuntansi** — pengeluaran, klaim, jurnal double-entry,
   CoA, trial balance, laba rugi, neraca, arus kas
-- **Laporan** — dashboard, aging piutang, ringkasan penjualan
+- **Laporan** — dashboard (kartu ringkasan dengan sparkline garis melengkung tren penjualan/transaksi 7 hari dari transaksi nyata), aging piutang, ringkasan penjualan
 - **Toko online — DISEMBUNYIKAN** — menu
   Toko Online / Pesanan Online / Website tidak ada di navigasi, dan rute
   lamanya (`?page=website|store|belanja|pesanan-online|storefront`) jatuh

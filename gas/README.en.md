@@ -51,7 +51,9 @@ and only the truly core modules.
 - **Customers** — customer data, history
 - **Finance & accounting** — expenses, claims, double-entry journals,
   chart of accounts, trial balance, profit & loss, balance sheet, cash flow
-- **Reports** — dashboard, receivables aging, sales summary
+- **Reports** — dashboard (summary cards with a smooth curved sparkline of
+  the last 7 days of sales/transactions from real transactions),
+  receivables aging, sales summary
 - **Online store — HIDDEN** — the Online Store / Online Orders / Website
   menus are not in the navigation, and their old routes
   (`?page=website|store|belanja|pesanan-online|storefront`) fall back to
