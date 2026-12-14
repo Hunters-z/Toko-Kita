@@ -11,11 +11,10 @@ Panduan ini dua bagian yang bisa dipakai terpisah atau bersamaan:
    tersambung ke GAS Ringan, supaya pembeli bisa melihat katalog dan
    memesan dari alamat `namatoko.blogspot.com` (atau domain sendiri).
 
-> **Catatan file Blogger:** tema (`tema-blogger.xml`) dan snippet endpoint
-> publik (`tambahan-gas-publik.gs.txt`) **tidak ada di repo ini** — keduanya
-> dibagikan sebagai paket zip terpisah (`blogger-toko-kita.zip`, berisi tema,
-> snippet, dan panduan pasang). Panduan di bawah menjelaskan cara
-> memasangnya dari paket zip itu.
+> **Catatan file Blogger:** tema (`blogger/tema-blogger.xml`), snippet
+> endpoint publik (`blogger/tambahan-gas-publik.gs.txt`), dan panduan
+> pasang ringkas (`blogger/PANDUAN-PASANG.md`) ada di folder `blogger/`
+> repo ini. Panduan di bawah menjelaskan cara memasangnya dari folder itu.
 
 ---
 
@@ -197,9 +196,8 @@ Blogger hanya tampilan.
 
 Syarat awal: GAS Ringan (Bagian 1) sudah terpasang dan Web App sudah
 di-deploy, produk sudah ada di Toko-Kita, dan toko online diaktifkan di
-pengaturan website Toko-Kita. Siapkan paket zip Blogger yang berisi
-`tema-blogger.xml` dan `tambahan-gas-publik.gs.txt` (lihat catatan di atas
-— file ini tidak ada di repo).
+pengaturan website Toko-Kita. Siapkan file di folder `blogger/` repo ini:
+`tema-blogger.xml` dan `tambahan-gas-publik.gs.txt`.
 
 Urutan wajib: **endpoint GAS dulu, baru tema Blogger**, supaya badge diskon
 tidak pernah tampil sebelum server menagih harga efektif.
@@ -209,7 +207,7 @@ tidak pernah tampil sebelum server menagih harga efektif.
 1. Buka project Apps Script Toko-Kita (script.google.com, akun yang sama
    dengan pemilik Sheet).
 2. Buka file `Code.gs`, gulir ke paling bawah, tempel **seluruh** isi file
-   `tambahan-gas-publik.gs.txt` dari paket zip. Bila tambahan versi lama
+   `blogger/tambahan-gas-publik.gs.txt` dari repo ini. Bila tambahan versi lama
    sudah ada di sana, **ganti seluruh blok lama** dengan isi file baru —
    jangan ditempel dobel.
 3. Masih di `Code.gs`, cari fungsi `doGet`. Temukan baris ini:
@@ -249,7 +247,7 @@ server dari data Sheet.
 2. Di menu kiri pilih **Tema (Theme)**, klik panah kecil di tombol
    **Sesuaikan (Customize)**, pilih **Edit HTML**.
 3. Hapus seluruh isi editor, lalu tempel **seluruh** isi file
-   `tema-blogger.xml` dari paket zip.
+   `blogger/tema-blogger.xml` dari repo ini.
 4. Sebelum menyimpan, cari blok `KONFIGURASI TOKO` di bagian atas tema dan
    isi:
    - `endpointGAS`: URL `/exec` dari Langkah A6, di dalam tanda kutip.

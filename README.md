@@ -325,7 +325,7 @@ termasuk `/api/health` wajib `X-Api-Key` (lihat bagian Keamanan saat ini).
 - [x] **UI shadcn/ui + ikon Lucide** (tema biru-terang; mode gelap sebagai varian)
 - [x] **Sinkron dua arah Google Sheets dari UI** (ada di UI, belum dites di deployment sungguhan)
 - [x] **Google Apps Script** — versi Ringan di folder `gas/` (19 file `.gs` + 45 file `.html`; fitur inti + HRD/absensi, database Sheets, foto di Drive; panduan di [docs/PANDUAN-GAS-BLOGGER.md](docs/PANDUAN-GAS-BLOGGER.md))
-- [x] **Etalase Blogger** — tema Blogger yang tersambung ke endpoint publik GAS (katalog, keranjang, kupon, checkout; panduan pasang di [docs/PANDUAN-GAS-BLOGGER.md](docs/PANDUAN-GAS-BLOGGER.md))
+- [x] **Etalase Blogger** — tema Blogger di folder `blogger/` (`tema-blogger.xml` + snippet endpoint publik GAS `tambahan-gas-publik.gs.txt`) yang tersambung ke endpoint publik GAS (katalog, keranjang, kupon, checkout; panduan pasang di [docs/PANDUAN-GAS-BLOGGER.md](docs/PANDUAN-GAS-BLOGGER.md) dan [blogger/PANDUAN-PASANG.md](blogger/PANDUAN-PASANG.md))
 - [x] **Foto produk** — upload foto produk di Inventaris (unggah Drive asli belum dites live, baru mock)
 - [x] **Keamanan** — auth PIN server-side GAS (data sheet wajib token admin; hash PIN pegawai ikut terkirim ke sesi admin saat sinkron), header keamanan Vercel, `/api/health` wajib auth, CORS ketat, rate-limit server MySQL (lihat bagian Keamanan saat ini)
 - [x] **Supabase/MySQL adapter** — Supabase: Uji Koneksi berhasil dan sinkron lokal → Supabase sudah dilakukan (cek perangkat lain menunggu konfirmasi); MySQL masih dites melawan mock lokal, belum dengan layanan asli

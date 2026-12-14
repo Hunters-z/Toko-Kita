@@ -1,0 +1,338 @@
+// =====================================================================
+// TAMBAHAN ENDPOINT PUBLIK UNTUK ETALASE BLOGGER — Toko-Kita Ringan
+// =====================================================================
+// Kenapa perlu tambahan ini?
+// Fungsi toko publik (gasGetPublicStore, gasValidateCoupon,
+// gasStoreCheckout di ApiToko.gs) selama ini hanya bisa dipanggil dari
+// halaman internal GAS lewat google.script.run. Etalase Blogger berada
+// di luar GAS, jadi perlu jalur HTTP publik. Tambahan di bawah membuka
+// TIGA action publik saja:
+//
+//   GET ?action=store&callback=...            -> katalog publik
+//   GET ?action=validate-coupon&code=&subtotal=&callback=...
+//   GET ?action=store-checkout&data=<base64url JSON order>&callback=...
+//
+// Respons dibungkus callback JSONP supaya browser di domain Blogger
+// bisa membacanya (Web App GAS tidak mengirim header CORS).
+// Tidak ada token admin yang dibuka: action lain tetap wajib token.
+//
+// PERLUASAN KATALOG (dekorasi etalase):
+// Katalog diperluas HANYA dengan data publik tambahan per produk:
+//   discount       persen diskon produk dari sheet produk
+//   compareAtPrice harga awal (price di sheet) untuk harga coret
+//   price          harga EFEKTIF sesudah diskon produk — inilah
+//                  harga yang ditampilkan etalase DAN yang ditagih
+//                  checkout (lihat bungkus checkout di bawah)
+//   sold           total qty terjual dari sheet transaksi
+//                  (transaksi dibatalkan tidak dihitung)
+//   category       hanya bila baris produk memang punya kolom
+//                  category (mis. dari sinkron React); skema GAS
+//                  bawaan tidak punya kolom ini
+//   rating         hanya bila baris produk punya kolom rating
+//                  0<rating<=5; Toko-Kita saat ini TIDAK punya data
+//                  rating, jadi field ini normalnya tidak keluar
+//                  dan etalase tidak menampilkan bintang
+// Harga beli/HPP, minStock, barcode, code, sku tetap TIDAK keluar.
+//
+// TEMUAN HARGA DISKON (penting, jujur):
+// gasStoreCheckout (ApiToko.gs) menghitung subtotal dari harga penuh
+// num_(p.price) TANPA menerapkan diskon produk — beda dengan kasir
+// POS (ApiPos.gs) yang memakai effPrice_(p). Storefront GAS internal
+// konsisten dengan itu (menampilkan harga penuh, menagih penuh),
+// tapi etalase yang menampilkan badge -X% + harga efektif akan
+// menyesatkan bila checkout menagih harga penuh.
+// Karena itu snippet ini MEMBUNGKUS checkout etalase:
+//   1. subtotal efektif dihitung dari effPrice_ tiap produk;
+//   2. kupon divalidasi terhadap subtotal EFEKTIF (syarat minimal
+//      belanja tidak bisa dilewati memakai harga sebelum diskon);
+//   3. pesanan tetap dibuat gasStoreCheckout (cek stok, kurir,
+//      toko aktif, nomor pesanan — semua logika aslinya);
+//   4. baris pesanan yang baru dibuat disesuaikan di dalam lock
+//      yang sama: items/subtotal/discount/total menjadi harga
+//      efektif, ongkir tidak berubah.
+// Hasilnya total yang ditagih = total yang ditampilkan etalase.
+// Penyesuaian ini idempoten: bila ApiToko.gs kelak diperbaiki
+// memakai effPrice_ juga, nilai hasil bungkus tetap sama persis.
+// Perbaikan permanen yang disarankan di ApiToko.gs (menunggu izin
+// pemilik, TIDAK dilakukan snippet ini): di gasStoreCheckout ganti
+// num_(p.price) menjadi effPrice_(p) pada subtotal dan items, dan
+// di gasGetPublicStore kirim price efektif + discount. Sesudah itu
+// Storefront internal ikut konsisten dengan POS.
+//
+// CARA PASANG (lihat PANDUAN-PASANG.md):
+// 1. Tempel SELURUH isi file ini di bagian paling bawah Code.gs.
+//    Bila versi lama tambahan ini sudah terpasang, GANTI seluruh
+//    blok lama dengan isi file ini (jangan ditempel dobel).
+// 2. Di fungsi doGet(e), tepat SESUDAH baris:
+//        if (action === 'ping') return json_({ ok: true, app: 'Toko Kita', time: new Date().toISOString() });
+//    tambahkan dua baris ini (lewati bila sudah ada dari pasang lama):
+//        const pub = handlePublicStoreAction_(params);
+//        if (pub) return pub;
+// 3. Deploy versi baru Web App (Execute as Me, Who has access: Anyone).
+//
+// Helper yang dipakai dari project yang sudah ada: readSheet_,
+// upsertRow_, findRow_, getProductsMap_, num_, withLock_,
+// effPrice_ (StokProduk.gs), validateCoupon_ + COUPON_GENERIC_ERROR_
+// (ApiToko.gs). Tidak ada sheet/kolom baru yang dibuat.
+// =====================================================================
+
+function jsonp_(callback, obj) {
+  // Callback hanya identifier JS sah (boleh bertitik, mis. ns.cb).
+  // Selain itu respons dikirim sebagai JSON biasa, bukan script.
+  const cb = String(callback || '');
+  const payload = JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  if (!/^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/.test(cb)) {
+    return ContentService.createTextOutput(payload)
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(cb + '(' + payload + ');')
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
+function decodeOrderParam_(data) {
+  let s = String(data || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bytes = Utilities.base64Decode(s);
+  return JSON.parse(Utilities.newBlob(bytes).getDataAsString('UTF-8'));
+}
+
+// Harga efektif satu baris produk: pakai effPrice_ project bila ada
+// (rumus yang sama dengan kasir POS), selain itu rumus yang sama
+// ditulis di sini supaya snippet tidak bergantung urutan file.
+function publicEffPrice_(p) {
+  if (typeof effPrice_ === 'function') return effPrice_(p);
+  return Math.max(0, Math.round(num_(p.price) * (1 - num_(p.discount) / 100)));
+}
+
+function publicDiscountPct_(p) {
+  return Math.max(0, Math.min(100, num_(p.discount)));
+}
+
+// Katalog publik + perluasan dekorasi etalase (lihat kepala file).
+function publicStoreCatalog_() {
+  const base = gasGetPublicStore();
+  if (!base || !base.ok || !Array.isArray(base.products)) return base;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = {};
+  for (const p of readSheet_(ss, 'produk')) rows[String(p.id)] = p;
+  // Terjual: agregat qty per produk dari transaksi, yang dibatalkan
+  // dikecualikan (pola yang sama dengan coBought di ApiToko.gs).
+  // Hanya angka agregat yang keluar, bukan data transaksi/pembeli.
+  const sold = {};
+  for (const t of readSheet_(ss, 'transaksi')) {
+    if (String(t.status || '').toLowerCase() === 'dibatalkan') continue;
+    const items = Array.isArray(t.items) ? t.items : [];
+    for (const it of items) {
+      const id = String((it && (it.productId || it.id)) || '');
+      const qty = num_(it && it.qty);
+      if (id && qty > 0) sold[id] = (sold[id] || 0) + qty;
+    }
+  }
+  base.products = base.products.map(function (p) {
+    const row = rows[String(p.id)] || p;
+    const out = {
+      id: p.id, name: p.name, emoji: p.emoji,
+      price: publicEffPrice_(row),
+      compareAtPrice: num_(row.price, num_(p.price)),
+      discount: publicDiscountPct_(row),
+      stock: num_(p.stock), photoUrl: p.photoUrl || '', photo: p.photo || '',
+      sold: sold[String(p.id)] || 0
+    };
+    const category = String(row.category || '').trim();
+    if (category) out.category = category.slice(0, 60);
+    const rating = num_(row.rating);
+    if (rating > 0 && rating <= 5) {
+      out.rating = rating;
+      if (num_(row.ratingCount) > 0) out.ratingCount = Math.floor(num_(row.ratingCount));
+    }
+    return out;
+  });
+  return base;
+}
+
+// Rapikan order dari client sebelum diteruskan ke gasStoreCheckout:
+// - item duplikat id yang sama DIGABUNG (qty dijumlah), supaya cek stok
+//   per item di server tidak bisa dilewati dengan memecah qty ke banyak
+//   baris id yang sama;
+// - qty wajib bilangan bulat >= 1 (negatif/pecahan/teks ditolak, bukan
+//   diam-diam diubah jadi 1);
+// - item dibangun ulang hanya {id, qty}: harga/total kiriman client
+//   dibuang di sini juga (server tetap menghitung ulang dari Sheet);
+// - metode pembayaran hanya Transfer/QRIS/COD, selain itu COD.
+function normalizePublicOrder_(order) {
+  if (!order || typeof order !== 'object' || Array.isArray(order)) return null;
+  if (!Array.isArray(order.items) || !order.items.length || order.items.length > 100) return null;
+  const byId = {};
+  const items = [];
+  for (const it of order.items) {
+    if (!it || typeof it !== 'object') return null;
+    const id = String(it.id || it.productId || '');
+    const qty = Number(it.qty);
+    if (!id || !isFinite(qty) || Math.floor(qty) !== qty || qty < 1 || qty > 100000) return null;
+    if (byId[id]) byId[id].qty += qty;
+    else { byId[id] = { id: id, qty: qty }; items.push(byId[id]); }
+  }
+  const name = String(order.customerName || '');
+  const phone = String(order.phone || '');
+  const address = String(order.address || '');
+  if (name.length > 200 || phone.length > 50 || address.length > 2000) return null;
+  const pay = ['Transfer', 'QRIS', 'COD'].indexOf(order.paymentMethod) >= 0
+    ? order.paymentMethod : 'COD';
+  return {
+    customerName: name,
+    phone: phone,
+    address: address,
+    items: items,
+    couponCode: String(order.couponCode || '').slice(0, 64),
+    courierId: String(order.courierId || 'ambil').slice(0, 64),
+    paymentMethod: pay
+  };
+}
+
+// Potongan kupon terhadap subtotal tertentu — rumus yang sama dengan
+// gasValidateCoupon/gasStoreCheckout (persen tanpa batas atas,
+// fixed dibatasi subtotal).
+function publicCouponDiscount_(coupon, subtotal) {
+  return coupon.type === 'percent'
+    ? Math.round(subtotal * num_(coupon.value) / 100)
+    : Math.min(num_(coupon.value), subtotal);
+}
+
+// Sesuaikan baris pesanan yang masih 'Menunggu Bayar' ke harga
+// efektif produk. Dipanggil untuk pesanan baru dan untuk retry
+// anti-dobel (menyembuhkan pesanan yang penyesuaian pertamanya
+// terputus). Pesanan yang sudah dibayar/dikirim tidak disentuh:
+// transaksinya sudah tercatat, mengubahnya akan membuat data
+// tidak sinkron. Mengembalikan baris hasil (atau baris asal bila
+// tidak ada yang perlu diubah).
+function adjustOrderToEffPrice_(ss, row) {
+  if (!row || row.status !== 'Menunggu Bayar' || row.stockApplied) return row;
+  const products = getProductsMap_(ss);
+  const items = Array.isArray(row.items) ? row.items : [];
+  let subtotal = 0;
+  const effItems = [];
+  for (const it of items) {
+    const p = products[String(it.id || it.productId)];
+    if (!p) return row; // produk hilang: jangan ubah apa pun
+    const qty = Math.max(1, Math.floor(num_(it.qty, 1)));
+    const eff = publicEffPrice_(p);
+    subtotal += eff * qty;
+    effItems.push({ id: p.id, name: p.name, price: eff, qty: qty });
+  }
+  let discount = 0;
+  if (row.couponCode) {
+    // Hitung ulang potongan kupon terhadap subtotal efektif dari
+    // baris kuponnya langsung (tanpa validasi ulang masa berlaku:
+    // kupon sudah divalidasi saat checkout dibuat).
+    const c = readSheet_(ss, 'tk_coupons').filter(function (x) {
+      return String(x.code) === String(row.couponCode);
+    })[0];
+    discount = c ? publicCouponDiscount_(c, subtotal) : num_(row.discount);
+  }
+  const total = Math.max(0, subtotal - discount + num_(row.shippingCost));
+  if (subtotal === num_(row.subtotal) && discount === num_(row.discount)
+      && total === num_(row.total)) {
+    return row; // sudah harga efektif (mis. ApiToko kelak diperbaiki)
+  }
+  row.items = effItems;
+  row.subtotal = subtotal;
+  row.discount = discount;
+  row.total = total;
+  upsertRow_(ss, 'tk_online_orders', row);
+  return row;
+}
+
+// Checkout etalase dengan harga efektif (lihat TEMUAN di kepala
+// file). Dipanggil di dalam withLock_ pemanggil. Bila tidak ada
+// produk berdiskon di keranjang, jalur aslinya dipakai apa adanya.
+function publicStoreCheckout_(order) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const products = getProductsMap_(ss);
+  let effSubtotal = 0;
+  let hasDiscount = false;
+  for (const it of order.items) {
+    const p = products[String(it.id)];
+    if (!p) return gasStoreCheckout(order); // biar pesan aslinya yang keluar
+    const eff = publicEffPrice_(p);
+    if (eff !== num_(p.price)) hasDiscount = true;
+    effSubtotal += eff * it.qty;
+  }
+  if (!hasDiscount) return gasStoreCheckout(order);
+  if (order.couponCode && typeof validateCoupon_ === 'function') {
+    // Syarat kupon (termasuk minimal belanja) dinilai dari subtotal
+    // efektif yang benar-benar dibayar pembeli, bukan harga coret.
+    // Pesan gagal disamarkan, sama seperti jalur publik aslinya.
+    const v = validateCoupon_(ss, order.couponCode, effSubtotal);
+    if (!v.ok) {
+      return { ok: false, error: (typeof COUPON_GENERIC_ERROR_ !== 'undefined'
+        ? COUPON_GENERIC_ERROR_ : 'Kupon tidak valid atau tidak memenuhi syarat.') };
+    }
+  }
+  const result = gasStoreCheckout(order);
+  if (!result || !result.ok || !result.order) return result;
+  const stored = findRow_(ss, 'tk_online_orders', result.order.id) || result.order;
+  result.order = adjustOrderToEffPrice_(ss, stored);
+  return result;
+}
+
+function handlePublicStoreAction_(params) {
+  const action = params.action || '';
+  if (action !== 'store' && action !== 'validate-coupon' && action !== 'store-checkout') {
+    return null; // bukan action publik: lanjut ke routing doGet biasa
+  }
+  try {
+    if (action === 'store') {
+      return jsonp_(params.callback, publicStoreCatalog_());
+    }
+    if (action === 'validate-coupon') {
+      return jsonp_(params.callback,
+        gasValidateCoupon(params.code || '', Number(params.subtotal) || 0));
+    }
+    // store-checkout
+    const order = normalizePublicOrder_(decodeOrderParam_(params.data));
+    if (!order) {
+      return jsonp_(params.callback, { ok: false, error: 'Permintaan tidak valid.' });
+    }
+    // Anti dobel-klik / retry jaringan: etalase menyisipkan [Ref: BLG-...]
+    // acak kuat di alamat dan memakai ref yang sama saat pengiriman
+    // diulang. Cek ref + buat pesanan dilakukan di dalam satu lock yang
+    // sama (withLock_ reentrant, gasStoreCheckout memakai lock ini juga),
+    // jadi dua retry bersamaan tidak bisa sama-sama lolos cek.
+    // Respons duplikat hanya memuat ringkasan pesanan (nomor, total,
+    // ongkir, diskon) — nama/HP/alamat pembeli TIDAK dikembalikan ke
+    // siapa pun yang sekadar memegang/menebak ref.
+    const refMatch = String(order.address || '').match(/\[Ref:\s*([A-Za-z0-9-]+)\]/);
+    const result = withLock_(function () {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      if (refMatch) {
+        const existing = readSheet_(ss, 'tk_online_orders').filter(function (o) {
+          return String(o.address || '').indexOf('[Ref: ' + refMatch[1] + ']') >= 0;
+        })[0];
+        if (existing) {
+          const healed = adjustOrderToEffPrice_(ss, existing);
+          return { ok: true, duplicate: true, order: {
+            number: healed.number, total: healed.total,
+            shippingCost: healed.shippingCost, discount: healed.discount,
+            courierName: healed.courierName, status: healed.status
+          } };
+        }
+      }
+      return publicStoreCheckout_(order);
+    });
+    // Respons checkout juga diringkas: etalase hanya butuh nomor + total.
+    // Data pembeli lengkap tetap hanya di Sheet / menu Pesanan Online.
+    if (result && result.ok && result.order) {
+      const o = result.order;
+      return jsonp_(params.callback, { ok: true, duplicate: !!result.duplicate, order: {
+        number: o.number, total: o.total, shippingCost: o.shippingCost,
+        discount: o.discount, courierName: o.courierName, status: o.status
+      } });
+    }
+    return jsonp_(params.callback, result);
+  } catch (err) {
+    return jsonp_(params.callback, { ok: false, error: 'Permintaan tidak valid.' });
+  }
+}

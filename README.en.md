@@ -323,7 +323,7 @@ including `/api/health` require `X-Api-Key` (see the Current security section).
 - [x] **shadcn/ui UI + Lucide icons** (light blue theme; dark mode as a variant)
 - [x] **Two-way Google Sheets sync from the UI** (present in the UI, not yet tested on a real deployment)
 - [x] **Google Apps Script** — the Ringan version in the `gas/` folder (19 `.gs` files + 45 `.html` files; core features + HR/attendance, Sheets database, Drive photos; guide in [docs/PANDUAN-GAS-BLOGGER.md](docs/PANDUAN-GAS-BLOGGER.md))
-- [x] **Blogger storefront** — a Blogger theme connected to the GAS public endpoint (catalog, cart, coupons, checkout; install guide in [docs/PANDUAN-GAS-BLOGGER.md](docs/PANDUAN-GAS-BLOGGER.md))
+- [x] **Blogger storefront** — a Blogger theme in the `blogger/` folder (`tema-blogger.xml` + the GAS public-endpoint snippet `tambahan-gas-publik.gs.txt`) connected to the GAS public endpoint (catalog, cart, coupons, checkout; install guide in [docs/PANDUAN-GAS-BLOGGER.md](docs/PANDUAN-GAS-BLOGGER.md) and [blogger/PANDUAN-PASANG.md](blogger/PANDUAN-PASANG.md))
 - [x] **Product photos** — product photo upload in Inventory (real Drive upload not yet tested live, mock only)
 - [x] **Security** — server-side GAS PIN auth (sheet data requires an admin token; employee PIN hashes are sent to the admin session during sync), Vercel security headers, `/api/health` requires auth, strict CORS, MySQL server rate limit (see the Current security section)
 - [x] **Supabase/MySQL adapters** — Supabase: Test Connection succeeded and local → Supabase sync has been done (other-device check awaiting confirmation); MySQL still tested against a local mock, not a real service

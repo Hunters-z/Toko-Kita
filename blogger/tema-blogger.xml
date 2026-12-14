@@ -1,0 +1,1320 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:version='2' class='v2' expr:dir='data:blog.languageDirection' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+<meta charset='utf-8'/>
+<meta content='width=device-width, initial-scale=1' name='viewport'/>
+<title><data:blog.pageTitle/></title>
+<b:include data='blog' name='all-head-content'/>
+<link href='https://fonts.googleapis.com/css2?family=Sora:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap' rel='stylesheet'/>
+<b:skin><![CDATA[
+/* ============================================================
+   Etalase Toko-Kita di Blogger — UI mengikuti toko online
+   project Toko-Kita (PublicStore): latar putih, biru-600
+   (#2563EB), netral zinc, radius kartu 12px / tombol 8px,
+   font Sora + Plus Jakarta Sans. Dekorasi etalase ala
+   marketplace (banner geser, kategori teks, unggulan,
+   voucher, flash sale, navigasi bawah HP) tetap dalam
+   sistem visual yang sama. Data produk & pesanan: endpoint
+   GAS Toko-Kita (publik).
+   ============================================================ */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;background:#FFFFFF;color:#09090B;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:#2563EB}
+button{font-family:inherit;cursor:pointer}
+img{max-width:100%}
+::selection{background:#2563EB;color:#fff}
+.tk-wrap{max-width:1280px;margin:0 auto;padding:16px 16px 56px}
+@media(min-width:640px){.tk-wrap{padding-left:24px;padding-right:24px}}
+@media(min-width:1024px){.tk-wrap{padding-left:32px;padding-right:32px}}
+@media(max-width:767px){.tk-wrap{padding-bottom:96px}}
+.tk-header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(228,228,231,.8)}
+.tk-header-in{max-width:1280px;margin:0 auto;padding:0 16px;height:60px;display:flex;align-items:center;gap:10px}
+@media(min-width:640px){.tk-header-in{padding:0 24px}}
+@media(min-width:1024px){.tk-header-in{padding:0 32px}}
+.tk-logo{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.tk-logo-tile{flex:none;width:32px;height:32px;border-radius:8px;background:#2563EB;color:#fff;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(9,9,11,.08)}
+.tk-logo-name{font-family:'Sora',sans-serif;font-size:17px;font-weight:600;letter-spacing:-.02em;color:#18181B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media(min-width:640px){.tk-logo-name{font-size:20px}}
+.tk-logo-name .tk-logo-last{color:#2563EB}
+.tk-header .spacer{display:none}
+.tk-cart-btn{display:inline-flex;align-items:center;gap:7px;height:38px;background:#2563EB;color:#fff;border:0;border-radius:8px;padding:0 13px;font-weight:600;font-size:14px;flex:none}
+@media(max-width:479px){.tk-cart-label{display:none}.tk-cart-btn{padding:0 11px}}
+.tk-cart-btn:hover{background:#1D4ED8}
+.tk-cart-btn svg{width:16px;height:16px;flex:none}
+.tk-cart-count{display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.2);border-radius:6px;min-width:20px;height:20px;font-size:12px;font-weight:600;padding:0 6px}
+.tk-announce{background:#2563EB;color:#fff;text-align:center;font-weight:500;font-size:13px;line-height:1.45;padding:7px 16px}
+.tk-hero{margin:0 0 14px;background:rgba(250,250,250,.7);border:1px solid rgba(228,228,231,.9);border-radius:12px;padding:18px}
+@media(min-width:640px){.tk-hero{padding:28px;margin-bottom:16px}}
+.tk-hero h1{font-family:'Sora',sans-serif;margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2;color:#09090B}
+@media(min-width:640px){.tk-hero h1{font-size:30px}}
+.tk-hero p{margin:6px 0 0;font-size:13px;line-height:1.55;color:#52525B;max-width:672px}
+@media(min-width:640px){.tk-hero p{font-size:14px}}
+.tk-hero img{width:100%;max-height:224px;object-fit:cover;border-radius:12px;margin-bottom:16px;display:block;box-shadow:0 1px 2px rgba(9,9,11,.06)}
+.tk-promo{display:inline-flex;align-items:center;background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8;font-weight:600;font-size:12px;line-height:1.4;padding:3px 10px;border-radius:6px;margin:0 0 10px}
+/* --- 1. Banner promo geser --- */
+.tk-banner{position:relative;border-radius:12px;overflow:hidden;margin:0 0 14px;border:1px solid #E4E4E7;background:#EFF6FF;touch-action:pan-y}
+.tk-banner-track{display:flex;transition:transform .45s ease}
+.tk-slide{flex:0 0 100%;min-width:0;position:relative;display:block;text-decoration:none;aspect-ratio:16/7;max-height:280px;background:#2563EB}
+@media(min-width:640px){.tk-slide{aspect-ratio:21/6}}
+.tk-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.tk-slide .shade{position:absolute;inset:0;background:rgba(9,9,11,.38)}
+.tk-slide .cap{position:absolute;left:0;right:0;bottom:0;padding:16px 18px 26px;color:#fff;max-width:640px}
+@media(min-width:640px){.tk-slide .cap{padding:22px 28px 30px}}
+.tk-slide .cap b{font-family:'Sora',sans-serif;display:block;font-size:19px;font-weight:600;line-height:1.25;letter-spacing:-.01em;text-shadow:0 1px 6px rgba(9,9,11,.35)}
+@media(min-width:640px){.tk-slide .cap b{font-size:26px}}
+.tk-slide .cap span{display:block;margin-top:4px;font-size:13px;line-height:1.5;color:rgba(255,255,255,.92)}
+@media(min-width:640px){.tk-slide .cap span{font-size:14px}}
+.tk-banner-dots{position:absolute;left:0;right:0;bottom:9px;display:flex;justify-content:center;gap:6px;z-index:2}
+.tk-banner-dots button{width:8px;height:8px;border-radius:999px;border:0;padding:0;background:rgba(255,255,255,.55);transition:width .25s,background .25s}
+.tk-banner-dots button.on{width:22px;background:#fff}
+/* --- 8. Bar kepercayaan --- */
+.tk-trust{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0 0 20px;padding:12px 2px;border-top:1px solid #E4E4E7;border-bottom:1px solid #E4E4E7}
+.tk-trust .it{display:flex;align-items:center;gap:8px;min-width:0}
+.tk-trust .ic{flex:none;color:#2563EB;display:flex;align-items:center;justify-content:center}
+.tk-trust .ic svg{width:16px;height:16px}
+.tk-trust .tx{font-size:13px;font-weight:500;line-height:1.4;color:#3F3F46;min-width:0}
+.tk-trust-mini{display:flex;flex-wrap:wrap;gap:4px 14px;background:#FAFAFA;border:1px solid #E4E4E7;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:500;color:#3F3F46;margin-top:14px}
+.tk-trust-mini svg{width:14px;height:14px;vertical-align:-2px;color:#2563EB}
+/* --- Kepala seksi --- */
+.tk-sec{margin:0 0 20px;scroll-margin-top:76px}
+.tk-sec-hd{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
+.tk-sec-hd h2{font-family:'Sora',sans-serif;margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em;color:#09090B}
+@media(min-width:640px){.tk-sec-hd h2{font-size:19px}}
+.tk-sec-hd .sub{font-size:13px;color:#71717A;min-width:0}
+.tk-scroll{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tk-scroll::-webkit-scrollbar{display:none}
+.tk-scroll .tk-card{flex:0 0 158px;scroll-snap-align:start}
+@media(min-width:640px){.tk-scroll .tk-card{flex-basis:212px}}
+/* --- 2. Kategori teks (chip pill) --- */
+.tk-cats-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tk-cats-row::-webkit-scrollbar{display:none}
+.tk-catbtn{flex:none;height:36px;padding:0 16px;border-radius:999px;background:#F4F4F5;border:1px solid #E4E4E7;color:#3F3F46;font-size:14px;font-weight:600;line-height:1;white-space:nowrap;transition:border-color .15s,background .15s,color .15s}
+.tk-catbtn:hover{border-color:#D4D4D8;background:#FFFFFF;color:#09090B}
+.tk-catbtn.on{background:#2563EB;border-color:#2563EB;color:#FFFFFF}
+/* --- 9. Flash sale --- */
+.tk-flash-hd{display:flex;flex-wrap:nowrap;align-items:center;gap:8px 10px;background:#FAFAFA;border:1px solid #E4E4E7;border-bottom:0;border-radius:12px 12px 0 0;padding:11px 14px;color:#09090B}
+.tk-flash-hd h2{font-family:'Sora',sans-serif;margin:0;font-size:15px;font-weight:600;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:7px}
+.tk-flash-hd h2 svg{width:18px;height:18px;color:#2563EB;flex:none}
+@media(min-width:640px){.tk-flash-hd h2{font-size:16px}}
+@media(max-width:479px){.tk-flash-hd .ends{display:none}}
+.tk-flash-hd .ends{font-size:12px;color:#71717A}
+.tk-count{display:inline-flex;gap:4px;align-items:center;margin-left:auto}
+.tk-count b{background:#18181B;color:#fff;border-radius:6px;min-width:32px;text-align:center;padding:3px 4px;font-size:13px;font-variant-numeric:tabular-nums}
+.tk-count i{font-style:normal;font-weight:600}
+.tk-flash-body{border:1px solid #E4E4E7;border-top:0;border-radius:0 0 12px 12px;padding:12px 10px 2px;background:#fff}
+/* --- 6. Kartu voucher --- */
+.tk-vouchers-row{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tk-vouchers-row::-webkit-scrollbar{display:none}
+.tk-voucher{flex:0 0 252px;display:flex;text-align:left;background:#fff;border:1.5px dashed #93C5FD;border-radius:12px;padding:0;overflow:hidden}
+.tk-voucher:hover{border-color:#2563EB;background:#F8FBFF}
+.tk-voucher .stub{flex:none;width:52px;background:#EFF6FF;color:#2563EB;display:flex;align-items:center;justify-content:center}
+.tk-voucher .stub svg{width:24px;height:24px}
+.tk-voucher .bd{padding:10px 12px;min-width:0;flex:1}
+.tk-voucher .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;font-size:15px;letter-spacing:.04em;color:#1D4ED8}
+.tk-voucher .desc{font-size:12px;line-height:1.45;color:#52525B;margin-top:2px}
+.tk-voucher .tap{font-size:12px;font-weight:600;color:#2563EB;margin-top:6px}
+/* --- Alat katalog + kartu produk --- */
+.tk-tools{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:10px;align-items:center;border-bottom:1px solid #E4E4E7;padding-bottom:14px;scroll-margin-top:76px}
+@media(min-width:640px){.tk-tools{grid-template-columns:minmax(0,448px) 168px}}
+.tk-search{display:flex;align-items:center;gap:8px;background:#FAFAFA;border:1px solid #E4E4E7;border-radius:8px;height:40px;padding:0 12px;min-width:0}
+.tk-search:focus-within{border-color:#2563EB;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.tk-search svg{width:16px;height:16px;flex:none;color:#A1A1AA}
+.tk-search input{border:0;outline:0;flex:1;min-width:0;font-size:14px;font-family:inherit;background:transparent;color:#09090B}
+.tk-search input::placeholder{color:#A1A1AA}
+.tk-select{background:#fff;border:1px solid #E4E4E7;border-radius:8px;height:40px;padding:0 10px;font-size:13px;font-weight:500;color:#09090B;font-family:inherit;width:100%;min-width:0}
+.tk-grid-hd{display:flex;align-items:baseline;gap:10px;margin:16px 0 0}
+.tk-grid-hd h2{font-family:'Sora',sans-serif;margin:0;font-size:17px;font-weight:600;color:#09090B}
+.tk-grid-hd .sub{font-size:13px;color:#71717A}
+.tk-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}
+@media(min-width:640px){.tk-grid{gap:16px}}
+@media(min-width:768px){.tk-grid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1024px){.tk-grid{grid-template-columns:repeat(4,1fr)}}
+.tk-card{background:#fff;border:1px solid #E4E4E7;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(9,9,11,.05);transition:border-color .2s,box-shadow .2s}
+.tk-card:hover{border-color:#D4D4D8;box-shadow:0 4px 12px rgba(9,9,11,.08)}
+.tk-card>a{display:block;text-decoration:none;position:relative}
+.tk-card .ph{aspect-ratio:4/3;background:#F4F4F5;color:#A1A1AA;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.tk-card .ph svg{width:40px;height:40px}
+.tk-card .ph img{width:100%;height:100%;object-fit:cover;background:#F4F4F5}
+.tk-badge{position:absolute;top:8px;left:8px;z-index:2;background:#FFFFFF;color:#1D4ED8;border:1px solid #BFDBFE;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;padding:5px 7px;border-radius:6px}
+.tk-card .bd{padding:12px;display:flex;flex-direction:column;flex:1}
+@media(min-width:640px){.tk-card .bd{padding:14px}}
+.tk-card .nm{font-size:14px;font-weight:600;line-height:1.35;color:#09090B;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.tk-card:hover .nm{color:#2563EB}
+.tk-cat{display:inline-flex;align-self:flex-start;background:#EFF6FF;color:#1D4ED8;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:500;margin-top:6px}
+.tk-meta{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:12px;color:#71717A;margin-top:6px}
+.tk-meta .star{color:#B45309;font-weight:600;display:inline-flex;align-items:center;gap:3px}
+.tk-meta .star svg{width:13px;height:13px}
+.tk-pricewrap{border-top:1px solid #F4F4F5;padding-top:9px;margin-top:auto}
+.tk-card .pr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:#09090B;white-space:nowrap}
+.tk-cmp{font-size:12px;color:#A1A1AA;text-decoration:line-through;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tk-card .st{font-size:12px;color:#71717A;margin-top:2px}
+.tk-card .st.low{color:#B45309;font-weight:600}
+.tk-card .st.out{color:#E11D48;font-weight:600}
+.tk-add{width:100%;height:38px;background:#2563EB;color:#fff;border:0;border-radius:8px;padding:0 12px;font-weight:500;font-size:14px}
+.tk-card .bd .tk-add{margin-top:10px}
+.tk-add:hover:not(:disabled){background:#1D4ED8}
+.tk-add:disabled{background:#E4E4E7;color:#71717A;cursor:not-allowed}
+.tk-state{background:#fff;border:1px dashed #D4D4D8;border-radius:12px;padding:40px 22px;text-align:center;margin-top:16px}
+.tk-state .big{width:44px;height:44px;margin:0 auto;border-radius:12px;background:#F4F4F5;color:#71717A;display:flex;align-items:center;justify-content:center}
+.tk-state .big svg{width:22px;height:22px}
+.tk-state h2{font-family:'Sora',sans-serif;font-size:16px;font-weight:600;margin:12px 0 6px;color:#09090B}
+.tk-state p{color:#71717A;font-size:14px;margin:0 auto;max-width:448px}
+.tk-btn{display:inline-flex;align-items:center;justify-content:center;height:40px;background:#2563EB;color:#fff;border:0;border-radius:8px;padding:0 20px;font-weight:500;font-size:14px;text-decoration:none;margin-top:16px}
+.tk-btn:hover{background:#1D4ED8}
+.tk-btn.orange{background:#2563EB}
+.tk-btn.orange:hover{background:#1D4ED8}
+.tk-btn.outline{background:#fff;color:#18181B;border:1px solid #E4E4E7}
+.tk-btn.outline:hover{background:#FAFAFA}
+/* --- 10. Skeleton loading --- */
+.tk-skel-banner{border-radius:12px;aspect-ratio:16/7;max-height:280px;margin-bottom:14px}
+@media(min-width:640px){.tk-skel-banner{aspect-ratio:21/6}}
+.tk-skel-cats{display:flex;gap:8px;margin:4px 0 18px;overflow:hidden}
+.tk-skel-cat{flex:none;width:84px;height:36px;border-radius:999px}
+.tk-skel-card{border:1px solid #E4E4E7;border-radius:12px;overflow:hidden;background:#fff}
+.tk-skel-card .ph{aspect-ratio:4/3}
+.tk-skel-card .bd{padding:12px}
+.tk-skel-card .l{height:12px;border-radius:6px;margin-bottom:8px}
+.tk-skel-card .l.w70{width:70%}.tk-skel-card .l.w45{width:45%}.tk-skel-card .l.btn{height:38px;border-radius:8px;margin:12px 0 0}
+.tk-shimmer{background:linear-gradient(100deg,#F4F4F5 40%,#FAFAFA 50%,#F4F4F5 60%);background-size:200% 100%;animation:tksh 1.2s infinite}
+@keyframes tksh{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.tk-shimmer{animation:none}.tk-banner-track{transition:none}}
+/* --- Drawer, modal, sukses --- */
+.tk-overlay{position:fixed;inset:0;background:rgba(9,9,11,.5);z-index:60;display:none}
+.tk-overlay.open{display:block}
+.tk-drawer{position:fixed;top:0;right:0;bottom:0;width:min(448px,100vw);background:#fff;border-left:1px solid #E4E4E7;box-shadow:-16px 0 40px rgba(9,9,11,.16);z-index:61;transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column}
+.tk-drawer.open{transform:none}
+.tk-drawer-hd{display:flex;align-items:center;gap:8px;padding:16px;border-bottom:1px solid #E4E4E7}
+.tk-drawer-hd h2{font-family:'Sora',sans-serif;margin:0;font-size:16px;font-weight:600;flex:1;color:#09090B}
+.tk-drawer-count{background:#F4F4F5;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;color:#18181B}
+.tk-x{background:#fff;border:1px solid #E4E4E7;border-radius:8px;width:36px;height:36px;font-size:15px;font-weight:600;color:#52525B;flex:none}
+.tk-x:hover{background:#FAFAFA;color:#09090B}
+.tk-drawer-bd{flex:1;overflow-y:auto;padding:16px}
+.tk-drawer-ft{padding:16px;border-top:1px solid #E4E4E7;background:rgba(250,250,250,.8)}
+.tk-drawer-ft .tk-btn{width:100%;margin-top:12px}
+.tk-drawer-ft .tk-btn+.tk-btn{margin-top:8px}
+@media(min-width:640px){.tk-drawer-hd,.tk-drawer-bd,.tk-drawer-ft{padding-left:20px;padding-right:20px}}
+.tk-row{display:flex;gap:12px;background:rgba(250,250,250,.5);border:1px solid #E4E4E7;border-radius:12px;padding:12px;margin-bottom:12px}
+.tk-row .ph{width:56px;height:56px;border-radius:8px;background:#F4F4F5;color:#A1A1AA;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.tk-row .ph svg{width:24px;height:24px}
+.tk-row .ph img{width:100%;height:100%;object-fit:cover}
+.tk-row .inf{flex:1;min-width:0}
+.tk-row .nm{font-weight:600;font-size:13px;color:#18181B}
+.tk-row .pr{color:#09090B;font-weight:600;font-size:13px;margin-top:2px;font-variant-numeric:tabular-nums}
+.tk-qty{display:inline-flex;align-items:center;height:28px;border:1px solid #E4E4E7;border-radius:6px;background:#fff;margin-top:8px;overflow:hidden}
+.tk-qty button{width:28px;height:100%;border:0;background:#fff;font-weight:600;font-size:15px;color:#52525B}
+.tk-qty button:hover{background:#F4F4F5}
+.tk-qty b{min-width:24px;text-align:center;font-size:12px}
+.tk-del{background:none;border:0;color:#A1A1AA;font-weight:500;font-size:12px;padding:4px 0 4px 10px}
+.tk-del:hover{color:#F43F5E}
+.tk-sum{display:flex;justify-content:space-between;font-size:13px;color:#52525B;padding:3px 0;font-variant-numeric:tabular-nums}
+.tk-sum.total{font-size:16px;font-weight:600;color:#09090B;border-top:1px solid #E4E4E7;margin-top:8px;padding-top:10px}
+.tk-coupon{display:flex;gap:8px;margin:16px 0 4px;padding-top:16px;border-top:1px solid #E4E4E7}
+.tk-coupon input{flex:1;min-width:0;height:40px;border:1px solid #E4E4E7;border-radius:8px;padding:0 12px;font-family:inherit;font-size:13px;text-transform:uppercase;color:#09090B}
+.tk-coupon input:focus{outline:0;border-color:#2563EB;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.tk-coupon button{background:#fff;color:#18181B;border:1px solid #E4E4E7;border-radius:8px;height:40px;padding:0 14px;font-weight:600;font-size:13px}
+.tk-coupon button:hover{background:#FAFAFA}
+.tk-msg{font-size:13px;min-height:18px;margin-top:6px}
+.tk-msg.err{color:#DC2626}.tk-msg.ok{color:#15803D}
+.tk-field{margin-bottom:12px}
+.tk-field label{display:block;font-weight:600;font-size:13px;margin-bottom:6px;color:#09090B}
+.tk-field input,.tk-field textarea,.tk-field select{width:100%;border:1px solid #E4E4E7;border-radius:8px;padding:10px 12px;min-height:42px;font-family:inherit;font-size:14px;background:#fff;color:#09090B}
+.tk-field input:focus,.tk-field textarea:focus,.tk-field select:focus{outline:0;border-color:#2563EB;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.tk-field .hint{font-size:12px;color:#71717A;margin-top:4px}
+.tk-pay{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tk-pay label{border:1px solid #E4E4E7;background:#fff;border-radius:8px;height:40px;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:13px;color:#52525B;cursor:pointer;margin:0}
+.tk-pay input{display:none}
+.tk-pay label.on{border-color:#2563EB;background:#EFF6FF;color:#1D4ED8}
+.tk-qris{text-align:center;margin-top:12px}
+.tk-qris img{max-width:240px;border:1px solid #E4E4E7;border-radius:12px;background:#fff;padding:8px}
+.tk-modal{position:fixed;inset:0;z-index:62;display:none;align-items:flex-end;justify-content:center}
+.tk-modal.open{display:flex}
+.tk-modal .bg{position:absolute;inset:0;background:rgba(9,9,11,.5)}
+.tk-sheet{position:relative;background:#fff;width:min(640px,100vw);max-height:92vh;overflow-y:auto;border:1px solid #E4E4E7;border-radius:16px 16px 0 0;padding:16px;box-shadow:0 24px 60px rgba(9,9,11,.22)}
+@media(min-width:720px){.tk-modal{align-items:center;padding:16px}.tk-sheet{border-radius:12px;padding:24px}}
+.tk-sheet .phwrap{position:relative}
+.tk-sheet .ph{aspect-ratio:16/10;background:#F4F4F5;color:#A1A1AA;border:1px solid rgba(228,228,231,.8);border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.tk-sheet .ph svg{width:56px;height:56px}
+.tk-sheet .ph img{width:100%;height:100%;object-fit:cover;background:#fff}
+.tk-sheet .tk-badge{top:12px;left:12px;font-size:13px;padding:6px 9px}
+.tk-sheet h2{font-family:'Sora',sans-serif;margin:14px 0 0;font-size:20px;font-weight:600;line-height:1.3;letter-spacing:-.01em;color:#09090B}
+.tk-sheet h3{font-family:'Sora',sans-serif;font-size:16px;font-weight:600;color:#09090B}
+.tk-price-box{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#FAFAFA;border:1px solid rgba(228,228,231,.7);border-radius:12px;padding:12px 14px;margin-top:12px}
+.tk-price-box .st{font-size:12px;color:#71717A;text-align:right}
+.tk-price-box .st.low{color:#B45309;font-weight:600}
+.tk-price-box .st.out{color:#E11D48;font-weight:600}
+.tk-sheet-close{position:absolute;top:12px;right:12px;z-index:2;box-shadow:0 1px 4px rgba(9,9,11,.12)}
+.tk-sheet-add{height:44px;margin-top:14px;font-weight:600}
+.tk-related{grid-template-columns:repeat(2,1fr);margin-top:12px}
+.tk-price-box .pr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;color:#09090B}
+.tk-price-box .tk-cmp{font-size:14px;margin-left:8px}
+.tk-success{background:#fff;border:1px solid #E4E4E7;border-radius:12px;box-shadow:0 20px 45px rgba(9,9,11,.12);padding:28px 22px;text-align:center;margin:8px auto 0;max-width:448px}
+.tk-success-actions{display:flex;flex-direction:column;gap:10px;max-width:320px;margin:20px auto 0}
+.tk-success-actions .tk-btn{width:100%;margin-top:0;height:44px}
+.tk-success .big{width:48px;height:48px;margin:0 auto;border-radius:12px;background:rgba(16,185,129,.15);color:#059669;display:flex;align-items:center;justify-content:center}
+.tk-success .big svg{width:24px;height:24px}
+.tk-success h2{font-family:'Sora',sans-serif;font-size:18px;font-weight:600;margin:14px 0 6px;color:#09090B}
+.tk-success p{font-size:14px;color:#52525B}
+.tk-orderno{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;color:#09090B}
+.tk-footer{margin-top:44px;border-top:1px solid #E4E4E7;background:rgba(250,250,250,.5);padding:24px 16px;color:#71717A;font-size:12px;text-align:center;line-height:1.7}
+/* --- 7. Navigasi bawah HP --- */
+.tk-bottomnav{display:none}
+@media(max-width:767px){
+  .tk-bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid #E4E4E7;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  .tk-bottomnav button,.tk-bottomnav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:4px 2px;font-size:12px;font-weight:600;color:#52525B;text-decoration:none;position:relative;border-radius:8px}
+  .tk-bottomnav svg{width:21px;height:21px}
+  .tk-bottomnav .on{color:#2563EB}
+  .tk-nav-count{position:absolute;top:0;right:calc(50% - 20px);background:#2563EB;color:#fff;border-radius:6px;min-width:18px;height:18px;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;padding:0 5px}
+}
+/* --- Toast --- */
+.tk-toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,16px);z-index:70;background:#18181B;color:#fff;font-size:13px;font-weight:600;line-height:1.45;padding:11px 16px;border-radius:10px;box-shadow:0 12px 32px rgba(9,9,11,.28);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:min(92vw,420px);text-align:center}
+@media(min-width:768px){.tk-toast{bottom:28px}}
+.tk-toast.show{opacity:1;transform:translate(-50%,0)}
+.tk-hidden{display:none!important}
+#navbar-iframe,.navbar{display:none!important}
+]]></b:skin>
+</head>
+<body>
+<!-- ============================================================
+     KONFIGURASI TOKO — EDIT BAGIAN INI SAJA
+     Wajib:
+       endpointGAS : URL Web App GAS Toko-Kita (berakhiran /exec)
+       namaToko    : nama toko yang tampil di etalase
+       whatsapp    : nomor WhatsApp toko, format 628xxxxxxxxxx
+                     (kosongkan bila belum ada — tombol WhatsApp
+                     tidak tampil)
+     Opsional (boleh dikosongkan, seksinya sembunyi sendiri):
+       qrisImage   : link gambar QRIS
+       pengumuman  : teks strip di atas
+       bannerPromo : daftar banner geser, tiap banner berisi
+                     judul, teks, gambar (link), link tujuan
+       voucher     : daftar kartu voucher { kode, keterangan }
+                     (kode harus kupon yang memang ada & aktif
+                     di Toko-Kita — potongan dihitung server)
+       flashSale   : jadwal { label, mulai, selesai, produkId }
+                     tanggal format "2026-12-31T19:00:00+07:00";
+                     harga promo tetap harga/diskon produk dari
+                     Toko-Kita, tema tidak mengarang harga
+       unggulanId  : daftar id produk unggulan (kosong = ikut
+                     pengaturan website Toko-Kita, lalu terlaris)
+       kepercayaan : teks bar kepercayaan di bawah hero
+     Contoh pengisian lengkap ada di PANDUAN-PASANG.md.
+     Tidak ada token/kata sandi di sini — etalase hanya memakai
+     endpoint publik Toko-Kita.
+     ============================================================ -->
+<script type='text/javascript'>
+//<![CDATA[
+window.TK_CONFIG = {
+  endpointGAS: "",
+  namaToko: "Toko Mainan Kita",
+  whatsapp: "",
+  qrisImage: "",
+  pengumuman: "Selamat datang. Pesan hari ini, kami proses secepatnya.",
+  bannerPromo: [],
+  voucher: [],
+  flashSale: { label: "Flash Sale", mulai: "", selesai: "", produkId: [] },
+  unggulanId: [],
+  kepercayaan: {
+    pengiriman: "Dikirim kurir pilihan atau ambil di toko",
+    pembayaran: "Transfer, QRIS, atau COD",
+    whatsapp: "Tanya stok lewat WhatsApp"
+  }
+};
+//]]>
+</script>
+
+<div class='tk-announce tk-hidden' id='tk-announce'></div>
+<header class='tk-header'>
+  <div class='tk-header-in'>
+    <div class='tk-logo'><span class='tk-logo-tile' id='tk-logo-tile'>tk</span><span class='tk-logo-name' id='tk-store-name'>Toko Mainan Kita</span></div>
+    <div class='spacer'></div>
+    <button class='tk-cart-btn' id='tk-cart-open' type='button'><svg aria-hidden='true' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' viewBox='0 0 24 24'><path d='M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z'/><path d='M3 6h18'/><path d='M16 10a4 4 0 0 1-8 0'/></svg><span class='tk-cart-label'>Keranjang</span><span class='tk-cart-count tk-hidden' id='tk-cart-count'>0</span></button>
+  </div>
+</header>
+
+<main class='tk-wrap'>
+  <section id='tk-view-shop'>
+    <div aria-label='Banner promo' class='tk-banner tk-hidden' id='tk-banner'>
+      <div class='tk-banner-track' id='tk-banner-track'></div>
+      <div class='tk-banner-dots' id='tk-banner-dots'></div>
+    </div>
+    <div class='tk-hero'>
+      <div class='tk-promo tk-hidden' id='tk-promo'></div>
+      <img alt='' class='tk-hidden' id='tk-hero-img'/>
+      <h1 id='tk-hero-title'>Mainan seru untuk si kecil</h1>
+      <p id='tk-hero-sub'>Pilih mainan favoritnya, masukkan ke keranjang, lalu checkout. Pesanan langsung tercatat di toko kami.</p>
+    </div>
+    <div class='tk-trust tk-hidden' id='tk-trust'></div>
+    <section class='tk-sec tk-hidden' id='tk-cats'>
+      <div class='tk-sec-hd'><h2>Kategori</h2><span class='sub'>Ketuk untuk menyaring</span></div>
+      <div class='tk-cats-row' id='tk-cats-row'></div>
+    </section>
+    <section class='tk-sec tk-hidden' id='tk-flash'></section>
+    <section class='tk-sec tk-hidden' id='tk-featured'></section>
+    <section class='tk-sec tk-hidden' id='tk-vouchers'></section>
+    <div class='tk-tools' id='tk-tools'>
+      <label class='tk-search'><svg aria-hidden='true' fill='none' stroke='currentColor' stroke-linecap='round' stroke-width='2' viewBox='0 0 24 24'><circle cx='11' cy='11' r='8'/><path d='m21 21-4.3-4.3'/></svg><input id='tk-search' placeholder='Cari mainan...' type='search'/></label>
+      <select aria-label='Urutkan produk' class='tk-select' id='tk-sort'>
+        <option value='populer'>Paling relevan</option>
+        <option value='terlaris'>Terlaris</option>
+        <option value='murah'>Harga termurah</option>
+        <option value='mahal'>Harga termahal</option>
+        <option value='nama'>Nama A-Z</option>
+      </select>
+    </div>
+    <div id='tk-main'></div>
+  </section>
+
+  <section class='tk-hidden' id='tk-view-success'></section>
+
+  <footer class='tk-footer'>
+    <div id='tk-footer-info'></div>
+    <div>Harga dan stok mengikuti data toko. Pembayaran dikonfirmasi admin sebelum pesanan dikirim.</div>
+  </footer>
+</main>
+
+<nav aria-label='Navigasi bawah' class='tk-bottomnav' id='tk-bottomnav'></nav>
+<div aria-live='polite' class='tk-toast' id='tk-toast'></div>
+
+<div class='tk-overlay' id='tk-overlay'></div>
+<aside aria-label='Keranjang belanja' class='tk-drawer' id='tk-drawer'>
+  <div class='tk-drawer-hd'><h2 id='tk-drawer-title'>Keranjang</h2><button class='tk-x' id='tk-drawer-close' type='button'>&#10005;</button></div>
+  <div class='tk-drawer-bd' id='tk-drawer-bd'></div>
+  <div class='tk-drawer-ft' id='tk-drawer-ft'></div>
+</aside>
+
+<div class='tk-modal' id='tk-modal'>
+  <div class='tk-bg bg' id='tk-modal-bg'></div>
+  <div class='tk-sheet' id='tk-sheet'></div>
+</div>
+
+<!-- Bagian wajib Blogger (postingan blog tidak ditampilkan di etalase) -->
+<b:section class='tk-hidden' id='tk-blogger-main' maxwidgets='1' showaddelement='no'>
+  <b:widget id='Blog1' locked='true' title='Blog' type='Blog' version='2' visible='false'>
+    <b:includable id='main'><data:blog.pageTitle/></b:includable>
+  </b:widget>
+</b:section>
+
+<script type='text/javascript'>
+//<![CDATA[
+(function(){
+'use strict';
+var CFG = window.TK_CONFIG || {};
+var state = {
+  store:null, products:[], coBought:{}, cart:{}, coupon:null,
+  query:'', category:'', smart:'', sort:'populer', view:'cart',
+  sending:false, couponStale:false, pendingVoucher:'',
+  loaded:false, bannerIdx:0, bannerTimer:null, flashTimer:null
+};
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function rp(n){ n = Math.round(Number(n)||0);
+  return 'Rp' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+function safeImgUrl(u){
+  var v = String(u||'').trim();
+  if(/^https?:\/\//i.test(v)) return v;
+  if(/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,/i.test(v)) return v;
+  if(/^\/(?!\/)/.test(v)) return v;
+  return '';
+}
+function safeLinkUrl(u){
+  var v = String(u||'').trim();
+  if(/^https?:\/\//i.test(v)) return v;
+  if(/^\/(?!\/)/.test(v)) return v;
+  if(/^#[A-Za-z0-9_-]+$/.test(v)) return v;
+  return '';
+}
+function productById(id){ for(var i=0;i<state.products.length;i++){
+  if(String(state.products[i].id)===String(id)) return state.products[i]; } return null; }
+var toastTimer = null;
+function toast(text){
+  var el = $('tk-toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+}
+
+/* ---------- Panggilan endpoint GAS (JSONP: bebas CORS) ---------- */
+var cbSeq = 0;
+function gasCall(params, timeoutMs){
+  return new Promise(function(resolve,reject){
+    var ep = String(CFG.endpointGAS||'').trim();
+    if(!ep){ reject(new Error('endpoint-kosong')); return; }
+    var cb = '__tkCb' + (++cbSeq) + '_' + Date.now();
+    var script = document.createElement('script');
+    var done = false;
+    var timer = setTimeout(function(){ finish(new Error('timeout')); }, timeoutMs||30000);
+    function finish(err,val){
+      if(done) return; done = true; clearTimeout(timer);
+      try{ delete window[cb]; }catch(e){ window[cb]=undefined; }
+      if(script.parentNode) script.parentNode.removeChild(script);
+      if(err) reject(err); else resolve(val);
+    }
+    window[cb] = function(data){ finish(null,data); };
+    script.onerror = function(){ finish(new Error('network')); };
+    var qs = [];
+    for(var k in params) qs.push(encodeURIComponent(k)+'='+encodeURIComponent(params[k]));
+    qs.push('callback='+encodeURIComponent(cb));
+    script.src = ep + (ep.indexOf('?')>=0?'&':'?') + qs.join('&');
+    document.head.appendChild(script);
+  });
+}
+function b64url(str){
+  var bytes = new TextEncoder().encode(str), bin='';
+  bytes.forEach(function(b){ bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+
+/* ---------- Harga & data produk ----------
+   price dari server = harga yang ditagih server (sudah termasuk
+   diskon produk bila snippet GAS terbaru terpasang). Badge -X%
+   dan harga coret hanya tampil bila server mengirim discount
+   dan compareAtPrice yang lebih tinggi dari price — tema tidak
+   menghitung/mengarang harga promo sendiri. */
+function hasDiscount(p){
+  return Number(p.discount)>0 && Number(p.compareAtPrice)>Number(p.price);
+}
+function badgeHtml(p){
+  if(!hasDiscount(p)) return '';
+  return '<span class="tk-badge">-'+Math.round(Number(p.discount))+'%</span>';
+}
+function priceHtml(p){
+  var html = '<span class="pr">'+rp(p.price)+'</span>';
+  if(hasDiscount(p)) html += ' <span class="tk-cmp">'+rp(p.compareAtPrice)+'</span>';
+  return html;
+}
+function soldText(n){
+  n = Math.floor(Number(n)||0);
+  if(n<=0) return '';
+  if(n>=1000){
+    var v = (n/1000).toFixed(1).replace('.',',').replace(',0','');
+    return 'Terjual '+v+'rb';
+  }
+  return 'Terjual '+n;
+}
+function metaHtml(p){
+  var parts = [];
+  /* Rating hanya bila server mengirim data rating asli; Toko-Kita
+     saat ini tidak punya data rating, jadi bintang tidak tampil. */
+  var rating = Number(p.rating);
+  if(rating>0 && rating<=5){
+    var r = '<span class="star">'+ICONS.star+rating.toFixed(1).replace('.',',')+'</span>';
+    if(Number(p.ratingCount)>0) r += ' <span>('+Math.floor(Number(p.ratingCount))+')</span>';
+    parts.push(r);
+  }
+  var sold = soldText(p.sold);
+  if(sold) parts.push('<span>'+sold+'</span>');
+  if(!parts.length) return '';
+  return '<div class="tk-meta">'+parts.join('<span aria-hidden="true">·</span>')+'</div>';
+}
+function stockHtml(p){
+  var s = Number(p.stock)||0;
+  if(s<=0) return '<div class="st out">Stok habis</div>';
+  if(s<=5) return '<div class="st low">Sisa '+s+' lagi</div>';
+  return '<div class="st">Stok tersedia</div>';
+}
+function photoHtml(p, cls){
+  var src = safeImgUrl(p.photoUrl) || safeImgUrl(p.photo);
+  if(src) return '<div class="'+cls+'"><img alt="'+esc(p.name)+'" loading="lazy" src="'+esc(src)+'"/></div>';
+  return '<div class="'+cls+'" aria-hidden="true">'+ICONS.image+'</div>';
+}
+function cardHtml(p){
+  var out = Number(p.stock)<=0;
+  return '<article class="tk-card">'
+    + '<a href="#" data-detail="'+esc(p.id)+'" aria-label="Lihat '+esc(p.name)+'">'
+    + badgeHtml(p) + photoHtml(p,'ph') + '</a>'
+    + '<div class="bd"><div class="nm">'+esc(p.name)+'</div>'
+    + (p.category ? '<span class="tk-cat">'+esc(p.category)+'</span>' : '')
+    + metaHtml(p)
+    + '<div class="tk-pricewrap">'+priceHtml(p)+stockHtml(p)+'</div>'
+    + '<button type="button" class="tk-add" data-add="'+esc(p.id)+'"'+(out?' disabled':'')+'>'
+    + (out?'Stok habis':'+ Keranjang')+'</button></div></article>';
+}
+function bindProductButtons(root){
+  Array.prototype.forEach.call(root.querySelectorAll('[data-add]'), function(btn){
+    btn.addEventListener('click', function(){ addToCart(btn.getAttribute('data-add')); });
+  });
+  Array.prototype.forEach.call(root.querySelectorAll('[data-detail]'), function(a){
+    a.addEventListener('click', function(ev){ ev.preventDefault(); openDetail(a.getAttribute('data-detail')); });
+  });
+}
+
+/* ---------- Keranjang (tersimpan di perangkat pembeli) ---------- */
+function saveCart(){ try{ localStorage.setItem('tk_blogger_cart', JSON.stringify(state.cart)); }catch(e){} }
+function loadCart(){ try{ state.cart = JSON.parse(localStorage.getItem('tk_blogger_cart')||'{}')||{}; }catch(e){ state.cart={}; } }
+function cartItems(){
+  var out=[];
+  for(var id in state.cart){
+    var p = productById(id), qty = Math.floor(Number(state.cart[id])||0);
+    if(p && qty>0 && Number(p.stock)>0) out.push({product:p, qty:Math.min(qty, Number(p.stock))});
+  }
+  return out;
+}
+function cartCount(){ return cartItems().reduce(function(s,i){return s+i.qty;},0); }
+function subtotal(){ return cartItems().reduce(function(s,i){return s + Number(i.product.price)*i.qty;},0); }
+function discount(){ if(!state.coupon) return 0;
+  return Math.max(0, Math.min(Number(state.coupon.discount)||0, subtotal())); }
+function couriers(){ return (state.store && state.store.couriers) || []; }
+function selectedCourier(){
+  var sel = $('tk-courier');
+  var id = sel ? sel.value : 'ambil';
+  if(id==='ambil') return {id:'ambil', name:'Ambil di toko', cost:0};
+  var list = couriers();
+  for(var i=0;i<list.length;i++) if(String(list[i].id)===String(id))
+    return {id:list[i].id, name:list[i].name, cost:Number(list[i].cost)||0};
+  return {id:'ambil', name:'Ambil di toko', cost:0};
+}
+function grandTotal(){ return Math.max(0, subtotal() - discount() + selectedCourier().cost); }
+function setQty(id,qty){
+  var p = productById(id); if(!p) return;
+  qty = Math.floor(Number(qty)||0);
+  if(qty<=0 || Number(p.stock)<=0) delete state.cart[id];
+  else state.cart[id] = Math.min(qty, Number(p.stock));
+  if(state.coupon){ state.coupon = null; state.couponStale = true; }
+  saveCart(); renderCartBadge(); renderDrawer();
+}
+function addToCart(id){
+  var p = productById(id); if(!p || Number(p.stock)<=0) return;
+  setQty(id, (Number(state.cart[id])||0)+1);
+  closeDetail();
+  openDrawer('cart');
+}
+function setStoreName(name){
+  var clean = String(name||'').trim() || 'Toko Kita';
+  var words = clean.split(/\s+/);
+  var tile = $('tk-logo-tile');
+  if(tile) tile.textContent = words.slice(0,2).map(function(w){return w.charAt(0);}).join('').toLowerCase() || 'tk';
+  var el = $('tk-store-name');
+  if(words.length>1) el.innerHTML = esc(words.slice(0,-1).join(' ')) + ' <span class="tk-logo-last">' + esc(words[words.length-1]) + '</span>';
+  else el.textContent = clean;
+}
+function renderCartBadge(){
+  var n = cartCount(), el = $('tk-cart-count');
+  el.textContent = n; el.classList.toggle('tk-hidden', n===0);
+  var nav = $('tk-nav-count');
+  if(nav){ nav.textContent = n; nav.classList.toggle('tk-hidden', n===0); }
+}
+
+/* ---------- 1. Banner promo geser ---------- */
+function banners(){
+  var list = Array.isArray(CFG.bannerPromo) ? CFG.bannerPromo : [];
+  return list.filter(function(b){
+    return b && (String(b.judul||'').trim() || safeImgUrl(b.gambar));
+  }).slice(0,8);
+}
+function renderBanner(){
+  var list = banners(), box = $('tk-banner');
+  if(!list.length){ box.classList.add('tk-hidden'); return; }
+  box.classList.remove('tk-hidden');
+  $('tk-banner-track').innerHTML = list.map(function(b){
+    var img = safeImgUrl(b.gambar), link = safeLinkUrl(b.link);
+    var inner = (img ? '<img alt="" src="'+esc(img)+'"/><div class="shade"></div>' : '')
+      + '<div class="cap">'
+      + (b.judul ? '<b>'+esc(b.judul)+'</b>' : '')
+      + (b.teks ? '<span>'+esc(b.teks)+'</span>' : '')
+      + '</div>';
+    if(link){
+      var ext = /^https?:\/\//i.test(link);
+      return '<a class="tk-slide" href="'+esc(link)+'"'+(ext?' target="_blank" rel="noopener"':'')+'>'+inner+'</a>';
+    }
+    return '<div class="tk-slide">'+inner+'</div>';
+  }).join('');
+  var dots = $('tk-banner-dots');
+  dots.innerHTML = list.length>1 ? list.map(function(_,i){
+    return '<button type="button" data-dot="'+i+'" aria-label="Banner '+(i+1)+'"></button>';
+  }).join('') : '';
+  Array.prototype.forEach.call(dots.querySelectorAll('[data-dot]'), function(btn){
+    btn.addEventListener('click', function(){
+      goBanner(Number(btn.getAttribute('data-dot'))); restartBannerAuto();
+    });
+  });
+  goBanner(0);
+  restartBannerAuto();
+  /* Geser sentuh */
+  var startX = null;
+  box.addEventListener('pointerdown', function(ev){
+    startX = ev.clientX; stopBannerAuto();
+  });
+  box.addEventListener('pointerup', function(ev){
+    if(startX==null) return;
+    var dx = ev.clientX - startX; startX = null;
+    if(Math.abs(dx)>42) goBanner(state.bannerIdx + (dx<0?1:-1));
+    restartBannerAuto();
+  });
+  box.addEventListener('pointercancel', function(){ startX=null; restartBannerAuto(); });
+  box.addEventListener('mouseenter', stopBannerAuto);
+  box.addEventListener('mouseleave', restartBannerAuto);
+}
+function goBanner(i){
+  var list = banners(); if(!list.length) return;
+  state.bannerIdx = ((i % list.length) + list.length) % list.length;
+  $('tk-banner-track').style.transform = 'translateX(-'+(state.bannerIdx*100)+'%)';
+  Array.prototype.forEach.call($('tk-banner-dots').querySelectorAll('[data-dot]'), function(btn,j){
+    btn.classList.toggle('on', j===state.bannerIdx);
+  });
+}
+function stopBannerAuto(){
+  if(state.bannerTimer){ clearInterval(state.bannerTimer); state.bannerTimer=null; }
+}
+function restartBannerAuto(){
+  stopBannerAuto();
+  if(banners().length<2) return;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  state.bannerTimer = setInterval(function(){
+    if(document.hidden) return;
+    goBanner(state.bannerIdx+1);
+  }, 4500);
+}
+
+/* ---------- 8. Bar kepercayaan ---------- */
+var ICONS = {
+  truck:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M5 18H3c-.6 0-1-.4-1-1V7c0-.6.4-1 1-1h10c.6 0 1 .4 1 1v11"/><path d="M14 9h4l4 4v4c0 .6-.4 1-1 1h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M9 18h6"/></svg>',
+  shield:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>',
+  chat:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>',
+  home:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22v-8h6v8"/></svg>',
+  grid:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  bag:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+  image:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>',
+  zap:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg>',
+  search:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+  moon:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+  wrench:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z"/></svg>',
+  wifi:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.8a15 15 0 0 1 4.2-2.8"/><path d="M10.7 5.1A15 15 0 0 1 22 8.8"/><path d="M5 12.9a10 10 0 0 1 2.3-1.7"/><path d="M12 20h.01"/></svg>',
+  package:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+  check:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  star:'<svg aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1Z"/></svg>',
+  ticket:'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6Z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg>'
+};
+function renderTrust(){
+  var t = CFG.kepercayaan || {};
+  var wa = String(CFG.whatsapp||'').replace(/[^0-9]/g,'');
+  var items = [];
+  if(String(t.pengiriman||'').trim()) items.push({icon:'truck', text:t.pengiriman});
+  if(String(t.pembayaran||'').trim()) items.push({icon:'shield', text:t.pembayaran});
+  if(wa && String(t.whatsapp||'').trim()) items.push({icon:'chat', text:t.whatsapp});
+  var box = $('tk-trust');
+  if(!items.length){ box.classList.add('tk-hidden'); box.innerHTML=''; return; }
+  box.classList.remove('tk-hidden');
+  box.innerHTML = items.map(function(it){
+    return '<div class="it"><span class="ic">'+ICONS[it.icon]+'</span><span class="tx">'+esc(it.text)+'</span></div>';
+  }).join('');
+}
+function trustMiniHtml(){
+  var t = CFG.kepercayaan || {};
+  var parts = ['Harga dihitung ulang oleh sistem toko'];
+  if(String(t.pembayaran||'').trim()) parts.push(String(t.pembayaran).trim());
+  if(String(CFG.whatsapp||'').replace(/[^0-9]/g,'')) parts.push('Konfirmasi lewat WhatsApp');
+  return '<div class="tk-trust-mini">'+parts.map(function(p){
+    return '<span>'+ICONS.check+' '+esc(p)+'</span>'; }).join('')+'</div>';
+}
+
+/* ---------- 7. Navigasi bawah HP ---------- */
+function renderBottomNav(){
+  var wa = String(CFG.whatsapp||'').replace(/[^0-9]/g,'');
+  var waText = encodeURIComponent('Halo '+(CFG.namaToko||'Toko')+', saya mau bertanya soal produk di etalase.');
+  $('tk-bottomnav').innerHTML =
+      '<button type="button" class="on" id="tk-nav-home">'+ICONS.home+'<span>Beranda</span></button>'
+    + '<button type="button" id="tk-nav-cat">'+ICONS.grid+'<span>Kategori</span></button>'
+    + '<button type="button" id="tk-nav-cart">'+ICONS.bag+'<span>Keranjang</span>'
+    + '<span class="tk-nav-count tk-hidden" id="tk-nav-count">0</span></button>'
+    + (wa ? '<a href="https://wa.me/'+wa+'?text='+waText+'" target="_blank" rel="noopener">'+ICONS.chat+'<span>Chat WhatsApp</span></a>' : '');
+  function setOn(id){
+    Array.prototype.forEach.call($('tk-bottomnav').querySelectorAll('button'), function(b){
+      b.classList.toggle('on', b.id===id);
+    });
+  }
+  $('tk-nav-home').addEventListener('click', function(){
+    setOn('tk-nav-home');
+    if(!$('tk-view-success').classList.contains('tk-hidden')){
+      $('tk-view-success').classList.add('tk-hidden');
+      $('tk-view-shop').classList.remove('tk-hidden');
+      loadStore();
+    }
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+  $('tk-nav-cat').addEventListener('click', function(){
+    setOn('tk-nav-cat');
+    var target = !$('tk-cats').classList.contains('tk-hidden') ? $('tk-cats') : $('tk-tools');
+    target.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+  $('tk-nav-cart').addEventListener('click', function(){
+    setOn('tk-nav-cart');
+    openDrawer('cart');
+  });
+  renderCartBadge();
+}
+
+/* ---------- 2. Kategori teks (+ fallback Diskon/Terlaris) ---------- */
+function categories(){
+  var seen={}, out=[];
+  state.products.forEach(function(p){
+    var c = String(p.category||'').trim();
+    if(c && !seen[c]){ seen[c]=1; out.push(c); }
+  });
+  return out.sort();
+}
+function renderCats(){
+  var box = $('tk-cats'), row = $('tk-cats-row'), cats = categories();
+  var items = [{key:'', label:'Semua'}];
+  if(cats.length){
+    cats.forEach(function(c){ items.push({key:'cat:'+c, label:c}); });
+  }else{
+    /* Sheet GAS belum punya kolom kategori: saring dari data nyata
+       yang memang ada (diskon produk & jumlah terjual). */
+    if(state.products.some(hasDiscount)) items.push({key:'smart:diskon', label:'Diskon'});
+    if(state.products.some(function(p){ return Number(p.sold)>0; }))
+      items.push({key:'smart:terlaris', label:'Terlaris'});
+  }
+  if(items.length<2){ box.classList.add('tk-hidden'); row.innerHTML=''; return; }
+  box.classList.remove('tk-hidden');
+  var activeKey = state.category ? 'cat:'+state.category
+    : (state.smart ? 'smart:'+state.smart : '');
+  row.innerHTML = items.map(function(it){
+    return '<button type="button" class="tk-catbtn'+(it.key===activeKey?' on':'')
+      +'" data-catkey="'+esc(it.key)+'" aria-pressed="'+(it.key===activeKey)+'">'
+      + esc(it.label)+'</button>';
+  }).join('');
+  Array.prototype.forEach.call(row.querySelectorAll('[data-catkey]'), function(btn){
+    btn.addEventListener('click', function(){
+      var key = btn.getAttribute('data-catkey');
+      state.category = key.indexOf('cat:')===0 ? key.slice(4) : '';
+      state.smart = key.indexOf('smart:')===0 ? key.slice(6) : '';
+      renderCats(); renderGrid();
+      $('tk-tools').scrollIntoView({behavior:'smooth', block:'start'});
+    });
+  });
+}
+
+/* ---------- 3. Produk unggulan ---------- */
+function featuredProducts(){
+  var ids = (state.store && state.store.featuredProductIds) || [];
+  var list = ids.map(productById).filter(Boolean);
+  var source = 'pilihan toko';
+  if(list.length<3 && Array.isArray(CFG.unggulanId) && CFG.unggulanId.length){
+    list = CFG.unggulanId.map(productById).filter(Boolean);
+    source = 'pilihan toko';
+  }
+  if(list.length<3){
+    list = state.products.filter(function(p){ return Number(p.sold)>0; })
+      .sort(function(a,b){ return Number(b.sold)-Number(a.sold); }).slice(0,8);
+    source = 'paling laris di toko kami';
+  }
+  if(list.length<3){
+    list = state.products.slice()
+      .sort(function(a,b){ return Number(b.stock)-Number(a.stock); }).slice(0,8);
+    source = 'pilihan toko';
+  }
+  return { list:list.slice(0,10), source:source };
+}
+function renderFeatured(){
+  var box = $('tk-featured'), f = featuredProducts();
+  if(f.list.length<3 || state.products.length<=f.list.length){
+    box.classList.add('tk-hidden'); box.innerHTML=''; return;
+  }
+  box.classList.remove('tk-hidden');
+  box.innerHTML = '<div class="tk-sec-hd"><h2>Produk Unggulan</h2><span class="sub">'+esc(f.source)+'</span></div>'
+    + '<div class="tk-scroll">'+f.list.map(cardHtml).join('')+'</div>';
+  bindProductButtons(box);
+}
+
+/* ---------- 6. Kartu voucher ---------- */
+function vouchers(){
+  var list = Array.isArray(CFG.voucher) ? CFG.voucher : [];
+  return list.filter(function(v){ return v && String(v.kode||'').trim(); }).slice(0,8);
+}
+function renderVouchers(){
+  var box = $('tk-vouchers'), list = vouchers();
+  if(!list.length){ box.classList.add('tk-hidden'); box.innerHTML=''; return; }
+  box.classList.remove('tk-hidden');
+  box.innerHTML = '<div class="tk-sec-hd"><h2>Voucher Toko</h2><span class="sub">Ketuk untuk menyalin &amp; memakai</span></div>'
+    + '<div class="tk-vouchers-row">'+list.map(function(v){
+      return '<button type="button" class="tk-voucher" data-voucher="'+esc(String(v.kode).trim())+'">'
+        + '<span class="stub">'+ICONS.ticket+'</span>'
+        + '<span class="bd"><span class="code">'+esc(String(v.kode).trim())+'</span>'
+        + (v.keterangan ? '<span class="desc" style="display:block">'+esc(v.keterangan)+'</span>' : '')
+        + '<span class="tap" style="display:block">Ketuk untuk pakai</span></span></button>';
+    }).join('')+'</div>';
+  Array.prototype.forEach.call(box.querySelectorAll('[data-voucher]'), function(btn){
+    btn.addEventListener('click', function(){ useVoucher(btn.getAttribute('data-voucher')); });
+  });
+}
+function copyText(text){
+  if(navigator.clipboard && navigator.clipboard.writeText)
+    return navigator.clipboard.writeText(text);
+  return new Promise(function(resolve){
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta); resolve();
+  });
+}
+function useVoucher(code){
+  code = String(code||'').trim();
+  if(!code) return;
+  copyText(code).catch(function(){});
+  state.pendingVoucher = code;
+  if(cartCount()>0){
+    openDrawer('cart');
+    var input = $('tk-coupon-code');
+    if(input){ input.value = code; applyCoupon(); }
+    toast('Kode '+code+' tersalin & sedang dipakai');
+  }else{
+    toast('Kode '+code+' tersalin. Masukkan produk dulu, kodenya siap dipakai di keranjang.');
+  }
+}
+
+/* ---------- 9. Flash sale ---------- */
+function flashConfig(){
+  var f = CFG.flashSale || {};
+  var start = Date.parse(f.mulai||''), end = Date.parse(f.selesai||'');
+  var ids = Array.isArray(f.produkId) ? f.produkId : [];
+  var list = ids.map(productById).filter(Boolean);
+  return { label:String(f.label||'Flash Sale'), start:start, end:end, list:list };
+}
+function renderFlash(){
+  var box = $('tk-flash'), f = flashConfig(), now = Date.now();
+  if(state.flashTimer){ clearInterval(state.flashTimer); state.flashTimer=null; }
+  if(!f.list.length || isNaN(f.start) || isNaN(f.end) || now<f.start || now>=f.end){
+    box.classList.add('tk-hidden'); box.innerHTML=''; return;
+  }
+  box.classList.remove('tk-hidden');
+  box.innerHTML = '<div class="tk-flash-hd"><h2>'+ICONS.zap+esc(f.label)+'</h2>'
+    + '<span class="ends">Berakhir dalam</span>'
+    + '<span class="tk-count" id="tk-flash-count"></span></div>'
+    + '<div class="tk-flash-body"><div class="tk-scroll">'
+    + f.list.map(cardHtml).join('')+'</div></div>';
+  bindProductButtons(box);
+  function tick(){
+    var sisa = f.end - Date.now();
+    if(sisa<=0){
+      clearInterval(state.flashTimer); state.flashTimer=null;
+      box.classList.add('tk-hidden'); box.innerHTML='';
+      return;
+    }
+    var s = Math.floor(sisa/1000);
+    var d = Math.floor(s/86400), h = Math.floor(s%86400/3600),
+        m = Math.floor(s%3600/60), sec = s%60;
+    function pad(n){ return (n<10?'0':'')+n; }
+    var el = $('tk-flash-count');
+    if(el) el.innerHTML = (d>0 ? '<b>'+d+' hari</b><i>:</i>' : '')
+      + '<b>'+pad(h)+'</b><i>:</i><b>'+pad(m)+'</b><i>:</i><b>'+pad(sec)+'</b>';
+  }
+  tick();
+  state.flashTimer = setInterval(tick, 1000);
+}
+
+/* ---------- Katalog utama ---------- */
+function browseMode(){ return !state.query.trim() && !state.category && !state.smart; }
+function updateSections(){
+  var show = state.loaded && browseMode();
+  ['tk-flash','tk-featured','tk-vouchers'].forEach(function(id){
+    var el = $(id);
+    if(!show) el.classList.add('tk-hidden');
+    else if(el.innerHTML) el.classList.remove('tk-hidden');
+  });
+}
+function visibleProducts(){
+  var q = state.query.trim().toLowerCase();
+  var list = state.products.filter(function(p){
+    if(state.category && String(p.category||'').trim()!==state.category) return false;
+    if(state.smart==='diskon' && !hasDiscount(p)) return false;
+    if(state.smart==='terlaris' && !(Number(p.sold)>0)) return false;
+    if(q && String(p.name||'').toLowerCase().indexOf(q)<0) return false;
+    return true;
+  });
+  if(state.sort==='populer' || state.smart==='terlaris'){
+    var feat = (state.store && state.store.featuredProductIds) || [];
+    list.sort(function(a,b){
+      if(state.smart==='terlaris') return Number(b.sold||0)-Number(a.sold||0);
+      var fa = feat.indexOf(a.id)>=0?1:0, fb = feat.indexOf(b.id)>=0?1:0;
+      if(fb!==fa) return fb-fa;
+      return Number(b.sold||0)-Number(a.sold||0);
+    });
+  }
+  else if(state.sort==='terlaris') list.sort(function(a,b){return Number(b.sold||0)-Number(a.sold||0);});
+  else if(state.sort==='murah') list.sort(function(a,b){return Number(a.price)-Number(b.price);});
+  else if(state.sort==='mahal') list.sort(function(a,b){return Number(b.price)-Number(a.price);});
+  else if(state.sort==='nama') list.sort(function(a,b){return String(a.name).localeCompare(String(b.name));});
+  return list;
+}
+function gridTitle(){
+  if(state.query.trim()) return 'Hasil pencarian';
+  if(state.category) return state.category;
+  if(state.smart==='diskon') return 'Produk Diskon';
+  if(state.smart==='terlaris') return 'Produk Terlaris';
+  return 'Semua Produk';
+}
+function renderGrid(){
+  updateSections();
+  var main = $('tk-main'), list = visibleProducts();
+  if(!list.length){
+    main.innerHTML = '<div class="tk-state"><div class="big">'+ICONS.search+'</div><h2>Belum ada mainan yang cocok</h2>'
+      + '<p>Coba kata pencarian lain, atau lihat semua produk kami.</p></div>';
+    return;
+  }
+  main.innerHTML = '<div class="tk-grid-hd"><h2>'+esc(gridTitle())+'</h2>'
+    + '<span class="sub">'+list.length+' produk</span></div>'
+    + '<div class="tk-grid">' + list.map(cardHtml).join('') + '</div>';
+  bindProductButtons(main);
+}
+function renderSkeleton(){
+  var cats=''; for(var i=0;i<6;i++)
+    cats += '<div class="tk-skel-cat tk-shimmer"></div>';
+  var cells='';
+  for(var j=0;j<8;j++)
+    cells += '<div class="tk-skel-card"><div class="ph tk-shimmer"></div><div class="bd">'
+      + '<div class="l tk-shimmer"></div><div class="l w70 tk-shimmer"></div>'
+      + '<div class="l w45 tk-shimmer"></div><div class="l btn tk-shimmer"></div></div></div>';
+  $('tk-main').innerHTML = '<div aria-busy="true" aria-label="Memuat katalog">'
+    + (banners().length ? '' : '<div class="tk-skel-banner tk-shimmer"></div>')
+    + '<div class="tk-skel-cats">'+cats+'</div>'
+    + '<div class="tk-grid" style="margin-top:0">'+cells+'</div></div>';
+}
+function renderState(big,title,text,btnLabel,onBtn){
+  $('tk-main').innerHTML = '<div class="tk-state"><div class="big">'+(ICONS[big]||esc(big))+'</div><h2>'+esc(title)+'</h2><p>'+esc(text)+'</p>'
+    + (btnLabel?'<button type="button" class="tk-btn orange" id="tk-state-btn">'+esc(btnLabel)+'</button>':'')
+    + '</div>';
+  if(btnLabel && onBtn) $('tk-state-btn').addEventListener('click', onBtn);
+}
+
+/* ---------- Detail produk ---------- */
+function openDetail(id){
+  var p = productById(id); if(!p) return;
+  var out = Number(p.stock)<=0;
+  var related = ((state.coBought||{})[id]||[]).map(productById).filter(function(x){return x && Number(x.stock)>0;});
+  var html = '<button type="button" class="tk-x tk-sheet-close" id="tk-sheet-close" aria-label="Tutup">✕</button>'
+    + '<div class="phwrap">'+badgeHtml(p)+photoHtml(p,'ph')+'</div>'
+    + (p.category?'<div style="margin-top:16px"><span class="tk-cat">'+esc(p.category)+'</span></div>':'')
+    + '<h2>'+esc(p.name)+'</h2>' + metaHtml(p)
+    + '<div class="tk-price-box"><span>'+priceHtml(p)+'</span>' + stockHtml(p) + '</div>'
+    + '<button type="button" class="tk-add tk-sheet-add" data-add="'+esc(p.id)+'"'+(out?' disabled':'')+'>'
+    + (out?'Stok habis':'+ Masukkan keranjang')+'</button>';
+  if(related.length){
+    html += '<h3 style="margin:22px 0 0">Sering dibeli bersama</h3>'
+      + '<div class="tk-grid tk-related">'
+      + related.map(cardHtml).join('') + '</div>';
+  }
+  $('tk-sheet').innerHTML = html;
+  $('tk-modal').classList.add('open');
+  $('tk-sheet-close').addEventListener('click', closeDetail);
+  bindProductButtons($('tk-sheet'));
+}
+function closeDetail(){ $('tk-modal').classList.remove('open'); }
+
+/* ---------- Drawer keranjang & checkout ---------- */
+function openDrawer(view){
+  state.view = view || 'cart';
+  $('tk-overlay').classList.add('open');
+  $('tk-drawer').classList.add('open');
+  renderDrawer();
+}
+function closeDrawer(){
+  $('tk-overlay').classList.remove('open');
+  $('tk-drawer').classList.remove('open');
+}
+function summaryHtml(){
+  var c = selectedCourier();
+  var html = '<div class="tk-sum"><span>Subtotal</span><b>'+rp(subtotal())+'</b></div>';
+  if(discount()>0) html += '<div class="tk-sum"><span>Kupon '+esc(state.coupon.code)+'</span><b>− '+rp(discount())+'</b></div>';
+  html += '<div class="tk-sum"><span>Ongkir ('+esc(c.name)+')</span><b>'+(c.cost===0?'Gratis':rp(c.cost))+'</b></div>';
+  html += '<div class="tk-sum total"><span>Total</span><span>'+rp(grandTotal())+'</span></div>';
+  html += '<div class="tk-msg" style="color:#71717A">Total akhir dihitung ulang oleh sistem toko saat pesanan dibuat.</div>';
+  return html;
+}
+function renderDrawer(){
+  var bd = $('tk-drawer-bd'), ft = $('tk-drawer-ft'), items = cartItems();
+  $('tk-drawer-title').innerHTML = (state.view==='checkout' ? 'Checkout' : 'Keranjang')
+    + ' <span class="tk-drawer-count">'+cartCount()+'</span>';
+  if(!items.length){
+    bd.innerHTML = '<div class="tk-state" style="margin-top:0;border:0;padding:48px 12px"><div class="big">'+ICONS.bag+'</div><h2>Keranjang masih kosong</h2>'
+      + '<p>Yuk pilih mainan favorit si kecil dulu.</p></div>';
+    ft.innerHTML = '<button type="button" class="tk-btn orange" style="width:100%;margin-top:0" id="tk-continue">Lihat katalog</button>';
+    $('tk-continue').addEventListener('click', closeDrawer);
+    return;
+  }
+  if(state.view==='cart'){
+    bd.innerHTML = items.map(function(i){
+      var p=i.product;
+      return '<div class="tk-row">'+photoHtml(p,'ph')
+        + '<div class="inf"><div class="nm">'+esc(p.name)+'</div>'
+        + '<div class="pr">'+rp(p.price)+' × '+i.qty+' = '+rp(Number(p.price)*i.qty)
+        + (hasDiscount(p) ? ' <span class="tk-cmp">'+rp(Number(p.compareAtPrice)*i.qty)+'</span>' : '')
+        + '</div>'
+        + '<span class="tk-qty"><button type="button" data-dec="'+esc(p.id)+'">−</button><b>'+i.qty+'</b>'
+        + '<button type="button" data-inc="'+esc(p.id)+'">+</button></span> '
+        + '<button type="button" class="tk-del" data-del="'+esc(p.id)+'">Hapus</button>'
+        + '</div></div>';
+    }).join('')
+    + '<div class="tk-coupon"><input id="tk-coupon-code" placeholder="Kode kupon (bila ada)" value="'
+    + esc(state.coupon ? state.coupon.code : state.pendingVoucher)+'"/><button type="button" id="tk-coupon-btn">Pakai</button></div>'
+    + '<div class="tk-msg'+(state.couponStale?' err':'')+'" id="tk-coupon-msg">'
+    + (state.couponStale ? 'Keranjang berubah, kupon dilepas. Pakai lagi kuponnya untuk hitung ulang potongan.' : '')
+    + '</div>';
+    ft.innerHTML = summaryHtml()
+      + '<button type="button" class="tk-btn orange" style="width:100%" id="tk-to-checkout">Checkout</button>';
+    Array.prototype.forEach.call(bd.querySelectorAll('[data-inc]'),function(b){
+      b.addEventListener('click',function(){ var id=b.getAttribute('data-inc'); setQty(id,(Number(state.cart[id])||0)+1); });});
+    Array.prototype.forEach.call(bd.querySelectorAll('[data-dec]'),function(b){
+      b.addEventListener('click',function(){ var id=b.getAttribute('data-dec'); setQty(id,(Number(state.cart[id])||0)-1); });});
+    Array.prototype.forEach.call(bd.querySelectorAll('[data-del]'),function(b){
+      b.addEventListener('click',function(){ setQty(b.getAttribute('data-del'),0); });});
+    $('tk-coupon-btn').addEventListener('click', applyCoupon);
+    $('tk-to-checkout').addEventListener('click', function(){ state.view='checkout'; renderDrawer(); });
+    return;
+  }
+  /* checkout */
+  var courierOpts = '<option value="ambil">Ambil di toko (gratis)</option>' + couriers().map(function(c){
+    return '<option value="'+esc(c.id)+'">'+esc(c.name)+' — '+rp(c.cost)+'</option>';
+  }).join('');
+  bd.innerHTML =
+      '<div class="tk-field"><label for="tk-name">Nama penerima</label><input id="tk-name" autocomplete="name" placeholder="Nama lengkap"/></div>'
+    + '<div class="tk-field"><label for="tk-phone">Nomor WhatsApp</label><input id="tk-phone" autocomplete="tel" inputmode="tel" placeholder="08xxxxxxxxxx"/></div>'
+    + '<div class="tk-field"><label for="tk-courier">Pengiriman</label><select id="tk-courier">'+courierOpts+'</select></div>'
+    + '<div class="tk-field"><label for="tk-address">Alamat pengiriman</label><textarea id="tk-address" rows="3" placeholder="Jalan, nomor rumah, kecamatan, kota, kode pos"></textarea>'
+    + '<div class="hint">Wajib diisi bila dikirim kurir. Boleh dikosongkan bila ambil di toko.</div></div>'
+    + '<div class="tk-field"><label for="tk-note">Catatan (opsional)</label><input id="tk-note" placeholder="Mis. bungkus kado, kartu ucapan"/></div>'
+    + '<div class="tk-field"><label>Metode pembayaran</label><div class="tk-pay" id="tk-pay">'
+    + '<label data-pay="Transfer" class="on">Transfer bank</label>'
+    + '<label data-pay="QRIS">QRIS</label>'
+    + '<label data-pay="COD">COD</label>'
+    + '</div>'
+    + (safeImgUrl(CFG.qrisImage) ? '<div class="tk-qris tk-hidden" id="tk-qris-box"><img alt="Kode QRIS toko" src="'+esc(safeImgUrl(CFG.qrisImage))+'"/><div class="hint">Scan QRIS ini setelah pesanan dibuat, lalu konfirmasi via WhatsApp.</div></div>' : '')
+    + '</div>'
+    + trustMiniHtml()
+    + '<div class="tk-msg err" id="tk-checkout-msg"></div>';
+  ft.innerHTML = summaryHtml()
+    + '<button type="button" class="tk-btn orange" style="width:100%" id="tk-submit">Buat pesanan</button>'
+    + '<button type="button" class="tk-btn outline" style="width:100%" id="tk-back-cart">Kembali ke keranjang</button>';
+  $('tk-courier').addEventListener('change', renderDrawerKeep);
+  Array.prototype.forEach.call(bd.querySelectorAll('[data-pay]'), function(lab){
+    lab.addEventListener('click', function(){
+      Array.prototype.forEach.call(bd.querySelectorAll('[data-pay]'),function(x){x.classList.remove('on');});
+      lab.classList.add('on');
+      var q = $('tk-qris-box');
+      if(q) q.classList.toggle('tk-hidden', lab.getAttribute('data-pay')!=='QRIS');
+    });
+  });
+  $('tk-back-cart').addEventListener('click', function(){ state.view='cart'; renderDrawer(); });
+  $('tk-submit').addEventListener('click', submitOrder);
+}
+function renderDrawerKeep(){
+  /* Perbarui ringkasan total tanpa menghapus isian formulir. */
+  var ft = $('tk-drawer-ft');
+  var btns = ft.querySelectorAll('button');
+  var keep = [];
+  Array.prototype.forEach.call(btns,function(b){ keep.push(b.outerHTML); });
+  ft.innerHTML = summaryHtml() + keep.join('');
+  var back = $('tk-back-cart'), sub = $('tk-submit');
+  if(back) back.addEventListener('click', function(){ state.view='cart'; renderDrawer(); });
+  if(sub) sub.addEventListener('click', submitOrder);
+}
+function applyCoupon(){
+  var code = $('tk-coupon-code').value.trim(), msg = $('tk-coupon-msg');
+  if(!code){ state.coupon=null; state.couponStale=false; renderDrawer(); var m0=$('tk-coupon-msg'); if(m0){ m0.textContent='Masukkan kode kupon dulu.'; m0.className='tk-msg err'; } return; }
+  msg.textContent='Memeriksa kupon…'; msg.className='tk-msg';
+  gasCall({action:'validate-coupon', code:code, subtotal:subtotal()}).then(function(res){
+    if(!res || !res.ok){
+      state.coupon=null;
+      renderDrawer();
+      var m=$('tk-coupon-msg');
+      if(m){ m.textContent=(res&&res.error)||'Kupon tidak bisa dipakai.'; m.className='tk-msg err'; }
+      return;
+    }
+    state.coupon = {code:res.code, discount:Number(res.discount)||0}; state.couponStale=false;
+    state.pendingVoucher = '';
+    renderDrawer();
+    var m2=$('tk-coupon-msg');
+    if(m2){ m2.textContent='Kupon dipakai: potongan '+rp(discount())+'.'; m2.className='tk-msg ok'; }
+  }).catch(function(){
+    msg.textContent='Gagal memeriksa kupon. Periksa koneksi lalu coba lagi.'; msg.className='tk-msg err';
+  });
+}
+function submitOrder(){
+  if(state.sending) return;
+  var msg = $('tk-checkout-msg');
+  var name = $('tk-name').value.trim();
+  var phone = $('tk-phone').value.trim();
+  var address = $('tk-address').value.trim();
+  var note = $('tk-note').value.trim();
+  var courier = selectedCourier();
+  var payEl = document.querySelector('#tk-pay label.on');
+  var paymentMethod = payEl ? payEl.getAttribute('data-pay') : 'Transfer';
+  function fail(t){ msg.textContent=t; }
+  if(!name || !phone){ fail('Nama dan nomor WhatsApp wajib diisi.'); return; }
+  if(courier.id!=='ambil' && !address){ fail('Alamat wajib diisi bila dikirim kurir.'); return; }
+  var items = cartItems();
+  if(!items.length){ fail('Keranjang kosong.'); return; }
+  var baseAddress = address;
+  if(note) baseAddress += (baseAddress?' ':'') + '(Catatan: '+note+')';
+  var orderBase = {
+    customerName:name, phone:phone, address:baseAddress,
+    items:items.map(function(i){ return {id:i.product.id, qty:i.qty}; }),
+    couponCode: state.coupon ? state.coupon.code : '',
+    courierId: courier.id, paymentMethod: paymentMethod
+  };
+  /* Ref anti-dobel: acak kuat + disimpan per sidik jari pesanan, jadi
+     pengiriman ulang (respons hilang/timeout) memakai ref yang sama dan
+     server mengembalikan pesanan yang sudah ada, bukan membuat baru. */
+  var fingerprint = JSON.stringify(orderBase);
+  var ref = '';
+  try{
+    var pending = JSON.parse(localStorage.getItem('tk_blogger_pending')||'null');
+    if(pending && pending.fp===fingerprint && pending.ref) ref = pending.ref;
+  }catch(e){}
+  if(!ref){
+    var hex = '';
+    if(window.crypto && crypto.getRandomValues){
+      var buf = new Uint8Array(16); crypto.getRandomValues(buf);
+      buf.forEach(function(b){ hex += ('0'+b.toString(16)).slice(-2); });
+    }else{
+      for(var ri=0;ri<32;ri++) hex += Math.floor(Math.random()*16).toString(16);
+    }
+    ref = 'BLG-' + hex.toUpperCase();
+    try{ localStorage.setItem('tk_blogger_pending', JSON.stringify({fp:fingerprint, ref:ref})); }catch(e){}
+  }
+  var order = {
+    customerName:name, phone:phone,
+    address: baseAddress + (baseAddress?' ':'') + '[Ref: '+ref+']',
+    items:orderBase.items, couponCode:orderBase.couponCode,
+    courierId: courier.id, paymentMethod: paymentMethod
+  };
+  state.sending = true;
+  var btn = $('tk-submit');
+  btn.disabled = true; btn.textContent = 'Mengirim pesanan…';
+  gasCall({action:'store-checkout', data:b64url(JSON.stringify(order))}, 60000).then(function(res){
+    state.sending = false;
+    if(!res || !res.ok){
+      btn.disabled=false; btn.textContent='Buat pesanan';
+      fail((res&&res.error)||'Pesanan gagal dibuat. Coba lagi ya.');
+      return;
+    }
+    state.cart = {}; state.coupon = null; state.couponStale=false; saveCart(); renderCartBadge();
+    try{ localStorage.removeItem('tk_blogger_pending'); }catch(e){}
+    closeDrawer();
+    showSuccess(res.order, paymentMethod);
+  }).catch(function(){
+    state.sending = false;
+    btn.disabled=false; btn.textContent='Buat pesanan';
+    fail('Koneksi bermasalah, pesanan belum terkirim. Periksa internet lalu coba lagi — keranjang Anda masih tersimpan.');
+  });
+}
+function showSuccess(order, paymentMethod){
+  $('tk-view-shop').classList.add('tk-hidden');
+  var v = $('tk-view-success');
+  v.classList.remove('tk-hidden');
+  var payNote = paymentMethod==='COD'
+    ? 'Bayar saat pesanan diterima ya.'
+    : 'Silakan selesaikan pembayaran, lalu konfirmasi ke WhatsApp toko dengan menyebut nomor pesanan. Admin memeriksa pembayaran sebelum pesanan dikirim.';
+  var wa = String(CFG.whatsapp||'').replace(/[^0-9]/g,'');
+  var waText = encodeURIComponent('Halo '+(CFG.namaToko||'Toko')+', saya baru membuat pesanan '+order.number
+    +' dengan total '+rp(order.total)+'. Mohon info pembayarannya ya.');
+  v.innerHTML = '<div class="tk-success"><div class="big">'+ICONS.check+'</div>'
+    + '<h2>Pesanan diterima</h2>'
+    + '<div>Nomor pesanan Anda</div><div class="tk-orderno">'+esc(order.number)+'</div>'
+    + '<p>Total yang perlu dibayar: <b>'+rp(order.total)+'</b>'
+    + (Number(order.shippingCost)>0 ? '<br/>Termasuk ongkir '+esc(order.courierName||'')+': '+rp(order.shippingCost) : '')
+    + (Number(order.discount)>0 ? '<br/>Potongan kupon: − '+rp(order.discount) : '')
+    + '</p><p>'+esc(payNote)+'</p>'
+    + '<div class="tk-success-actions">'
+    + (wa ? '<a class="tk-btn orange" target="_blank" rel="noopener" href="https://wa.me/'+wa+'?text='+waText+'">Konfirmasi via WhatsApp</a>' : '')
+    + '<button type="button" class="tk-btn outline" id="tk-shop-again">Belanja lagi</button></div>'
+    + '</div>';
+  $('tk-shop-again').addEventListener('click', function(){
+    v.classList.add('tk-hidden');
+    $('tk-view-shop').classList.remove('tk-hidden');
+    loadStore();
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ---------- Muat data toko ---------- */
+function hideSections(){
+  ['tk-cats','tk-flash','tk-featured','tk-vouchers'].forEach(function(id){
+    $(id).classList.add('tk-hidden');
+  });
+}
+function loadStore(){
+  state.loaded = false;
+  if(!String(CFG.endpointGAS||'').trim()){
+    hideSections();
+    renderState('wrench','Etalase belum disambungkan',
+      'Pemilik toko: isi endpointGAS di bagian KONFIGURASI TOKO pada tema Blogger dengan URL Web App GAS Toko-Kita (berakhiran /exec), lalu simpan tema. Katalog akan tampil otomatis dari data Toko-Kita.');
+    return;
+  }
+  hideSections();
+  renderSkeleton();
+  gasCall({action:'store'}).then(function(res){
+    if(!res || !res.ok) throw new Error((res&&res.error)||'gagal');
+    state.store = res;
+    state.products = res.products || [];
+    state.coBought = res.coBought || {};
+    if(res.storeName) setStoreName(CFG.namaToko || res.storeName);
+    if(res.heroTitle) $('tk-hero-title').textContent = res.heroTitle;
+    if(res.heroSubtitle) $('tk-hero-sub').textContent = res.heroSubtitle;
+    var heroImg = safeImgUrl(res.heroImageUrl);
+    if(heroImg){ var hi=$('tk-hero-img'); hi.src = heroImg; hi.classList.remove('tk-hidden'); }
+    if(res.promoBannerActive && res.promoBanner){
+      var pb=$('tk-promo'); pb.textContent = res.promoBanner; pb.classList.remove('tk-hidden');
+    }
+    var foot = [];
+    if(res.contactPhone) foot.push('Kontak: '+res.contactPhone);
+    if(res.openingHours) foot.push('Jam buka: '+res.openingHours);
+    $('tk-footer-info').textContent = foot.join(' · ');
+    loadCart(); renderCartBadge();
+    if(res.isOnlineStoreActive===false){
+      hideSections();
+      renderState('moon','Toko online sedang tutup',
+        'Kami sedang tidak menerima pesanan online. Silakan kembali lagi nanti, atau hubungi toko lewat WhatsApp.');
+      return;
+    }
+    if(!state.products.length){
+      hideSections();
+      renderState('package','Katalog masih kosong',
+        'Belum ada produk yang stoknya tersedia. Silakan cek lagi nanti ya.');
+      return;
+    }
+    state.loaded = true;
+    renderCats(); renderFlash(); renderFeatured(); renderVouchers();
+    renderGrid();
+  }).catch(function(){
+    hideSections();
+    renderState('wifi','Katalog gagal dimuat',
+      'Koneksi ke sistem toko sedang bermasalah. Periksa internet Anda lalu coba lagi.',
+      'Coba lagi', loadStore);
+  });
+}
+
+/* ---------- Inisialisasi ---------- */
+function init(){
+  document.title = CFG.namaToko || document.title;
+  setStoreName(CFG.namaToko || 'Toko Mainan Kita');
+  if(CFG.pengumuman){
+    var a=$('tk-announce'); a.textContent=CFG.pengumuman; a.classList.remove('tk-hidden');
+  }
+  renderBanner();
+  renderTrust();
+  renderBottomNav();
+  loadCart(); renderCartBadge();
+  $('tk-cart-open').addEventListener('click', function(){ openDrawer('cart'); });
+  $('tk-drawer-close').addEventListener('click', closeDrawer);
+  $('tk-overlay').addEventListener('click', closeDrawer);
+  $('tk-modal-bg').addEventListener('click', closeDetail);
+  $('tk-search').addEventListener('input', function(ev){ state.query=ev.target.value; if(state.loaded) renderGrid(); });
+  $('tk-sort').addEventListener('change', function(ev){ state.sort=ev.target.value; if(state.loaded) renderGrid(); });
+  document.addEventListener('keydown', function(ev){
+    if(ev.key==='Escape'){ closeDrawer(); closeDetail(); }
+  });
+  loadStore();
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+})();
+//]]>
+</script>
+</body>
+</html>
