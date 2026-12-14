@@ -51,6 +51,10 @@ export default function Dashboard() {
   const today = summarize(db.txs, db.expenses, 'day')
   const thisWeek = summarize(db.txs, db.expenses, 'week')
   const growthDelta = today.deltaVsKemarin
+  // Sparkline tren 7 hari dari data nyata yang sama dengan grafik utama.
+  const sparkOmzet = buildDailySeries(db.txs, 7).map(p => p.v)
+  const sparkTransaksi = buildDailySeries(db.txs.map(t => ({ ...t, total: 1 })), 7).map(p => p.v)
+  const sparkLaba = buildDailySeries(db.txs.map(t => ({ ...t, total: (t.items || []).reduce((a, i) => a + ((i.price - (i.cost || 0)) * i.qty), 0) })), 7).map(p => p.v)
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
@@ -75,7 +79,7 @@ export default function Dashboard() {
           </Button>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {canViewLaporan && <Mini label="Penjualan" value={rp(sales)} note={`${db.txs.length} transaksi`} />}
+          {canViewLaporan && <Mini label="Penjualan" value={rp(sales)} note={`${db.txs.length} transaksi`} spark={sparkOmzet} />}
           {canViewLaporan && <Mini label="Belum dibayar" value={rp(unpaid)} note={`${db.invoices.filter(i=>i.status!=='Dibayar').length} invoice`} />}
           <Mini label="Stok menipis" value={`${lowAll.length} produk`} note={lowAll[0]?.name||'Aman semua'} />
           <Mini label="Pelanggan" value={`${db.customers.length}`} note="terdaftar" />
@@ -90,13 +94,13 @@ export default function Dashboard() {
           {canViewLaporan && <span className="ml-auto text-[12px] text-muted-foreground">Minggu ini: <b className="text-foreground">{rp(thisWeek.omzet)}</b></span>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {canViewLaporan && <Stat label="Pendapatan hari ini" value={rp(today.omzet)} title={rp(today.omzet)}
+          {canViewLaporan && <Stat label="Pendapatan hari ini" value={rp(today.omzet)} title={rp(today.omzet)} spark={sparkOmzet}
             note={growthDelta === null ? `${today.jumlahTransaksi} transaksi`
               : <span className={'inline-flex items-center gap-1 font-semibold ' + (growthDelta >= 0 ? 'text-lime' : 'text-coral')}>
                   <Icon as={growthDelta >= 0 ? ArrowUp : ArrowDown} size="sm" /> {Math.abs(growthDelta)}% vs kemarin
                 </span>} />}
-          {canViewLaporan && <Stat label="Laba kotor hari ini" value={rp(today.labaKotor)} title={rp(today.labaKotor)} note={`${rp(thisWeek.labaKotor)} minggu ini`} />}
-          <Stat label="Transaksi hari ini" value={String(today.jumlahTransaksi)} title={`${today.itemTerjual} item terjual`} note={`${today.itemTerjual} item terjual`} />
+          {canViewLaporan && <Stat label="Laba kotor hari ini" value={rp(today.labaKotor)} title={rp(today.labaKotor)} note={`${rp(thisWeek.labaKotor)} minggu ini`} spark={sparkLaba} />}
+          <Stat label="Transaksi hari ini" value={String(today.jumlahTransaksi)} title={`${today.itemTerjual} item terjual`} note={`${today.itemTerjual} item terjual`} spark={sparkTransaksi} />
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
           {canViewLaporan && <span className="inline-flex items-center gap-1.5"><Icon as={Wallet} size="sm" /> Pengeluaran hari ini: {rp(today.pengeluaran)}</span>}
@@ -226,19 +230,51 @@ function weeklyOmzet(txs, now = new Date()) {
   }
   return { omzetMingguIni, omzetMingguLalu }
 }
-function Mini({label, value, note}) {
+function Mini({label, value, note, spark}) {
   return <div className="rounded-lg border border-border bg-slate-50 p-4 dark:bg-slate-900">
     <div className="text-[12px] font-medium text-muted-foreground">{label}</div>
     <div className="mt-1 text-[16px] font-semibold leading-tight text-foreground">{value}</div>
     <div className="text-[11px] text-muted-foreground truncate mt-0.5">{note}</div>
+    {spark && <Sparkline values={spark} />}
   </div>
 }
-function Stat({label, value, note, title}) {
+function Stat({label, value, note, title, spark}) {
   return <div className="rounded-lg border border-border bg-slate-50 p-4 dark:bg-slate-900">
     <div className="text-[12px] font-medium text-muted-foreground">{label}</div>
     <div className="mt-1 text-[16px] font-semibold leading-tight text-foreground md:text-[20px]" title={title}>{value}</div>
     <div className="text-[11px] text-muted-foreground truncate mt-0.5">{note}</div>
+    {spark && <Sparkline values={spark} />}
   </div>
+}
+
+// Sparkline tren 7 hari: garis halus melengkung (Catmull-Rom -> Bezier),
+// bukan garis patah tajam. Data nyata dari transaksi; semua nol = garis datar.
+function Sparkline({ values }) {
+  // Skala vertikal penuh dari nilai terendah-tertinggi 7 hari (bukan dari nol)
+  // supaya naik-turunnya dalam dan jelas terbaca.
+  const w = 120, h = 44, pad = 2
+  const max = Math.max(...values)
+  const min = Math.min(...values)
+  const range = max - min
+  const pts = values.map((v, i) => [
+    pad + (i * (w - pad * 2)) / Math.max(values.length - 1, 1),
+    range === 0 ? h / 2 : h - pad - ((v - min) / range) * (h - pad * 2),
+  ])
+  let d = `M ${pts[0][0]} ${pts[0][1]}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, pts.length - 1)]
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`
+  }
+  const last = pts[pts.length - 1]
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="mt-2 h-11 w-full" role="img" aria-label="Tren 7 hari terakhir" preserveAspectRatio="none">
+      <path d={`${d} L ${w - pad} ${h} L ${pad} ${h} Z`} fill="#2563EB" opacity="0.08" stroke="none" />
+      <path d={d} fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <circle cx={last[0]} cy={last[1]} r="2.5" fill="#2563EB" />
+    </svg>
+  )
 }
 export function Card({title, children}) {
   return (
