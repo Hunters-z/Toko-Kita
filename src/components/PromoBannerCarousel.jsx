@@ -8,7 +8,7 @@
 // geser sentuh (swipe), tombol panah di desktop, berhenti saat
 // disentuh/hover/fokus di dalam carousel atau tab tidak terlihat, dan
 // menghormati prefers-reduced-motion (tanpa geser otomatis, tanpa animasi).
-// Gaya mengikuti PublicStore: putih/biru-600/zinc, radius 12px.
+// Gaya mengikuti PublicStore: putih/biru-600/slate, radius 12px.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Megaphone } from 'lucide-react';
 import { isExternalBannerUrl } from '../lib/websiteSettings.js';
@@ -94,7 +94,7 @@ export default function PromoBannerCarousel({ banners, labels }) {
       aria-roledescription="carousel"
       aria-label={L.region}
       data-testid="promo-banner-carousel"
-      className="relative overflow-hidden rounded-xl border border-zinc-200/90 shadow-sm dark:border-zinc-800"
+      className="relative overflow-hidden rounded-xl border border-slate-200/90 shadow-sm dark:border-slate-800"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -105,7 +105,7 @@ export default function PromoBannerCarousel({ banners, labels }) {
       onKeyDown={onKeyDown}
     >
       <div
-        className={`flex ${reducedMotion ? '' : 'transition-transform duration-500 ease-out'}`}
+        className={`flex ${reducedMotion ? '' : 'transition-transform duration-300'}`}
         style={{ transform: `translateX(-${current * 100}%)` }}
       >
         {list.map((banner, i) => {
@@ -119,7 +119,7 @@ export default function PromoBannerCarousel({ banners, labels }) {
               aria-hidden={i !== current}
               data-testid="promo-banner-slide"
               data-active={i === current ? 'true' : 'false'}
-              className="relative h-44 w-full shrink-0 overflow-hidden bg-gradient-to-br from-blue-600 via-blue-600 to-blue-800 sm:h-60 dark:from-blue-700 dark:via-blue-800 dark:to-zinc-900"
+              className="relative h-44 w-full shrink-0 overflow-hidden bg-blue-600 sm:h-60 dark:bg-blue-800"
             >
               {banner.imageUrl && (
                 <>
@@ -130,16 +130,16 @@ export default function PromoBannerCarousel({ banners, labels }) {
                     className="absolute inset-0 h-full w-full object-cover"
                     onError={e => { e.currentTarget.style.display = 'none'; }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/75 via-zinc-950/45 to-zinc-950/10" aria-hidden="true" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/45 to-slate-950/10" aria-hidden="true" />
                 </>
               )}
               <div className="relative flex h-full max-w-2xl flex-col items-start justify-center gap-1.5 p-5 sm:gap-2.5 sm:p-8 sm:pl-16">
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white">
-                  <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Megaphone className="h-4 w-4" aria-hidden="true" />
                   {L.promo}
                 </span>
                 {banner.title && (
-                  <h2 className="line-clamp-2 text-xl font-bold leading-snug tracking-tight text-white sm:text-3xl">
+                  <h2 className="line-clamp-2 text-xl font-semibold leading-snug tracking-tight text-white sm:text-3xl">
                     {banner.title}
                   </h2>
                 )}
@@ -170,7 +170,7 @@ export default function PromoBannerCarousel({ banners, labels }) {
             type="button"
             onClick={() => goTo(current - 1)}
             aria-label={L.prev}
-            className="absolute left-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-zinc-700 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:flex dark:bg-zinc-900/90 dark:text-zinc-200 dark:hover:bg-zinc-900"
+            className="absolute left-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:flex dark:bg-slate-900/90 dark:text-slate-200 dark:hover:bg-slate-900"
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -178,7 +178,7 @@ export default function PromoBannerCarousel({ banners, labels }) {
             type="button"
             onClick={() => goTo(current + 1)}
             aria-label={L.next}
-            className="absolute right-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-zinc-700 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:flex dark:bg-zinc-900/90 dark:text-zinc-200 dark:hover:bg-zinc-900"
+            className="absolute right-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:flex dark:bg-slate-900/90 dark:text-slate-200 dark:hover:bg-slate-900"
           >
             <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -193,7 +193,7 @@ export default function PromoBannerCarousel({ banners, labels }) {
                 data-testid="promo-banner-dot"
                 data-active={i === current ? 'true' : 'false'}
                 onClick={() => goTo(i)}
-                className={`h-2 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${i === current ? 'w-6 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'}`}
+                className={`h-2 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${i === current ? 'w-6 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'}`}
               />
             ))}
           </div>

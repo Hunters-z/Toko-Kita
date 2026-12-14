@@ -110,7 +110,7 @@ export default function Manufacturing() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-4">
         <Icon as={Factory} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Manufaktur</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Manufaktur</h1>
       </div>
 
       <Tabs defaultValue="bom">
@@ -179,7 +179,7 @@ export default function Manufacturing() {
               {boms.slice().reverse().map(b => (
                 <div key={b.id} className="card2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <b className="text-[13.5px]">{b.name}</b>
+                    <b className="text-[13px]">{b.name}</b>
                     <Badge variant={b.active ? 'success' : 'secondary'}>v{b.version}{b.active ? ' · aktif' : ''}</Badge>
                     {b.productId.startsWith('bundle:') && <Badge variant="secondary">BoM paket</Badge>}
                     <span className="ml-auto text-[13px]">Biaya bahan/unit: <b className="text-hero">{rp(bomUnitCost(b))}</b></span>
@@ -230,10 +230,10 @@ export default function Manufacturing() {
                 return (
                   <div key={mo.id} className="card2 p-4">
                     <div className="flex flex-wrap items-center gap-2">
-                      <b className="text-[13.5px]">{mo.code} — {mo.productName}</b>
+                      <b className="text-[13px]">{mo.code} — {mo.productName}</b>
                       <Badge variant={statusVariant(mo.status)}>{mo.status}</Badge>
                       <span className="text-[12px] text-muted-foreground">{fmtDate(mo.dateStart)} → {fmtDate(mo.dateEnd)} · rencana {mo.qtyPlanned} unit{mo.qtyProduced ? ` · hasil ${mo.qtyProduced} unit` : ''}</span>
-                      <span className="ml-auto text-[12.5px]">Biaya komponen: <b>{rp(compCost)}</b></span>
+                      <span className="ml-auto text-[12px]">Biaya komponen: <b>{rp(compCost)}</b></span>
                     </div>
                     <div className="text-[12px] text-muted-foreground mt-2">
                       {mo.components.map(c => {
@@ -262,7 +262,7 @@ export default function Manufacturing() {
                         <Button size="sm" variant="outline" onClick={() => doMo(cancelMo, mo.id)} className="gap-1.5"><Icon as={Ban} size="sm" strokeWidth={1.5} /> Batalkan</Button>
                       )}
                       {mo.status === 'Selesai' && mo.unitCost != null && (
-                        <span className="text-[12.5px] text-muted-foreground">HPP/unit: <b className="text-foreground">{rp(mo.unitCost)}</b> · total biaya {rp(mo.totalCost || 0)}</span>
+                        <span className="text-[12px] text-muted-foreground">HPP/unit: <b className="text-foreground">{rp(mo.unitCost)}</b> · total biaya {rp(mo.totalCost || 0)}</span>
                       )}
                     </div>
                   </div>
@@ -313,7 +313,7 @@ export default function Manufacturing() {
                   </div>
                   <Input label="Jam rencana" type="number" value={woForm.hoursPlanned} onChange={e => setWoForm({ ...woForm, hoursPlanned: e.target.value })} />
                   <Input label="Tarif/jam (Rp)" type="number" value={woForm.hourlyRate} onChange={e => setWoForm({ ...woForm, hourlyRate: e.target.value })} />
-                  <label className="flex items-center gap-1.5 text-[12.5px] pb-2">
+                  <label className="flex items-center gap-1.5 text-[12px] pb-2">
                     <input type="checkbox" checked={woForm.subcontract} onChange={e => setWoForm({ ...woForm, subcontract: e.target.checked })} /> Subkontrak ke pemasok
                   </label>
                   {woForm.subcontract && (
@@ -394,7 +394,7 @@ export default function Manufacturing() {
             <div className="grid md:grid-cols-3 gap-3">
               {wcs.map(w => (
                 <div key={w.id} className="card2 p-4">
-                  <b className="text-[13.5px]">{w.name}</b>
+                  <b className="text-[13px]">{w.name}</b>
                   <div className="text-[12px] text-muted-foreground mt-1">Kapasitas: {w.capacity} · Tarif: {rp(w.hourlyRate)}/jam</div>
                   {w.notes && <div className="text-[12px] text-muted-foreground mt-0.5">{w.notes}</div>}
                   <Button size="sm" variant="ghost" className="mt-2 text-coral" onClick={() => { deleteWorkCenter(w.id); reload() }}>Hapus</Button>
@@ -431,9 +431,9 @@ export default function Manufacturing() {
                   <b className={cost.marginPerUnit >= 0 ? 'text-lime' : 'text-coral'}>{rp(cost.marginPerUnit)}</b></div>
                 {cost.workOrders.length > 0 && (
                   <div className="pt-2">
-                    <b className="text-[12.5px]">Rincian work order</b>
+                    <b className="text-[12px]">Rincian work order</b>
                     {cost.workOrders.map(w => (
-                      <div key={w.id} className="flex justify-between text-[12.5px] text-muted-foreground">
+                      <div key={w.id} className="flex justify-between text-[12px] text-muted-foreground">
                         <span>{w.name} ({w.status}{w.subcontract ? ' · subkontrak' : ''})</span><span>{rp(workOrderCost(w))}</span>
                       </div>
                     ))}
@@ -448,7 +448,7 @@ export default function Manufacturing() {
             <div className="space-y-3">
               {journal.slice().reverse().map(j => (
                 <div key={j.id} className="card2 p-4">
-                  <div className="flex flex-wrap gap-2 text-[12.5px]"><b>{j.memo}</b><span className="text-muted-foreground ml-auto">{fmtDate(j.date)} · ref {j.ref}</span></div>
+                  <div className="flex flex-wrap gap-2 text-[12px]"><b>{j.memo}</b><span className="text-muted-foreground ml-auto">{fmtDate(j.date)} · ref {j.ref}</span></div>
                   <Table>
                     <TableHeader><TableRow><TableHead>Akun</TableHead><TableHead>Debit</TableHead><TableHead>Kredit</TableHead></TableRow></TableHeader>
                     <TableBody>
@@ -469,7 +469,7 @@ export default function Manufacturing() {
           <Card title="Jejak pergerakan stok produksi">
             {!moves.length && <p className="text-muted-foreground text-[13px]">Belum ada pergerakan stok produksi.</p>}
             {moves.slice().reverse().slice(0, 30).map(m => (
-              <div key={m.id} className="flex items-center gap-3 py-2 border-b border-line last:border-0 text-[12.5px]">
+              <div key={m.id} className="flex items-center gap-3 py-2 border-b border-line last:border-0 text-[12px]">
                 <Badge variant={m.type === 'subcontract' ? 'secondary' : 'default'}>{m.type === 'subcontract' ? 'Penitipan' : 'Produksi'}</Badge>
                 <span><b>{productName(db, m.productId)}</b> · {m.qty > 0 ? `+${m.qty}` : m.qty} · {m.note}</span>
                 <span className="ml-auto text-muted-foreground">{fmtDate(m.date)} · {m.ref}</span>

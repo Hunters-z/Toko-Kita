@@ -125,23 +125,23 @@ export default function SlipGaji() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2.5">
           <Icon as={Banknote} size="lg" className="text-blue-600" />
-          <h1 className="font-disp text-lg md:text-xl font-extrabold text-slate-900">Slip Gaji</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold text-slate-900">Slip Gaji</h1>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <Input type="month" value={month} onChange={e => setMonth(e.target.value)} className="w-40 h-9" />
         </div>
       </div>
-      <p className="text-[12.5px] text-slate-500 -mt-3">
+      <p className="text-[12px] text-slate-500 -mt-3">
         Gaji bulan <b className="text-slate-700">{monthLabel}</b> · gaji pokok + tunjangan mengikuti <b className="text-slate-700">kontrak aktif</b> pegawai (menu Kontrak); tanpa kontrak memakai tarif harian per jabatan · denda keterlambatan {rp(rules.lateFine)}/kali · izin tidak dibayar.
       </p>
 
       {/* Aturan lembur — admin saja */}
       {admin && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 className="font-disp font-bold text-[14.5px] mb-1 text-slate-900 flex items-center gap-2">
+          <h3 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2">
             <Icon as={Timer} size="md" className="text-blue-600" /> Aturan Lembur
           </h3>
-          <p className="text-[11.5px] text-slate-500 mb-3">
+          <p className="text-[11px] text-slate-500 mb-3">
             Jam lembur = durasi kerja (check-in → check-out) di atas jam normal. Durasi shift pegawai hari itu bila ada, jika tidak jam normal di bawah ini.
             Tarif lembur per jam = pengali × (gaji pokok bulanan / {HOURS_PER_MONTH}). Atau isi tarif tetap di bawah.
           </p>
@@ -169,8 +169,8 @@ export default function SlipGaji() {
       {/* Rate per jabatan — admin saja, hanya untuk pegawai tanpa kontrak */}
       {admin && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 className="font-disp font-bold text-[14.5px] mb-1 text-slate-900">Gaji Harian per Jabatan</h3>
-          <p className="text-[11.5px] text-slate-500 mb-3">Hanya dipakai untuk pegawai yang <b>belum punya kontrak aktif</b>. Pegawai berkontrak memakai gaji pokok + tunjangan dari kontraknya.</p>
+          <h3 className="font-disp font-semibold text-[14px] mb-1 text-slate-900">Gaji Harian per Jabatan</h3>
+          <p className="text-[11px] text-slate-500 mb-3">Hanya dipakai untuk pegawai yang <b>belum punya kontrak aktif</b>. Pegawai berkontrak memakai gaji pokok + tunjangan dari kontraknya.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[...new Set([...db.employees.map(e => e.role), ...Object.keys(DEFAULT_RATE)])].filter(Boolean).map(role => (
               <div key={role} className="space-y-1.5">
@@ -189,7 +189,7 @@ export default function SlipGaji() {
         return (
           <div key={emp.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <div className="flex flex-wrap items-center gap-2.5 mb-4">
-              <span className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-bold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</span>
+              <span className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-semibold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</span>
               <div>
                 <b className="text-[14px] text-slate-900 block">{emp.name || 'Tanpa nama'}</b>
                 <span className="text-[12px] text-slate-500">
@@ -198,7 +198,7 @@ export default function SlipGaji() {
                 {c.hasContract && <Badge variant="success" className="ml-2">Kontrak aktif</Badge>}
               </div>
               <div className="ml-auto flex items-center gap-2">
-                <span className="font-disp font-extrabold text-lg text-blue-600">{rp(c.total)}</span>
+                <span className="font-disp font-semibold text-lg text-blue-600">{rp(c.total)}</span>
                 <Button size="sm" variant="outline" className="h-8 rounded-full gap-1.5" onClick={() => downloadSlip(emp)}>
                   <Icon as={Download} size="sm" /> Unduh
                 </Button>
@@ -208,19 +208,19 @@ export default function SlipGaji() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
               <div className="rounded-xl bg-slate-50 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Icon as={CalendarCheck} size="sm" /> Hadir</div>
-                <div className="text-lg font-extrabold text-slate-900 mt-0.5">{c.hadir} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
+                <div className="text-lg font-semibold text-slate-900 mt-0.5">{c.hadir} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
               </div>
               <div className="rounded-xl bg-slate-50 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Icon as={Clock} size="sm" /> Terlambat</div>
-                <div className="text-lg font-extrabold text-gold mt-0.5">{c.telat} <span className="text-[11px] font-medium text-slate-400">kali</span></div>
+                <div className="text-lg font-semibold text-gold mt-0.5">{c.telat} <span className="text-[11px] font-medium text-slate-400">kali</span></div>
               </div>
               <div className="rounded-xl bg-slate-50 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Icon as={Timer} size="sm" /> Lembur</div>
-                <div className="text-lg font-extrabold text-blue-600 mt-0.5">{c.otHours} <span className="text-[11px] font-medium text-slate-400">jam</span></div>
+                <div className="text-lg font-semibold text-blue-600 mt-0.5">{c.otHours} <span className="text-[11px] font-medium text-slate-400">jam</span></div>
               </div>
               <div className="rounded-xl bg-slate-50 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><Icon as={Plane} size="sm" /> Izin</div>
-                <div className="text-lg font-extrabold text-slate-500 mt-0.5">{c.izin} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
+                <div className="text-lg font-semibold text-slate-500 mt-0.5">{c.izin} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
               </div>
             </div>
 
@@ -259,11 +259,11 @@ export default function SlipGaji() {
             {admin && (
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[11.5px] font-semibold text-slate-600">Bonus (Rp)</label>
+                  <label className="text-[11px] font-semibold text-slate-600">Bonus (Rp)</label>
                   <Input type="number" placeholder="0" value={edits[emp.id]?.bonus ?? ''} onChange={e => setEdits({ ...edits, [emp.id]: { ...edits[emp.id], bonus: e.target.value } })} />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11.5px] font-semibold text-slate-600">Potongan lain (Rp)</label>
+                  <label className="text-[11px] font-semibold text-slate-600">Potongan lain (Rp)</label>
                   <Input type="number" placeholder="0" value={edits[emp.id]?.potongan ?? ''} onChange={e => setEdits({ ...edits, [emp.id]: { ...edits[emp.id], potongan: e.target.value } })} />
                 </div>
               </div>

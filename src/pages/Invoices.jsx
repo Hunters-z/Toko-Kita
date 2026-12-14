@@ -218,7 +218,7 @@ export default function Invoices() {
     <div className="p-6 max-w-6xl mx-auto">
       <div className="flex flex-wrap justify-between items-end gap-3 mb-6">
         <div>
-          <h1 className="font-disp text-lg md:text-xl font-extrabold">Invoice</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold">Invoice</h1>
           <p className="text-[13px] text-muted-foreground mt-1">Invoice dibaca dari database utama (sama dengan yang dibuat Sales Order). Pembayaran menulis jurnal: debit Kas/Bank, kredit Piutang Usaha (1200).</p>
         </div>
         <div className="flex gap-4 text-[13px]">
@@ -262,9 +262,9 @@ export default function Invoices() {
           const p = pay[i.id] || { amount: '', method: 'Tunai', isDP: false }
           const open = openId === i.id
           return (
-            <div key={i.id} className="py-3 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+            <div key={i.id} className="py-3 border-b border-[#E2E8F0] last:border-0 text-[13px]">
               <div className="flex flex-wrap items-center gap-3">
-                <Button variant="link" onClick={() => setOpenId(open ? null : i.id)} className="font-disp font-bold p-0 h-auto">{i.id}</Button>
+                <Button variant="link" onClick={() => setOpenId(open ? null : i.id)} className="font-disp font-semibold p-0 h-auto">{i.id}</Button>
                 <span>{i.customer}</span>
                 <span className="text-muted-foreground text-[12px]">{i.desc}</span>
                 <span className="text-muted-foreground text-[12px]">Jatuh tempo {invoiceDueDate(i)}{overdue > 0 ? ` · telat ${overdue} hari` : ''}</span>
@@ -315,7 +315,7 @@ export default function Invoices() {
                   {remaining > 0 && (
                     <div className="flex flex-wrap gap-2 items-end">
                       <Input label="Bayar sebagian / lunas (Rp)" type="number" value={p.amount} onChange={(e) => setPay({ ...pay, [i.id]: { ...p, amount: e.target.value } })} />
-                      <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Metode
+                      <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Metode
                         <Select value={p.method || 'Tunai'} onValueChange={v => setPay({ ...pay, [i.id]: { ...p, method: v } })}>
                           <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                           <SelectContent>

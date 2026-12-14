@@ -61,7 +61,7 @@ export default function Leads() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Leads & Pipeline</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Leads & Pipeline</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Pipeline lead dan opportunity ala kanban, dengan skor dan aktivitas terjadwal.</p>
 
       {overdue.length > 0 && (
@@ -99,10 +99,10 @@ export default function Leads() {
             </div>
             <div className="space-y-2">
               {leads.filter(l => l.stage === stage).map(l => (
-                <div key={l.id} className="border border-line rounded-xl p-2.5 text-[12.5px] cursor-pointer hover:border-ocean" onClick={() => setSelected(l.id)}>
+                <div key={l.id} className="border border-line rounded-xl p-2.5 text-[12px] cursor-pointer hover:border-ocean" onClick={() => setSelected(l.id)}>
                   <div className="flex justify-between gap-2">
                     <b>{l.name}</b>
-                    <span className="pill bg-gold-soft text-gold font-bold shrink-0">Skor {leadScore(l)}</span>
+                    <span className="pill bg-gold-soft text-gold font-semibold shrink-0">Skor {leadScore(l)}</span>
                   </div>
                   <div className="text-muted-foreground">{l.phone || '—'} · {l.source}</div>
                   {l.budget > 0 && <div className="text-muted-foreground">{rp(l.budget)}</div>}
@@ -134,7 +134,7 @@ export default function Leads() {
         <Card title="Opportunity aktif">
           <div className="space-y-2 text-[13px]">
             {opps.map(o => (
-              <div key={o.id} className="flex items-center gap-3 py-1.5 border-b border-[#EEF1EB] last:border-0">
+              <div key={o.id} className="flex items-center gap-3 py-1.5 border-b border-[#E2E8F0] last:border-0">
                 <b>{o.name}</b><span className="text-muted-foreground">{o.stage}</span>
                 <b className="ml-auto">{rp(o.value)}</b>
               </div>
@@ -170,9 +170,9 @@ export default function Leads() {
           {sel && (
             <div className="mt-4">
               <b className="text-[13px]">Aktivitas {sel.name}</b>
-              {selActs.length === 0 && <p className="text-muted-foreground text-[12.5px] mt-1">Belum ada aktivitas.</p>}
+              {selActs.length === 0 && <p className="text-muted-foreground text-[12px] mt-1">Belum ada aktivitas.</p>}
               {selActs.map(a => (
-                <div key={a.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+                <div key={a.id} className="flex items-center gap-3 py-2 border-b border-[#E2E8F0] last:border-0 text-[13px]">
                   <input type="checkbox" checked={a.done} onChange={e => { toggleActivity(a.id, e.target.checked); refresh() }} />
                   <Badge variant={a.done ? 'default' : a.dueDate < todayISO() ? 'destructive' : 'outline'}>{a.type}</Badge>
                   <span className={a.done ? 'line-through text-muted-foreground' : ''}>{a.title}</span>
@@ -185,7 +185,7 @@ export default function Leads() {
             <div className="mt-4 text-[13px]">
               <b>Semua aktivitas mendatang</b>
               {acts.filter(a => !a.done).slice(0, 5).map(a => (
-                <div key={a.id} className="py-1.5 border-b border-[#EEF1EB] last:border-0">
+                <div key={a.id} className="py-1.5 border-b border-[#E2E8F0] last:border-0">
                   {a.type} — {a.title} · {a.dueDate} · {(leads.find(l => l.id === a.leadId)?.name) || '—'}
                 </div>
               ))}

@@ -55,7 +55,7 @@ export default function Reports() {
   if (dbError || !db || !data) {
     return (
       <div className="p-4 md:p-7 max-w-6xl mx-auto">
-        <h1 className="font-display text-lg md:text-xl font-extrabold mb-5">Laporan</h1>
+        <h1 className="font-display text-lg md:text-xl font-semibold mb-5">Laporan</h1>
         <div className="card p-6 text-center text-muted-foreground">{dbError || 'Data tidak dapat dimuat.'}</div>
       </div>
     )
@@ -126,7 +126,7 @@ export default function Reports() {
 
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
-      <h1 className="font-display text-lg md:text-xl font-extrabold mb-1">Laporan</h1>
+      <h1 className="font-display text-lg md:text-xl font-semibold mb-1">Laporan</h1>
       <p className="text-muted-foreground text-[13px] mb-5">
         Semua angka dihitung dari transaksi, pengeluaran, invoice, dan absensi nyata pada periode {rangeLabel}.
       </p>
@@ -134,11 +134,11 @@ export default function Reports() {
       {/* Filter tanggal */}
       <div className="card p-4 mb-5 flex flex-wrap items-end gap-3">
         <div>
-          <label className="text-xs font-semibold text-muted-foreground uppercase">Dari tanggal</label>
+          <label className="text-xs font-semibold text-muted-foreground ">Dari tanggal</label>
           <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="inp mt-1" />
         </div>
         <div>
-          <label className="text-xs font-semibold text-muted-foreground uppercase">Sampai tanggal</label>
+          <label className="text-xs font-semibold text-muted-foreground ">Sampai tanggal</label>
           <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="inp mt-1" />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -151,23 +151,23 @@ export default function Reports() {
       </div>
 
       {/* Ringkasan */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Pendapatan</div><div className="font-display font-extrabold text-emerald-600 text-lg mt-1">{rp(summary.omzet)}</div><div className="text-xs text-muted-foreground mt-1">{summary.jumlahTransaksi} transaksi · {summary.itemTerjual} item</div></div>
-        <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Pengeluaran</div><div className="font-display font-extrabold text-red-600 text-lg mt-1">{rp(summary.pengeluaran)}</div></div>
-        <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Laba kas</div><div className="font-display font-extrabold text-lg mt-1">{rp(summary.omzet - summary.pengeluaran)}</div><div className="text-xs text-muted-foreground mt-1">Laba kotor {rp(summary.labaKotor)} · bersih {rp(summary.labaBersih)}</div></div>
-        <div className="card p-4"><div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Piutang</div><div className="font-display font-extrabold text-amber-600 text-lg mt-1">{rp(piutang.totalPiutang)}</div><div className="text-xs text-muted-foreground mt-1">{piutang.unpaid.length} invoice belum dibayar</div></div>
+      <div className="grid grid-cols-2 gap-4 mb-6 lg:grid-cols-[1.1fr_1fr_1.4fr_1fr]">
+        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Pendapatan</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.omzet)}</div><div className="text-xs text-muted-foreground mt-1">{summary.jumlahTransaksi} transaksi · {summary.itemTerjual} item</div></div>
+        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Pengeluaran</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.pengeluaran)}</div></div>
+        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Laba kas</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.omzet - summary.pengeluaran)}</div><div className="text-xs text-muted-foreground mt-1">Laba kotor {rp(summary.labaKotor)} · bersih {rp(summary.labaBersih)}</div></div>
+        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Piutang</div><div className="font-display text-lg font-semibold mt-1">{rp(piutang.totalPiutang)}</div><div className="text-xs text-muted-foreground mt-1">{piutang.unpaid.length} invoice belum dibayar</div></div>
       </div>
 
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-3.5 mb-5">
         <div className="card p-5">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="font-display font-bold text-[14.5px]">Produk terlaris</h3>
+            <h3 className="font-display font-semibold text-[14px]">Produk terlaris</h3>
             <Button size="sm" variant="outline" onClick={exportProduk}>Ekspor CSV</Button>
           </div>
           {best.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada penjualan pada periode ini.</p> :
           <ErrorBoundary fallback={<div className="h-[210px] grid place-items-center text-muted-foreground text-[12px]">Grafik tidak tersedia</div>}>
             <ResponsiveContainer width="100%" height={210}>
-              <BarChart data={best}><CartesianGrid strokeDasharray="3 3" stroke="#E3EAF3" /><XAxis dataKey="name" fontSize={11} stroke="#94A3B8" /><Tooltip formatter={v => [v, 'Qty']} /><Bar dataKey="qty" fill="#0891C2" radius={[6, 6, 0, 0]} /></BarChart>
+              <BarChart data={best}><CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" /><XAxis dataKey="name" fontSize={11} stroke="#94A3B8" /><Tooltip formatter={v => [v, 'Qty']} /><Bar dataKey="qty" fill="#2563EB" radius={[6, 6, 0, 0]} /></BarChart>
             </ResponsiveContainer>
           </ErrorBoundary>}
           {best.length > 0 && (
@@ -182,14 +182,14 @@ export default function Reports() {
         </div>
         <div className="card p-5">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="font-display font-bold text-[14.5px]">Kehadiran ({rangeLabel})</h3>
+            <h3 className="font-display font-semibold text-[14px]">Kehadiran ({rangeLabel})</h3>
             <Button size="sm" variant="outline" onClick={exportKehadiran}>Ekspor CSV</Button>
           </div>
           {hadir.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada data pegawai.</p> :
           <div>
             {hadir.map(e => (
               <div key={e.empId} className="flex items-center gap-2.5 py-1.5 text-[13px]">
-                <span className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 grid place-items-center text-[10px] font-bold">{(e.name || '').slice(0, 2).toUpperCase()}</span>
+                <span className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 grid place-items-center text-[11px] font-semibold">{(e.name || '').slice(0, 2).toUpperCase()}</span>
                 {e.name}<span className="ml-auto font-semibold">{e.hadir} hari hadir</span>
               </div>
             ))}
@@ -200,7 +200,7 @@ export default function Reports() {
       {/* Daftar transaksi */}
       <div className="card p-5 mb-5">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-display font-bold text-[14.5px]">Transaksi ({txsFiltered.length})</h3>
+          <h3 className="font-display font-semibold text-[14px]">Transaksi ({txsFiltered.length})</h3>
           <Button size="sm" variant="outline" onClick={exportTransaksi}>Ekspor CSV</Button>
         </div>
         {txsFiltered.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada transaksi pada periode ini.</p> :
@@ -230,7 +230,7 @@ export default function Reports() {
       {/* Piutang */}
       <div className="card p-5">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-display font-bold text-[14.5px]">Piutang / Invoice ({piutang.list.length})</h3>
+          <h3 className="font-display font-semibold text-[14px]">Piutang / Invoice ({piutang.list.length})</h3>
           <Button size="sm" variant="outline" onClick={exportPiutang}>Ekspor CSV</Button>
         </div>
         {piutang.list.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada invoice pada periode ini.</p> :
@@ -245,7 +245,7 @@ export default function Reports() {
                 <TableRow key={i.id} className="border-b last:border-0">
                   <TableCell className="py-2 pr-2">{i.date ? fmtDate(i.date) : '-'}</TableCell>
                   <TableCell className="py-2 pr-2">{i.customer || '-'}</TableCell>
-                  <TableCell className="py-2 pr-2"><span className={`pill ${i.status === 'Dibayar' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>{i.status || '-'}</span></TableCell>
+                  <TableCell className="py-2 pr-2"><span className={`pill ${i.status === 'Dibayar' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{i.status || '-'}</span></TableCell>
                   <TableCell className="py-2 text-right font-semibold">{rp(i.total || 0)}</TableCell>
                 </TableRow>
               ))}

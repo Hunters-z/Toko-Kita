@@ -103,10 +103,10 @@ export default function FaceCaptureDialog({ open, onOpenChange, title, descripti
           <DialogTitle className="flex items-center gap-2"><Icon as={ScanFace} size="md" className="text-hero" /> {title}</DialogTitle>
           <DialogDescription>{description || 'Seluruh wajah terlihat jelas di foto. Foto tersimpan sebagai bukti kehadiran di perangkat ini.'}</DialogDescription>
         </DialogHeader>
-        {err && <p className="text-[12.5px] text-coral font-semibold">{err}</p>}
+        {err && <p className="text-[12px] text-coral font-semibold">{err}</p>}
         {gagal && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5">
-            <p className="text-[12.5px] text-amber-800 font-semibold">Absen ditolak — {gagal.pesan}</p>
+            <p className="text-[12px] text-amber-800 font-semibold">Absen ditolak — {gagal.pesan}</p>
             {onSimpanGagal && <p className="text-[12px] text-amber-700 mt-1">Foto ini bisa disimpan supaya admin memeriksanya secara manual.</p>}
           </div>
         )}

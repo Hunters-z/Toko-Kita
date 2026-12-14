@@ -55,7 +55,7 @@ export default function KaryawanPengaturan() {
   return (
     <div className="p-4 md:p-7 max-w-xl mx-auto space-y-5">
       <div>
-        <h1 className="text-xl md:text-2xl font-extrabold font-disp">Pengaturan Saya</h1>
+        <h1 className="text-xl md:text-2xl font-semibold font-disp">Pengaturan Saya</h1>
         <p className="text-sm text-muted-foreground">
           PIN akses dan tampilan — hanya berlaku untuk akun dan perangkat ini.
           {emp.name ? ` Masuk sebagai ${emp.name}.` : ''}
@@ -77,7 +77,7 @@ export default function KaryawanPengaturan() {
                 <Label>PIN Baru (4-6 angka)</Label>
                 <Input type="password" inputMode="numeric" maxLength={6} value={pinBaru} onChange={e => { setPinBaru(e.target.value); setPinMsg('') }} placeholder="••••" autoComplete="new-password" />
               </div>
-              {pinMsg && <p className="text-[12.5px] text-red-600 font-semibold">{pinMsg}</p>}
+              {pinMsg && <p className="text-[12px] text-red-600 font-semibold">{pinMsg}</p>}
               <Button type="submit" disabled={pinBusy} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">{pinBusy ? 'Menyimpan…' : 'Simpan PIN Baru'}</Button>
             </form>
           )}
@@ -95,7 +95,7 @@ export default function KaryawanPengaturan() {
         </CardContent>
       </Card>
 
-      <p className="text-[12.5px] text-muted-foreground">
+      <p className="text-[12px] text-muted-foreground">
         Identitas akun (nama, username, jabatan) hanya bisa diubah admin di menu Pegawai.{' '}
         <Link to="/karyawan/profil" className="font-semibold text-primary underline underline-offset-2">Lihat Profil Saya →</Link>
       </p>

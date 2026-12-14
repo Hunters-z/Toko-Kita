@@ -11,14 +11,6 @@ import {
   Armchair, ChefHat, KeyRound, BadgePercent,
 } from 'lucide-react'
 
-export const GROUP_DOT = {
-  'Utama': 'bg-blue-500',
-  'Penjualan': 'bg-emerald-500',
-  'Operasional': 'bg-amber-500',
-  'Keuangan': 'bg-violet-500',
-  'HR': 'bg-rose-500',
-  'Toko': 'bg-cyan-500',
-}
 
 export const MENU_GROUPS = [
   {

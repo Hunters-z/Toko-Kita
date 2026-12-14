@@ -25,7 +25,7 @@ export default function Deliveries() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Delivery Order</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Delivery Order</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Daftar pengiriman dari Sales Order. Delivery dibuat dari halaman Sales Order (termasuk kirim sebagian); dropship tidak mengeluarkan stok.</p>
 
       <div className="flex flex-wrap gap-2 mb-4">
@@ -45,7 +45,7 @@ export default function Deliveries() {
       <div className="bg-white border border-line rounded-2xl p-5">
         {filtered.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada delivery yang cocok dengan pencarian.' : 'Belum ada delivery. Buat dari halaman Sales Order setelah SO dikonfirmasi.'}</p>}
         {filtered.map(d => (
-          <div key={d.id} className="py-3 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+          <div key={d.id} className="py-3 border-b border-[#E2E8F0] last:border-0 text-[13px]">
             <div className="flex flex-wrap items-center gap-3">
               <b className="font-disp">{d.number}</b>
               <span>{d.customerName}</span>

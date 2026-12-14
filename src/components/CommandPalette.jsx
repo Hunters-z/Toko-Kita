@@ -113,7 +113,7 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
 
   const idxOf = key => results.flat.findIndex(f => f.key === key)
   const selCls = active =>
-    active ? 'bg-blue-50 dark:bg-blue-500/10 ring-1 ring-blue-200 dark:ring-blue-500/30' : ''
+    active ? 'bg-blue-50 dark:bg-blue-600/10 ring-1 ring-blue-200 dark:ring-blue-600/30' : ''
 
   if (!open) return null
 
@@ -134,7 +134,7 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
             className="flex-1 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none bg-transparent"
           />
           <button onClick={() => setScanning(true)} title="Scan Barcode"
-            className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 shrink-0">
+            className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:text-blue-400 dark:hover:bg-blue-600/10 shrink-0">
             <ScanBarcode className="w-4 h-4" />
           </button>
           {query && (
@@ -142,25 +142,25 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
               className="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-1.5">Hapus</button>
           )}
           <button onClick={onClose}
-            className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono text-[10px] hover:bg-slate-200 dark:hover:bg-slate-700">ESC</button>
+            className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono text-[11px] hover:bg-slate-200 dark:hover:bg-slate-700">ESC</button>
         </div>
 
         <div ref={listRef} className="max-h-[65vh] overflow-y-auto p-2.5 space-y-3">
           {results.menus.length > 0 && (
             <div>
-              <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Modul &amp; Menu</p>
+              <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">Modul &amp; Menu</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-0.5">
                 {results.menus.map(m => {
                   const i = idxOf('m:' + m.path + m.label)
                   return (
                     <button key={'m:' + m.path + m.label} data-idx={i} onClick={() => goMenu(m)}
                       onMouseEnter={() => setSel(i)}
-                      className={`px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-500/10 text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-300 flex items-center justify-between transition text-left ${selCls(sel === i)}`}>
+                      className={`px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-600/10 text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-300 flex items-center justify-between transition text-left ${selCls(sel === i)}`}>
                       <span className="flex items-center gap-2 font-semibold min-w-0">
-                        <m.icon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <m.icon className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                         <span className="truncate">{m.label}</span>
                       </span>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 shrink-0 ml-2">{m.group} →</span>
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0 ml-2">{m.group} →</span>
                     </button>
                   )
                 })}
@@ -170,7 +170,7 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
 
           {results.products.length > 0 && (
             <div>
-              <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Produk &amp; SKU</p>
+              <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">Produk &amp; SKU</p>
               <div className="space-y-1 mt-0.5">
                 {results.products.map(p => {
                   const i = idxOf('p:' + p.id)
@@ -185,7 +185,7 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
                         <button onClick={() => goPos(p)}
                           className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px]">+ POS</button>
                         <button onClick={() => goStock(p)}
-                          className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-semibold text-[11px]">Stok</button>
+                          className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-600/10 hover:bg-blue-100 dark:hover:bg-blue-600/20 text-blue-700 dark:text-blue-300 font-semibold text-[11px]">Stok</button>
                       </div>
                     </div>
                   )
@@ -196,14 +196,14 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
 
           {results.employees.length > 0 && (
             <div>
-              <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Karyawan</p>
+              <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">Karyawan</p>
               <div className="space-y-1 mt-0.5">
                 {results.employees.map(e => {
                   const i = idxOf('e:' + e.id)
                   return (
                     <button key={'e:' + e.id} data-idx={i} onClick={goEmployee}
                       onMouseEnter={() => setSel(i)}
-                      className={`w-full px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-500/10 flex items-center justify-between text-left transition ${selCls(sel === i)}`}>
+                      className={`w-full px-3 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-600/10 flex items-center justify-between text-left transition ${selCls(sel === i)}`}>
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-900 dark:text-white truncate">{e.name}</p>
                         <p className="text-[11px] text-slate-400 dark:text-slate-500">{(e.role || '—').toUpperCase()}</p>

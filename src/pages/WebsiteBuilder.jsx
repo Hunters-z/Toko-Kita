@@ -28,7 +28,7 @@ export default function WebsiteBuilder() {
   if (!getAdminSession(loadDB())) {
     return (
       <div className="p-6 space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Website & Online Store</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Website & Online Store</h1>
         <p className="text-sm text-muted-foreground">Pengaturan website hanya bisa diubah oleh admin. Masuk sebagai admin untuk mengatur hero, banner promo, dan konten toko online.</p>
       </div>
     );
@@ -84,11 +84,11 @@ export default function WebsiteBuilder() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Website & Online Store</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Website & Online Store</h1>
         <p className="text-sm text-muted-foreground">Atur konten toko online. Semua perubahan tersimpan di pengaturan website dan langsung dipakai di halaman /. Semuanya lewat formulir di bawah ini.</p>
       </div>
 
-      {savedMsg && <div className="card p-3 text-sm text-green-700 bg-green-50 border-green-200">{savedMsg}</div>}
+      {savedMsg && <div className="card p-3 text-sm text-emerald-700 bg-emerald-50 border-emerald-200">{savedMsg}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Hero */}
@@ -98,15 +98,15 @@ export default function WebsiteBuilder() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">Judul hero</label>
+              <label className="text-xs font-semibold text-muted-foreground ">Judul hero</label>
               <Input value={data.heroTitle} onChange={e => set({ heroTitle: e.target.value })} className="inp" placeholder="cth: Belanja kebutuhan harian, harga bersahabat" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">Subjudul hero</label>
-              <Input value={data.heroSubtitle} onChange={e => set({ heroSubtitle: e.target.value })} className="inp" placeholder="cth: Belanja kebutuhan harian jadi lebih gampang." />
+              <label className="text-xs font-semibold text-muted-foreground ">Subjudul hero</label>
+              <Input value={data.heroSubtitle} onChange={e => set({ heroSubtitle: e.target.value })} className="inp" placeholder="cth: Belanja kebutuhan harian jadi lebih gampang" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">Gambar hero (URL gambar)</label>
+              <label className="text-xs font-semibold text-muted-foreground ">Gambar hero (URL gambar)</label>
               <Input value={data.heroImageUrl} onChange={e => set({ heroImageUrl: e.target.value })} className="inp" placeholder="https://…" />
               <p className="text-xs text-muted-foreground">Tempel alamat (URL) gambar yang sudah diunggah di internet. Kosongkan bila tidak pakai gambar.</p>
             </div>
@@ -120,7 +120,7 @@ export default function WebsiteBuilder() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">Teks banner promo</label>
+              <label className="text-xs font-semibold text-muted-foreground ">Teks banner promo</label>
               <Input value={data.promoBanner} onChange={e => set({ promoBanner: e.target.value })} className="inp" placeholder="cth: Diskon 10% untuk semua kopi minggu ini" />
             </div>
             <label className="flex items-center justify-between py-2 border-t">
@@ -159,15 +159,15 @@ export default function WebsiteBuilder() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">Nama toko</label>
+              <label className="text-xs font-semibold text-muted-foreground ">Nama toko</label>
               <Input value={data.storeName} onChange={e => set({ storeName: e.target.value })} className="inp" placeholder="cth: Toko Kita" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">Nomor WhatsApp toko</label>
+              <label className="text-xs font-semibold text-muted-foreground ">Nomor WhatsApp toko</label>
               <Input value={data.contactPhone} onChange={e => set({ contactPhone: e.target.value })} className="inp" placeholder="08xx…" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">Jam buka</label>
+              <label className="text-xs font-semibold text-muted-foreground ">Jam buka</label>
               <Input value={data.openingHours} onChange={e => set({ openingHours: e.target.value })} className="inp" placeholder="cth: Senin–Sabtu 08.00–21.00" />
             </div>
             <div className="flex items-center justify-between py-2 border-t">
@@ -188,7 +188,7 @@ export default function WebsiteBuilder() {
             {(data.couriers || []).length === 0
               ? <p className="text-sm text-muted-foreground">Belum ada kurir. Tambahkan kurir di bawah ini, atau pembeli hanya bisa memilih “Ambil di toko (gratis)”.</p>
               : (data.couriers || []).map(c => (
-                <div key={c.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg border text-sm">
+                <div key={c.id} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg border text-sm">
                   <span className="font-medium">{c.name}</span>
                   <span className="flex items-center gap-3">
                     <span>Rp{(c.cost || 0).toLocaleString('id-ID')}</span>
@@ -211,11 +211,11 @@ export default function WebsiteBuilder() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">Judul halaman</label>
+              <label className="text-xs font-semibold text-muted-foreground ">Judul halaman</label>
               <Input value={data.seoTitle} onChange={e => set({ seoTitle: e.target.value })} className="inp" placeholder="cth: Toko Kita — Belanja Kebutuhan Harian" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground uppercase">Deskripsi halaman</label>
+              <label className="text-xs font-semibold text-muted-foreground ">Deskripsi halaman</label>
               <Input value={data.seoDescription} onChange={e => set({ seoDescription: e.target.value })} className="inp" placeholder="cth: Toko kelontong online: sembako, kopi, dan kebutuhan harian." />
             </div>
             <p className="text-xs text-muted-foreground">Judul halaman dipakai sebagai judul tab browser toko online. Deskripsi disimpan untuk dipakai saat toko dibagikan / diindeks.</p>
@@ -259,25 +259,25 @@ export default function WebsiteBuilder() {
                 )}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Judul banner</label>
+                    <label className="text-xs font-semibold text-muted-foreground ">Judul banner</label>
                     <Input value={b.title || ''} onChange={e => updateBanner(b.id, { title: e.target.value })} className="inp" placeholder="cth: Promo Mainan Anak" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Subjudul</label>
+                    <label className="text-xs font-semibold text-muted-foreground ">Subjudul</label>
                     <Input value={b.subtitle || ''} onChange={e => updateBanner(b.id, { subtitle: e.target.value })} className="inp" placeholder="cth: Diskon pilihan minggu ini, stok terbatas" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Gambar banner (URL gambar)</label>
+                    <label className="text-xs font-semibold text-muted-foreground ">Gambar banner (URL gambar)</label>
                     <Input value={b.imageUrl || ''} onChange={e => updateBanner(b.id, { imageUrl: e.target.value })} className="inp" placeholder="https://…" />
                     {imageInvalid && <p className="text-xs text-red-600">URL gambar tidak valid — harus diawali https://, http://, atau / (alamat internal). Gambar ini tidak akan ditampilkan.</p>}
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Link tujuan tombol</label>
+                    <label className="text-xs font-semibold text-muted-foreground ">Link tujuan tombol</label>
                     <Input value={b.linkUrl || ''} onChange={e => updateBanner(b.id, { linkUrl: e.target.value })} className="inp" placeholder="https://… atau #katalog" />
                     {linkInvalid && <p className="text-xs text-red-600">Link tidak valid — harus diawali https://, http://, / atau #. Tombol tidak akan ditampilkan.</p>}
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Teks tombol</label>
+                    <label className="text-xs font-semibold text-muted-foreground ">Teks tombol</label>
                     <Input value={b.buttonText || ''} onChange={e => updateBanner(b.id, { buttonText: e.target.value })} className="inp" placeholder="cth: Belanja Sekarang" />
                     <p className="text-xs text-muted-foreground">Tombol hanya tampil bila link tujuan terisi. Kosong = “Lihat Promo”.</p>
                   </div>
@@ -296,23 +296,23 @@ export default function WebsiteBuilder() {
 
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={handleSave} className="btn-primary"><Save className="w-4 h-4 mr-2" /> Simpan Perubahan Website</Button>
-        {savedMsg && <span className="text-sm text-green-700">{savedMsg}</span>}
+        {savedMsg && <span className="text-sm text-emerald-700">{savedMsg}</span>}
       </div>
 
       {/* Preview */}
       <Card className="card border-dashed">
         <CardHeader><CardTitle className="text-base">Preview singkat</CardTitle></CardHeader>
-        <CardContent className="p-8 text-center border rounded-xl bg-gray-50">
+        <CardContent className="p-8 text-center border rounded-xl bg-slate-50">
           {data.heroImageUrl && <img src={data.heroImageUrl} alt="" className="max-h-40 mx-auto mb-4 rounded-lg object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
-          <h1 className="text-3xl font-bold text-primary">{data.heroTitle || data.storeName || 'Toko Kita'}</h1>
+          <h1 className="text-3xl font-semibold text-primary">{data.heroTitle || data.storeName || 'Toko Kita'}</h1>
           <p className="text-muted-foreground mt-2">{data.heroSubtitle}</p>
-          {data.promoBannerActive && data.promoBanner && <p className="mt-4 inline-block bg-amber-100 text-amber-800 text-sm font-semibold px-3 py-1 rounded-full">{data.promoBanner}</p>}
+          {data.promoBannerActive && data.promoBanner && <p className="mt-4 inline-block bg-amber-100 text-amber-800 text-sm font-semibold px-3 py-1 rounded-md">{data.promoBanner}</p>}
           {banners.filter(b => b.active !== false && (b.title || b.imageUrl)).length > 0 && (
             <div className="mx-auto mt-6 max-w-xl space-y-2 text-left">
-              <p className="text-xs font-semibold uppercase text-muted-foreground">Banner geser di atas katalog (urutan tampil)</p>
+              <p className="text-xs font-semibold text-muted-foreground">Banner geser di atas katalog (urutan tampil)</p>
               {banners.filter(b => b.active !== false && (b.title || b.imageUrl)).map((b, i) => (
                 <div key={b.id} className="flex items-center gap-3 rounded-lg bg-blue-600 px-4 py-3 text-white">
-                  <span className="text-xs font-bold">{i + 1}</span>
+                  <span className="text-xs font-semibold">{i + 1}</span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{b.title || '(tanpa judul — gambar saja)'}</span>
                     {b.subtitle && <span className="block truncate text-xs text-blue-100">{b.subtitle}</span>}

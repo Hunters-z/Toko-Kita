@@ -95,7 +95,7 @@ export default function Recruitment() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-5">
         <Icon as={UserSearch} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Rekrutmen</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Rekrutmen</h1>
       </div>
       {msg && <div className="card p-3.5 mb-4 text-[13px] font-semibold">{msg}</div>}
 
@@ -109,7 +109,7 @@ export default function Recruitment() {
       </Card>
 
       <div className="card p-5 mt-4">
-        <h3 className="font-disp font-bold text-[14.5px] mb-3">Lowongan</h3>
+        <h3 className="font-disp font-semibold text-[14px] mb-3">Lowongan</h3>
         {data.jobs.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada lowongan. Buat lowongan pertama di atas.</p>}
         {data.jobs.map(j => {
           const count = data.applicants.filter(a => a.jobId === j.id).length
@@ -149,11 +149,11 @@ export default function Recruitment() {
           </div>
           <Button size="sm" type="submit">Tambah pelamar</Button>
         </form>
-        {openJobs.length === 0 && <p className="text-[11.5px] text-muted-foreground mt-2">Tidak ada lowongan yang sedang dibuka. Buka lowongan dulu sebelum menambah pelamar.</p>}
+        {openJobs.length === 0 && <p className="text-[11px] text-muted-foreground mt-2">Tidak ada lowongan yang sedang dibuka. Buka lowongan dulu sebelum menambah pelamar.</p>}
       </Card>
 
       <div className="card p-5 mt-4">
-        <h3 className="font-disp font-bold text-[14.5px] mb-3">Pipeline pelamar</h3>
+        <h3 className="font-disp font-semibold text-[14px] mb-3">Pipeline pelamar</h3>
         {data.applicants.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pelamar.</p>}
         {data.applicants.map(a => {
           const job = jobOf(a.jobId)
@@ -169,7 +169,7 @@ export default function Recruitment() {
                 </div>
                 <div className="ml-auto flex items-center gap-2 flex-wrap">
                   <div className="space-y-1.5">
-                    <Label className="text-[10.5px]">Tahap</Label>
+                    <Label className="text-[11px]">Tahap</Label>
                     <Select value={a.stage} onValueChange={v => setStage(a, v)}>
                       <SelectTrigger className="w-40 h-8 text-[12px]"><SelectValue /></SelectTrigger>
                       <SelectContent>{PIPELINE_STAGES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>

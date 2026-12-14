@@ -77,7 +77,7 @@ export default function Login() {
         setForceChange({ role: 'admin', oldPin: adminPin })
         return
       }
-      toast({ title: 'Selamat datang kembali, Admin!' })
+      toast({ title: 'Berhasil masuk sebagai Admin' })
       logAction({ action: 'login', entity: 'sesi', entityId: 'admin', detail: 'Admin masuk ke aplikasi', before: null, after: { peran: 'admin' } })
       arahkan('admin')
     } catch (err) {
@@ -104,7 +104,7 @@ export default function Login() {
         setForceChange({ role: 'pegawai', emp: hasil.emp, oldPin: empForm.pin })
         return
       }
-      toast({ title: `Selamat datang, ${(hasil.emp.name || 'Pegawai').split(' ')[0]}!` })
+      toast({ title: `Berhasil masuk sebagai ${(hasil.emp.name || 'Pegawai').split(' ')[0]}` })
       logAction({ action: 'login', entity: 'sesi', entityId: hasil.emp.id, detail: `${hasil.emp.name} (${hasil.emp.role || 'pegawai'}) masuk ke aplikasi`, before: null, after: { pegawai: hasil.emp.name, peran: hasil.emp.role || 'pegawai' } })
       arahkan('pegawai')
     } catch (err) {
@@ -126,7 +126,7 @@ export default function Login() {
       setPinErr('')
       await loginAdmin(pinBaru, db)
       logAction({ action: 'login', entity: 'sesi', entityId: 'admin', detail: 'Admin masuk ke aplikasi (setelah pengaturan awal PIN admin)', before: null, after: { peran: 'admin' } })
-      toast({ title: 'PIN admin berhasil dibuat. Selamat datang, Admin!' })
+      toast({ title: 'PIN admin berhasil dibuat' })
       arahkan('admin')
     } catch (err) {
       setPinErr(err.message)
@@ -148,12 +148,12 @@ export default function Login() {
       if (forceChange.role === 'admin') {
         await loginAdmin(pinBaru, db)
         logAction({ action: 'login', entity: 'sesi', entityId: 'admin', detail: 'Admin masuk ke aplikasi (setelah ganti PIN awal)', before: { pin: 'awal' }, after: { pin: 'diganti' } })
-        toast({ title: 'PIN admin berhasil diganti. Selamat datang kembali, Admin!' })
+        toast({ title: 'PIN admin berhasil diganti' })
         arahkan('admin')
       } else {
         const masuk = await loginPegawai(forceChange.emp.username, pinBaru, db)
         logAction({ action: 'login', entity: 'sesi', entityId: forceChange.emp.id, detail: `${forceChange.emp.name} masuk ke aplikasi (setelah ganti PIN awal)`, before: { pin: 'awal' }, after: { pin: 'diganti' } })
-        toast({ title: `PIN berhasil diganti. Selamat datang, ${(masuk.emp.name || 'Pegawai').split(' ')[0]}!` })
+        toast({ title: `PIN berhasil diganti. Berhasil masuk sebagai ${(masuk.emp.name || 'Pegawai').split(' ')[0]}!` })
         arahkan('pegawai')
       }
     } catch (err) {
@@ -164,20 +164,20 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md text-center mb-6">
-        <div className="w-14 h-14 rounded-2xl bg-blue-600 grid place-items-center text-xl text-white font-bold mx-auto mb-3 shadow-lg">T</div>
-        <h1 className="font-disp text-2xl font-extrabold text-slate-900">Toko<span className="text-blue-600">Kita</span></h1>
+        <div className="w-14 h-14 rounded-2xl bg-blue-600 grid place-items-center text-xl text-white font-semibold mx-auto mb-3 shadow-lg">T</div>
+        <h1 className="font-disp text-2xl font-semibold text-slate-900">Toko<span className="text-blue-600">Kita</span></h1>
         <p className="text-[13px] text-slate-500 mt-1">Silakan pilih peran Anda untuk masuk.</p>
       </div>
 
       <div className="w-full max-w-md">
       {needsSetup ? (
         <form onSubmit={doSetupPin} className="bg-white rounded-2xl border border-blue-300 p-6 shadow-sm">
-          <h2 className="font-disp font-bold text-[15px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-blue-600" /> Pengaturan awal — buat PIN admin</h2>
-          <p className="text-[12.5px] text-slate-500 mb-4">
+          <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-blue-600" /> Pengaturan awal — buat PIN admin</h2>
+          <p className="text-[12px] text-slate-500 mb-4">
             Belum ada PIN admin di perangkat ini. Buat PIN admin Anda sendiri (4–6 angka) — PIN ini hanya tersimpan di perangkat ini sebagai hash, dan hanya Anda yang tahu. Tidak ada PIN bawaan yang bisa dipakai orang lain.
           </p>
-          {pinErr && <p className="text-[12.5px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
-          {adminErr && <p className="text-[12.5px] text-amber-700 font-semibold mb-3">{adminErr}</p>}
+          {pinErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
+          {adminErr && <p className="text-[12px] text-amber-700 font-semibold mb-3">{adminErr}</p>}
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label className="text-slate-700">PIN admin baru (4–6 angka)</Label>
@@ -192,13 +192,13 @@ export default function Login() {
         </form>
       ) : forceChange ? (
         <form onSubmit={doGantiPinWajib} className="bg-white rounded-2xl border border-amber-300 p-6 shadow-sm">
-          <h2 className="font-disp font-bold text-[15px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-amber-600" /> Ganti PIN Anda</h2>
-          <p className="text-[12.5px] text-slate-500 mb-4">
+          <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-amber-600" /> Ganti PIN Anda</h2>
+          <p className="text-[12px] text-slate-500 mb-4">
             {forceChange.role === 'admin'
               ? 'Anda diminta mengganti PIN admin sebelum bisa masuk.'
               : `PIN Anda (${forceChange.emp.name}) masih PIN awal dari admin. Demi keamanan, Anda wajib menggantinya sebelum bisa masuk.`}
           </p>
-          {pinErr && <p className="text-[12.5px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
+          {pinErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label className="text-slate-700">PIN baru (4–6 angka)</Label>
@@ -220,9 +220,9 @@ export default function Login() {
 
         <TabsContent value="admin">
           <form onSubmit={doAdmin} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <h2 className="font-disp font-bold text-[15px] mb-1 text-slate-900">Masuk sebagai Admin</h2>
-            <p className="text-[12.5px] text-slate-500 mb-4">Akses penuh: kasir, inventori, laporan, pegawai, dan pengaturan toko.</p>
-            {adminErr && <p className="text-[12.5px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{adminErr}</p>}
+            <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900">Masuk sebagai Admin</h2>
+            <p className="text-[12px] text-slate-500 mb-4">Akses penuh: kasir, inventori, laporan, pegawai, dan pengaturan toko.</p>
+            {adminErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{adminErr}</p>}
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-slate-700">PIN Admin</Label>
@@ -235,9 +235,9 @@ export default function Login() {
 
         <TabsContent value="karyawan">
           <form onSubmit={doPegawai} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <h2 className="font-disp font-bold text-[15px] mb-1 text-slate-900">Masuk sebagai Karyawan</h2>
-            <p className="text-[12.5px] text-slate-500 mb-4">Anda bisa absen, lihat riwayat absensi dan slip gaji sendiri, serta mengatur profil dan PIN Anda.</p>
-            {empErr && <p className="text-[12.5px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{empErr}</p>}
+            <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900">Masuk sebagai Karyawan</h2>
+            <p className="text-[12px] text-slate-500 mb-4">Anda bisa absen, lihat riwayat absensi dan slip gaji sendiri, serta mengatur profil dan PIN Anda.</p>
+            {empErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{empErr}</p>}
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-slate-700">Username</Label>
@@ -249,7 +249,7 @@ export default function Login() {
               </div>
               <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Masuk untuk absen</Button>
             </div>
-            <p className="text-[11.5px] text-slate-400 mt-3">Belum punya akses login? Minta admin mengaturnya di menu Pegawai.</p>
+            <p className="text-[11px] text-slate-400 mt-3">Belum punya akses login? Minta admin mengaturnya di menu Pegawai.</p>
           </form>
         </TabsContent>
       </Tabs>

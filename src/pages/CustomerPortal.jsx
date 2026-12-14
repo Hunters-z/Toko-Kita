@@ -60,7 +60,7 @@ function Row({ onClick, children }) {
     <div
       role="button" tabIndex={0} onClick={onClick}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
-      className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px] cursor-pointer rounded px-1 -mx-1 hover:bg-[#F7F9F4] focus:outline-none focus:ring-2 focus:ring-ring"
+      className="flex items-center gap-3 py-2 border-b border-[#E2E8F0] last:border-0 text-[13px] cursor-pointer rounded px-1 -mx-1 hover:bg-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-ring"
     >
       {children}
     </div>
@@ -73,7 +73,7 @@ function LinesTable({ lines }) {
   return (
     <div className="text-[13px] space-y-1">
       {list.map((l, idx) => (
-        <div key={idx} className="flex items-center gap-2 py-1 border-b border-[#EEF1EB] last:border-0">
+        <div key={idx} className="flex items-center gap-2 py-1 border-b border-[#E2E8F0] last:border-0">
           <span className="flex-1">{l.name || 'Item'}{l.discount ? <span className="text-muted-foreground"> · diskon {rp(l.discount)}</span> : ''}</span>
           <span className="text-muted-foreground">{l.qty} × {rp(l.price)}</span>
           <b>{rp(l.qty * l.price - (l.discount || 0))}</b>
@@ -88,7 +88,7 @@ function Totals({ subtotal, tax, total }) {
     <div className="text-[13px] space-y-1 pt-2">
       {subtotal != null && <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{rp(subtotal)}</span></div>}
       {tax != null && tax !== 0 && <div className="flex justify-between text-muted-foreground"><span>Pajak</span><span>{rp(tax)}</span></div>}
-      <div className="flex justify-between font-bold text-[15px]"><span>Total</span><span>{rp(total)}</span></div>
+      <div className="flex justify-between font-semibold text-[14px]"><span>Total</span><span>{rp(total)}</span></div>
     </div>
   )
 }
@@ -143,7 +143,7 @@ export default function CustomerPortal() {
     }
     clearPortalLoginFailures(phone)
     setCustomer(c)
-    toast({ title: `Selamat datang, ${c.name}` })
+    toast({ title: `Berhasil masuk sebagai ${c.name}` })
   }
 
   // Muat ulang DB segar dari localStorage (setelah simpan dari portal) dan
@@ -168,7 +168,7 @@ export default function CustomerPortal() {
   if (!customer) {
     return (
       <div className="p-6 max-w-md mx-auto">
-        <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Portal Pelanggan</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Portal Pelanggan</h1>
         <p className="text-muted-foreground text-[13px] mb-6">Masuk dengan nomor HP yang terdaftar di toko untuk melihat penawaran, pesanan, pengiriman, dan tagihan Anda.</p>
         <Card title="Masuk portal">
           <form onSubmit={login} className="flex flex-col gap-2.5">
@@ -190,20 +190,20 @@ export default function CustomerPortal() {
     return (
       <div className="p-4 md:p-7 max-w-lg mx-auto text-center">
         <div className="card p-8 receipt-print text-left">
-          <h1 className="font-disp text-xl font-extrabold mb-1 text-center">{db.settings?.shopName || 'Toko Kita'}</h1>
+          <h1 className="font-disp text-xl font-semibold mb-1 text-center">{db.settings?.shopName || 'Toko Kita'}</h1>
           <p className="text-muted-foreground text-[13px] text-center">INVOICE {inv.number || inv.id}</p>
           <p className="text-muted-foreground text-[12px] text-center mb-5">Tanggal {inv.date || inv.at?.slice(0, 10) || '—'} · Jatuh tempo {invoiceDueDate(inv)}</p>
-          <div className="text-[13.5px] space-y-1.5 mb-5">
+          <div className="text-[13px] space-y-1.5 mb-5">
             <div className="flex justify-between"><span>Pelanggan</span><b>{inv.customer || customer.name}</b></div>
             {customer.address && <div className="flex justify-between text-muted-foreground"><span>Alamat</span><span className="text-right">{customer.address}</span></div>}
             <div className="flex justify-between text-muted-foreground"><span>Telepon</span><span>{customer.phone}</span></div>
             {inv.desc && <div className="flex justify-between text-muted-foreground"><span>Keterangan</span><span>{inv.desc}</span></div>}
           </div>
-          <div className="card2 p-4 text-left text-[13.5px] space-y-1.5 mb-5">
+          <div className="card2 p-4 text-left text-[13px] space-y-1.5 mb-5">
             <LinesTable lines={inv.lines} />
             <Totals subtotal={inv.subtotal} tax={inv.tax} total={inv.total} />
             <div className="flex justify-between text-muted-foreground border-t border-line pt-2"><span>Sudah dibayar</span><span>{rp(paid)}</span></div>
-            <div className="flex justify-between font-bold text-[15px]"><span>Sisa tagih</span><span>{rp(remaining)}</span></div>
+            <div className="flex justify-between font-semibold text-[14px]"><span>Sisa tagih</span><span>{rp(remaining)}</span></div>
             <div className="flex justify-between text-muted-foreground"><span>Status</span><span>{invoiceStatus(inv)}</span></div>
             {Array.isArray(inv.payments) && inv.payments.length > 0 && (
               <div className="border-t border-line pt-2 text-muted-foreground text-[12px] space-y-0.5">
@@ -211,7 +211,7 @@ export default function CustomerPortal() {
                 {inv.payments.map((p, idx) => <p key={idx}>{p.date} · {p.method} · {rp(p.amount)}</p>)}
               </div>
             )}
-            <p className="text-center text-muted-foreground text-[11.5px] pt-2">Terima kasih sudah berbelanja di {db.settings?.shopName || 'Toko Kita'}</p>
+            <p className="text-center text-muted-foreground text-[11px] pt-2">Terima kasih sudah berbelanja di {db.settings?.shopName || 'Toko Kita'}</p>
           </div>
         </div>
         <div className="flex gap-2 justify-center flex-wrap mt-4 no-print">
@@ -322,7 +322,7 @@ export default function CustomerPortal() {
     <div className="p-6 max-w-4xl mx-auto">
       <div className="flex items-center gap-3 mb-6 flex-wrap">
         <div>
-          <h1 className="font-disp text-lg md:text-xl font-extrabold">Halo, {customer.name}</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold">Halo, {customer.name}</h1>
           <p className="text-muted-foreground text-[13px]">{customer.phone}{customer.address ? ` · ${customer.address}` : ''} · Portal pelanggan {db.settings?.shopName || 'Toko Kita'}</p>
         </div>
         <div className="ml-auto flex gap-2">
@@ -344,7 +344,7 @@ export default function CustomerPortal() {
               <div className="mt-3 text-[13px] space-y-1">
                 <p className="font-semibold">Riwayat poin (dari transaksi kasir)</p>
                 {myTxs.slice(0, 10).map(t => (
-                  <div key={t.id} className="flex items-center gap-2 py-1 border-b border-[#EEF1EB] last:border-0">
+                  <div key={t.id} className="flex items-center gap-2 py-1 border-b border-[#E2E8F0] last:border-0">
                     <span className="text-muted-foreground">{String(t.date || '').slice(0, 10)} · {t.id}</span>
                     <span className="ml-auto">
                       {(t.loyaltyEarned || 0) > 0 && <b className="text-emerald-700">+{t.loyaltyEarned} poin</b>}
@@ -462,7 +462,7 @@ export default function CustomerPortal() {
               <Totals subtotal={selInvoice.subtotal} tax={selInvoice.tax} total={selInvoice.total} />
               <div className="text-[13px] space-y-1 pt-2 border-t border-line">
                 <div className="flex justify-between text-muted-foreground"><span>Sudah dibayar</span><span>{rp(selPaid)}</span></div>
-                <div className="flex justify-between font-bold"><span>Sisa tagih</span><span className={selRemaining > 0 ? 'text-red-600' : 'text-emerald-600'}>{rp(selRemaining)}</span></div>
+                <div className="flex justify-between font-semibold"><span>Sisa tagih</span><span className={selRemaining > 0 ? 'text-red-600' : 'text-emerald-600'}>{rp(selRemaining)}</span></div>
               </div>
               {Array.isArray(selInvoice.payments) && selInvoice.payments.length > 0 && (
                 <div className="text-[12px] space-y-1">
@@ -486,7 +486,7 @@ export default function CustomerPortal() {
                   <p className="text-muted-foreground text-[12px]">Kirim bukti bahwa Anda sudah membayar. Tagihan baru berubah setelah admin memverifikasi — konfirmasi ini bukan bukti uang diterima.</p>
                   <div className="flex flex-wrap gap-2.5 items-end">
                     <Input label="Jumlah (Rp)" type="number" value={conf.amount} onChange={e => setConf({ ...conf, amount: e.target.value })} required />
-                    <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Metode
+                    <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Metode
                       <Select value={conf.method} onValueChange={v => setConf({ ...conf, method: v })}>
                         <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white w-36 h-9"><SelectValue placeholder="Pilih" /></SelectTrigger>
                         <SelectContent>
@@ -496,7 +496,7 @@ export default function CustomerPortal() {
                     </label>
                     <Input label="Tanggal bayar" type="date" value={conf.date} onChange={e => setConf({ ...conf, date: e.target.value })} required />
                   </div>
-                  <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Catatan / referensi transfer
+                  <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Catatan / referensi transfer
                     <textarea className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white w-full min-h-9" value={conf.note} onChange={e => setConf({ ...conf, note: e.target.value })} placeholder="Mis. bukti transfer BCA 123456" />
                   </label>
                   <Button size="sm" type="submit">Kirim konfirmasi bayar</Button>
@@ -526,10 +526,10 @@ export default function CustomerPortal() {
                 Perhatian: nomor HP adalah kunci login portal. Bila nomor diubah, PIN login Anda ikut berubah mengikuti 4 digit terakhir nomor HP baru — Anda harus masuk lagi dengan nomor dan PIN baru.
               </p>
             )}
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Alamat
+            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Alamat
               <textarea className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white w-full min-h-16" value={profile.address} onChange={e => setProfile({ ...profile, address: e.target.value })} placeholder="Jl. contoh No. 12, Kota" />
             </label>
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Catatan
+            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Catatan
               <textarea className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white w-full min-h-9" value={profile.note} onChange={e => setProfile({ ...profile, note: e.target.value })} placeholder="Catatan untuk toko (opsional)" />
             </label>
             <div className="flex gap-2 pt-1">

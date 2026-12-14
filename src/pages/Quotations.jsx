@@ -90,7 +90,7 @@ export default function Quotations() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Quotation (Penawaran)</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Quotation (Penawaran)</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Buat penawaran dari produk nyata. Harga mengikuti pricelist pelanggan, dan penawaran bisa langsung jadi Sales Order.</p>
 
       <Card title="Buat quotation baru">
@@ -172,7 +172,7 @@ export default function Quotations() {
       <div className="mt-4 bg-white border border-line rounded-2xl p-5">
         {shownQuotes.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada quotation yang cocok dengan pencarian.' : onlyNoOwner ? 'Tidak ada quotation yang belum punya pemilik.' : 'Belum ada quotation. Buat yang pertama di atas.'}</p>}
         {shownQuotes.map(q => (
-          <div key={q.id} className="py-3 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+          <div key={q.id} className="py-3 border-b border-[#E2E8F0] last:border-0 text-[13px]">
             <div className="flex flex-wrap items-center gap-3">
               <b className="font-disp">{q.number}</b>
               <span>{q.customerName}</span>

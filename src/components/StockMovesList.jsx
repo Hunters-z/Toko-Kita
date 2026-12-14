@@ -38,8 +38,8 @@ const JENIS = {
   keluar: { label: 'Keluar', badge: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' },
   jual: { label: 'Jual', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300' },
   retur: { label: 'Retur', badge: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
-  opname: { label: 'Opname', badge: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300' },
-  transfer: { label: 'Transfer', badge: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300' },
+  opname: { label: 'Opname', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-950 dark:text-slate-300' },
+  transfer: { label: 'Transfer', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300' },
   produksi: { label: 'Produksi', badge: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
   penyesuaian: { label: 'Penyesuaian', badge: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
 }
@@ -157,15 +157,15 @@ export default function StockMovesList({ compact = false }) {
         <div className="grid grid-cols-3 gap-3 mb-4">
           <div className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-4">
             <div className="text-[11px] text-muted-foreground font-semibold">Total Pergerakan</div>
-            <div className="text-lg font-extrabold">{filtered.length}</div>
+            <div className="text-lg font-semibold">{filtered.length}</div>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-4">
             <div className="text-[11px] text-muted-foreground font-semibold">Stok Masuk</div>
-            <div className="text-lg font-extrabold text-emerald-700">+{totalIn}</div>
+            <div className="text-lg font-semibold text-emerald-700">+{totalIn}</div>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-4">
             <div className="text-[11px] text-muted-foreground font-semibold">Stok Keluar</div>
-            <div className="text-lg font-extrabold text-red-600">−{totalOut}</div>
+            <div className="text-lg font-semibold text-red-600">−{totalOut}</div>
           </div>
         </div>
       )}
@@ -261,7 +261,7 @@ export default function StockMovesList({ compact = false }) {
           )}
         </Card>
       </div>
-      {!compact && <p className="text-[11.5px] text-muted-foreground mt-3">Catatan: jejak mulai tercatat sejak fitur ini dipasang. Pergerakan sebelum itu tidak punya riwayat dan tidak bisa dipulihkan. Pelaku dan stok lama → baru tercatat sejak pembaruan Log Barang; pergerakan lama menampilkannya sebagai "—".</p>}
+      {!compact && <p className="text-[11px] text-muted-foreground mt-3">Catatan: jejak mulai tercatat sejak fitur ini dipasang. Pergerakan sebelum itu tidak punya riwayat dan tidak bisa dipulihkan. Pelaku dan stok lama → baru tercatat sejak pembaruan Log Barang; pergerakan lama menampilkannya sebagai "—".</p>}
     </div>
   )
 }

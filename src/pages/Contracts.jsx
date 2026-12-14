@@ -76,13 +76,13 @@ export default function Contracts() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-5">
         <Icon as={FileSignature} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Kontrak Pegawai</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Kontrak Pegawai</h1>
       </div>
       {msg && <div className="card p-3.5 mb-4 text-[13px] font-semibold">{msg}</div>}
 
       {expiring.length > 0 && (
         <div className="card p-4 mb-4 border-2 border-gold bg-gold-soft/40">
-          <div className="flex items-center gap-2 font-disp font-bold text-[14px] text-gold mb-2">
+          <div className="flex items-center gap-2 font-disp font-semibold text-[14px] text-gold mb-2">
             <Icon as={TriangleAlert} size="md" /> Kontrak hampir berakhir (≤ {EXPIRING_SOON_DAYS} hari)
           </div>
           {expiring.map(c => (
@@ -117,11 +117,11 @@ export default function Contracts() {
           <Button size="sm" type="submit">{editId ? 'Simpan perubahan' : 'Simpan kontrak'}</Button>
           {editId && <Button size="sm" variant="outline" type="button" onClick={() => { setEditId(null); setForm(EMPTY) }}>Batal</Button>}
         </form>
-        <p className="text-[11.5px] text-muted-foreground mt-2">Kosongkan tanggal selesai untuk kontrak Tetap tanpa batas waktu. Kontrak baru otomatis mengakhiri kontrak aktif lama pegawai yang sama. Gaji di Slip Gaji mengikuti kontrak aktif ini.</p>
+        <p className="text-[11px] text-muted-foreground mt-2">Kosongkan tanggal selesai untuk kontrak Tetap tanpa batas waktu. Kontrak baru otomatis mengakhiri kontrak aktif lama pegawai yang sama. Gaji di Slip Gaji mengikuti kontrak aktif ini.</p>
       </Card>
 
       <div className="card p-5 mt-4">
-        <h3 className="font-disp font-bold text-[14.5px] mb-3">Daftar kontrak</h3>
+        <h3 className="font-disp font-semibold text-[14px] mb-3">Daftar kontrak</h3>
         {sorted.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada kontrak. Buat kontrak pertama lewat formulir di atas.</p>}
         {sorted.map(c => {
           const ended = isContractEnded(c)

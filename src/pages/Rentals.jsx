@@ -138,15 +138,15 @@ export default function Rentals() {
     <div className="p-3 md:p-6 max-w-6xl mx-auto">
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <Icon as={KeyRound} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Penyewaan</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Penyewaan</h1>
         <span className="pill bg-hero-soft text-hero">Mode Sewa / Rental</span>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <Card><p className="text-[12px] text-muted-foreground">Sewa aktif</p><p className="font-disp font-extrabold text-[20px]">{active.length}</p></Card>
-        <Card><p className="text-[12px] text-muted-foreground">Telat</p><p className={'font-disp font-extrabold text-[20px] ' + (late.length > 0 ? 'text-coral' : '')}>{late.length}</p></Card>
-        <Card><p className="text-[12px] text-muted-foreground">Deposit tertahan</p><p className="font-disp font-extrabold text-[20px]">{rp(depositTertahan)}</p></Card>
-        <Card><p className="text-[12px] text-muted-foreground">Denda terkumpul</p><p className="font-disp font-extrabold text-[20px]">{rp(dendaTerkumpul)}</p></Card>
+        <Card><p className="text-[12px] text-muted-foreground">Sewa aktif</p><p className="font-disp font-semibold text-[20px]">{active.length}</p></Card>
+        <Card><p className="text-[12px] text-muted-foreground">Telat</p><p className={'font-disp font-semibold text-[20px] ' + (late.length > 0 ? 'text-coral' : '')}>{late.length}</p></Card>
+        <Card><p className="text-[12px] text-muted-foreground">Deposit tertahan</p><p className="font-disp font-semibold text-[20px]">{rp(depositTertahan)}</p></Card>
+        <Card><p className="text-[12px] text-muted-foreground">Denda terkumpul</p><p className="font-disp font-semibold text-[20px]">{rp(dendaTerkumpul)}</p></Card>
       </div>
 
       <Card>
@@ -173,21 +173,21 @@ export default function Rentals() {
                   const l = lateOf(r)
                   return (
                     <TableRow key={r.id}>
-                      <TableCell><b className="text-[13px]">{r.id}</b><br /><span className="text-[11.5px] text-muted-foreground">{fmtDateTime(r.rentedAt)}</span></TableCell>
+                      <TableCell><b className="text-[13px]">{r.id}</b><br /><span className="text-[11px] text-muted-foreground">{fmtDateTime(r.rentedAt)}</span></TableCell>
                       <TableCell>{r.customerName || 'Umum'}</TableCell>
-                      <TableCell>{(r.items || []).map(it => <div key={it.productId} className="text-[12.5px]">{it.qty}× {it.name} <span className="text-muted-foreground">· {rp(it.rate || 0)}/hari</span></div>)}</TableCell>
+                      <TableCell>{(r.items || []).map(it => <div key={it.productId} className="text-[12px]">{it.qty}× {it.name} <span className="text-muted-foreground">· {rp(it.rate || 0)}/hari</span></div>)}</TableCell>
                       <TableCell>{r.days} hari</TableCell>
                       <TableCell>
                         <span className={r.status === 'active' && l > 0 ? 'text-coral font-semibold' : ''}>{fmtDate(r.dueDate)}</span>
                         {r.status === 'active' && l > 0 && <><br /><Badge className="bg-coral-soft text-coral mt-0.5">Telat {l} hari</Badge></>}
-                        {r.status === 'returned' && <><br /><span className="text-[11.5px] text-muted-foreground">dikembalikan {fmtDateTime(r.returnedAt)}</span></>}
+                        {r.status === 'returned' && <><br /><span className="text-[11px] text-muted-foreground">dikembalikan {fmtDateTime(r.returnedAt)}</span></>}
                       </TableCell>
                       <TableCell>{rp(r.deposit || 0)}</TableCell>
                       <TableCell>
                         {r.status === 'active'
                           ? (l > 0 ? <Badge className="bg-coral-soft text-coral">Telat</Badge> : <Badge className="bg-lime-soft text-lime">Aktif</Badge>)
                           : <Badge className="bg-card2 text-muted-foreground">Dikembalikan</Badge>}
-                        {r.status === 'returned' && (r.fine || 0) > 0 && <><br /><span className="text-[11.5px] text-coral">denda {rp(r.fine)}</span></>}
+                        {r.status === 'returned' && (r.fine || 0) > 0 && <><br /><span className="text-[11px] text-coral">denda {rp(r.fine)}</span></>}
                       </TableCell>
                       <TableCell className="text-right">
                         {r.status === 'active' && <Button size="sm" variant="outline" onClick={() => openReturn(r)} className="gap-1"><Icon as={RotateCcw} size="sm" /> Kembalikan</Button>}
@@ -210,7 +210,7 @@ export default function Rentals() {
             <DialogDescription>Stok kembali ke gudang, deposit kembali ke pelanggan. Denda telat dipotong otomatis dari deposit.</DialogDescription>
           </DialogHeader>
           {ret && (
-            <div className="space-y-3 text-[13.5px]">
+            <div className="space-y-3 text-[13px]">
               <div className="space-y-1">
                 {(ret.items || []).map(it => <div key={it.productId} className="flex justify-between"><span>{it.qty}× {it.name}</span><span className="text-muted-foreground">{rp(it.rate || 0)}/hari</span></div>)}
                 <div className="flex justify-between text-muted-foreground"><span>Disewa</span><span>{fmtDateTime(ret.rentedAt)}</span></div>
@@ -221,8 +221,8 @@ export default function Rentals() {
                 <div className="flex justify-between"><span>Status</span>{retLate > 0 ? <b className="text-coral flex items-center gap-1"><Icon as={TriangleAlert} size="sm" /> Telat {retLate} hari</b> : <b className="text-lime flex items-center gap-1"><Icon as={Clock} size="sm" /> Tepat waktu</b>}</div>
                 {retLate > 0 && <div className="flex justify-between text-coral"><span>Denda ({rp((ret.items || []).reduce((s, it) => s + (it.rate || 0) * (it.qty || 0), 0))}/hari × {retLate} hari)</span><b>−{rp(retFine)}</b></div>}
                 <div className="flex justify-between"><span>Deposit</span><b>{rp(retDeposit)}</b></div>
-                <div className="flex justify-between font-bold text-[15px]"><span>Deposit kembali</span><span className="text-hero">{rp(retRefund)}</span></div>
-                {retShortfall > 0 && <p className="text-coral text-[12.5px]">Denda lebih besar dari deposit — sisa {rp(retShortfall)} dicatat sebagai piutang pelanggan (belum dibayar).</p>}
+                <div className="flex justify-between font-semibold text-[14px]"><span>Deposit kembali</span><span className="text-hero">{rp(retRefund)}</span></div>
+                {retShortfall > 0 && <p className="text-coral text-[12px]">Denda lebih besar dari deposit — sisa {rp(retShortfall)} dicatat sebagai piutang pelanggan (belum dibayar).</p>}
               </div>
               {retRefund > 0 && (
                 <div className="space-y-1.5">
@@ -231,7 +231,7 @@ export default function Rentals() {
                     <Button variant={refundMethod === 'cash' ? 'default' : 'secondary'} onClick={() => setRefundMethod('cash')} className="gap-1.5 h-10"><Icon as={Banknote} size="sm" /> Tunai (dari laci)</Button>
                     <Button variant={refundMethod === 'noncash' ? 'default' : 'secondary'} onClick={() => setRefundMethod('noncash')} className="gap-1.5 h-10"><Icon as={Landmark} size="sm" /> Non-tunai</Button>
                   </div>
-                  {refundMethod === 'cash' && !getOpenSession() && <p className="text-coral text-[12.5px]">Tidak ada sesi kasir yang terbuka — buka sesi dulu supaya deposit tunai tercatat sebagai kas keluar.</p>}
+                  {refundMethod === 'cash' && !getOpenSession() && <p className="text-coral text-[12px]">Tidak ada sesi kasir yang terbuka — buka sesi dulu supaya deposit tunai tercatat sebagai kas keluar.</p>}
                 </div>
               )}
               <div className="flex gap-2 justify-end pt-1">

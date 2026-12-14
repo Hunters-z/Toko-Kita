@@ -47,7 +47,7 @@ export default function AuditTrail() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold">Jejak Audit</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold">Jejak Audit</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">
         Riwayat perubahan data toko. Log disimpan lokal di browser ini (bukan server),
         jadi hanya mencatat aktivitas di perangkat ini dan bisa terhapus bila data browser dibersihkan.
@@ -106,19 +106,19 @@ export default function AuditTrail() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap gap-2 items-center">
                 <Badge>{e.action}</Badge>
-                <b className="text-[13.5px]">{e.entity}</b>
+                <b className="text-[13px]">{e.entity}</b>
                 {e.entityId && <span className="text-muted-foreground text-[12px] font-mono">{e.entityId}</span>}
               </div>
               <div className="text-[13px] mt-1">{e.detail || '—'}</div>
               {changes.length > 0 && (
                 <div className="mt-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[12px] leading-relaxed">
-                  <p className="font-semibold text-slate-500 text-[11px] uppercase tracking-wide mb-1">Sebelum → Sesudah</p>
+                  <p className="font-semibold text-slate-500 text-[11px] mb-1">Sebelum → Sesudah</p>
                   {changes.map((c, i) => <div key={i} className="font-mono text-slate-700 break-words">{c}</div>)}
                 </div>
               )}
               {changes.length === 0 && hasAfter && (
                 <div className="mt-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[12px] leading-relaxed">
-                  <p className="font-semibold text-slate-500 text-[11px] uppercase tracking-wide mb-1">Nilai baru</p>
+                  <p className="font-semibold text-slate-500 text-[11px] mb-1">Nilai baru</p>
                   {Object.entries(e.after).slice(0, 10).map(([k, v]) => (
                     <div key={k} className="font-mono text-slate-700 break-words">{k}: {Array.isArray(v) ? v.join('; ') : String(v)}</div>
                   ))}

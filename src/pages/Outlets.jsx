@@ -53,7 +53,7 @@ export default function Outlets() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold">Outlet & Mata Uang</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold">Outlet & Mata Uang</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">
         Kelola cabang/outlet toko dan mata uang yang dipakai. Semua data tersimpan lokal di browser ini —
         outlet aktif hanya berlaku di perangkat ini, bukan sinkronisasi antar perangkat atau server.
@@ -61,9 +61,9 @@ export default function Outlets() {
 
       {active ? (
         <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-4">
-          <span className="text-[12px] font-semibold text-emerald-700">OUTLET AKTIF</span>
-          <b className="block text-[15px] mt-0.5">{active.name}</b>
-          <span className="text-muted-foreground text-[12.5px]">{active.address || '—'} · {active.phone || '—'} · Gudang: {active.warehouse || '—'} · Mata uang: {active.currency}</span>
+          <span className="text-[12px] font-semibold text-emerald-700">Outlet aktif</span>
+          <b className="block text-[14px] mt-0.5">{active.name}</b>
+          <span className="text-muted-foreground text-[12px]">{active.address || '—'} · {active.phone || '—'} · Gudang: {active.warehouse || '—'} · Mata uang: {active.currency}</span>
         </div>
       ) : (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-4 text-[13px]">
@@ -102,9 +102,9 @@ export default function Outlets() {
               <b className="text-[14px]">{o.name}</b>
               {o.id === activeId && <Badge>Aktif</Badge>}
             </div>
-            <div className="text-muted-foreground text-[12.5px] mt-1">{o.address || '—'}</div>
-            <div className="text-muted-foreground text-[12.5px]">{o.phone || '—'} · Gudang: {o.warehouse || '—'}</div>
-            <div className="text-[12.5px] mt-1">Mata uang: {o.currency} · Contoh: {formatMoney(100000, o.currency)} untuk Rp 100.000</div>
+            <div className="text-muted-foreground text-[12px] mt-1">{o.address || '—'}</div>
+            <div className="text-muted-foreground text-[12px]">{o.phone || '—'} · Gudang: {o.warehouse || '—'}</div>
+            <div className="text-[12px] mt-1">Mata uang: {o.currency} · Contoh: {formatMoney(100000, o.currency)} untuk Rp 100.000</div>
             <div className="flex gap-2 mt-3">
               {o.id !== activeId && <Button size="sm" variant="outline" onClick={() => pilihAktif(o.id)}>Jadikan aktif</Button>}
               <Button size="sm" variant="destructive" onClick={() => hapus(o.id)}>Hapus</Button>
@@ -136,7 +136,7 @@ export default function Outlets() {
           ) : (
             <div className="flex flex-wrap gap-2.5 items-center">
               {CURRENCIES.filter(c => c.code !== 'IDR').map(c => (
-                <span key={c.code} className="pill bg-ocean-soft text-ocean-ink text-[12.5px]">1 {c.code} = {formatMoney(rates[c.code], 'IDR')}</span>
+                <span key={c.code} className="pill bg-ocean-soft text-ocean-ink text-[12px]">1 {c.code} = {formatMoney(rates[c.code], 'IDR')}</span>
               ))}
               <Button size="sm" variant="outline" onClick={() => setEditRates(true)}>Ubah kurs</Button>
             </div>

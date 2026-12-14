@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 
 const Table = React.forwardRef(({ className, ...props }, ref) => (
   <div className="relative w-full overflow-auto">
-    <table ref={ref} className={cn("w-full caption-bottom text-[13.5px]", className)} {...props} />
+    <table ref={ref} className={cn("w-full caption-bottom text-[13px]", className)} {...props} />
   </div>
 ))
 Table.displayName = "Table"
@@ -29,7 +29,7 @@ const TableRow = React.forwardRef(({ className, ...props }, ref) => (
 TableRow.displayName = "TableRow"
 
 const TableHead = React.forwardRef(({ className, ...props }, ref) => (
-  <th ref={ref} className={cn("h-10 px-2.5 text-left align-middle text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground", className)} {...props} />
+  <th ref={ref} className={cn("h-10 px-2.5 text-left align-middle text-[11px] font-semibold text-muted-foreground", className)} {...props} />
 ))
 TableHead.displayName = "TableHead"
 

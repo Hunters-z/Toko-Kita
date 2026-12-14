@@ -82,7 +82,7 @@ export default function Customers() {
   return (
     <div className="p-6 max-w-6xl mx-auto">
       {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-6">Pelanggan</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-6">Pelanggan</h1>
       <Card title="Tambah pelanggan">
         <form onSubmit={add} className="flex flex-wrap gap-2.5 items-end">
           <Input label="Nama" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
@@ -105,20 +105,20 @@ export default function Customers() {
           const pl = pricelists.find(p => p.id === c.pricelistId)
           return (
             <div key={c.id} className="bg-white border border-line rounded-2xl p-5 cursor-pointer hover:border-ocean" onClick={() => setSelected(c.id)}>
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-ocean to-blue-600 text-white grid place-items-center font-bold text-xs shadow-soft">{(c.name || '?').slice(0, 2).toUpperCase()}</div>
+              <div className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-semibold text-xs shadow-soft">{(c.name || '?').slice(0, 2).toUpperCase()}</div>
               <b className="block mt-2.5 text-[14px]">{c.name || 'Tanpa nama'}</b>
-              <div className="text-muted-foreground text-[12.5px]">{c.phone || '—'}</div>
-              {c.note && <div className="text-[11.5px] mt-1.5 pill bg-ocean-soft text-ocean-ink">{c.note}</div>}
-              <div className="flex items-center gap-2 mt-2.5 text-[12.5px]">
+              <div className="text-muted-foreground text-[12px]">{c.phone || '—'}</div>
+              {c.note && <div className="text-[11px] mt-1.5 pill bg-ocean-soft text-ocean-ink">{c.note}</div>}
+              <div className="flex items-center gap-2 mt-2.5 text-[12px]">
                 <span className="text-muted-foreground">Pricelist:</span>
                 <Select value={c.pricelistId || ''} onValueChange={v => setPricelist(c.id, v)}>
-                  <SelectTrigger className="h-8 rounded-lg border border-line bg-white px-2 text-[12.5px]" onClick={e => e.stopPropagation()}><SelectValue placeholder="Pilih" /></SelectTrigger>
+                  <SelectTrigger className="h-8 rounded-lg border border-line bg-white px-2 text-[12px]" onClick={e => e.stopPropagation()}><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
                   {pricelists.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="text-[12.5px] mt-1.5">Poin loyalitas: <b>{getLoyaltyPoints(c.id)}</b></div>
+              <div className="text-[12px] mt-1.5">Poin loyalitas: <b>{getLoyaltyPoints(c.id)}</b></div>
               <div className="text-muted-foreground text-[12px] mt-1">Klik untuk riwayat pembelian</div>
             </div>
           )
@@ -136,7 +136,7 @@ export default function Customers() {
             </div>
             {selOrders.length === 0 && selPos.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada riwayat pembelian.</p>}
             {selOrders.map(o => (
-              <div key={o.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] text-[13px]">
+              <div key={o.id} className="flex items-center gap-3 py-2 border-b border-[#E2E8F0] text-[13px]">
                 <Badge variant="outline">SO</Badge>
                 <b className="font-disp">{o.number}</b>
                 <span className="text-muted-foreground">{o.date} · {o.status}</span>
@@ -145,7 +145,7 @@ export default function Customers() {
               </div>
             ))}
             {selPos.map(t => (
-              <div key={t.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] text-[13px]">
+              <div key={t.id} className="flex items-center gap-3 py-2 border-b border-[#E2E8F0] text-[13px]">
                 <Badge variant="outline">POS</Badge>
                 <span className="text-muted-foreground">{new Date(t.date).toLocaleDateString('id-ID')}</span>
                 <span className="text-muted-foreground text-[12px]">{(t.items || []).map(i => `${i.name} ×${i.qty}`).join(', ')}</span>
@@ -153,7 +153,7 @@ export default function Customers() {
               </div>
             ))}
             {selInvoices.map(i => (
-              <div key={i.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] text-[13px]">
+              <div key={i.id} className="flex items-center gap-3 py-2 border-b border-[#E2E8F0] text-[13px]">
                 <Badge variant={i.status === 'Dibayar' ? 'default' : 'outline'}>Invoice {i.status}</Badge>
                 <b className="font-disp">{i.number || i.id}</b>
                 <span className="text-muted-foreground">sisa tagih {rp(Math.max(0, (i.total || 0) - (i.paidAmount || 0)))}</span>

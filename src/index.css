@@ -1,5 +1,5 @@
 /* Hallmark Stamp v2.0.0 · theme: nusa-erp-blue · genre: enterprise-erp */
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -12,7 +12,7 @@
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 217 91% 60%;
+    --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
     --secondary: 214 32% 91%;
     --secondary-foreground: 222 47% 11%;
@@ -24,7 +24,7 @@
     --destructive-foreground: 210 40% 98%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 217 91% 60%;
+    --ring: 221 83% 53%;
     --radius: 0.5rem;
   }
 
@@ -37,7 +37,7 @@
     --card-foreground: 210 40% 96%;
     --popover: 222 47% 13%;
     --popover-foreground: 210 40% 96%;
-    --primary: 217 91% 60%;
+    --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
     --secondary: 217 33% 17%;
     --secondary-foreground: 210 40% 96%;
@@ -49,37 +49,38 @@
     --destructive-foreground: 210 40% 98%;
     --border: 217 33% 22%;
     --input: 217 33% 22%;
-    --ring: 217 91% 60%;
+    --ring: 221 83% 53%;
   }
 }
 
 @layer base {
-  html, body { overflow-x: clip; margin: 0; padding: 0; font-family:'Plus Jakarta Sans',sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); }
-  h1,h2,h3 { font-family:'Sora',sans-serif; }
+  html, body { overflow-x: clip; margin: 0; padding: 0; font-family:'Plus Jakarta Sans',sans-serif; font-variant-numeric: tabular-nums; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+  h1,h2,h3 { font-family:'Sora',sans-serif; font-weight:600; }
+  b, strong { font-weight:600; }
   * { @apply border-border; }
   :focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 }
 
-.card { background:#FFFFFF; border-radius:12px; border:1px solid var(--border); }
-.card2 { background:var(--secondary); border-radius:12px; }
-.btn-primary { background:var(--primary); color:var(--primary-foreground); border-radius:8px; font-weight:500; transition:opacity 0.15s; }
+.card { background:#FFFFFF; border-radius:12px; border:1px solid hsl(var(--border)); }
+.card2 { background:hsl(var(--secondary)); border-radius:12px; }
+.btn-primary { background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); border-radius:8px; font-weight:500; transition:opacity 150ms cubic-bezier(0.2,0,0,1); }
 .btn-primary:hover { opacity:0.9; }
-.inp { background:#FFFFFF; border:1px solid var(--border); border-radius:8px; padding:8px 12px; color:var(--foreground); width:100%; outline:none; font-size:14px; }
-.inp:focus { border-color:var(--primary); box-shadow:0 0 0 2px hsl(var(--primary) / 0.15); }
+.inp { background:#FFFFFF; border:1px solid hsl(var(--border)); border-radius:8px; padding:8px 12px; color:hsl(var(--foreground)); width:100%; outline:none; font-size:14px; }
+.inp:focus { border-color:hsl(var(--primary)); box-shadow:0 0 0 2px hsl(var(--primary) / 0.15); }
 table { width:100%; border-collapse:collapse; }
-th { text-align:left; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted-foreground); padding:8px 12px; border-bottom:1px solid var(--border); }
-td { padding:10px 12px; font-size:13.5px; border-bottom:1px solid var(--border); }
-.sw { width:46px;height:28px;border-radius:99px;background:var(--border);position:relative;cursor:pointer;transition:background 0.2s;display:inline-block }
-.sw.on { background:var(--primary) }
-.sw i { position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left 0.2s;box-shadow:0 1px 3px rgba(0,0,0,.18) }
-.sw.on i { left:21px }
+th { text-align:left; font-size:12px; font-weight:500; color:hsl(var(--muted-foreground)); padding:8px 12px; border-bottom:1px solid hsl(var(--border)); }
+td { padding:12px; font-size:13px; border-bottom:1px solid hsl(var(--border)); }
+.sw { width:44px;height:24px;border-radius:99px;background:hsl(var(--border));position:relative;cursor:pointer;transition:background-color 200ms cubic-bezier(0.2,0,0,1);display:inline-block }
+.sw.on { background:hsl(var(--primary)) }
+.sw i { position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform 200ms cubic-bezier(0.2,0,0,1);box-shadow:0 1px 3px rgba(15,23,42,.18) }
+.sw.on i { transform:translateX(20px) }
 
 @layer components {
-  /* Label kecil berbentuk pil (status, badge diskon, peringatan sesi).
+  /* Cap status signature: mono kecil berbingkai tipis (status, badge diskon, peringatan sesi).
      Sebelumnya kelas ini tidak terdefinisi di mana pun — pill hanya
      berupa teks di atas warna latar, tanpa padding/radius. */
-  .pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 11.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+  .pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 6px; border: 1px solid rgba(15,23,42,0.10); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 500; line-height: 1.5; white-space: nowrap; }
 }
 
 /* ---- Mode gelap: permukaan umum hardcoded di halaman admin ----
@@ -109,17 +110,17 @@ td { padding:10px 12px; font-size:13.5px; border-bottom:1px solid var(--border);
 .dark .admin-shell .text-blue-700 { color: hsl(213 94% 78%); }
 .dark .admin-shell .bg-amber-50 { background-color: hsl(43 96% 20%); }
 .dark .admin-shell .bg-emerald-50 { background-color: hsl(152 76% 18%); }
-.dark .admin-shell .bg-green-50 { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-emerald-50 { background-color: hsl(152 76% 18%); }
 .dark .admin-shell .bg-red-50 { background-color: hsl(0 72% 20%); }
-.dark .admin-shell .bg-orange-50 { background-color: hsl(24 94% 20%); }
-.dark .admin-shell .bg-purple-50 { background-color: hsl(270 70% 22%); }
-.dark .admin-shell .bg-cyan-50 { background-color: hsl(192 70% 18%); }
+.dark .admin-shell .bg-amber-50 { background-color: hsl(24 94% 20%); }
+.dark .admin-shell .bg-slate-50 { background-color: hsl(270 70% 22%); }
+.dark .admin-shell .bg-blue-50 { background-color: hsl(192 70% 18%); }
 .dark .admin-shell .text-emerald-600 { color: hsl(152 60% 60%); }
-.dark .admin-shell .text-green-600 { color: hsl(152 60% 60%); }
+.dark .admin-shell .text-emerald-600 { color: hsl(152 60% 60%); }
 .dark .admin-shell .text-red-600 { color: hsl(0 84% 70%); }
 .dark .admin-shell .text-amber-600 { color: hsl(43 96% 62%); }
 .dark .admin-shell .text-amber-700 { color: hsl(43 96% 62%); }
-.dark .admin-shell .text-orange-600 { color: hsl(24 94% 68%); }
+.dark .admin-shell .text-amber-600 { color: hsl(24 94% 68%); }
 /* Token "soft" kustom (tailwind.config.js): latarnya hampir putih
    (#FEF2F2 dsb.) sehingga di mode gelap pill/badge tampil seperti
    strip putih — ini penyebab peringatan "Belum ada sesi kasir" dan
@@ -140,17 +141,17 @@ td { padding:10px 12px; font-size:13.5px; border-bottom:1px solid var(--border);
 .dark .admin-shell .bg-amber-100 { background-color: hsl(43 96% 20%); }
 .dark .admin-shell .bg-blue-100 { background-color: hsl(217 91% 22%); }
 .dark .admin-shell .bg-red-100 { background-color: hsl(0 72% 20%); }
-.dark .admin-shell .bg-green-100 { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-emerald-100 { background-color: hsl(152 76% 18%); }
 .dark .admin-shell .bg-emerald-100 { background-color: hsl(152 76% 18%); }
 .dark .admin-shell .bg-card2 { background-color: hsl(217 33% 17%); }
 .dark .admin-shell .text-emerald-700 { color: hsl(152 60% 60%); }
-.dark .admin-shell .text-green-700 { color: hsl(152 60% 60%); }
+.dark .admin-shell .text-emerald-700 { color: hsl(152 60% 60%); }
 .dark .admin-shell .text-red-700 { color: hsl(0 84% 70%); }
 .dark .admin-shell .card { background: hsl(222 47% 13%); }
 .dark .admin-shell .inp { background: hsl(222 47% 13%); color: hsl(210 40% 96%); }
 
 /* Command palette + floating dock (pola prototipe referensi, 2026-11-29) */
-.nav-spring { transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), width 340ms cubic-bezier(0.22, 1, 0.36, 1), left 340ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, color 200ms ease; }
+.nav-spring { transition: transform 240ms cubic-bezier(0.2,0,0,1), opacity 200ms cubic-bezier(0.2,0,0,1), background-color 200ms cubic-bezier(0.2,0,0,1), color 200ms cubic-bezier(0.2,0,0,1); }
 .floating-dock { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: rgba(255, 255, 255, 0.92); box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(226, 232, 240, 0.9); }
 .dark .floating-dock { background: rgba(15, 23, 42, 0.92); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(51, 65, 85, 0.9); }
 

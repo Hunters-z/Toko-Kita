@@ -39,7 +39,7 @@ export default function AbandonedCarts() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Keranjang Terbengkalai</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Keranjang Terbengkalai</h1>
         <p className="text-sm text-muted-foreground">
           Keranjang yang tidak jadi checkout. Tercatat saat pengunjung meninggalkan toko online dengan isi keranjang.
           Hubungi mereka kembali lewat WhatsApp.
@@ -48,16 +48,16 @@ export default function AbandonedCarts() {
 
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <div className="card p-4">
-          <div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Belum ditindaklanjuti</div>
-          <div className="font-display font-extrabold text-lg mt-1">{carts.filter(c => !c.followedUp).length} keranjang</div>
+          <div className="text-muted-foreground text-[11px] font-semibold ">Belum ditindaklanjuti</div>
+          <div className="font-display font-semibold text-lg mt-1">{carts.filter(c => !c.followedUp).length} keranjang</div>
         </div>
         <div className="card p-4">
-          <div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Nilai potensial (belum ditindaklanjuti)</div>
-          <div className="font-display font-extrabold text-amber-600 text-lg mt-1">{rp(potentialValue)}</div>
+          <div className="text-muted-foreground text-[11px] font-semibold ">Nilai potensial (belum ditindaklanjuti)</div>
+          <div className="font-display font-semibold text-amber-600 text-lg mt-1">{rp(potentialValue)}</div>
         </div>
         <div className="card p-4">
-          <div className="text-muted-foreground text-[11.5px] font-semibold uppercase">Sudah ditindaklanjuti</div>
-          <div className="font-display font-extrabold text-lg mt-1">{carts.filter(c => c.followedUp).length} keranjang</div>
+          <div className="text-muted-foreground text-[11px] font-semibold ">Sudah ditindaklanjuti</div>
+          <div className="font-display font-semibold text-lg mt-1">{carts.filter(c => c.followedUp).length} keranjang</div>
         </div>
       </div>
 
@@ -100,7 +100,7 @@ export default function AbandonedCarts() {
                         <div key={idx}>{i.qty}× {i.name} — Rp{((i.price || 0) * i.qty).toLocaleString('id-ID')}</div>
                       ))}
                     </TableCell>
-                    <TableCell className="text-right font-bold">{rp(c.subtotal || 0)}</TableCell>
+                    <TableCell className="text-right font-semibold">{rp(c.subtotal || 0)}</TableCell>
                     <TableCell>
                       {c.followedUp
                         ? <Badge variant="success">Sudah ditindaklanjuti</Badge>
@@ -112,17 +112,17 @@ export default function AbandonedCarts() {
                           href={`https://wa.me/${normalizePhoneId(c.phone)}?text=${encodeURIComponent(waMessage(c))}`}
                           target="_blank" rel="noreferrer"
                           onClick={() => markFollowedUp(c.id)}
-                          className="inline-flex items-center gap-1 rounded-md bg-green-600 text-white text-xs font-semibold px-3 py-1.5 hover:bg-green-700"
+                          className="inline-flex items-center gap-1 rounded-md bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 hover:bg-emerald-700"
                         >
-                          <MessageCircle className="w-3.5 h-3.5" /> Hubungi via WA
+                          <MessageCircle className="w-4 h-4" /> Hubungi via WA
                         </a>
                       ) : (
                         <span className="text-xs text-muted-foreground">Tidak ada nomor HP. Tidak bisa dihubungi via WA.</span>
                       )}
                       {!c.followedUp && (
-                        <Button size="sm" variant="outline" onClick={() => markFollowedUp(c.id)}><Check className="w-3.5 h-3.5 mr-1" /> Tandai sudah ditindaklanjuti</Button>
+                        <Button size="sm" variant="outline" onClick={() => markFollowedUp(c.id)}><Check className="w-4 h-4 mr-1" /> Tandai sudah ditindaklanjuti</Button>
                       )}
-                      <Button size="sm" variant="ghost" onClick={() => removeCart(c.id)}><Trash2 className="w-3.5 h-3.5" /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => removeCart(c.id)}><Trash2 className="w-4 h-4" /></Button>
                     </TableCell>
                   </TableRow>
                 ))}

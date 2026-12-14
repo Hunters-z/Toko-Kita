@@ -33,14 +33,14 @@ export default function HumanResources() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Human Resources (SDM)</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Human Resources (SDM)</h1>
         <p className="text-sm text-muted-foreground">Kelola data karyawan, departemen, dan struktur gaji.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="card"><CardHeader className="pb-2"><CardTitle>Total Karyawan</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{employees.length}</CardContent></Card>
-        <Card className="card"><CardHeader className="pb-2"><CardTitle>Departemen</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{departemen.size}</CardContent></Card>
-        <Card className="card"><CardHeader className="pb-2"><CardTitle>Karyawan Aktif</CardTitle></CardHeader><CardContent className="text-2xl font-bold text-emerald-600">{employees.length}</CardContent></Card>
+        <Card className="card"><CardHeader className="pb-2"><CardTitle>Total Karyawan</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{employees.length}</CardContent></Card>
+        <Card className="card"><CardHeader className="pb-2"><CardTitle>Departemen</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{departemen.size}</CardContent></Card>
+        <Card className="card"><CardHeader className="pb-2"><CardTitle>Karyawan Aktif</CardTitle></CardHeader><CardContent className="text-2xl font-semibold text-emerald-600">{employees.length}</CardContent></Card>
       </div>
       <p className="text-xs text-muted-foreground -mt-2">
         {jabatan.size} jabatan berbeda · Status "Aktif" berarti pegawai masih terdaftar di database. Pegawai yang dihapus admin tidak tampil di sini.
@@ -70,7 +70,7 @@ export default function HumanResources() {
                     <TableCell className="font-medium">{e.name}</TableCell>
                     <TableCell>{e.role || 'Staff'}</TableCell>
                     <TableCell className="text-muted-foreground">{departemenOf(e.role)}</TableCell>
-                    <TableCell className="text-right font-bold text-muted-foreground" title="Tarif gaji diatur di menu Slip Gaji (berbasis absensi), bukan di data pegawai">—</TableCell>
+                    <TableCell className="text-right font-semibold text-muted-foreground" title="Tarif gaji diatur di menu Slip Gaji (berbasis absensi), bukan di data pegawai">—</TableCell>
                     <TableCell><Badge variant="outline">Aktif</Badge></TableCell>
                   </TableRow>
                 ))}

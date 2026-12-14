@@ -41,9 +41,9 @@ const fmtDateTime = iso => iso ? new Date(iso).toLocaleString('id-ID', { day: 'n
 const STATUS_LABEL = { reserved: 'Reservasi', shipped: 'Dikirim', received: 'Diterima', cancelled: 'Dibatalkan' }
 const STATUS_BADGE = {
   reserved: 'bg-amber-100 text-amber-700',
-  shipped: 'bg-sky-100 text-sky-700',
+  shipped: 'bg-blue-100 text-blue-700',
   received: 'bg-lime-100 text-lime-700',
-  cancelled: 'bg-zinc-100 text-zinc-500',
+  cancelled: 'bg-slate-100 text-slate-500',
 }
 
 const feeText = mp => {
@@ -340,21 +340,21 @@ export default function MarketplaceReservations() {
     <div className="p-3 md:p-6 max-w-6xl mx-auto">
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <Icon as={ShoppingBag} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Reservasi Marketplace</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Reservasi Marketplace</h1>
         <span className="pill bg-hero-soft text-hero">Terpisah dari Kasir</span>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <Card><p className="text-[12px] text-muted-foreground">Reservasi aktif</p><p className="font-disp font-extrabold text-[20px]">{active.length}</p></Card>
-        <Card><p className="text-[12px] text-muted-foreground">Dikirim</p><p className="font-disp font-extrabold text-[20px]">{shipped.length}</p></Card>
-        <Card><p className="text-[12px] text-muted-foreground">Omset diterima</p><p className="font-disp font-extrabold text-[20px]">{rp(omsetDiterima)}</p></Card>
-        <Card><p className="text-[12px] text-muted-foreground">Saldo marketplace</p><p className="font-disp font-extrabold text-[20px]">{rp(saldoTotal)}</p></Card>
+        <Card><p className="text-[12px] text-muted-foreground">Reservasi aktif</p><p className="font-disp font-semibold text-[20px]">{active.length}</p></Card>
+        <Card><p className="text-[12px] text-muted-foreground">Dikirim</p><p className="font-disp font-semibold text-[20px]">{shipped.length}</p></Card>
+        <Card><p className="text-[12px] text-muted-foreground">Omset diterima</p><p className="font-disp font-semibold text-[20px]">{rp(omsetDiterima)}</p></Card>
+        <Card><p className="text-[12px] text-muted-foreground">Saldo marketplace</p><p className="font-disp font-semibold text-[20px]">{rp(saldoTotal)}</p></Card>
       </div>
 
       <Card>
         <div className="flex items-center gap-2 mb-3 flex-wrap">
           <Icon as={Store} size="md" className="text-hero" />
-          <h2 className="font-disp font-bold text-[15px]">Saldo per marketplace</h2>
+          <h2 className="font-disp font-semibold text-[14px]">Saldo per marketplace</h2>
           <Button size="sm" variant="outline" onClick={openMpNew} className="ml-auto gap-1"><Icon as={Plus} size="sm" /> Kelola marketplace</Button>
         </div>
         {marketplaces.length === 0 ? (
@@ -372,7 +372,7 @@ export default function MarketplaceReservations() {
                   const aktif = reservations.filter(r => r.marketplaceId === mp.id && (r.status === 'reserved' || r.status === 'shipped')).length
                   return (
                     <TableRow key={mp.id} className={mp.active === false ? 'opacity-50' : ''}>
-                      <TableCell><b className="text-[13px]">{mp.name}</b>{mp.active === false && <Badge className="bg-zinc-100 text-zinc-500 ml-2">Nonaktif</Badge>}</TableCell>
+                      <TableCell><b className="text-[13px]">{mp.name}</b>{mp.active === false && <Badge className="bg-slate-100 text-slate-500 ml-2">Nonaktif</Badge>}</TableCell>
                       <TableCell>{feeText(mp)}</TableCell>
                       <TableCell>{rp(saldo)}</TableCell>
                       <TableCell>{rp(omset)}</TableCell>
@@ -415,15 +415,15 @@ export default function MarketplaceReservations() {
               <TableBody>
                 {shown.map(r => (
                   <TableRow key={r.id}>
-                    <TableCell><b className="text-[13px]">{r.id}</b><br /><span className="text-[11.5px] text-muted-foreground">{r.orderNo ? `Order ${r.orderNo} · ` : ''}{fmtDateTime(r.createdAt)}</span></TableCell>
+                    <TableCell><b className="text-[13px]">{r.id}</b><br /><span className="text-[11px] text-muted-foreground">{r.orderNo ? `Order ${r.orderNo} · ` : ''}{fmtDateTime(r.createdAt)}</span></TableCell>
                     <TableCell>{r.marketplaceName}</TableCell>
                     <TableCell>{r.customerName || 'Umum'}</TableCell>
-                    <TableCell>{(r.items || []).map(it => <div key={it.productId} className="text-[12.5px]">{it.qty}× {it.name} <span className="text-muted-foreground">· {rp(it.price || 0)}</span></div>)}</TableCell>
-                    <TableCell>{rp(r.gross || 0)}{r.status === 'received' && <><br /><span className="text-[11.5px] text-muted-foreground">diterima {rp(r.amountReceived || 0)} · fee {rp(r.fee || 0)}</span></>}</TableCell>
+                    <TableCell>{(r.items || []).map(it => <div key={it.productId} className="text-[12px]">{it.qty}× {it.name} <span className="text-muted-foreground">· {rp(it.price || 0)}</span></div>)}</TableCell>
+                    <TableCell>{rp(r.gross || 0)}{r.status === 'received' && <><br /><span className="text-[11px] text-muted-foreground">diterima {rp(r.amountReceived || 0)} · fee {rp(r.fee || 0)}</span></>}</TableCell>
                     <TableCell>
                       <Badge className={STATUS_BADGE[r.status] || ''}>{STATUS_LABEL[r.status] || r.status}</Badge>
-                      {r.status === 'received' && r.receivedAt && <><br /><span className="text-[11.5px] text-muted-foreground">{fmtDateTime(r.receivedAt)}{r.journalId ? ` · ${r.journalId}` : ''}</span></>}
-                      {r.status === 'cancelled' && r.cancelledAt && <><br /><span className="text-[11.5px] text-muted-foreground">{fmtDateTime(r.cancelledAt)}</span></>}
+                      {r.status === 'received' && r.receivedAt && <><br /><span className="text-[11px] text-muted-foreground">{fmtDateTime(r.receivedAt)}{r.journalId ? ` · ${r.journalId}` : ''}</span></>}
+                      {r.status === 'cancelled' && r.cancelledAt && <><br /><span className="text-[11px] text-muted-foreground">{fmtDateTime(r.cancelledAt)}</span></>}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex gap-1 justify-end flex-wrap">
@@ -452,7 +452,7 @@ export default function MarketplaceReservations() {
             <DialogTitle>Buat reservasi marketplace</DialogTitle>
             <DialogDescription>Order dari marketplace — stok langsung berkurang saat reservasi dibuat. Omset baru masuk saat barang dikonfirmasi diterima.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-[13.5px]">
+          <div className="space-y-3 text-[13px]">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Marketplace</Label>
@@ -463,7 +463,7 @@ export default function MarketplaceReservations() {
                     {activeMarketplaces.map(mp => <SelectItem key={mp.id} value={mp.id}>{mp.name}{feeText(mp) !== '—' ? ` · fee ${feeText(mp)}` : ''}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                {activeMarketplaces.length === 0 && <p className="text-coral text-[12.5px]">Belum ada marketplace aktif — tambah dulu lewat Kelola marketplace.</p>}
+                {activeMarketplaces.length === 0 && <p className="text-coral text-[12px]">Belum ada marketplace aktif — tambah dulu lewat Kelola marketplace.</p>}
               </div>
               <div className="space-y-1.5">
                 <Label>No. order marketplace</Label>
@@ -500,13 +500,13 @@ export default function MarketplaceReservations() {
                     />
                     {open && (
                       <div className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto rounded-lg border border-line bg-white shadow-lg">
-                        {matches.length === 0 && <div className="px-3 py-2 text-[12.5px] text-muted-foreground">Tidak ada produk yang cocok.</div>}
+                        {matches.length === 0 && <div className="px-3 py-2 text-[12px] text-muted-foreground">Tidak ada produk yang cocok.</div>}
                         {matches.map(p => {
                           const habis = (Number(p.stock) || 0) <= 0
                           return (
                             <button key={p.id} type="button" data-testid="line-search-option" disabled={habis}
                               onMouseDown={e => { e.preventDefault(); if (!habis) pickLineProduct(line, p.id) }}
-                              className={'flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12.5px] ' + (habis ? 'opacity-50 cursor-not-allowed' : 'hover:bg-secondary/70 cursor-pointer') + (selected?.id === p.id ? ' bg-secondary/50' : '')}>
+                              className={'flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12px] ' + (habis ? 'opacity-50 cursor-not-allowed' : 'hover:bg-secondary/70 cursor-pointer') + (selected?.id === p.id ? ' bg-secondary/50' : '')}>
                               <span className="truncate">{p.name}{habis ? ' — Habis' : ''}</span>
                               <span className="shrink-0 text-muted-foreground whitespace-nowrap">{rp(effPrice(p))} · stok {p.stock}</span>
                             </button>
@@ -523,7 +523,7 @@ export default function MarketplaceReservations() {
               })}
               <Button size="sm" variant="outline" onClick={() => setForm(f => ({ ...f, lines: [...f.lines, emptyLine()] }))} className="gap-1"><Icon as={Plus} size="sm" /> Tambah barang</Button>
             </div>
-            <div className="border-t border-line pt-2 flex justify-between font-bold text-[15px]"><span>Bruto</span><span className="text-hero">{rp(formGross)}</span></div>
+            <div className="border-t border-line pt-2 flex justify-between font-semibold text-[14px]"><span>Bruto</span><span className="text-hero">{rp(formGross)}</span></div>
             <div className="flex gap-2 justify-end flex-wrap pt-1">
               <Button variant="outline" onClick={() => setCreateOpen(false)}>Batal</Button>
               <Button onClick={doCreate} className="gap-1"><Icon as={ShoppingBag} size="sm" /> Buat reservasi</Button>
@@ -540,7 +540,7 @@ export default function MarketplaceReservations() {
             <DialogDescription>Barang sudah diterima customer — omset masuk sekarang. Uang diterima bisa diubah sesuai yang benar-benar masuk dari marketplace.</DialogDescription>
           </DialogHeader>
           {recv && (
-            <div className="space-y-3 text-[13.5px]">
+            <div className="space-y-3 text-[13px]">
               <div className="space-y-1">
                 {(recv.items || []).map(it => <div key={it.productId} className="flex justify-between"><span>{it.qty}× {it.name}</span><span className="text-muted-foreground">{rp((it.price || 0) * (it.qty || 0))}</span></div>)}
                 <div className="flex justify-between text-muted-foreground"><span>Marketplace</span><span>{recv.marketplaceName}{recv.orderNo ? ` · ${recv.orderNo}` : ''}</span></div>
@@ -584,7 +584,7 @@ export default function MarketplaceReservations() {
             <DialogDescription>Stok kembali ke gudang. Reservasi yang sudah Diterima tidak bisa dibatalkan.</DialogDescription>
           </DialogHeader>
           {cancelTarget && (
-            <div className="space-y-3 text-[13.5px]">
+            <div className="space-y-3 text-[13px]">
               <div className="space-y-1">
                 {(cancelTarget.items || []).map(it => <div key={it.productId} className="flex justify-between"><span>{it.qty}× {it.name}</span><span className="text-muted-foreground">{rp((it.price || 0) * (it.qty || 0))}</span></div>)}
                 <div className="flex justify-between text-muted-foreground"><span>Marketplace</span><span>{cancelTarget.marketplaceName}{cancelTarget.orderNo ? ` · ${cancelTarget.orderNo}` : ''}</span></div>
@@ -605,7 +605,7 @@ export default function MarketplaceReservations() {
             <DialogTitle>Kelola marketplace</DialogTitle>
             <DialogDescription>Berlaku untuk semua marketplace — tambah sendiri bila ada marketplace baru. Fee dipakai saat konfirmasi Diterima (bisa diubah lagi di sana).</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-[13.5px]">
+          <div className="space-y-3 text-[13px]">
             <div className="space-y-2 border border-line rounded-xl p-3">
               <div className="space-y-1.5">
                 <Label>Nama marketplace</Label>

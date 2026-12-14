@@ -17,7 +17,7 @@ import { getBusinessMode, getTables, lineUnitPrice, lineDimDetail, isDimensional
 import { nextNumber, createSalesOrder, updateSalesOrder } from '../lib/crm.js'
 import { waLink } from '../lib/marketing.js'
 import { getAverageCost } from '../lib/inventory.js'
-import { productPhotoSrc } from '../lib/productPhoto.js'
+import ProductPhoto from '../components/ProductPhoto.jsx'
 import {
   getOpenSession, listSessions, openSession, closeSession, addSessionSale, addSessionCashReturn,
   listReturns, recordReturn, returnedQtyByTx,
@@ -867,20 +867,20 @@ export default function POS({ mode } = {}) {
     <div className="p-4 md:p-7 max-w-lg mx-auto text-center">
       <div className="card p-8 receipt-print">
         <Icon as={CheckCircle2} size="lg" className="text-lime mx-auto mb-3" strokeWidth={1.5} style={{ width: 40, height: 40 }} />
-        <h1 className="font-disp text-xl font-extrabold mb-1">{db.settings?.shopName || 'Toko Kita'}</h1>
+        <h1 className="font-disp text-xl font-semibold mb-1">{db.settings?.shopName || 'Toko Kita'}</h1>
         <p className="text-muted-foreground text-[13px]">{done.tx.rental ? 'Struk Sewa' : 'Struk Penjualan'} · {new Date(done.tx.date).toLocaleString('id-ID')}</p>
         <p className="text-muted-foreground text-[12px] mb-5">
           Kasir: {done.cashier} · Sesi: {done.tx.sessionId} · Pelanggan: {done.tx.customerName}
           {done.tx.couponCode && <> · Kupon: {done.tx.couponCode}</>}
           {done.tx.tableName && <><br />Meja: {done.tx.tableName}</>}
         </p>
-        <div className="card2 p-4 text-left text-[13.5px] space-y-1.5 mb-5">
+        <div className="card2 p-4 text-left text-[13px] space-y-1.5 mb-5">
           {done.tx.items?.map((i, idx) => (
             <div key={idx}>
               <div className="flex justify-between"><span>{i.qty}× {i.name}{i.disc ? ` (-${i.disc}%)` : ''}</span><b>{rp(i.price * i.qty)}</b></div>
-              {i.dimDetail && <div className="text-[11.5px] text-muted-foreground pl-1">{i.dimDetail} · {rp(i.price)}/lembar</div>}
-              {i.rentalRate != null && <div className="text-[11.5px] text-muted-foreground pl-1">{rp(i.rentalRate)}/hari{` · deposit ${rp(i.deposit || 0)}`}</div>}
-              {i.racks?.length > 0 && <div className="text-[11.5px] text-muted-foreground pl-1">Dari rak: {i.racks.map(r => `${r.name}: ${r.qty}`).join(' · ')}</div>}
+              {i.dimDetail && <div className="text-[11px] text-muted-foreground pl-1">{i.dimDetail} · {rp(i.price)}/lembar</div>}
+              {i.rentalRate != null && <div className="text-[11px] text-muted-foreground pl-1">{rp(i.rentalRate)}/hari{` · deposit ${rp(i.deposit || 0)}`}</div>}
+              {i.racks?.length > 0 && <div className="text-[11px] text-muted-foreground pl-1">Dari rak: {i.racks.map(r => `${r.name}: ${r.qty}`).join(' · ')}</div>}
             </div>
           ))}
           <div className="flex justify-between border-t border-line pt-2"><span>{done.tx.rental ? 'Biaya sewa' : 'Subtotal'}</span><span>{rp(done.tx.sub)}</span></div>
@@ -888,7 +888,7 @@ export default function POS({ mode } = {}) {
           {done.tx.couponDiscount > 0 && <div className="flex justify-between text-coral"><span>Diskon kupon ({done.tx.couponCode})</span><span>−{rp(done.tx.couponDiscount)}</span></div>}
           {done.tx.loyaltyDiscount > 0 && <div className="flex justify-between text-coral"><span>Tukar poin ({done.tx.loyaltyPointsUsed} poin)</span><span>−{rp(done.tx.loyaltyDiscount)}</span></div>}
           {done.tx.tax > 0 && <div className="flex justify-between"><span>PPN {formatPpnRate(done.tx.ppnRate ?? ppnRate)}%</span><span>{rp(done.tx.tax)}</span></div>}
-          <div className="flex justify-between font-bold text-[15px]"><span>Total</span><span className="text-hero">{rp(done.tx.total)}</span></div>
+          <div className="flex justify-between font-semibold text-[14px]"><span>Total</span><span className="text-hero">{rp(done.tx.total)}</span></div>
           {done.tx.rental && <>
             <div className="flex justify-between"><span>Deposit (dikembalikan saat barang kembali)</span><span>{rp(done.tx.rentalDeposit || 0)}</span></div>
             <div className="flex justify-between font-semibold"><span>Sewa · {done.tx.rentalDays} hari</span><span>Kembali: {new Date((done.tx.rentalDueDate || '') + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
@@ -909,7 +909,7 @@ export default function POS({ mode } = {}) {
           {done.tx.payLater && <div className="flex justify-between text-coral font-semibold"><span>Belum dibayar — dicatat sebagai hutang pelanggan</span><span>{rp(done.tx.total)}</span></div>}
           {done.loyaltyEarned > 0 && <div className="flex justify-between text-muted-foreground border-t border-line pt-2"><span>Poin didapat (1 poin / {rp(LOYALTY_EARN_PER)})</span><b>+{done.loyaltyEarned} poin</b></div>}
           {done.loyaltyBalance != null && <div className="flex justify-between text-muted-foreground"><span>Saldo poin pelanggan</span><b>{done.loyaltyBalance} poin</b></div>}
-          <p className="text-center text-muted-foreground text-[11.5px] pt-2">Terima kasih sudah berbelanja di {db.settings?.shopName || 'Toko Kita'}</p>
+          <p className="text-center text-muted-foreground text-[11px] pt-2">Terima kasih sudah berbelanja di {db.settings?.shopName || 'Toko Kita'}</p>
         </div>
         <div className="flex gap-2 justify-center flex-wrap no-print">
           <Button onClick={() => window.print()} variant="outline" className="px-5 h-12 text-[14px] gap-2"><Icon as={Printer} size="md" /> Cetak</Button>
@@ -938,13 +938,13 @@ export default function POS({ mode } = {}) {
     <div className="p-4 md:p-7 max-w-lg mx-auto text-center">
       <div className="card p-8 receipt-print">
         <Icon as={CheckCircle2} size="lg" className="text-lime mx-auto mb-3" strokeWidth={1.5} style={{ width: 40, height: 40 }} />
-        <h1 className="font-disp text-xl font-extrabold mb-1">{db.settings?.shopName || 'Toko Kita'}</h1>
+        <h1 className="font-disp text-xl font-semibold mb-1">{db.settings?.shopName || 'Toko Kita'}</h1>
         <p className="text-muted-foreground text-[13px]">Struk Penutup Sesi · {new Date(closedSession.closedAt).toLocaleString('id-ID')}</p>
         <p className="text-muted-foreground text-[12px] mb-5">
           Kasir: {closedSession.cashier} · Sesi: {closedSession.id}
           <br />Periode: {new Date(closedSession.openedAt).toLocaleString('id-ID')} — {new Date(closedSession.closedAt).toLocaleString('id-ID')}
         </p>
-        <div className="card2 p-4 text-left text-[13.5px] space-y-1.5 mb-5">
+        <div className="card2 p-4 text-left text-[13px] space-y-1.5 mb-5">
           <div className="flex justify-between"><span>Kas awal</span><span>{rp(closedSession.openingCash || 0)}</span></div>
           <div className="flex justify-between"><span>Penjualan tunai</span><span>{rp(closedSession.cashSales || 0)}</span></div>
           <div className="flex justify-between"><span>Penjualan non-tunai</span><span>{rp(closedSession.nonCashSales || 0)}</span></div>
@@ -952,9 +952,9 @@ export default function POS({ mode } = {}) {
           <div className="flex justify-between"><span>Retur / pengembalian tunai</span><span>{(closedSession.cashReturns || 0) > 0 ? `−${rp(closedSession.cashReturns)}` : rp(0)}</span></div>
           <div className="flex justify-between border-t border-line pt-2"><span>Kas seharusnya</span><b>{rp(closedSession.expectedCash || 0)}</b></div>
           <div className="flex justify-between"><span>Kas akhir dihitung</span><b>{rp(closedSession.closingCash || 0)}</b></div>
-          <div className={'flex justify-between font-bold text-[15px] ' + ((closedSession.difference || 0) === 0 ? '' : 'text-coral')}><span>Selisih</span><span>{(closedSession.difference || 0) >= 0 ? '+' : ''}{rp(closedSession.difference || 0)}</span></div>
+          <div className={'flex justify-between font-semibold text-[14px] ' + ((closedSession.difference || 0) === 0 ? '' : 'text-coral')}><span>Selisih</span><span>{(closedSession.difference || 0) >= 0 ? '+' : ''}{rp(closedSession.difference || 0)}</span></div>
           <div className="flex justify-between text-muted-foreground border-t border-line pt-2"><span>Jumlah transaksi</span><span>{closedSession.txCount || 0} transaksi</span></div>
-          <p className="text-center text-muted-foreground text-[11.5px] pt-2">Sesi kasir ditutup — struk ini ringkasan shift kasir di atas.</p>
+          <p className="text-center text-muted-foreground text-[11px] pt-2">Sesi kasir ditutup — struk ini ringkasan shift kasir di atas.</p>
         </div>
       </div>
         <div className="flex gap-2 justify-center flex-wrap mt-4 no-print">
@@ -972,7 +972,7 @@ export default function POS({ mode } = {}) {
     <div className="p-3 md:p-6 max-w-6xl mx-auto">
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <Icon as={ShoppingCart} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Kasir</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Kasir</h1>
         {businessMode !== 'retail' && <span className="pill bg-hero-soft text-hero">Mode {BUSINESS_MODE_LABELS[businessMode]}</span>}
         {session ? (
           <span className="pill bg-lime-soft text-lime flex items-center gap-1"><Icon as={Clock3} size="sm" /> Sesi: {session.cashier} · sejak {new Date(session.openedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · tunai {rp(session.cashSales || 0)}</span>
@@ -988,7 +988,7 @@ export default function POS({ mode } = {}) {
       {!session && (
         <div className="card p-4 mb-4 flex flex-wrap items-center gap-3">
           <Icon as={Wallet} size="md" className="text-hero" />
-          <p className="text-[13.5px] flex-1 min-w-[200px]"><b>Buka sesi kasir dulu</b> sebelum jualan. Isi kas awal laci, lalu tutup sesi di akhir shift untuk menghitung selisih kas.</p>
+          <p className="text-[13px] flex-1 min-w-[200px]"><b>Buka sesi kasir dulu</b> sebelum jualan. Isi kas awal laci, lalu tutup sesi di akhir shift untuk menghitung selisih kas.</p>
           <Button onClick={() => setOpenSesiModal(true)} className="gap-2"><Icon as={Clock3} size="md" /> Buka Sesi</Button>
         </div>
       )}
@@ -1012,21 +1012,21 @@ export default function POS({ mode } = {}) {
               return (
                 <button key={p.id} onClick={() => addP(p)} disabled={habis || !session}
                   className={'card p-3.5 text-left hover:shadow-pop transition-shadow relative ' + (habis || !session ? 'opacity-60 cursor-not-allowed' : '')}>
-                  {p.isBundle && <span className="absolute top-2 right-2 pill bg-bluea-soft text-bluea">PAKET</span>}
+                  {p.isBundle && <span className="absolute top-2 right-2 pill bg-bluea-soft text-bluea">Paket</span>}
                   {(p.discount > 0) && <span className="absolute top-2 left-2 pill bg-coral-soft text-coral">-{p.discount}%</span>}
                   {/* Foto tampil: photoUrl (Drive) > photo (data URL lokal) > ikon. */}
-                  {productPhotoSrc(p)
-                    ? <img src={productPhotoSrc(p)} alt={p.name} className="mb-1.5 h-12 w-12 rounded-lg border border-line bg-white object-cover" />
-                    : <div className="mb-1 text-muted-foreground"><Icon as={Package} size="md" /></div>}
-                  <b className="text-[12.5px] block leading-tight truncate">{p.name}</b>
+                  <ProductPhoto product={p}
+                    imgClassName="mb-2 h-12 w-12 rounded-lg border border-line bg-white object-cover"
+                    fallbackClassName="mb-2 flex h-12 w-12 items-center justify-center rounded-lg border border-line bg-slate-50 text-2xl" />
+                  <b className="text-[12px] block leading-tight truncate">{p.name}</b>
                   <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 mt-0.5">
-                    <span className="text-hero font-bold text-[13px] whitespace-nowrap">{isRental && rentalRateOf(p) <= 0 ? '—' : rp(isRental ? rentalRateOf(p) : isPrint && isDimensional(p) ? calcPrintPricing(p, db.settings).unitPrice : effPrice(p))}</span>
-                    {p.discount > 0 && !isRental && <s className="text-muted-foreground text-[10.5px] whitespace-nowrap">{rp(p.price)}</s>}
-                    {isPrint && isDimensional(p) && <span className="text-muted-foreground text-[10.5px]">/lembar · {calcPrintPricing(p, db.settings).detail}</span>}
-                    {isRental && rentalRateOf(p) > 0 && <span className="text-muted-foreground text-[10.5px]">/hari · dep {rp(rentalDepositOf(p))}</span>}
-                    {isRental && rentalRateOf(p) <= 0 && <span className="text-coral text-[10.5px]">Tidak disewakan — isi tarif di Inventaris</span>}
+                    <span className="text-hero font-semibold text-[13px] whitespace-nowrap">{isRental && rentalRateOf(p) <= 0 ? '—' : rp(isRental ? rentalRateOf(p) : isPrint && isDimensional(p) ? calcPrintPricing(p, db.settings).unitPrice : effPrice(p))}</span>
+                    {p.discount > 0 && !isRental && <s className="text-muted-foreground text-[11px] whitespace-nowrap">{rp(p.price)}</s>}
+                    {isPrint && isDimensional(p) && <span className="text-muted-foreground text-[11px]">/lembar · {calcPrintPricing(p, db.settings).detail}</span>}
+                    {isRental && rentalRateOf(p) > 0 && <span className="text-muted-foreground text-[11px]">/hari · dep {rp(rentalDepositOf(p))}</span>}
+                    {isRental && rentalRateOf(p) <= 0 && <span className="text-coral text-[11px]">Tidak disewakan — isi tarif di Inventaris</span>}
                   </div>
-                  {!p.isBundle && <div className={'text-[10.5px] flex items-center gap-1 ' + (p.stock <= p.minStock ? 'text-coral font-semibold' : 'text-muted-foreground')}>
+                  {!p.isBundle && <div className={'text-[11px] flex items-center gap-1 ' + (p.stock <= p.minStock ? 'text-coral font-semibold' : 'text-muted-foreground')}>
                     {habis && <Icon as={Ban} size="sm" strokeWidth={1.5} />} {habis ? 'Habis' : `stok ${p.stock}${p.unit ? ` ${p.unit}` : ''}`}
                   </div>}
                 </button>
@@ -1036,12 +1036,12 @@ export default function POS({ mode } = {}) {
         </div>
         {/* keranjang */}
         <div className="card p-4 h-fit sticky top-24">
-          <h3 className="font-disp font-bold text-[14.5px] mb-3">Keranjang ({cart.length})</h3>
+          <h3 className="font-disp font-semibold text-[14px] mb-3">Keranjang ({cart.length})</h3>
           {isCafe && (
             <div className="mb-3">
               <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Meja (dine-in)</label>
               <Select value={tableId || '__none__'} onValueChange={v => setTableId(v === '__none__' ? '' : v)}>
-                <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12.5px] bg-white"><SelectValue placeholder="Tanpa meja (takeaway)" /></SelectTrigger>
+                <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12px] bg-white"><SelectValue placeholder="Tanpa meja (takeaway)" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__none__">Tanpa meja (takeaway)</SelectItem>
                   {tables.map(t => <SelectItem key={t.id} value={t.id}>{t.name}{t.seats ? ` · ${t.seats} kursi` : ''}</SelectItem>)}
@@ -1062,21 +1062,21 @@ export default function POS({ mode } = {}) {
           {/* pelanggan & loyalitas */}
           <div className="mb-3 space-y-2">
             <Select value={(customerId) || '__all__'} onValueChange={v => { setCustomerId((v === '__all__' ? '' : v)); setRedeemInput(''); setPayLater(false) }}>
-              <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12.5px] bg-white"><SelectValue placeholder="Pelanggan: Umum (tanpa nama)" /></SelectTrigger>
+              <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12px] bg-white"><SelectValue placeholder="Pelanggan: Umum (tanpa nama)" /></SelectTrigger>
               <SelectContent>
               <SelectItem value="__all__">Pelanggan: Umum (tanpa nama)</SelectItem>
                 {db.customers?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</SelectItem>)}
               </SelectContent>
             </Select>
             {customer && (
-              <div className="flex items-center justify-between text-[12.5px] bg-card2 rounded-lg px-3 py-2">
+              <div className="flex items-center justify-between text-[12px] bg-card2 rounded-lg px-3 py-2">
                 <span className="flex items-center gap-1.5"><Icon as={Star} size="sm" className="text-hero" /> Poin {customer.name}: <b>{loyaltyRow?.points || 0} poin</b></span>
                 <span className="text-muted-foreground">1 poin / {rp(LOYALTY_EARN_PER)} · 1 poin = {rp(LOYALTY_POINT_VALUE)}</span>
               </div>
             )}
             {customer && !isRental && (loyaltyRow?.points || 0) > 0 && (
               <div className="flex gap-2">
-                <Input type="number" placeholder="Tukar poin (jumlah)" value={redeemInput} onChange={e => setRedeemInput(e.target.value)} className="text-[12.5px]" />
+                <Input type="number" placeholder="Tukar poin (jumlah)" value={redeemInput} onChange={e => setRedeemInput(e.target.value)} className="text-[12px]" />
                 <Button variant="outline" size="sm" onClick={() => setRedeemInput(String(loyaltyRow.points))}>Pakai semua</Button>
               </div>
             )}
@@ -1087,10 +1087,10 @@ export default function POS({ mode } = {}) {
             <div key={l.p.id} className="py-2 border-b border-line last:border-0">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-lg bg-card2 grid place-items-center text-muted-foreground"><Icon as={Package} size="md" /></span>
-                <div className="min-w-0 flex-1"><b className="text-[12.5px] block truncate">{l.p.name}</b><span className="text-[11px] text-muted-foreground">{rp(unitOf(l))}{isPrint && isDimensional(l.p) ? ' /lembar' : ''}{isRental ? ` · ${rp(rentalRateOf(l.p))}/hari × ${rentalDaysOf(rentalDays)} hari` : ''}</span></div>
+                <div className="min-w-0 flex-1"><b className="text-[12px] block truncate">{l.p.name}</b><span className="text-[11px] text-muted-foreground">{rp(unitOf(l))}{isPrint && isDimensional(l.p) ? ' /lembar' : ''}{isRental ? ` · ${rp(rentalRateOf(l.p))}/hari × ${rentalDaysOf(rentalDays)} hari` : ''}</span></div>
                 <div className="flex items-center gap-1.5">
                   <Button variant="secondary" size="icon" onClick={() => setQty(l.p.id, l.qty - 1)} aria-label="Kurangi" className="h-7 w-7 rounded-lg"><Icon as={Minus} size="sm" strokeWidth={1.5} /></Button>
-                  <span className="w-6 text-center text-[13px] font-bold">{l.qty}</span>
+                  <span className="w-6 text-center text-[13px] font-semibold">{l.qty}</span>
                   <Button size="icon" onClick={() => setQty(l.p.id, l.qty + 1)} aria-label="Tambah" className="h-7 w-7 rounded-lg bg-hero text-white"><Icon as={Plus} size="sm" strokeWidth={1.5} /></Button>
                 </div>
               </div>
@@ -1124,7 +1124,7 @@ export default function POS({ mode } = {}) {
                   <label className="text-[11px] text-muted-foreground flex items-center gap-1">Lbr (m)
                     <Input type="text" inputMode="decimal" value={l.widthM ?? ''} onChange={e => setCart(c => c.map(x => x.p.id === l.p.id ? { ...x, widthM: e.target.value } : x))} className="w-16 h-7 text-[12px] px-2" />
                   </label>
-                  <span className="text-[11.5px] font-semibold text-hero">{dimOf(l)}</span>
+                  <span className="text-[11px] font-semibold text-hero">{dimOf(l)}</span>
                 </div>
               )}
             </div>
@@ -1138,35 +1138,35 @@ export default function POS({ mode } = {}) {
               {couponDisc > 0 && <div className="flex justify-between text-coral"><span>Diskon kupon ({appliedCoupon.coupon.code})</span><span>−{rp(couponDisc)}</span></div>}
               {loyaltyDisc > 0 && <div className="flex justify-between text-coral"><span>Tukar poin</span><span>−{rp(loyaltyDisc)}</span></div>}
               {giftPreview > 0 && <div className="flex justify-between text-muted-foreground"><span>Gift card ({giftCard.code})</span><span>−{rp(giftPreview)}</span></div>}
-              <div className="flex justify-between font-disp font-extrabold text-[16px] pt-1 border-t border-line"><span>Total bayar</span><span className="text-hero">{rp(total)}</span></div>
+              <div className="flex justify-between font-disp font-semibold text-[16px] pt-1 border-t border-line"><span>Total bayar</span><span className="text-hero">{rp(total)}</span></div>
             </div>
             {!isRental && <>
             {/* kupon & gift card */}
             <div className="mt-2.5 p-3 card2 rounded-xl space-y-2">
               <div className="flex gap-2">
-                <Input placeholder="Kode kupon" value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} className="text-[12.5px]" />
+                <Input placeholder="Kode kupon" value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} className="text-[12px]" />
                 {appliedCoupon
                   ? <Button variant="outline" size="sm" onClick={() => { setAppliedCoupon(null); setCouponCode('') }}>Batal</Button>
                   : <Button variant="outline" size="sm" onClick={applyCoupon} className="gap-1"><Icon as={Ticket} size="sm" /> Pakai</Button>}
               </div>
               <div className="flex gap-2">
-                <Input placeholder="Kode gift card" value={giftCode} onChange={e => setGiftCode(e.target.value.toUpperCase())} className="text-[12.5px]" />
+                <Input placeholder="Kode gift card" value={giftCode} onChange={e => setGiftCode(e.target.value.toUpperCase())} className="text-[12px]" />
                 {giftCard && <span className="text-[12px] self-center whitespace-nowrap">Saldo: <b>{rp(giftCard.balance)}</b></span>}
               </div>
-              {giftCode && !giftCard && <p className="text-[11.5px] text-coral">Gift card tidak ditemukan.</p>}
+              {giftCode && !giftCard && <p className="text-[11px] text-coral">Gift card tidak ditemukan.</p>}
             </div>
             </>}
             <div className="grid grid-cols-4 gap-1.5 mt-3">
               {METHODS?.map(([k, label, Ic]) => (
                 <Button key={k} variant={method === k ? 'default' : 'secondary'} size="sm" onClick={() => setMethod(k)}
-                  className="h-auto flex-col gap-1 rounded-xl py-2 text-[10.5px]">
+                  className="h-auto flex-col gap-1 rounded-xl py-2 text-[11px]">
                   <Icon as={Ic} size="sm" strokeWidth={1.5} />{label}
                 </Button>
               ))}
             </div>
             {method === 'cash' && !splitOn && !payLater && <>
               <Input className="mt-2.5" type="number" placeholder="Uang diterima" value={paid} onChange={e => setPaid(e.target.value)} />
-              {Number(paid) > 0 && <div className="text-right text-[12.5px] mt-1">Kembalian: <b className={(change >= 0 ? 'text-lime' : 'text-coral')}>{rp(Math.abs(change))}{change < 0 ? ' kurang' : ''}</b></div>}
+              {Number(paid) > 0 && <div className="text-right text-[12px] mt-1">Kembalian: <b className={(change >= 0 ? 'text-lime' : 'text-coral')}>{rp(Math.abs(change))}{change < 0 ? ' kurang' : ''}</b></div>}
             </>}
             {/* Split payment fleksibel: N metode, nominal bebas */}
             <div className="mt-2.5 p-3 card2 rounded-xl space-y-2">
@@ -1181,13 +1181,13 @@ export default function POS({ mode } = {}) {
                 {splitRows.map((row, idx) => (
                   <div key={row.key} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
                     <Select value={row.method} onValueChange={v => setSplitRows(rows => rows.map(r => r.key === row.key ? { ...r, method: v } : r))}>
-                      <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12.5px] bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                      <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12px] bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
                         {METHODS.filter(([k]) => k === row.method || !splitRows.some(r => r.key !== row.key && r.method === k))?.map(([k, label]) =>
                           <SelectItem key={k} value={k}>{label}</SelectItem>)}
                       </SelectContent>
                     </Select>
-                    <Input type="number" min="0" placeholder="Nominal" value={row.amount} onChange={e => setSplitRows(rows => rows.map(r => r.key === row.key ? { ...r, amount: e.target.value } : r))} className="text-[12.5px]" />
+                    <Input type="number" min="0" placeholder="Nominal" value={row.amount} onChange={e => setSplitRows(rows => rows.map(r => r.key === row.key ? { ...r, amount: e.target.value } : r))} className="text-[12px]" />
                     <Button variant="ghost" size="icon" onClick={() => setSplitRows(rows => rows.filter(r => r.key !== row.key))} disabled={splitRows.length <= 1} className="h-8 w-8" title="Hapus baris ini" aria-label={`Hapus baris ${idx + 1}`}>
                       <Icon as={X} size="sm" />
                     </Button>
@@ -1199,17 +1199,17 @@ export default function POS({ mode } = {}) {
                 </Button>
                 {splitHasCash && <>
                   <Input type="number" placeholder="Uang tunai diterima" value={paid} onChange={e => setPaid(e.target.value)} />
-                  {Number(paid) > 0 && <div className="text-right text-[12.5px]">Kembalian: <b className={change >= 0 ? 'text-lime' : 'text-coral'}>{rp(change)}</b></div>}
+                  {Number(paid) > 0 && <div className="text-right text-[12px]">Kembalian: <b className={change >= 0 ? 'text-lime' : 'text-coral'}>{rp(change)}</b></div>}
                 </>}
               </>}
             </div>
             {!isRental && <>
             {/* Bayar nanti — pencatatan saja, bukan pemrosesan pembayaran */}
-            <label className="mt-2.5 flex items-center gap-2 text-[12.5px] font-semibold text-muted-foreground">
+            <label className="mt-2.5 flex items-center gap-2 text-[12px] font-semibold text-muted-foreground">
               <input type="checkbox" checked={payLater} disabled={!customerId} onChange={e => { setPayLater(e.target.checked); setSplitOn(false) }} className="accent-[#2563EB] w-4 h-4" />
               Bayar nanti (dicatat sebagai hutang pelanggan)
             </label>
-            {!customerId && <p className="text-[11.5px] text-muted-foreground">Pilih pelanggan di atas untuk mengaktifkan bayar nanti.</p>}
+            {!customerId && <p className="text-[11px] text-muted-foreground">Pilih pelanggan di atas untuk mengaktifkan bayar nanti.</p>}
             </>}
             <div className="flex gap-2 mt-3">
               <Button onClick={checkout} disabled={!paidValid || !session}
@@ -1246,16 +1246,16 @@ export default function POS({ mode } = {}) {
 
         {panel === 'antrean' && isCafe && (
           <div className="space-y-2.5">
-            <p className="text-[12.5px] text-muted-foreground">Pesanan self-order dari QR meja (status Menunggu Bayar / Dibayar). Muat ke keranjang untuk dibayar di kasir — pesanan online-nya tetap dicatat di Pesanan Online.</p>
+            <p className="text-[12px] text-muted-foreground">Pesanan self-order dari QR meja (status Menunggu Bayar / Dibayar). Muat ke keranjang untuk dibayar di kasir — pesanan online-nya tetap dicatat di Pesanan Online.</p>
             {cafeQueue.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pesanan masuk dari meja.</p>}
             {cafeQueue.map(o => (
               <div key={o.id} className="card2 p-3 rounded-xl flex flex-wrap items-center gap-3">
                 <div className="flex-1 min-w-[200px]">
-                  <b className="text-[13.5px]">{o.tableName || o.tableId}</b>
+                  <b className="text-[13px]">{o.tableName || o.tableId}</b>
                   <span className="pill bg-amber-100 text-amber-700 ml-2">{o.status}</span>
                   <div className="text-[12px] text-muted-foreground">{o.number || o.id} · {o.customerName || '—'} · {(o.items || []).map(i => `${i.qty}× ${i.name}`).join(', ')}</div>
                 </div>
-                <b className="text-[13.5px]">{rp(o.total || 0)}</b>
+                <b className="text-[13px]">{rp(o.total || 0)}</b>
                 <Button size="sm" onClick={() => loadOrderToCart(o)}>Muat ke keranjang</Button>
               </div>
             ))}
@@ -1265,7 +1265,7 @@ export default function POS({ mode } = {}) {
         {panel === 'sesi' && (
           <div className="space-y-3">
             {session ? (
-              <div className="flex flex-wrap items-center gap-3 text-[13.5px]">
+              <div className="flex flex-wrap items-center gap-3 text-[13px]">
                 <span><b>Sesi berjalan:</b> {session.cashier} · dibuka {new Date(session.openedAt).toLocaleString('id-ID')}</span>
                 <span>Kas awal: <b>{rp(session.openingCash)}</b></span>
                 <span>Penjualan tunai: <b>{rp(session.cashSales)}</b></span>
@@ -1274,15 +1274,15 @@ export default function POS({ mode } = {}) {
                 <Button onClick={() => setCloseSesiModal(true)} variant="outline" className="ml-auto gap-2"><Icon as={Clock3} size="md" /> Tutup Sesi</Button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3 text-[13.5px]">
+              <div className="flex flex-wrap items-center gap-3 text-[13px]">
                 <span>Tidak ada sesi kasir yang terbuka.</span>
                 <Button onClick={() => setOpenSesiModal(true)} className="gap-2"><Icon as={Clock3} size="md" /> Buka Sesi</Button>
               </div>
             )}
-            <h4 className="font-disp font-bold text-[13.5px] pt-2 flex items-center gap-2"><Icon as={History} size="md" /> Riwayat Sesi</h4>
+            <h4 className="font-disp font-semibold text-[13px] pt-2 flex items-center gap-2"><Icon as={History} size="md" /> Riwayat Sesi</h4>
             {posData.sessions.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada sesi kasir. Buka sesi untuk mulai berjualan.</p>}
             {posData.sessions.slice(0, 8).map(s => (
-              <div key={s.id} className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] border-b border-line last:border-0 py-2">
+              <div key={s.id} className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] border-b border-line last:border-0 py-2">
                 <span className="font-mono text-muted-foreground">{s.id}</span>
                 <span>{s.cashier}</span>
                 <span>{new Date(s.openedAt).toLocaleString('id-ID')}{s.closedAt ? ` → ${new Date(s.closedAt).toLocaleString('id-ID')}` : ''}</span>
@@ -1340,7 +1340,7 @@ export default function POS({ mode } = {}) {
               <div className="space-y-2">
                 {returnTx.items?.map(it => {
                   const max = (it.qty || 0) - (alreadyReturned[it.productId] || 0)
-                  if (it.isBundle) return <p key={it.productId} className="text-[12.5px] text-muted-foreground">{it.name}: paket tidak bisa diretur per item di sini.</p>
+                  if (it.isBundle) return <p key={it.productId} className="text-[12px] text-muted-foreground">{it.name}: paket tidak bisa diretur per item di sini.</p>
                   return (
                     <div key={it.productId}>
                       <div className="flex items-center gap-3 text-[13px]">
@@ -1352,7 +1352,7 @@ export default function POS({ mode } = {}) {
                         <span className="text-muted-foreground w-14 text-right">maks {max}</span>
                       </div>
                       {it.racks?.length > 0 && (
-                        <p className="text-[11.5px] text-muted-foreground pl-1 mt-0.5">
+                        <p className="text-[11px] text-muted-foreground pl-1 mt-0.5">
                           {Number(returnQty[it.productId]) > 0
                             ? `Kembali ke: ${racksToText(allocateReturn(it.racks, Math.floor(Number(returnQty[it.productId]) || 0), alreadyReturned[it.productId] || 0))}`
                             : `Diambil dari: ${racksToText(it.racks)}`}
@@ -1364,10 +1364,10 @@ export default function POS({ mode } = {}) {
                 <Button onClick={doReturn} className="gap-2"><Icon as={RotateCcw} size="md" /> Proses Retur (stok kembali)</Button>
               </div>
             )}
-            <h4 className="font-disp font-bold text-[13.5px] pt-2">Riwayat Retur</h4>
+            <h4 className="font-disp font-semibold text-[13px] pt-2">Riwayat Retur</h4>
             {posData.returns.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada retur.</p>}
             {posData.returns.slice(0, 10).map(r => (
-              <div key={r.id} className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] border-b border-line last:border-0 py-2">
+              <div key={r.id} className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] border-b border-line last:border-0 py-2">
                 <span className="font-mono text-muted-foreground">{r.id}</span>
                 <span>{new Date(r.date).toLocaleString('id-ID')}</span>
                 <span>{r.customerName || 'Umum'}</span>
@@ -1382,7 +1382,7 @@ export default function POS({ mode } = {}) {
         {panel === 'promo' && (
           <div className="grid md:grid-cols-2 gap-5">
             <div className="space-y-3">
-              <h4 className="font-disp font-bold text-[13.5px] flex items-center gap-2"><Icon as={Ticket} size="md" /> Kupon</h4>
+              <h4 className="font-disp font-semibold text-[13px] flex items-center gap-2"><Icon as={Ticket} size="md" /> Kupon</h4>
               {isKasirMode ? (
                 <p className="text-muted-foreground text-[13px]">Pembuatan kupon hanya untuk admin. Kupon yang sudah ada tetap bisa dipakai kasir di keranjang saat berjualan.</p>
               ) : (
@@ -1406,7 +1406,7 @@ export default function POS({ mode } = {}) {
               )}
               {posData.coupons.length === 0 && <p className="text-muted-foreground text-[13px]">{isKasirMode ? 'Belum ada kupon. Minta admin membuatkan kupon.' : 'Belum ada kupon. Buat kupon pertama di atas. Kupon yang sama juga bisa dipakai di toko online.'}</p>}
               {posData.coupons.map(c => (
-                <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] border-b border-line last:border-0 py-2">
+                <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] border-b border-line last:border-0 py-2">
                   <b className="font-mono">{c.code}</b>
                   <span>{c.type === 'percent' ? `${c.value}%` : rp(c.value)}</span>
                   {c.minPurchase > 0 && <span className="text-muted-foreground">min {rp(c.minPurchase)}</span>}
@@ -1417,7 +1417,7 @@ export default function POS({ mode } = {}) {
               ))}
             </div>
             <div className="space-y-3">
-              <h4 className="font-disp font-bold text-[13.5px] flex items-center gap-2"><Icon as={Gift} size="md" /> Gift Card</h4>
+              <h4 className="font-disp font-semibold text-[13px] flex items-center gap-2"><Icon as={Gift} size="md" /> Gift Card</h4>
               {isKasirMode ? (
                 <p className="text-muted-foreground text-[13px]">Pembuatan gift card hanya untuk admin.</p>
               ) : (
@@ -1429,16 +1429,16 @@ export default function POS({ mode } = {}) {
               )}
               {posData.giftCards.length === 0 && <p className="text-muted-foreground text-[13px]">{isKasirMode ? 'Belum ada gift card. Minta admin membuatkannya.' : 'Belum ada gift card. Buat gift card dengan saldo awal, lalu pelanggan bisa memakainya (sebagian atau seluruhnya) di kasir.'}</p>}
               {posData.giftCards.map(g => (
-                <div key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] border-b border-line last:border-0 py-2">
+                <div key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] border-b border-line last:border-0 py-2">
                   <b className="font-mono">{g.code}</b>
                   <span>Sisa saldo: <b>{rp(g.balance)}</b></span>
                   <span className="text-muted-foreground">dibuat {new Date(g.createdAt).toLocaleDateString('id-ID')}</span>
                 </div>
               ))}
-              <h4 className="font-disp font-bold text-[13.5px] pt-2 flex items-center gap-2"><Icon as={Star} size="md" /> Poin Loyalitas Pelanggan</h4>
+              <h4 className="font-disp font-semibold text-[13px] pt-2 flex items-center gap-2"><Icon as={Star} size="md" /> Poin Loyalitas Pelanggan</h4>
               {posData.loyalty.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pelanggan yang punya poin. Poin didapat otomatis dari belanja (1 poin / {rp(LOYALTY_EARN_PER)}).</p>}
               {posData.loyalty.map(l => (
-                <div key={l.customerId} className="flex gap-x-3 text-[12.5px] border-b border-line last:border-0 py-1.5">
+                <div key={l.customerId} className="flex gap-x-3 text-[12px] border-b border-line last:border-0 py-1.5">
                   <span className="flex-1">{l.customerName || l.customerId}</span>
                   <b>{l.points} poin</b>
                   <span className="text-muted-foreground">≈ {rp(l.points * LOYALTY_POINT_VALUE)}</span>
@@ -1450,7 +1450,7 @@ export default function POS({ mode } = {}) {
 
         {panel === 'hutang' && (
           <div className="space-y-2">
-            <p className="text-[12.5px] text-muted-foreground">Pembayaran “bayar nanti” di kasir dicatat di sini sebagai hutang pelanggan. Ini pencatatan saja, bukan pemrosesan pembayaran.</p>
+            <p className="text-[12px] text-muted-foreground">Pembayaran “bayar nanti” di kasir dicatat di sini sebagai hutang pelanggan. Ini pencatatan saja, bukan pemrosesan pembayaran.</p>
             {posData.receivables.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada hutang pelanggan.</p>}
             {posData.receivables.map(r => (
               <div key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] border-b border-line last:border-0 py-2">
@@ -1477,11 +1477,11 @@ export default function POS({ mode } = {}) {
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <label className="text-[12.5px] font-semibold">Nama kasir</label>
+              <label className="text-[12px] font-semibold">Nama kasir</label>
               <Input value={cashierName} onChange={e => setCashierName(e.target.value)} placeholder="Nama kasir" />
             </div>
             <div>
-              <label className="text-[12.5px] font-semibold">Kas awal (Rp)</label>
+              <label className="text-[12px] font-semibold">Kas awal (Rp)</label>
               <Input type="number" value={openingCash} onChange={e => setOpeningCash(e.target.value)} placeholder="0" />
             </div>
             <Button onClick={doOpenSession} className="w-full h-11">Buka Sesi</Button>
@@ -1508,7 +1508,7 @@ export default function POS({ mode } = {}) {
                 <div className="flex justify-between border-t border-line pt-1"><span>Kas seharusnya ada</span><b>{rp(expectedCash)}</b></div>
               </div>
               <div>
-                <label className="text-[12.5px] font-semibold">Kas akhir dihitung (Rp)</label>
+                <label className="text-[12px] font-semibold">Kas akhir dihitung (Rp)</label>
                 <Input type="number" value={closingCash} onChange={e => setClosingCash(e.target.value)} placeholder="0" />
                 {closingCash !== '' && (
                   <p className={'text-[13px] mt-1 font-semibold ' + (closingDiff === 0 ? 'text-lime' : 'text-coral')}>

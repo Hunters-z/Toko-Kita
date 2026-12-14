@@ -45,7 +45,7 @@ export default function SupplierPrices() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-4">
         <Icon as={Tags} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Harga Pemasok</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Harga Pemasok</h1>
       </div>
       <p className="text-muted-foreground text-[13px] -mt-2 mb-4">Pricelist pemasok per produk. Harga termurah dipakai sebagai saran saat buat PO dan RFQ.</p>
 
@@ -85,7 +85,7 @@ export default function SupplierPrices() {
           </div>
           <Button size="sm" onClick={save} className="gap-1.5"><Icon as={Plus} size="sm" /> Simpan Harga</Button>
         </div>
-        {error && <p className="text-coral text-[12.5px] mt-2">{error}</p>}
+        {error && <p className="text-coral text-[12px] mt-2">{error}</p>}
       </Card>
 
       <Card title="Perbandingan harga antar pemasok">
@@ -96,7 +96,7 @@ export default function SupplierPrices() {
           return (
             <div key={pid} className="py-3 border-b border-line last:border-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <b className="text-[13.5px]">{pname(pid)}</b>
+                <b className="text-[13px]">{pname(pid)}</b>
                 <Button size="sm" variant="outline" onClick={() => setHistoryFor(historyFor === pid ? null : pid)} className="gap-1.5 ml-auto">
                   <Icon as={History} size="sm" /> Riwayat harga
                 </Button>
@@ -112,7 +112,7 @@ export default function SupplierPrices() {
                 </div>
               ))}
               {historyFor === pid && (
-                <div className="mt-2 ml-2 p-3 rounded-xl bg-card2 text-[12.5px]">
+                <div className="mt-2 ml-2 p-3 rounded-xl bg-card2 text-[12px]">
                   <b>Riwayat harga {pname(pid)}</b>
                   {priceHistoryFor(pid).map(h => (
                     <div key={h.id} className="flex gap-2 py-0.5 text-muted-foreground">

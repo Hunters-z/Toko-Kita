@@ -103,25 +103,25 @@ export default function Expenses() {
   const legacyCount = db.expenses.filter((x) => !x.journalId).length
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-5">Pengeluaran</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-5">Pengeluaran</h1>
       <Card title="Catat pengeluaran">
         <form onSubmit={add} className="flex flex-wrap gap-2.5 items-end">
           <Input label="Keterangan" value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} required />
-          <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Kategori
+          <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Kategori
             <Select value={form.cat} onValueChange={v => { setForm({ ...form, cat: v }); setAccount(catAccount(v)) }}>
               <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
               {CATS.map((c) => <SelectItem key={c.label} value={c.label}>{c.label}</SelectItem>)}
               </SelectContent>
             </Select></label>
-          <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Akun beban (CoA)
+          <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun beban (CoA)
             <Select value={account} onValueChange={v => setAccount(v)}>
               <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
               {expenseAccounts.map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
               </SelectContent>
             </Select></label>
-          <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Dibayar dari
+          <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Dibayar dari
             <Select value={form.source} onValueChange={v => setForm({ ...form, source: v })}>
               <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
@@ -141,7 +141,7 @@ export default function Expenses() {
         </div>
       )}
       <div className="card p-5 mt-4">
-        <div className="flex justify-between font-disp font-extrabold mb-2"><span>Total pengeluaran</span><span className="text-red-600">{rp(total)}</span></div>
+        <div className="flex justify-between font-disp font-semibold mb-2"><span>Total pengeluaran</span><span className="text-red-600">{rp(total)}</span></div>
         {db.expenses.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pengeluaran tercatat.</p>}
         {db.expenses.map((x) => (
           <div key={x.id} className="flex flex-wrap gap-3 py-2.5 text-[13px] border-b border-line last:border-0 items-center">
@@ -151,7 +151,7 @@ export default function Expenses() {
             {x.journalId
               ? <Badge variant="outline" className="text-[11px]">{x.journalId}</Badge>
               : <Badge variant="destructive" className="text-[11px]">Tanpa jurnal</Badge>}
-            <span className="ml-auto font-bold text-red-600">-{rp(x.amount)}</span>
+            <span className="ml-auto font-semibold text-red-600">-{rp(x.amount)}</span>
           </div>
         ))}
       </div>

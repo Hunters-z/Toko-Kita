@@ -272,7 +272,7 @@ export default function StockOpname() {
       <div className="flex items-center gap-2.5 mb-5 flex-wrap">
         <Icon as={ClipboardList} size="lg" className="text-hero" />
         <div>
-          <h1 className="font-disp text-lg md:text-xl font-extrabold">Stock Opname</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold">Stock Opname</h1>
           <p className="text-[12px] text-muted-foreground">Hitung fisik stok & koreksi selisihnya per zona atau per rak — hasil hitungan bisa masuk stok global atau ke rak tertentu. Opname global juga merapikan selisih rak (jumlah rak disamakan dengan stok hasil opname).</p>
         </div>
         <Button size="sm" variant="outline" onClick={()=>setScanning(true)} className="ml-auto flex items-center gap-2">
@@ -328,7 +328,7 @@ export default function StockOpname() {
           <div className="text-[13px] font-medium text-muted-foreground flex items-center gap-1.5">
             <Icon as={Layers} size="sm" className="text-hero"/> Menampilkan zona: <b className="text-foreground">{activeZone}</b>
           </div>
-          <Button variant="link" onClick={()=>setActiveZone('')} className="text-[11.5px] text-coral font-medium gap-1 p-0 h-auto">
+          <Button variant="link" onClick={()=>setActiveZone('')} className="text-[11px] text-coral font-medium gap-1 p-0 h-auto">
             <Icon as={X} size="xs"/> Reset zon
           </Button>
         </div>
@@ -376,7 +376,7 @@ export default function StockOpname() {
                     )}
                     <Input type="number" min="0" placeholder="Fisik" value={physicalStock} onChange={e => handleEntry(p.id, e.target.value, activeZone)} className="w-20 bg-white border border-line rounded-xl px-3 py-1.5 text-right text-[13px]" />
                     {diff !== null && (
-                      <span className={`pill text-[11px] font-bold px-2.5 py-1 ${diff === 0 ? 'bg-emerald-50 text-emerald-700' : diff > 0 ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'}`}>
+                      <span className={`pill text-[11px] font-semibold px-2.5 py-1 ${diff === 0 ? 'bg-emerald-50 text-emerald-700' : diff > 0 ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'}`}>
                         {diff > 0 ? '+' : ''}{diff}
                       </span>
                     )}
@@ -446,7 +446,7 @@ export default function StockOpname() {
                       {r.racksText ? ` · ${r.racksText}` : ''}
                     </span>
                   </div>
-                  <span className={`text-[12px] font-bold ${r.diff === 0 ? 'text-muted-foreground' : r.diff > 0 ? 'text-blue-600' : 'text-red-600'}`}>
+                  <span className={`text-[12px] font-semibold ${r.diff === 0 ? 'text-muted-foreground' : r.diff > 0 ? 'text-blue-600' : 'text-red-600'}`}>
                     {r.diff > 0 ? '+' : ''}{r.diff}
                   </span>
                 </div>

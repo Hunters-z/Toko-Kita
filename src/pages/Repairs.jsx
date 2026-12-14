@@ -40,12 +40,12 @@ export default function Repairs() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold">Perbaikan (Repairs)</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold">Perbaikan (Repairs)</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Catat barang masuk perbaikan: keluhan, status pengerjaan, dan biaya. Data tersimpan lokal di browser ini.</p>
 
       <div className="bg-white border border-line rounded-2xl p-4 mb-4">
         <div className="text-[11px] text-muted-foreground font-semibold">Total biaya perbaikan selesai</div>
-        <div className="text-[20px] font-extrabold mt-1">{rp(totalBiaya)}</div>
+        <div className="text-[20px] font-semibold mt-1">{rp(totalBiaya)}</div>
         <div className="text-[11px] text-muted-foreground">{items.filter(i => i.status === 'Selesai').length} perbaikan selesai dari {items.length} catatan</div>
       </div>
 
@@ -68,8 +68,8 @@ export default function Repairs() {
         {items.map(it => (
           <div key={it.id} className="bg-white border border-line rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
             <div className="min-w-0">
-              <b className="text-[13.5px]">{it.item}</b>
-              <span className="text-muted-foreground text-[12.5px] block">{it.complaint} · {it.customer || '—'} · {it.date}</span>
+              <b className="text-[13px]">{it.item}</b>
+              <span className="text-muted-foreground text-[12px] block">{it.complaint} · {it.customer || '—'} · {it.date}</span>
             </div>
             <div className="flex flex-wrap gap-2 items-center">
               <Select value={it.status} onValueChange={v => ubahStatus(it.id, v)}>
@@ -82,7 +82,7 @@ export default function Repairs() {
                 Biaya Rp
                 <ShadInput className="h-9 text-[13px] w-28" type="number" min="0" value={it.cost || ''} onChange={e => ubahBiaya(it.id, e.target.value)} />
               </label>
-              <b className="text-[13.5px]">{rp(it.cost || 0)}</b>
+              <b className="text-[13px]">{rp(it.cost || 0)}</b>
               <Button size="sm" variant="destructive" onClick={() => hapus(it.id)}>Hapus</Button>
             </div>
           </div>

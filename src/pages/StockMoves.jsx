@@ -11,7 +11,7 @@ export default function StockMoves() {
       <div className="flex items-center gap-2.5 mb-6">
         <Icon as={ArrowLeftRight} size="lg" className="text-hero" />
         <div>
-          <h1 className="font-disp text-lg md:text-xl font-extrabold">Jejak Pergerakan Stok</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold">Jejak Pergerakan Stok</h1>
           <p className="text-[12px] text-muted-foreground">Setiap stok masuk & keluar tercatat: barang, jumlah, stok lama → baru, dokumen, dan pelakunya.</p>
         </div>
       </div>

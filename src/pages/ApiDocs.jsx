@@ -31,7 +31,7 @@ export default function ApiDocs() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold">API Lokal</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold">API Lokal</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">
         Antarmuka baca/tulis data toko yang bisa dipanggil dari kode atau konsol browser.
       </p>
@@ -46,7 +46,7 @@ export default function ApiDocs() {
       </Card>
 
       <Card title="Cara pakai dari konsol browser">
-        <pre className="bg-slate-900 text-green-200 text-[12px] rounded-xl p-4 overflow-x-auto whitespace-pre-wrap">
+        <pre className="bg-slate-900 text-emerald-200 text-[12px] rounded-xl p-4 overflow-x-auto whitespace-pre-wrap">
 {`// Lihat semua produk
 TokoKitaAPI.getProducts()
 
@@ -89,7 +89,7 @@ TokoKitaAPI.getReports('day')`}
               <Button size="sm" onClick={() => jalankan(f)}>Jalankan</Button>
             </div>
             {hasil[f.name] && (
-              <pre className="bg-slate-900 text-green-200 text-[12px] rounded-xl p-4 mt-3 overflow-x-auto max-h-72 overflow-y-auto">
+              <pre className="bg-slate-900 text-emerald-200 text-[12px] rounded-xl p-4 mt-3 overflow-x-auto max-h-72 overflow-y-auto">
                 {JSON.stringify(hasil[f.name], null, 2)}
               </pre>
             )}

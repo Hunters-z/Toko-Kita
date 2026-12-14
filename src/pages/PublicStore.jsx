@@ -17,7 +17,8 @@ import PromoBannerCarousel from '../components/PromoBannerCarousel.jsx';
 import { recordClick } from '../lib/marketing';
 import { loadDB, effPrice } from '../lib/store.js';
 import { productPhotoSrc } from '../lib/productPhoto.js';
-import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight, Sparkles, Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn, Globe } from 'lucide-react';
+import ProductPhoto from '../components/ProductPhoto.jsx';
+import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight , Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn, Globe } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
 const ONLINE_ORDERS_KEY = 'tk_online_orders';
@@ -70,24 +71,22 @@ function validateCoupon(coupon, subtotal, lang = 'id') {
   return { ok: true, discount, coupon };
 }
 
-// Gradasi lembut untuk produk tanpa foto — tetap dalam palet toko
-// (biru + zinc), dipilih deterministik dari id produk supaya satu produk
-// selalu punya latar yang sama. Bukan data palsu, hanya latar visual.
-const NO_PHOTO_GRADIENTS = [
-  'from-blue-100 via-sky-50 to-zinc-100 dark:from-blue-950/60 dark:via-zinc-900 dark:to-zinc-800',
-  'from-sky-100 via-blue-50 to-zinc-100 dark:from-sky-950/50 dark:via-zinc-900 dark:to-zinc-800',
-  'from-zinc-100 via-blue-50 to-sky-100 dark:from-zinc-800 dark:via-zinc-900 dark:to-blue-950/50',
-  'from-blue-50 via-zinc-100 to-blue-100 dark:from-zinc-900 dark:via-blue-950/40 dark:to-zinc-800',
+// Latar datar untuk produk tanpa foto — netral slate/biru muda, dipilih
+// deterministik dari id produk supaya satu produk selalu punya latar sama.
+const NO_PHOTO_TONES = [
+  'bg-blue-50 dark:bg-slate-800',
+  'bg-slate-100 dark:bg-slate-800',
+  'bg-slate-50 dark:bg-slate-900',
 ];
-const gradientFor = (p) => {
+const toneFor = (p) => {
   const id = String(p?.id || p?.name || '');
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return NO_PHOTO_GRADIENTS[h % NO_PHOTO_GRADIENTS.length];
+  return NO_PHOTO_TONES[h % NO_PHOTO_TONES.length];
 };
 
 // Kartu produk gaya marketplace — bahasa visual referensi (biru-600 +
-// netral zinc): foto dominan object-cover + hover zoom, badge diskon %
+// netral slate): foto dominan object-cover + hover zoom, badge diskon %
 // (hanya bila discount > 0, data nyata), harga efektif besar + coret,
 // chip kategori (bila ada), "Terjual N" (hanya bila N hasil hitung nyata
 // dari transaksi), indikator stok nyata, tombol Keranjang biru yang jelas.
@@ -104,15 +103,15 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
   return (
     <Card
       onClick={() => onQuickView(p)}
-      className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-zinc-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700 ${featured ? 'ring-2 ring-blue-600/60 dark:ring-blue-500/60' : ''}`}
+      className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-slate-200 bg-white shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 ${featured ? 'ring-2 ring-blue-600/60 dark:ring-blue-600/60' : ''}`}
     >
       {/* Area visual: foto produk bila ada (photoUrl Drive > data URL lokal), gradasi + emoji besar bila tidak.
           Rasio 4:3 di HP supaya tombol Keranjang baris pertama naik ke atas lipatan (temuan uji #16:
           kartu aspect-square terlalu tinggi, tombol tertutup nav bawah); kotak penuh dari sm ke atas. */}
-      <div className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden sm:aspect-square ${photo ? 'bg-zinc-100 dark:bg-zinc-800' : `bg-gradient-to-br ${gradientFor(p)}`}`}>
-        {photo
-          ? <img src={photo} alt={p.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-          : <span className="text-7xl leading-none drop-shadow-sm transition-transform duration-500 group-hover:scale-110" role="img" aria-label={p.name}>{p.emoji || '📦'}</span>}
+      <div className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden sm:aspect-square ${photo ? 'bg-slate-100 dark:bg-slate-800' : toneFor(p)}`}>
+        <ProductPhoto product={p}
+          imgClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          fallbackClassName="text-7xl leading-none transition-transform duration-300 group-hover:scale-105" />
         <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
           {rank != null && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">#{rank} {t(lang, 'bestseller')}</Badge>}
           {disc && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">-{p.discount}%</Badge>}
@@ -123,16 +122,16 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
         <CardTitle className="line-clamp-2 min-h-[2.1em] text-sm leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400">{p.name}</CardTitle>
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           {p.category && <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{p.category}</span>}
-          {p.sku && <span className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">SKU: {p.sku}</span>}
+          {p.sku && <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">SKU: {p.sku}</span>}
         </div>
       </CardHeader>
       <CardContent className="flex-1 space-y-2 p-3 pt-1 sm:p-4 sm:pt-1">
-        {desc && <p className="line-clamp-2 text-[12px] leading-relaxed text-zinc-600 dark:text-zinc-400">{desc}</p>}
-        <div className="border-t border-zinc-100 pt-2 dark:border-zinc-800/80">
-          {disc && <p className="text-[11px] text-zinc-400 line-through">Rp{p.price.toLocaleString('id-ID')}</p>}
-          <p className="whitespace-nowrap text-lg font-extrabold tracking-tight text-zinc-950 dark:text-white">Rp{price.toLocaleString('id-ID')}</p>
-          <p className="pt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-            {sold > 0 && <span className="font-medium text-zinc-600 dark:text-zinc-300">{t(lang, 'sold', { n: sold })}</span>}
+        {desc && <p className="line-clamp-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-400">{desc}</p>}
+        <div className="border-t border-slate-100 pt-2 dark:border-slate-800/80">
+          {disc && <p className="text-[11px] text-slate-400 line-through">Rp{p.price.toLocaleString('id-ID')}</p>}
+          <p className="whitespace-nowrap text-lg font-semibold tracking-tight text-slate-950 dark:text-white">Rp{price.toLocaleString('id-ID')}</p>
+          <p className="pt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            {sold > 0 && <span className="font-medium text-slate-600 dark:text-slate-300">{t(lang, 'sold', { n: sold })}</span>}
             {sold > 0 && ' · '}
             {t(lang, 'remaining', { n: p.stock })}{p.unit ? ` ${p.unit}` : ''}
           </p>
@@ -147,7 +146,7 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
             : 'h-9 w-full bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700'}
           onClick={(e) => { e.stopPropagation(); onAdd(p); }}
         >
-          <Plus className="mr-1.5 h-3.5 w-3.5" /> {actionLabel ?? t(lang, 'cart')}
+          <Plus className="mr-1.5 h-4 w-4" /> {actionLabel ?? t(lang, 'cart')}
         </Button>
       </CardFooter>
     </Card>
@@ -488,27 +487,27 @@ export default function PublicStore() {
 
   if (orderResult) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-white p-6 text-center dark:bg-zinc-950">
-        <Card className="w-full max-w-md rounded-xl border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-white p-6 text-center dark:bg-slate-950">
+        <Card className="w-full max-w-md rounded-xl border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-950">
           <CardHeader className="items-center space-y-4 pb-2 pt-6">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="h-7 w-7" />
             </div>
             <div className="space-y-1">
-              <CardTitle className="text-lg font-bold">{t(lang, 'orderSuccessTitle')}</CardTitle>
+              <CardTitle className="text-lg font-semibold">{t(lang, 'orderSuccessTitle')}</CardTitle>
               <CardDescription className="text-xs">
-                {t(lang, 'orderSuccessThanks')}<strong className="text-zinc-800 dark:text-zinc-200">{orderResult.customerName}</strong>{t(lang, 'orderSuccessRecorded')}
+                {t(lang, 'orderSuccessThanks')}<strong className="text-slate-800 dark:text-slate-200">{orderResult.customerName}</strong>{t(lang, 'orderSuccessRecorded')}
               </CardDescription>
             </div>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            {orderResult.tableName && <p className="font-bold text-blue-600 dark:text-blue-400">{t(lang, 'orderForTable', { table: orderResult.tableName })}</p>}
-            <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 text-left text-xs dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="flex justify-between"><span className="text-zinc-500">{t(lang, 'orderNo')}</span><span className="font-mono font-bold">{orderResult.number}</span></div>
-              <div className="flex justify-between"><span className="text-zinc-500">WhatsApp</span><span className="font-medium">{orderResult.phone}</span></div>
-              <div className="flex justify-between"><span className="text-zinc-500">{t(lang, 'orderPayMethod')}</span><span className="font-medium">{orderResult.paymentMethod}</span></div>
-              {orderResult.shippingCost > 0 && <div className="flex justify-between"><span className="text-zinc-500">{t(lang, 'orderShipping', { courier: orderResult.courierName })}</span><span>Rp{orderResult.shippingCost.toLocaleString('id-ID')}</span></div>}
-              <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold dark:border-zinc-800"><span>{t(lang, 'totalPay')}</span><span className="text-blue-600 dark:text-blue-500">Rp{orderResult.total.toLocaleString('id-ID')}</span></div>
+            {orderResult.tableName && <p className="font-semibold text-blue-600 dark:text-blue-400">{t(lang, 'orderForTable', { table: orderResult.tableName })}</p>}
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-left text-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex justify-between"><span className="text-slate-500">{t(lang, 'orderNo')}</span><span className="font-mono font-semibold">{orderResult.number}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">WhatsApp</span><span className="font-medium">{orderResult.phone}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">{t(lang, 'orderPayMethod')}</span><span className="font-medium">{orderResult.paymentMethod}</span></div>
+              {orderResult.shippingCost > 0 && <div className="flex justify-between"><span className="text-slate-500">{t(lang, 'orderShipping', { courier: orderResult.courierName })}</span><span>Rp{orderResult.shippingCost.toLocaleString('id-ID')}</span></div>}
+              <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-semibold dark:border-slate-800"><span>{t(lang, 'totalPay')}</span><span className="text-blue-600 dark:text-blue-600">Rp{orderResult.total.toLocaleString('id-ID')}</span></div>
             </div>
             <p className="text-xs text-muted-foreground">
               {orderResult.paymentMethod === 'COD'
@@ -541,8 +540,8 @@ export default function PublicStore() {
 
   if (!website.isOnlineStoreActive) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-white p-6 text-center dark:bg-zinc-950">
-        <Card className="w-full max-w-md rounded-xl border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-white p-6 text-center dark:bg-slate-950">
+        <Card className="w-full max-w-md rounded-xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
           <CardHeader className="items-center space-y-2 pb-2">
             <Store className="mb-1 h-12 w-12 text-muted-foreground" />
             <CardTitle className="text-2xl">{storeName}</CardTitle>
@@ -561,35 +560,35 @@ export default function PublicStore() {
   }
 
   return (
-    <div className="min-h-screen bg-white font-sans text-zinc-950 antialiased transition-colors duration-200 selection:bg-blue-600 selection:text-white dark:bg-zinc-950 dark:text-zinc-50">
+    <div className="min-h-screen bg-white font-sans text-slate-950 antialiased transition-colors duration-200 selection:bg-blue-600 selection:text-white dark:bg-slate-950 dark:text-slate-50">
       {/* Header sticky minimalis (referensi): logo "tk" biru + wordmark,
           search bersih di tengah (desktop), toggle tema, tombol Keranjang
           biru dengan badge jumlah. Mobile: search expandable dari ikon. */}
-      <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 bg-white/90 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/90">
+      <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
           <button onClick={goHome} className="flex shrink-0 items-center gap-2.5" aria-label={t(lang, 'homeAria')}>
             {logo ? (
-              <img src={logo} alt={storeName} className="h-8 w-8 rounded-lg border border-zinc-200 bg-white object-contain p-0.5 shadow-sm dark:border-zinc-800" />
+              <img src={logo} alt={storeName} className="h-8 w-8 rounded-lg border border-slate-200 bg-white object-contain p-0.5 shadow-sm dark:border-slate-800" />
             ) : (
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white shadow-sm">{brandInitials}</div>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-sm font-semibold text-white shadow-sm">{brandInitials}</div>
             )}
-            <span className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white sm:text-xl">
-              {brandFirst}{brandLast ? <span className="text-blue-600 dark:text-blue-500"> {brandLast}</span> : ''}
+            <span className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white sm:text-xl">
+              {brandFirst}{brandLast ? <span className="text-blue-600 dark:text-blue-600"> {brandLast}</span> : ''}
             </span>
           </button>
 
           <div className="hidden max-w-md flex-1 sm:flex">
             <div className="relative w-full">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder={t(lang, 'searchPlaceholder')}
-                className="h-9 w-full rounded-lg border-zinc-200 bg-zinc-50 pl-10 pr-9 text-sm placeholder:text-zinc-400 focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:border-zinc-800 dark:bg-zinc-900"
+                className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 pl-10 pr-9 text-sm placeholder:text-slate-400 focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:border-slate-800 dark:bg-slate-900"
               />
               {search && (
-                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200" aria-label={t(lang, 'clearSearch')}>
-                  <X className="h-3.5 w-3.5" />
+                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label={t(lang, 'clearSearch')}>
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
@@ -609,7 +608,7 @@ export default function PublicStore() {
               variant="outline"
               size="icon"
               onClick={() => applyLang(nextLang(lang))}
-              className="h-9 w-auto px-2.5 text-xs font-bold"
+              className="h-9 w-auto px-2.5 text-xs font-semibold"
               title={t(lang, 'langCycle')}
               aria-label={t(lang, 'langCycle')}
             >
@@ -635,18 +634,18 @@ export default function PublicStore() {
         </div>
 
         {mobileSearchOpen && (
-          <div className="border-t border-zinc-100 bg-white px-4 pb-3 pt-1 dark:border-zinc-800 dark:bg-zinc-950 sm:hidden">
+          <div className="border-t border-slate-100 bg-white px-4 pb-3 pt-1 dark:border-slate-800 dark:bg-slate-950 sm:hidden">
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 autoFocus
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder={t(lang, 'searchPlaceholderMobile')}
-                className="h-9 w-full rounded-lg border-zinc-200 bg-zinc-50 pl-10 pr-9 text-sm focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:border-zinc-800 dark:bg-zinc-900"
+                className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 pl-10 pr-9 text-sm focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:border-slate-800 dark:bg-slate-900"
               />
               {search && (
-                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400" aria-label={t(lang, 'clearSearch')}>
+                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400" aria-label={t(lang, 'clearSearch')}>
                   <X className="h-4 w-4" />
                 </button>
               )}
@@ -675,25 +674,42 @@ export default function PublicStore() {
           />
         )}
 
-        {/* Hero banner minimalis & ringkas (referensi): latar zinc-50,
+        {/* Hero banner minimalis & ringkas (referensi): latar slate-50,
             badge promo kecil, headline simpel, tombol "Lihat Produk" gelap.
             Isi badge: banner promo ASLI dari pengaturan toko bila aktif;
             bila tidak ada, badge "Toko Online". */}
-        <section className="flex flex-col items-start justify-between gap-4 rounded-xl border border-zinc-200/90 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/50 sm:flex-row sm:items-center sm:gap-5 sm:p-8">
+        <section className="flex flex-col items-start justify-between gap-4 rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50 sm:flex-row sm:items-center sm:gap-5 sm:p-8">
           <div className="max-w-2xl space-y-2">
             {website.heroImageUrl && (
               <img src={website.heroImageUrl} alt="" className="mb-4 max-h-56 w-full rounded-xl object-cover shadow-sm" onError={e => { e.currentTarget.style.display = 'none'; }} />
             )}
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-400">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>{website.promoBannerActive && website.promoBanner ? website.promoBanner : t(lang, 'storeOnline')}</span>
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
+            {website.promoBannerActive && website.promoBanner && (
+              <span className="pill border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-400">{website.promoBanner}</span>
+            )}
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
               {website.heroTitle || storeName}
             </h1>
-            <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-sm">
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 sm:text-sm">
               {website.heroSubtitle || t(lang, 'defaultSubtitle')}
             </p>
+            <dl className="flex flex-wrap gap-x-6 gap-y-2 pt-2">
+              <div>
+                <dt className="sr-only">{t(lang, 'heroAvailable')}</dt>
+                <dd className="text-base font-semibold text-slate-900 dark:text-white">{chipCounts.semua} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t(lang, 'heroAvailable')}</span></dd>
+              </div>
+              {new Set(products.map(p => p.category).filter(Boolean)).size > 0 && (
+                <div>
+                  <dt className="sr-only">{t(lang, 'heroCategories')}</dt>
+                  <dd className="text-base font-semibold text-slate-900 dark:text-white">{new Set(products.map(p => p.category).filter(Boolean)).size} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t(lang, 'heroCategories')}</span></dd>
+                </div>
+              )}
+              {chipCounts.diskon > 0 && (
+                <div>
+                  <dt className="sr-only">{t(lang, 'heroDiscounted')}</dt>
+                  <dd className="text-base font-semibold text-slate-900 dark:text-white">{chipCounts.diskon} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t(lang, 'heroDiscounted')}</span></dd>
+                </div>
+              )}
+            </dl>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {website.contactPhone && <Badge variant="outline"><Phone className="mr-1 h-3 w-3" /> WhatsApp: {website.contactPhone}</Badge>}
               {website.openingHours && <Badge variant="outline"><Clock className="mr-1 h-3 w-3" /> {t(lang, 'openingHours')}: {website.openingHours}</Badge>}
@@ -701,12 +717,12 @@ export default function PublicStore() {
             {/* Baris info pembayaran disembunyikan di HP (temuan uji #16):
                 info yang sama tampil di sheet checkout; di HP baris ini
                 mendorong tombol Keranjang baris pertama ke bawah lipatan. */}
-            <p className="hidden pt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 sm:block">
+            <p className="hidden pt-1 text-xs font-medium text-slate-500 dark:text-slate-400 sm:block">
               {t(lang, 'paymentLabel')}: {[t(lang, 'payCOD'), t(lang, 'payTransfer'), t(lang, 'payQRIS')].join(' · ')} — {t(lang, 'pickupFree')}
             </p>
             {table && (
               <div className="rounded-lg border border-blue-200 bg-blue-50 p-3.5 dark:border-blue-900/60 dark:bg-blue-950/50">
-                <p className="text-sm font-bold text-blue-900 dark:text-blue-200">{t(lang, 'orderForTable', { table: table.name })}</p>
+                <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">{t(lang, 'orderForTable', { table: table.name })}</p>
                 <p className="text-xs text-blue-700 dark:text-blue-300">{t(lang, 'tableOrderDesc')}</p>
               </div>
             )}
@@ -717,7 +733,7 @@ export default function PublicStore() {
               baris pertama ke atas lipatan. */}
           <a
             href="#katalog"
-            className="hidden h-10 shrink-0 items-center gap-2 rounded-lg bg-zinc-900 px-5 text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 sm:inline-flex"
+            className="hidden h-10 shrink-0 items-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-medium text-white transition-colors hover:bg-blue-700 sm:inline-flex"
           >
             <span>{t(lang, 'viewProducts')}</span>
             <ArrowRight className="h-4 w-4" />
@@ -728,7 +744,7 @@ export default function PublicStore() {
             dropdown urutkan. Pill memakai turunan data asli (Semua / Diskon /
             Stok menipis) karena produk tidak punya field kategori. */}
         <section id="katalog" className="scroll-mt-20 space-y-5">
-          <div className="flex flex-col justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-800 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800 sm:flex-row sm:items-center">
             <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {[
                 { id: 'semua', label: t(lang, 'chipAll'), short: t(lang, 'chipAllShort'), count: chipCounts.semua },
@@ -741,7 +757,7 @@ export default function PublicStore() {
                   onClick={() => setChip(c.id)}
                   className={chip === c.id
                     ? 'h-8 shrink-0 whitespace-nowrap rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white shadow-sm hover:bg-blue-700 sm:text-sm'
-                    : 'h-8 shrink-0 whitespace-nowrap rounded-md bg-zinc-100/80 px-3.5 text-xs font-medium text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-950 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 sm:text-sm'}
+                    : 'h-8 shrink-0 whitespace-nowrap rounded-md bg-slate-100/80 px-3.5 text-xs font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-950 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:text-sm'}
                 >
                   {/* Label pendek di HP (temuan uji #13: chip ketiga terpotong
                       di tepi kanan 360px); label lengkap dari sm ke atas. */}
@@ -751,7 +767,7 @@ export default function PublicStore() {
               ))}
             </div>
             <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">{t(lang, 'productsCount', { n: sortedProducts.length })}</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{t(lang, 'productsCount', { n: sortedProducts.length })}</span>
               <Select value={sortBy} onValueChange={v => setSortBy(v)} open={sortOpen} onOpenChange={setSortOpen}>
                 <SelectTrigger className="h-9 w-[180px] text-xs font-medium sm:text-sm" aria-label={t(lang, 'sortAria')}>
                   <SelectValue placeholder={t(lang, 'sortLabel')} />
@@ -769,12 +785,12 @@ export default function PublicStore() {
           {singleGrid ? (
             <div>
               {sortedProducts.length === 0 ? (
-                <div className="space-y-3 rounded-xl border border-dashed border-zinc-300 p-12 text-center dark:border-zinc-800">
-                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-900">
+                <div className="space-y-3 rounded-xl border border-dashed border-slate-300 p-12 text-center dark:border-slate-800">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-900">
                     <Search className="h-5 w-5" />
                   </div>
                   <h3 className="text-base font-semibold">{t(lang, 'notFoundTitle')}</h3>
-                  <p className="mx-auto max-w-md text-xs text-zinc-500 dark:text-zinc-400 sm:text-sm">
+                  <p className="mx-auto max-w-md text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                     {t(lang, 'notFoundDesc', { q: search.trim() })}
                   </p>
                   <Button onClick={() => { setSearch(''); setChip('semua'); setSortBy('default'); }} className="h-9 bg-blue-600 px-4 text-xs font-medium hover:bg-blue-700 sm:text-sm">
@@ -799,7 +815,7 @@ export default function PublicStore() {
               {bestSellers.length > 0 && (
                 <div>
                   <div className="mb-4 flex items-center gap-2">
-                    <h2 className="text-lg font-bold tracking-tight">{t(lang, 'bestSellersTitle')}</h2>
+                    <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'bestSellersTitle')}</h2>
                     <Badge variant="secondary">{t(lang, 'productsCount', { n: bestSellers.length })}</Badge>
                   </div>
                   <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">{t(lang, 'bestSellersDesc')}</p>
@@ -813,7 +829,7 @@ export default function PublicStore() {
               {featured.length > 0 && (
                 <div>
                   <div className="mb-4 flex items-center gap-2">
-                    <h2 className="text-lg font-bold tracking-tight">{t(lang, 'featuredTitle')}</h2>
+                    <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'featuredTitle')}</h2>
                     <Badge variant="secondary">{t(lang, 'productsCount', { n: featured.length })}</Badge>
                   </div>
                   <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">{t(lang, 'featuredDesc')}</p>
@@ -826,7 +842,7 @@ export default function PublicStore() {
               )}
               <div>
                 <div className="mb-4 flex items-center gap-2">
-                  <h2 className="text-lg font-bold tracking-tight">{t(lang, 'catalogTitle')}</h2>
+                  <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'catalogTitle')}</h2>
                   <Badge variant="secondary">{t(lang, 'productsCount', { n: regularProducts.length })}</Badge>
                 </div>
                 {regularProducts.length === 0 && featured.length === 0 ? (
@@ -846,7 +862,7 @@ export default function PublicStore() {
           {crossSell.length > 0 && (
             <div>
               <div className="mb-1 flex items-center gap-2">
-                <h2 className="text-lg font-bold tracking-tight">{t(lang, 'crossSellTitle')}</h2>
+                <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'crossSellTitle')}</h2>
                 <Badge variant="secondary">{t(lang, 'productsCount', { n: crossSell.length })}</Badge>
               </div>
               <p className="mb-4 text-xs text-muted-foreground sm:text-sm">{t(lang, 'crossSellDesc')}</p>
@@ -861,45 +877,45 @@ export default function PublicStore() {
       </main>
 
       {/* Footer minimalis (referensi): logo, copyright, tautan nyata */}
-      <footer className="mt-16 border-t border-zinc-200 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-950">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-xs text-zinc-500 dark:text-zinc-400 sm:flex-row sm:px-6 lg:px-8">
+      <footer className="mt-16 border-t border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-950">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-xs font-bold text-white">{brandInitials}</div>
-            <span className="font-bold text-zinc-900 dark:text-zinc-100">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-xs font-semibold text-white">{brandInitials}</div>
+            <span className="font-semibold text-slate-900 dark:text-slate-100">
               {brandFirst}{brandLast ? <span className="text-blue-600"> {brandLast}</span> : ''}
             </span>
             <span>{t(lang, 'footerRights')}</span>
           </div>
           <div className="flex items-center gap-5">
-            <a href="#katalog" className="hover:text-zinc-900 dark:hover:text-zinc-100">{t(lang, 'footerCatalog')}</a>
+            <a href="#katalog" className="hover:text-slate-900 dark:hover:text-slate-100">{t(lang, 'footerCatalog')}</a>
           </div>
         </div>
       </footer>
 
       {/* Bottom nav mobile (referensi): Beranda / Cari / Keranjang */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-zinc-200 bg-white/95 px-4 py-1.5 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95 md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-4 py-1.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/95 md:hidden">
         <button
           onClick={goHome}
-          className={`flex flex-col items-center justify-center rounded-lg px-4 py-1 text-[11px] font-medium transition-colors ${activeBottomTab === 'home' ? 'font-semibold text-blue-600 dark:text-blue-500' : 'text-zinc-500 dark:text-zinc-400'}`}
+          className={`flex flex-col items-center justify-center rounded-lg px-4 py-1 text-[11px] font-medium transition-colors ${activeBottomTab === 'home' ? 'font-semibold text-blue-600 dark:text-blue-600' : 'text-slate-500 dark:text-slate-400'}`}
         >
           <Home className="mb-0.5 h-5 w-5" />
           <span>{t(lang, 'navHome')}</span>
         </button>
         <button
           onClick={() => { setActiveBottomTab('search'); setMobileSearchOpen(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-          className={`flex flex-col items-center justify-center rounded-lg px-4 py-1 text-[11px] font-medium transition-colors ${activeBottomTab === 'search' ? 'font-semibold text-blue-600 dark:text-blue-500' : 'text-zinc-500 dark:text-zinc-400'}`}
+          className={`flex flex-col items-center justify-center rounded-lg px-4 py-1 text-[11px] font-medium transition-colors ${activeBottomTab === 'search' ? 'font-semibold text-blue-600 dark:text-blue-600' : 'text-slate-500 dark:text-slate-400'}`}
         >
           <Search className="mb-0.5 h-5 w-5" />
           <span>{t(lang, 'navSearch')}</span>
         </button>
         <button
           onClick={() => { setActiveBottomTab('cart'); setCartOpen(true); }}
-          className={`relative flex flex-col items-center justify-center rounded-lg px-4 py-1 text-[11px] font-medium transition-colors ${activeBottomTab === 'cart' ? 'font-semibold text-blue-600 dark:text-blue-500' : 'text-zinc-500 dark:text-zinc-400'}`}
+          className={`relative flex flex-col items-center justify-center rounded-lg px-4 py-1 text-[11px] font-medium transition-colors ${activeBottomTab === 'cart' ? 'font-semibold text-blue-600 dark:text-blue-600' : 'text-slate-500 dark:text-slate-400'}`}
         >
           <div className="relative">
             <ShoppingBag className="mb-0.5 h-5 w-5" />
             {cartCount > 0 && (
-              <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white">{cartCount}</span>
+              <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[11px] font-semibold text-white">{cartCount}</span>
             )}
           </div>
           <span>{t(lang, 'navCart')}</span>
@@ -916,7 +932,7 @@ export default function PublicStore() {
           oleh mouseenter kompatibilitas — ketuk pertama di HP langsung
           mengaktifkan zoom, ketuk kedua mematikannya.
           KOLOM KANAN: chip kategori + status stok berdot, judul, kotak
-          harga (zinc-50, harga besar biru + coret), bagian Deskripsi saja
+          harga (slate-50, harga besar biru + coret), bagian Deskripsi saja
           (tanpa tab — produk tidak punya spesifikasi/ulasan), stepper +
           Subtotal, "+ Keranjang" (outline biru) + "Beli Sekarang" (solid
           biru, memakai addToCartQty lalu membuka Sheet keranjang).
@@ -924,7 +940,7 @@ export default function PublicStore() {
           ulasan/varian/spesifikasi/garansi — data produk tidak punya
           field itu. Foto tetap lewat productPhotoSrc (photoUrl > photo). */}
       <Dialog open={!!quickView} onOpenChange={(open) => { if (!open) setQuickView(null); }}>
-        <DialogContent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-0 dark:bg-zinc-950">
+        <DialogContent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-0 dark:bg-slate-950">
           {quickView && (() => {
             const qv = quickView;
             const qvPrice = effPrice(qv);
@@ -938,10 +954,10 @@ export default function PublicStore() {
             return (
               <>
                 {/* Top bar modal preview (tombol tutup = X bawaan Dialog) */}
-                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-2 pr-12 dark:border-zinc-800 dark:bg-zinc-950 sm:px-6">
-                  <div className="flex min-w-0 items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2 pr-12 dark:border-slate-800 dark:bg-slate-950 sm:px-6">
+                  <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <Eye className="h-4 w-4 shrink-0 text-blue-600" />
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">{t(lang, 'quickView')}</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">{t(lang, 'quickView')}</span>
                     <span>•</span>
                     <span className="truncate">{qv.category || t(lang, 'productFallback')}</span>
                   </div>
@@ -951,7 +967,7 @@ export default function PublicStore() {
                       persegi) supaya kotak harga tidak tertutup footer sticky
                       saat sheet dibuka (rapi 2026-12-07); di desktop tetap
                       persegi (md:aspect-square). */}
-                  <div className="border-b border-zinc-200 bg-zinc-50/60 p-3 dark:border-zinc-800 dark:bg-zinc-900/30 sm:p-6 md:border-b-0 md:border-r">
+                  <div className="border-b border-slate-200 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-900/30 sm:p-6 md:border-b-0 md:border-r">
                     <div
                       onPointerEnter={(e) => { if (qvPhoto && e.pointerType === 'mouse') setQvZoomed(true); }}
                       onPointerLeave={(e) => { if (e.pointerType === 'mouse') setQvZoomed(false); }}
@@ -961,17 +977,16 @@ export default function PublicStore() {
                         setQvZoomOrigin({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
                       }}
                       onClick={() => { if (qvPhoto) setQvZoomed((z) => !z); }}
-                      className={`relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-xl border border-zinc-200/80 ${qvPhoto ? 'cursor-zoom-in bg-white dark:bg-zinc-900' : `bg-gradient-to-br ${gradientFor(qv)}`} dark:border-zinc-800 md:aspect-square`}
+                      className={`relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 ${qvPhoto ? 'cursor-zoom-in bg-white dark:bg-slate-900' : toneFor(qv)} dark:border-slate-800 md:aspect-square`}
                     >
-                      {qvPhoto
-                        ? <img src={qvPhoto} alt={qv.name} draggable={false}
-                            style={qvZoomed ? { transform: 'scale(1.75)', transformOrigin: `${qvZoomOrigin.x}% ${qvZoomOrigin.y}%` } : { transform: 'scale(1)', transformOrigin: 'center center' }}
-                            className="h-full w-full select-none object-cover transition-transform duration-150 ease-out" />
-                        : <span className="text-8xl leading-none drop-shadow-sm" role="img" aria-label={qv.name}>{qv.emoji || '📦'}</span>}
+                      <ProductPhoto product={qv} draggable={false}
+                        style={qvZoomed ? { transform: 'scale(1.75)', transformOrigin: `${qvZoomOrigin.x}% ${qvZoomOrigin.y}%` } : { transform: 'scale(1)', transformOrigin: 'center center' }}
+                        imgClassName="h-full w-full select-none object-cover transition-transform duration-200"
+                        fallbackClassName="text-8xl leading-none" />
                       {qvDisc && !qvZoomed && <Badge className="absolute left-3 top-3 bg-blue-600 text-white shadow-sm hover:bg-blue-600">-{qv.discount}%</Badge>}
                       {qvPhoto && !qvZoomed && (
                         <span className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-                          <ZoomIn className="h-3.5 w-3.5" />
+                          <ZoomIn className="h-4 w-4" />
                           <span className="hidden sm:inline">{t(lang, 'zoomHover')}</span>
                           <span className="sm:hidden">{t(lang, 'zoomTap')}</span>
                         </span>
@@ -983,29 +998,29 @@ export default function PublicStore() {
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         {qv.category && <span className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{qv.category}</span>}
-                        <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium ${qvOut ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : qvLow ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${qvOut ? 'bg-rose-500' : qvLow ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+                        <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium ${qvOut ? 'bg-red-500/10 text-red-600 dark:text-red-400' : qvLow ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${qvOut ? 'bg-red-500' : qvLow ? 'bg-amber-500' : 'bg-emerald-500'}`} />
                           {qvOut ? t(lang, 'outOfStock') : qvLow ? `${t(lang, 'lowStockDetail', { n: qv.stock })}${qvUnit}` : `${t(lang, 'availableDetail', { n: qv.stock })}${qvUnit}`}
                         </span>
                       </div>
                       <DialogHeader className="space-y-1.5 text-left">
-                        <DialogTitle className="text-xl font-bold leading-snug sm:text-2xl">{qv.name}</DialogTitle>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+                        <DialogTitle className="text-xl font-semibold leading-snug sm:text-2xl">{qv.name}</DialogTitle>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
                           {qv.sku && <span>SKU: {qv.sku}</span>}
-                          {qvSold > 0 && <span className="font-medium text-zinc-700 dark:text-zinc-300">{t(lang, 'sold', { n: qvSold })}</span>}
+                          {qvSold > 0 && <span className="font-medium text-slate-700 dark:text-slate-300">{t(lang, 'sold', { n: qvSold })}</span>}
                         </div>
                       </DialogHeader>
-                      <div className="flex items-baseline gap-2.5 rounded-xl border border-zinc-200/70 bg-zinc-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/70">
-                        <span className="text-2xl font-bold text-blue-600 dark:text-blue-500">Rp{qvPrice.toLocaleString('id-ID')}</span>
-                        {qvDisc && <span className="text-sm text-zinc-400 line-through">Rp{qv.price.toLocaleString('id-ID')}</span>}
+                      <div className="flex items-baseline gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-900/70">
+                        <span className="text-2xl font-semibold text-blue-600 dark:text-blue-600">Rp{qvPrice.toLocaleString('id-ID')}</span>
+                        {qvDisc && <span className="text-sm text-slate-400 line-through">Rp{qv.price.toLocaleString('id-ID')}</span>}
                       </div>
                       {qvDesc && (
                         <div className="space-y-1.5">
-                          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(lang, 'description')}</h3>
-                          <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{qvDesc}</p>
+                          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t(lang, 'description')}</h3>
+                          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">{qvDesc}</p>
                         </div>
                       )}
-                      <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                         {t(lang, 'priceNote')}
                       </p>
                     </div>
@@ -1024,18 +1039,18 @@ export default function PublicStore() {
                         rapat, kotak harga kini terlihat penuh saat sheet
                         dibuka — sebelumnya tertutup footer (33px di sinta,
                         seluruh kotak di clara teks 1,3x). */}
-                    <div className="sticky bottom-0 -mx-4 -mb-4 space-y-3 border-t border-zinc-200 bg-white px-4 pb-3 pt-3 dark:border-zinc-800 dark:bg-zinc-950 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
+                    <div className="sticky bottom-0 -mx-4 -mb-4 space-y-3 border-t border-slate-200 bg-white px-4 pb-3 pt-3 dark:border-slate-800 dark:bg-slate-950 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">{t(lang, 'qtyLabel')}</span>
-                        <div className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty <= 1} onClick={() => setQuickViewQty(q => Math.max(1, q - 1))} className="h-full w-9 rounded-l-lg rounded-r-none" aria-label={t(lang, 'decreaseQty')}><Minus className="h-3.5 w-3.5" /></Button>
-                          <span className="w-10 text-center text-xs font-bold">{quickViewQty}</span>
-                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty >= qv.stock} onClick={() => setQuickViewQty(q => Math.min(qv.stock, q + 1))} className="h-full w-9 rounded-l-none rounded-r-lg" aria-label={t(lang, 'increaseQty')}><Plus className="h-3.5 w-3.5" /></Button>
+                        <span className="text-xs font-medium text-slate-600 dark:text-slate-400">{t(lang, 'qtyLabel')}</span>
+                        <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty <= 1} onClick={() => setQuickViewQty(q => Math.max(1, q - 1))} className="h-full w-9 rounded-l-lg rounded-r-none" aria-label={t(lang, 'decreaseQty')}><Minus className="h-4 w-4" /></Button>
+                          <span className="w-10 text-center text-xs font-semibold">{quickViewQty}</span>
+                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty >= qv.stock} onClick={() => setQuickViewQty(q => Math.min(qv.stock, q + 1))} className="h-full w-9 rounded-l-none rounded-r-lg" aria-label={t(lang, 'increaseQty')}><Plus className="h-4 w-4" /></Button>
                         </div>
                       </div>
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-zinc-500 dark:text-zinc-400">{t(lang, 'subtotal')}</span>
-                        <span className="font-bold">Rp{(qvPrice * quickViewQty).toLocaleString('id-ID')}</span>
+                        <span className="text-slate-500 dark:text-slate-400">{t(lang, 'subtotal')}</span>
+                        <span className="font-semibold">Rp{(qvPrice * quickViewQty).toLocaleString('id-ID')}</span>
                       </div>
                       <div className="grid grid-cols-2 gap-2.5">
                         <Button
@@ -1069,22 +1084,22 @@ export default function PublicStore() {
           Logika checkout sama seperti sebelumnya (ONL-*, kupon asli,
           kurir & ?meja= yang sudah ada). */}
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-        <SheetContent side="right" className="flex h-full w-full flex-col gap-0 border-l border-zinc-200 bg-white p-0 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 sm:max-w-md">
-          <SheetHeader className="border-b border-zinc-200 p-5 pr-12 text-left dark:border-zinc-800">
-            <SheetTitle className="flex items-center gap-2 text-base font-bold">
+        <SheetContent side="right" className="flex h-full w-full flex-col gap-0 border-l border-slate-200 bg-white p-0 shadow-2xl dark:border-slate-800 dark:bg-slate-950 sm:max-w-md">
+          <SheetHeader className="border-b border-slate-200 p-5 pr-12 text-left dark:border-slate-800">
+            <SheetTitle className="flex items-center gap-2 text-base font-semibold">
               <ShoppingBag className="h-5 w-5 text-blue-600" /> {t(lang, 'cartTitle')}
-              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold dark:bg-zinc-800">{cartCount}</span>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold dark:bg-slate-800">{cartCount}</span>
             </SheetTitle>
             <SheetDescription>{t(lang, 'cartSummary', { n: cartCount, total: total.toLocaleString('id-ID') })}</SheetDescription>
           </SheetHeader>
           <div className="flex-1 space-y-5 overflow-y-auto p-5">
             {cart.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center space-y-3 py-12 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 text-zinc-400 dark:bg-zinc-900">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-900">
                   <ShoppingBag className="h-6 w-6" />
                 </div>
                 <h3 className="text-base font-semibold">{t(lang, 'cartEmptyTitle')}</h3>
-                <p className="max-w-xs text-xs text-zinc-500 dark:text-zinc-400">{t(lang, 'cartEmptyDesc')}</p>
+                <p className="max-w-xs text-xs text-slate-500 dark:text-slate-400">{t(lang, 'cartEmptyDesc')}</p>
                 <SheetClose asChild>
                   <Button className="mt-2 h-9 bg-blue-600 px-4 text-xs font-medium hover:bg-blue-700">{t(lang, 'viewProducts')}</Button>
                 </SheetClose>
@@ -1095,25 +1110,25 @@ export default function PublicStore() {
                   {cart.map(item => {
                     const itemProduct = products.find(p => p.id === item.id);
                     return (
-                      <div key={item.id} className="flex gap-3 rounded-xl border border-zinc-200 bg-zinc-50/50 p-3 dark:border-zinc-800 dark:bg-zinc-900/40">
-                        {productPhotoSrc(itemProduct)
-                          ? <img src={productPhotoSrc(itemProduct)} alt={item.name} className="h-16 w-16 shrink-0 rounded-lg bg-zinc-100 object-cover dark:bg-zinc-800" />
-                          : <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-2xl dark:bg-zinc-800" role="img" aria-label={item.name}>{itemProduct?.emoji || '📦'}</div>}
+                      <div key={item.id} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-900/40">
+                        <ProductPhoto product={itemProduct} name={item.name}
+                          imgClassName="h-16 w-16 shrink-0 rounded-lg bg-slate-100 object-cover dark:bg-slate-800"
+                          fallbackClassName="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-2xl dark:bg-slate-800" />
                         <div className="flex min-w-0 flex-1 flex-col justify-between">
                           <div>
                             <div className="flex items-start justify-between gap-2">
-                              <h4 className="line-clamp-1 text-xs font-semibold text-zinc-900 dark:text-zinc-100 sm:text-sm">{item.name}</h4>
-                              <button onClick={() => removeFromCart(item.id)} aria-label={t(lang, 'removeItem')} className="text-zinc-400 transition-colors hover:text-rose-500">
+                              <h4 className="line-clamp-1 text-xs font-semibold text-slate-900 dark:text-slate-100 sm:text-sm">{item.name}</h4>
+                              <button onClick={() => removeFromCart(item.id)} aria-label={t(lang, 'removeItem')} className="text-slate-400 transition-colors hover:text-red-500">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
                           </div>
                           <div className="mt-2 flex items-center justify-between">
-                            <span className="text-xs font-bold sm:text-sm">Rp{(item.price * item.qty).toLocaleString('id-ID')}</span>
-                            <div className="inline-flex h-7 items-center rounded-md border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
-                              <button onClick={() => changeQty(item.id, -1)} className="flex h-full w-7 items-center justify-center rounded-l-md text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label={t(lang, 'decreaseQty')}><Minus className="h-3 w-3" /></button>
+                            <span className="text-xs font-semibold sm:text-sm">Rp{(item.price * item.qty).toLocaleString('id-ID')}</span>
+                            <div className="inline-flex h-7 items-center rounded-md border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+                              <button onClick={() => changeQty(item.id, -1)} className="flex h-full w-7 items-center justify-center rounded-l-md text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label={t(lang, 'decreaseQty')}><Minus className="h-3 w-3" /></button>
                               <span className="w-6 text-center text-xs font-semibold">{item.qty}</span>
-                              <button onClick={() => changeQty(item.id, 1)} className="flex h-full w-7 items-center justify-center rounded-r-md text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label={t(lang, 'increaseQty')}><Plus className="h-3 w-3" /></button>
+                              <button onClick={() => changeQty(item.id, 1)} className="flex h-full w-7 items-center justify-center rounded-r-md text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label={t(lang, 'increaseQty')}><Plus className="h-3 w-3" /></button>
                             </div>
                           </div>
                         </div>
@@ -1122,10 +1137,10 @@ export default function PublicStore() {
                   })}
                 </div>
 
-                <div className="space-y-2 border-t border-zinc-200 pt-2 dark:border-zinc-800">
+                <div className="space-y-2 border-t border-slate-200 pt-2 dark:border-slate-800">
                   <div className="flex gap-2">
                     <div className="relative flex-1">
-                      <Tag className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                      <Tag className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <Input
                         value={couponCode}
                         onChange={e => setCouponCode(e.target.value)}
@@ -1135,24 +1150,24 @@ export default function PublicStore() {
                     </div>
                     <Button variant="outline" onClick={applyCoupon} className="h-9 px-3.5 text-xs font-semibold">{t(lang, 'couponApply')}</Button>
                   </div>
-                  {couponMsg && <p className={`text-xs ${coupon ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{couponMsg}</p>}
+                  {couponMsg && <p className={`text-xs ${coupon ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{couponMsg}</p>}
                   {coupon && (
-                    <div className="flex items-center justify-between rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-xs text-blue-700 dark:text-blue-400">
+                    <div className="flex items-center justify-between rounded-lg border border-blue-600/20 bg-blue-600/10 px-3 py-2 text-xs text-blue-700 dark:text-blue-400">
                       <span>{t(lang, 'couponActivePrefix')} <strong>{coupon.code}</strong> {t(lang, 'couponActiveSuffix')}</span>
                       <button onClick={() => { setCoupon(null); setCouponMsg(''); }} className="text-[11px] underline">{t(lang, 'couponRemove')}</button>
                     </div>
                   )}
                 </div>
 
-                <div className="space-y-3 border-t border-zinc-200 pt-2 dark:border-zinc-800">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">{t(lang, 'buyerTitle')}</h3>
+                <div className="space-y-3 border-t border-slate-200 pt-2 dark:border-slate-800">
+                  <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t(lang, 'buyerTitle')}</h3>
                   <div className="space-y-2.5">
                     <div className="relative">
-                      <User className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                      <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <Input value={buyerName} onChange={e => setBuyerName(e.target.value)} placeholder={t(lang, 'namePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                     <div className="relative">
-                      <Phone className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                      <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <Input value={buyerPhone} onChange={e => setBuyerPhone(e.target.value)} placeholder={t(lang, 'phonePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                     <div className="space-y-1.5">
@@ -1160,7 +1175,7 @@ export default function PublicStore() {
                       <Textarea id="buyer-address" placeholder={t(lang, 'addressPlaceholder')} rows={2} value={buyerAddress} onChange={e => setBuyerAddress(e.target.value)} className="dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="flex items-center gap-1"><Truck className="h-3.5 w-3.5" /> {t(lang, 'shippingLabel')}</Label>
+                      <Label className="flex items-center gap-1"><Truck className="h-4 w-4" /> {t(lang, 'shippingLabel')}</Label>
                       <Select value={courierId} onValueChange={v => setCourierId(v)} disabled={!!table}>
                         <SelectTrigger className="dark:bg-slate-900 dark:text-slate-100"><SelectValue placeholder={t(lang, 'shippingPlaceholder')} /></SelectTrigger>
                         <SelectContent>
@@ -1182,9 +1197,9 @@ export default function PublicStore() {
                           key={id}
                           type="button"
                           onClick={() => setPaymentMethod(id)}
-                          className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition-all ${paymentMethod === id ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400' : 'border-zinc-200 text-zinc-600 dark:border-zinc-800 dark:text-zinc-400'}`}
+                          className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition-[color,background-color,border-color,opacity,transform,box-shadow] ${paymentMethod === id ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400' : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'}`}
                         >
-                          <Icon className="h-3.5 w-3.5" />
+                          <Icon className="h-4 w-4" />
                           <span>{label}</span>
                         </button>
                       ))}
@@ -1196,12 +1211,12 @@ export default function PublicStore() {
             )}
           </div>
           {cart.length > 0 && (
-            <SheetFooter className="flex-col gap-3 border-t border-zinc-200 bg-zinc-50/80 p-5 dark:border-zinc-800 dark:bg-zinc-900/60 sm:flex-col sm:space-x-0">
+            <SheetFooter className="flex-col gap-3 border-t border-slate-200 bg-slate-50/80 p-5 dark:border-slate-800 dark:bg-slate-900/60 sm:flex-col sm:space-x-0">
               <div className="w-full space-y-1 text-xs">
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400"><span>{t(lang, 'subtotal')}</span><span>Rp{subtotal.toLocaleString('id-ID')}</span></div>
+                <div className="flex justify-between text-slate-600 dark:text-slate-400"><span>{t(lang, 'subtotal')}</span><span>Rp{subtotal.toLocaleString('id-ID')}</span></div>
                 {discount > 0 && <div className="flex justify-between font-medium text-blue-600 dark:text-blue-400"><span>{t(lang, 'discountCoupon')}{coupon ? ` (${coupon.code})` : ''}</span><span>− Rp{discount.toLocaleString('id-ID')}</span></div>}
-                <div className="flex justify-between text-zinc-600 dark:text-zinc-400"><span>{t(lang, 'shippingCost', { courier: selectedCourier.name })}</span><span>{shippingCost === 0 ? t(lang, 'free') : `Rp${shippingCost.toLocaleString('id-ID')}`}</span></div>
-                <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-bold dark:border-zinc-800 sm:text-base"><span>{t(lang, 'totalPay')}</span><span>Rp{total.toLocaleString('id-ID')}</span></div>
+                <div className="flex justify-between text-slate-600 dark:text-slate-400"><span>{t(lang, 'shippingCost', { courier: selectedCourier.name })}</span><span>{shippingCost === 0 ? t(lang, 'free') : `Rp${shippingCost.toLocaleString('id-ID')}`}</span></div>
+                <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-semibold dark:border-slate-800 sm:text-base"><span>{t(lang, 'totalPay')}</span><span>Rp{total.toLocaleString('id-ID')}</span></div>
               </div>
               <Button className="h-10 w-full gap-2 bg-blue-600 text-sm font-semibold shadow-sm hover:bg-blue-700" onClick={checkout}>
                 <span>{t(lang, 'createOrder')}</span>

@@ -356,7 +356,7 @@ export default function Settings() {
     <div className="p-4 md:p-7 max-w-3xl mx-auto">
       <div className="flex items-center gap-2.5 mb-4">
         <Icon as={SettingsIcon} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Pengaturan</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Pengaturan</h1>
       </div>
       {msg && <Badge variant="success" className="mb-3">{msg}</Badge>}
       <Card className="card">
@@ -373,7 +373,7 @@ export default function Settings() {
               {db.settings?.logo ? (
                 <img src={db.settings.logo} alt="Logo usaha" className="h-16 w-16 rounded-xl border border-border bg-white object-contain p-1 shrink-0" />
               ) : (
-                <div className="h-16 w-16 rounded-xl bg-blue-600 text-white grid place-items-center text-xl font-bold shrink-0">tk</div>
+                <div className="h-16 w-16 rounded-xl bg-blue-600 text-white grid place-items-center text-xl font-semibold shrink-0">tk</div>
               )}
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" className="gap-2" onClick={() => logoInputRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> Unggah logo</Button>
@@ -381,7 +381,7 @@ export default function Settings() {
                 <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={unggahLogo} />
               </div>
             </div>
-            <p className="text-[11.5px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB. Logo dikecilkan otomatis sebelum disimpan (maks ~200 KB) dan tampil di toko online, sidebar admin, dan favicon browser. Tersimpan di perangkat ini &amp; ikut backup JSON; tidak ikut sinkron Google Sheets.</p>
+            <p className="text-[11px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB. Logo dikecilkan otomatis sebelum disimpan (maks ~200 KB) dan tampil di toko online, sidebar admin, dan favicon browser. Tersimpan di perangkat ini &amp; ikut backup JSON; tidak ikut sinkron Google Sheets.</p>
           </div>
           <label className="flex items-center gap-3 cursor-pointer">
             <div onClick={()=>set('ppnOn',!db.settings?.ppnOn)} className={'sw '+(db.settings?.ppnOn?'on':'')}><i/></div>
@@ -390,7 +390,7 @@ export default function Settings() {
           <div>
             <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Tarif PPN (%)</label>
             <Input type="number" min="0" max="100" step="0.1" value={ppnRateOf(db.settings)} onChange={e=>set('ppnRate', Math.min(100, Math.max(0, Number(e.target.value) || 0)))} className="w-32" />
-            <p className="text-[11.5px] text-muted-foreground mt-1.5">Tarif pajak penjualan yang dipakai Kasir &amp; Quotation. Isi 0–100 (boleh desimal, mis. 10,5). Tarif PPN vendor bill tidak ikut berubah.</p>
+            <p className="text-[11px] text-muted-foreground mt-1.5">Tarif pajak penjualan yang dipakai Kasir &amp; Quotation. Isi 0–100 (boleh desimal, mis. 10,5). Tarif PPN vendor bill tidak ikut berubah.</p>
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Jam mulai shift (absensi)</label>
@@ -398,7 +398,7 @@ export default function Settings() {
           </div>
           <div>
             <Button variant="outline" className="gap-2" onClick={() => window.open('/', '_blank', 'noopener')}><Icon as={Globe} size="md" strokeWidth={1.5} /> Buka Toko Online</Button>
-            <p className="text-[11.5px] text-muted-foreground mt-1.5">Lihat toko online yang dilihat pelanggan (halaman utama /, tab baru).</p>
+            <p className="text-[11px] text-muted-foreground mt-1.5">Lihat toko online yang dilihat pelanggan (halaman utama /, tab baru).</p>
           </div>
         </div>
         </CardContent>
@@ -407,8 +407,8 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Store} size="md" className="text-hero" /> Mode Usaha</CardTitle></CardHeader>
         <CardContent>
         <div className="space-y-3">
-          <p className="text-[12.5px] text-muted-foreground">Mode usaha hanya mengubah tampilan &amp; perilaku kasir — data, stok, dan alur penjualan tetap sama. Mode Retail sama persis seperti sekarang. Klik mode untuk memilih, lalu tekan <b>Simpan pilihan</b> — mode baru berlaku setelah disimpan; selama belum disimpan, menu &amp; fitur tetap mengikuti mode lama.</p>
-          <p className="text-[12.5px]">Mode aktif saat ini: <b>{MODE_NAMA[modeAktif] || modeAktif}</b>{pendingMode != null && <> · <span className="font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Pilihan belum disimpan: {MODE_NAMA[pendingMode]}</span></>}</p>
+          <p className="text-[12px] text-muted-foreground">Mode usaha hanya mengubah tampilan &amp; perilaku kasir — data, stok, dan alur penjualan tetap sama. Mode Retail sama persis seperti sekarang. Klik mode untuk memilih, lalu tekan <b>Simpan pilihan</b> — mode baru berlaku setelah disimpan; selama belum disimpan, menu &amp; fitur tetap mengikuti mode lama.</p>
+          <p className="text-[12px]">Mode aktif saat ini: <b>{MODE_NAMA[modeAktif] || modeAktif}</b>{pendingMode != null && <> · <span className="font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Pilihan belum disimpan: {MODE_NAMA[pendingMode]}</span></>}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             {[
               { id: 'retail', nama: 'Retail', ket: 'Toko biasa. Harga grosir otomatis saat qty mencapai batas di bawah.', icon: Store },
@@ -418,8 +418,8 @@ export default function Settings() {
             ].map(p => (
               <button key={p.id} type="button" onClick={() => pilihMode(p.id)}
                 className={'text-left rounded-lg border px-3 py-2.5 ' + (modeTampil === p.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/50')}>
-                <div className="text-[13px] font-bold flex items-center gap-1.5"><Icon as={p.icon} size="sm" className="text-hero" />{p.nama}{pendingMode === p.id && <span className="ml-auto text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1 py-0.5">belum disimpan</span>}</div>
-                <div className="text-[11.5px] text-muted-foreground">{p.ket}</div>
+                <div className="text-[13px] font-semibold flex items-center gap-1.5"><Icon as={p.icon} size="sm" className="text-hero" />{p.nama}{pendingMode === p.id && <span className="ml-auto text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1 py-0.5">belum disimpan</span>}</div>
+                <div className="text-[11px] text-muted-foreground">{p.ket}</div>
               </button>
             ))}
           </div>
@@ -433,7 +433,7 @@ export default function Settings() {
             <div>
               <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Batas qty grosir otomatis (per baris keranjang)</label>
               <Input type="number" min="0" value={paramMode('wholesaleMinQty', 10)} onChange={e => ubahParamMode('wholesaleMinQty', Math.max(0, Number(e.target.value) || 0))} className="w-32" />
-              <p className="text-[11.5px] text-muted-foreground mt-1.5">Bila qty satu produk di keranjang mencapai batas ini, harganya otomatis memakai pricelist Grosir (diskon pricelist yang sudah ada). Isi 0 untuk menonaktifkan.</p>
+              <p className="text-[11px] text-muted-foreground mt-1.5">Bila qty satu produk di keranjang mencapai batas ini, harganya otomatis memakai pricelist Grosir (diskon pricelist yang sudah ada). Isi 0 untuk menonaktifkan.</p>
             </div>
           )}
           {modeTampil === 'percetakan' && (
@@ -450,14 +450,14 @@ export default function Settings() {
                 <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pembulatan luas (m²)</label>
                 <Input type="number" min="0" step="0.1" value={paramMode('printRoundStep', 0.5)} onChange={e => ubahParamMode('printRoundStep', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
               </div>
-              <p className="text-[11.5px] text-muted-foreground w-full">Harga produk dibaca sebagai harga per m². Luas dihitung panjang × lebar, dibatasi min. luas &amp; min. sisi, lalu dibulatkan ke atas per langkah pembulatan. Contoh: 3m × 1,5m = 4,5 m².</p>
+              <p className="text-[11px] text-muted-foreground w-full">Harga produk dibaca sebagai harga per m². Luas dihitung panjang × lebar, dibatasi min. luas &amp; min. sisi, lalu dibulatkan ke atas per langkah pembulatan. Contoh: 3m × 1,5m = 4,5 m².</p>
             </div>
           )}
           {modeTampil === 'cafe' && (
-            <p className="text-[12.5px] text-muted-foreground">Kelola daftar meja di halaman <b>Meja</b> (menu Penjualan). Setiap meja punya QR ke toko online (<span className="font-mono">/?meja=…</span>) untuk self-order pelanggan.</p>
+            <p className="text-[12px] text-muted-foreground">Kelola daftar meja di halaman <b>Meja</b> (menu Penjualan). Setiap meja punya QR ke toko online (<span className="font-mono">/?meja=…</span>) untuk self-order pelanggan.</p>
           )}
           {modeTampil === 'rental' && (
-            <p className="text-[12.5px] text-muted-foreground">Kelola penyewaan di halaman <b>Penyewaan</b> (menu Penjualan). Produk perlu tarif sewa per hari &amp; deposit — isi di Inventaris (kolom Sewa). Kasir menyewakan (bukan menjual): durasi, tanggal kembali, dan denda telat dihitung otomatis.</p>
+            <p className="text-[12px] text-muted-foreground">Kelola penyewaan di halaman <b>Penyewaan</b> (menu Penjualan). Produk perlu tarif sewa per hari &amp; deposit — isi di Inventaris (kolom Sewa). Kasir menyewakan (bukan menjual): durasi, tanggal kembali, dan denda telat dihitung otomatis.</p>
           )}
         </div>
         </CardContent>
@@ -466,13 +466,13 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Store} size="md" className="text-hero" /> Daftar Harga</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
-            <p className="text-[12.5px] text-muted-foreground">Harga Normal, Member, Grosir, dan lainnya — penyesuaian % terhadap harga ecer produk (setelah diskon produk). 0 = harga normal, negatif = lebih murah. Pricelist <b>Grosir</b> dipakai otomatis di Kasir bila qty satu baris mencapai batas grosir di Mode Usaha; harga grosir yang diisi per produk di Inventaris mengalahkan pricelist ini. Pelanggan bisa dipasangi pricelist di halaman Pelanggan.</p>
+            <p className="text-[12px] text-muted-foreground">Harga Normal, Member, Grosir, dan lainnya — penyesuaian % terhadap harga ecer produk (setelah diskon produk). 0 = harga normal, negatif = lebih murah. Pricelist <b>Grosir</b> dipakai otomatis di Kasir bila qty satu baris mencapai batas grosir di Mode Usaha; harga grosir yang diisi per produk di Inventaris mengalahkan pricelist ini. Pelanggan bisa dipasangi pricelist di halaman Pelanggan.</p>
             {pricelists.map(pl => (
               <div key={pl.id} className="flex flex-wrap items-center gap-2">
                 <Input value={pl.name} onChange={e => setPricelists(pricelists.map(x => x.id === pl.id ? { ...x, name: e.target.value } : x))} onBlur={() => simpanPricelists(pricelists)} className="w-40" placeholder="Nama daftar harga" />
                 <div className="flex items-center gap-1">
                   <Input type="number" step="1" value={pl.adjustment ?? 0} onChange={e => setPricelists(pricelists.map(x => x.id === pl.id ? { ...x, adjustment: Number(e.target.value) || 0 } : x))} onBlur={() => simpanPricelists(pricelists)} className="w-24" />
-                  <span className="text-[12.5px] text-muted-foreground">%</span>
+                  <span className="text-[12px] text-muted-foreground">%</span>
                 </div>
                 <span className="text-[12px] text-muted-foreground">cth: {pl.adjustment === 0 ? 'harga normal' : pl.adjustment < 0 ? `${pl.adjustment}% lebih murah` : `+${pl.adjustment}% lebih mahal`}</span>
                 <Button type="button" variant="outline" size="sm" onClick={() => simpanPricelists(pricelists.filter(x => x.id !== pl.id))}>Hapus</Button>
@@ -480,7 +480,7 @@ export default function Settings() {
             ))}
             <div>
               <Button variant="outline" size="sm" onClick={() => simpanPricelists([...pricelists, { id: 'pl-' + Date.now(), name: 'Daftar baru', adjustment: 0 }])}>+ Tambah daftar harga</Button>
-              <p className="text-[11.5px] text-muted-foreground mt-1.5">Tersimpan di perangkat ini (tidak ikut sinkron Supabase/MySQL/GAS). Menghapus pricelist Grosir membuat harga grosir otomatis kembali ke harga ecer, kecuali produk punya harga grosir sendiri.</p>
+              <p className="text-[11px] text-muted-foreground mt-1.5">Tersimpan di perangkat ini (tidak ikut sinkron Supabase/MySQL/GAS). Menghapus pricelist Grosir membuat harga grosir otomatis kembali ke harga ecer, kecuali produk punya harga grosir sendiri.</p>
             </div>
           </div>
         </CardContent>
@@ -489,7 +489,7 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Download} size="md" className="text-hero" /> Backup Data</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
-            <p className="text-[12.5px] text-muted-foreground">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh. File backup <b>tidak berisi kredensial PIN</b> (hash PIN admin &amp; PIN pegawai tidak ikut diunduh) — saat dipulihkan, PIN yang berlaku tetap PIN perangkat ini.</p>
+            <p className="text-[12px] text-muted-foreground">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh. File backup <b>tidak berisi kredensial PIN</b> (hash PIN admin &amp; PIN pegawai tidak ikut diunduh) — saat dipulihkan, PIN yang berlaku tetap PIN perangkat ini.</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" className="gap-2" onClick={exportJson}><Icon as={Download} size="md" strokeWidth={1.5} /> Unduh Backup (JSON)</Button>
               <Button variant="outline" className="gap-2" onClick={() => fileRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> Pulihkan dari File</Button>
@@ -502,7 +502,7 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={MapPin} size="md" className="text-hero" /> Lokasi absensi</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
-            <p className="text-[12.5px] text-muted-foreground">Pegawai hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
+            <p className="text-[12px] text-muted-foreground">Pegawai hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
             <div className="flex flex-wrap items-end gap-2.5">
               <div>
                 <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Radius boleh absen (meter)</label>
@@ -510,8 +510,8 @@ export default function Settings() {
               </div>
               <Button variant="outline" className="gap-2" onClick={ambilLokasiToko}><Icon as={MapPin} size="md" strokeWidth={1.5}/> Ambil posisi toko sekarang</Button>
             </div>
-            {geoMsg && <p className="text-[12.5px] font-semibold">{geoMsg}</p>}
-            <p className="text-[11.5px] text-muted-foreground">
+            {geoMsg && <p className="text-[12px] font-semibold">{geoMsg}</p>}
+            <p className="text-[11px] text-muted-foreground">
               {db.settings?.officeLat != null
                 ? <>Posisi tersimpan: {db.settings.officeLat}, {db.settings.officeLng} · radius {fmtJarak(radius ?? 100)}</>
                 : <>Belum ada posisi toko. Tanpa posisi, pengecekan lokasi absen dilewati.</>}
@@ -523,7 +523,7 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-hero"/> Keamanan — PIN Admin</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {pinBelumDiaturSendiri && (
-            <p className="text-[12.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
+            <p className="text-[12px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
               <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/> PIN admin belum diatur oleh Anda sendiri (mis. dari data lama). PIN lama tidak bisa dipakai login — buat PIN admin Anda lewat layar pengaturan awal saat login.
             </p>
           )}
@@ -533,7 +533,7 @@ export default function Settings() {
               {db.settings?.adminPhoto ? (
                 <img src={db.settings.adminPhoto} alt="Foto profil admin" className="h-16 w-16 rounded-full border border-border bg-white object-cover shrink-0" />
               ) : (
-                <div className="h-16 w-16 rounded-full bg-gradient-to-br from-blue-500 to-amber-500 grid place-items-center text-white font-bold text-xl shrink-0">A</div>
+                <div className="h-16 w-16 rounded-full bg-blue-600 grid place-items-center text-white font-semibold text-xl shrink-0">A</div>
               )}
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" className="gap-2" onClick={() => adminPhotoInputRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> {db.settings?.adminPhoto ? 'Ganti foto' : 'Unggah foto'}</Button>
@@ -541,9 +541,9 @@ export default function Settings() {
                 <input ref={adminPhotoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={unggahFotoAdmin} />
               </div>
             </div>
-            <p className="text-[11.5px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB (dikecilkan otomatis &lt; ~200 KB). Foto tampil di sidebar sebagai ganti huruf awal. Tersimpan di perangkat ini &amp; ikut backup JSON; tidak ikut sinkron Google Sheets.</p>
+            <p className="text-[11px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB (dikecilkan otomatis &lt; ~200 KB). Foto tampil di sidebar sebagai ganti huruf awal. Tersimpan di perangkat ini &amp; ikut backup JSON; tidak ikut sinkron Google Sheets.</p>
           </div>
-          <p className="text-[12.5px] text-muted-foreground">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh memakai PIN yang sudah pernah tersebar sebagai PIN awal.</p>
+          <p className="text-[12px] text-muted-foreground">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh memakai PIN yang sudah pernah tersebar sebagai PIN awal.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PIN lama</label>
@@ -558,7 +558,7 @@ export default function Settings() {
               <Input type="password" inputMode="numeric" value={pinKonfirmasi} onChange={e => { setPinKonfirmasi(e.target.value); setPinMsg('') }} placeholder="Ulangi PIN baru" autoComplete="new-password"/>
             </div>
           </div>
-          {pinMsg && <p className="text-[12.5px] font-semibold">{pinMsg}</p>}
+          {pinMsg && <p className="text-[12px] font-semibold">{pinMsg}</p>}
           <Button disabled={pinBusy} onClick={async () => {
             if (!pinLama || !pinBaru || !pinKonfirmasi) { setPinMsg('Isi ketiga kolom PIN.'); return }
             if (pinBaru !== pinKonfirmasi) { setPinMsg('Konfirmasi PIN baru tidak cocok.'); return }
@@ -583,7 +583,7 @@ export default function Settings() {
       <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Database} size="md" className="text-hero"/> Backend Data</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-[12.5px] text-muted-foreground">Pilih tempat data toko disimpan dan disinkronkan. Pengaturan ini tersimpan di browser ini saja dan tetap berlaku walau backend diganti.</p>
+          <p className="text-[12px] text-muted-foreground">Pilih tempat data toko disimpan dan disinkronkan. Pengaturan ini tersimpan di browser ini saja dan tetap berlaku walau backend diganti.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {[
               { id: 'local', nama: 'Lokal', ket: 'Data hanya di browser ini (bawaan).' },
@@ -592,14 +592,14 @@ export default function Settings() {
             ].map(p => (
               <button key={p.id} type="button" onClick={() => gantiBackend(p.id)}
                 className={'text-left rounded-lg border px-3 py-2.5 ' + (backendCfg.adapter === p.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/50')}>
-                <div className="text-[13px] font-bold">{p.nama}</div>
-                <div className="text-[11.5px] text-muted-foreground">{p.ket}</div>
+                <div className="text-[13px] font-semibold">{p.nama}</div>
+                <div className="text-[11px] text-muted-foreground">{p.ket}</div>
               </button>
             ))}
           </div>
           {backendCfg.adapter === 'supabase' && (
             <div className="space-y-2.5">
-              <div data-testid="supabase-guide" className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12.5px] space-y-2">
+              <div data-testid="supabase-guide" className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-2">
                 <div className="font-semibold">Cara menghubungkan Supabase (4 langkah)</div>
                 <ol className="list-decimal ml-4 space-y-1.5 text-muted-foreground">
                   <li>Buat project gratis di <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-primary font-semibold underline">supabase.com/dashboard</a> (tombol New project). Tunggu sampai project berstatus aktif.</li>
@@ -677,8 +677,8 @@ export default function Settings() {
               } finally { setDbSyncBusy(false) }
             }}><Icon as={RefreshCw} size="sm" /> {dbSyncBusy ? 'Menyinkronkan…' : 'Sinkron Sekarang'}</Button>
           </div>
-          {dbTestMsg && <p data-testid="db-test-msg" className={'text-[12.5px] font-semibold ' + (dbTestOk ? 'text-emerald-700' : 'text-red-600')}>{dbTestMsg}</p>}
-          <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12.5px] space-y-1">
+          {dbTestMsg && <p data-testid="db-test-msg" className={'text-[12px] font-semibold ' + (dbTestOk ? 'text-emerald-700' : 'text-red-600')}>{dbTestMsg}</p>}
+          <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-1">
             <div className="font-semibold">Status sinkronisasi backend</div>
             {dbSyncStatus ? (
               <>
@@ -694,7 +694,7 @@ export default function Settings() {
             )}
             {dbSyncMsg && <div className="font-semibold">{dbSyncMsg}</div>}
           </div>
-          <p className="text-[12.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
+          <p className="text-[12px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
             <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/>
             <span>Perhatian: data yang tersinkron mencakup SELURUH data toko, termasuk hash PIN pegawai. Hanya pakai backend yang kamu percaya. Kredensial tersimpan di browser ini saja dan terlihat oleh siapa pun yang bisa membuka DevTools di perangkat ini.</span>
           </p>
@@ -704,10 +704,10 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Database} size="md" className="text-hero"/> Koneksi Google Sheets (Opsional)</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {gasNonaktif && (
-            <p className="text-[12.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{gasNonaktifPesan}</p>
+            <p className="text-[12px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{gasNonaktifPesan}</p>
           )}
-          <p className="text-[12.5px] text-muted-foreground">Hubungkan aplikasi Vercel ini ke Google Apps Script / Google Sheets Anda agar data aman dari kehilangan lokal. Sinkronisasi menggabungkan data per ID (baris yang sama dimenangkan data Sheets) lalu mendorong hasilnya kembali.</p>
-          <p className="text-[12.5px] text-muted-foreground">Sejak perbaikan keamanan 29 Nov 2026, sinkron butuh login: masukkan PIN admin Web App GAS (PIN yang sama dipakai login di halaman Web App — bisa berbeda dengan PIN admin aplikasi ini) lalu tekan "Hubungkan". Sesi berlaku 12 jam; bila kedaluwarsa, sinkron menolak dengan pesan yang jelas dan data lokal tetap utuh — hubungkan ulang, jangan ulangi sinkron.</p>
+          <p className="text-[12px] text-muted-foreground">Hubungkan aplikasi Vercel ini ke Google Apps Script / Google Sheets Anda agar data aman dari kehilangan lokal. Sinkronisasi menggabungkan data per ID (baris yang sama dimenangkan data Sheets) lalu mendorong hasilnya kembali.</p>
+          <p className="text-[12px] text-muted-foreground">Sejak perbaikan keamanan 29 Nov 2026, sinkron butuh login: masukkan PIN admin Web App GAS (PIN yang sama dipakai login di halaman Web App — bisa berbeda dengan PIN admin aplikasi ini) lalu tekan "Hubungkan". Sesi berlaku 12 jam; bila kedaluwarsa, sinkron menolak dengan pesan yang jelas dan data lokal tetap utuh — hubungkan ulang, jangan ulangi sinkron.</p>
           <div>
             <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PIN admin Google Sheets</label>
             <div className="flex gap-2">
@@ -736,7 +736,7 @@ export default function Settings() {
             {gasSession.loggedIn
               ? <p className="text-[12px] font-semibold text-emerald-700 mt-1.5">Terhubung sebagai admin{gasSession.expiresAt ? ' · sesi sampai ' + new Date(gasSession.expiresAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}.</p>
               : <p className="text-[12px] text-muted-foreground mt-1.5">Belum terhubung — sinkron tidak bisa jalan sampai dihubungkan. PIN tidak disimpan di mana pun.</p>}
-            {gasLoginMsg && <p className="text-[12.5px] font-semibold mt-1.5">{gasLoginMsg}</p>}
+            {gasLoginMsg && <p className="text-[12px] font-semibold mt-1.5">{gasLoginMsg}</p>}
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground font-semibold block mb-1">URL Web App Google Apps Script</label>
@@ -753,7 +753,7 @@ export default function Settings() {
               }}>Uji Koneksi</Button>
             </div>
           </div>
-          <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12.5px] space-y-1">
+          <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-1">
             <div className="font-semibold">Status sinkronisasi</div>
             {syncStatus ? (
               <>

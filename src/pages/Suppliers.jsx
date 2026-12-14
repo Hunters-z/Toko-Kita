@@ -70,7 +70,7 @@ export default function Suppliers() {
       {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
       <div className="flex items-center gap-2.5 mb-5">
         <Icon as={Building2} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Pemasok</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Pemasok</h1>
       </div>
       <Card title={editingId ? 'Ubah pemasok' : 'Tambah pemasok'}>
         <form onSubmit={save} className="flex flex-wrap gap-2.5 items-end">
@@ -116,21 +116,21 @@ export default function Suppliers() {
               <div className="flex items-start gap-2">
                 <div className="flex-1">
                   <b className="text-[14px]">{s.name}</b>
-                  <div className="text-muted-foreground text-[12.5px] mt-0.5 flex items-center gap-1.5"><Icon as={Phone} size="sm" strokeWidth={1.5} /> {s.phone || '—'}</div>
+                  <div className="text-muted-foreground text-[12px] mt-0.5 flex items-center gap-1.5"><Icon as={Phone} size="sm" strokeWidth={1.5} /> {s.phone || '—'}</div>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => edit(s)} className="gap-1.5"><Icon as={Pencil} size="sm" /> Ubah</Button>
               </div>
-              {s.contactPerson && <div className="text-muted-foreground text-[12.5px] mt-1 flex items-center gap-1.5"><Icon as={User} size="sm" /> {s.contactPerson}</div>}
-              {s.email && <div className="text-muted-foreground text-[12.5px] mt-0.5 flex items-center gap-1.5"><Icon as={Mail} size="sm" /> {s.email}</div>}
-              {s.address && <div className="text-muted-foreground text-[12.5px] mt-0.5 flex items-center gap-1.5"><Icon as={MapPin} size="sm" /> {s.address}</div>}
+              {s.contactPerson && <div className="text-muted-foreground text-[12px] mt-1 flex items-center gap-1.5"><Icon as={User} size="sm" /> {s.contactPerson}</div>}
+              {s.email && <div className="text-muted-foreground text-[12px] mt-0.5 flex items-center gap-1.5"><Icon as={Mail} size="sm" /> {s.email}</div>}
+              {s.address && <div className="text-muted-foreground text-[12px] mt-0.5 flex items-center gap-1.5"><Icon as={MapPin} size="sm" /> {s.address}</div>}
               {s.item && <div className="pill bg-ocean-soft text-ocean-ink mt-2">{s.item}</div>}
               <div className="mt-2"><Badge variant="secondary">Termin: {termLabel(s)}</Badge></div>
-              {s.notes && <p className="text-muted-foreground text-[12.5px] mt-2">{s.notes}</p>}
+              {s.notes && <p className="text-muted-foreground text-[12px] mt-2">{s.notes}</p>}
               <div className="mt-3 pt-3 border-t border-line">
                 <b className="text-[12px]">Pricelist pemasok ini</b>
                 {plist.length === 0 && <p className="text-muted-foreground text-[12px] mt-1">Belum ada harga. Isi di halaman Harga Pemasok.</p>}
                 {plist.map(r => (
-                  <div key={r.id} className="flex justify-between text-[12.5px] py-0.5">
+                  <div key={r.id} className="flex justify-between text-[12px] py-0.5">
                     <span>{pname(r.productId)}{r.minQty > 1 ? ` (min. ${r.minQty})` : ''}</span>
                     <b>{rp(r.price)}</b>
                   </div>

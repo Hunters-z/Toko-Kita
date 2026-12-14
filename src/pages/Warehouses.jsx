@@ -71,7 +71,7 @@ export default function Warehouses() {
       <div className="flex items-center gap-2.5 mb-6">
         <Icon as={Warehouse} size="lg" className="text-hero" />
         <div>
-          <h1 className="font-disp text-lg md:text-xl font-extrabold">Gudang & Lokasi</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold">Gudang & Lokasi</h1>
           <p className="text-[12px] text-muted-foreground">Kelola gudang, rak/bin, dan pindah stok antar gudang.</p>
         </div>
       </div>
@@ -79,12 +79,12 @@ export default function Warehouses() {
       {mismatches.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-4">
           <b className="text-[13px] text-amber-800 flex items-center gap-1.5"><Icon as={TriangleAlert} size="sm"/> Selisih stok lot vs stok produk</b>
-          <div className="text-[12.5px] text-amber-800 mt-1 space-y-0.5">
+          <div className="text-[12px] text-amber-800 mt-1 space-y-0.5">
             {mismatches.map(m => (
               <div key={m.productId}>{m.productName}: stok produk {m.systemStock}, total lot {m.lotStock} (selisih {m.diff > 0 ? '+' : ''}{m.diff})</div>
             ))}
           </div>
-          <p className="text-[11.5px] text-amber-700 mt-1">Stok produk di database utama tetap sumber kebenaran. Selisih ini muncul bila lot belum dicatat lengkap. Tambahkan lot di halaman Lot.</p>
+          <p className="text-[11px] text-amber-700 mt-1">Stok produk di database utama tetap sumber kebenaran. Selisih ini muncul bila lot belum dicatat lengkap. Tambahkan lot di halaman Lot.</p>
         </div>
       )}
 
@@ -201,7 +201,7 @@ export default function Warehouses() {
             </label>
             <Button size="sm" type="submit" className="gap-1.5"><Icon as={ArrowRightLeft} size="sm" /> Pindahkan</Button>
           </form>
-          <p className="text-[11.5px] text-muted-foreground mt-3">Lot diambil dari gudang asal dengan FEFO (yang paling dekat kedaluwarsa dulu). Pindah stok menulis 2 jejak pergerakan (keluar & masuk) dan tidak mengubah total stok produk.</p>
+          <p className="text-[11px] text-muted-foreground mt-3">Lot diambil dari gudang asal dengan FEFO (yang paling dekat kedaluwarsa dulu). Pindah stok menulis 2 jejak pergerakan (keluar & masuk) dan tidak mengubah total stok produk.</p>
           {transfer.productId && fromLots.length > 0 && (
             <div className="text-[12px] text-muted-foreground mt-2">Lot tersedia di gudang asal untuk {productName(transfer.productId)}: {fromLots.filter(l => l.productId === transfer.productId).map(l => `${l.lotNumber} (${l.qty})`).join(', ') || '—'}</div>
           )}

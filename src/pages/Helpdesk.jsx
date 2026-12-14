@@ -51,12 +51,12 @@ export default function Helpdesk() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold">Helpdesk</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold">Helpdesk</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Tiket bantuan pelanggan: laporan masalah, prioritas, status, dan balasan. Data tersimpan lokal di browser ini.</p>
 
       <div className="bg-white border border-line rounded-2xl p-4 mb-4">
         <div className="text-[11px] text-muted-foreground font-semibold">Tiket terbuka</div>
-        <div className="text-[20px] font-extrabold mt-1">{terbuka} tiket</div>
+        <div className="text-[20px] font-semibold mt-1">{terbuka} tiket</div>
         <div className="text-[11px] text-muted-foreground">{tickets.length} tiket total</div>
       </div>
 
@@ -89,8 +89,8 @@ export default function Helpdesk() {
             <div className="flex flex-wrap gap-2 items-center justify-between">
               <div>
                 <b className="text-[14px]">{t.title}</b>
-                <span className="text-muted-foreground text-[12.5px] block">Pelapor: {t.reporter} · {t.date}</span>
-                {t.description && <span className="text-[12.5px] block mt-0.5">{t.description}</span>}
+                <span className="text-muted-foreground text-[12px] block">Pelapor: {t.reporter} · {t.date}</span>
+                {t.description && <span className="text-[12px] block mt-0.5">{t.description}</span>}
               </div>
               <div className="flex gap-2 items-center">
                 <Badge>{t.priority}</Badge>
@@ -104,9 +104,9 @@ export default function Helpdesk() {
               </div>
             </div>
             <div className="mt-3 space-y-1.5">
-              {(t.replies || []).length === 0 && <div className="text-muted-foreground text-[12.5px]">Belum ada balasan.</div>}
+              {(t.replies || []).length === 0 && <div className="text-muted-foreground text-[12px]">Belum ada balasan.</div>}
               {(t.replies || []).map(r => (
-                <div key={r.id} className="text-[12.5px] bg-slate-50 rounded-xl px-3 py-2">
+                <div key={r.id} className="text-[12px] bg-slate-50 rounded-xl px-3 py-2">
                   <b>{r.by}</b> <span className="text-muted-foreground">{new Date(r.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                   <div>{r.text}</div>
                 </div>

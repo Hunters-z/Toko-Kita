@@ -17,7 +17,7 @@ function AccountRow({ code, name, balance, start, end, negative }) {
     <>
       <TableRow className="cursor-pointer" onClick={() => setOpen(!open)}>
         <TableCell>{code} — {name}</TableCell>
-        <TableCell className={`text-right font-bold ${negative ? 'text-rose-600' : ''}`}>{rp(balance)}</TableCell>
+        <TableCell className={`text-right font-semibold ${negative ? 'text-red-600' : ''}`}>{rp(balance)}</TableCell>
       </TableRow>
       {open && ledger && (
         <TableRow>
@@ -78,7 +78,7 @@ export default function FinancialReports() {
 
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Laporan Keuangan</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Laporan Keuangan</h1>
       <p className="text-[13px] text-muted-foreground mb-5">Semua angka dihitung langsung dari jurnal (tk_journal). Klik baris akun untuk melihat rincian jurnal penyusunnya.</p>
 
       <div className="flex flex-wrap gap-2.5 items-end mb-5">
@@ -98,15 +98,15 @@ export default function FinancialReports() {
           <Table>
             <TableHeader><TableRow><TableHead>Akun</TableHead><TableHead className="text-right">Jumlah</TableHead></TableRow></TableHeader>
             <TableBody>
-              <TableRow><TableCell colSpan={2} className="font-bold bg-muted/40">Pendapatan</TableCell></TableRow>
+              <TableRow><TableCell colSpan={2} className="font-semibold bg-muted/40">Pendapatan</TableCell></TableRow>
               {pl.revenue.perAccount.length === 0 && <TableRow><TableCell colSpan={2} className="text-muted-foreground">Belum ada pendapatan di periode ini.</TableCell></TableRow>}
               {pl.revenue.perAccount.map((a) => <AccountRow key={a.code} code={a.code} name={a.name} balance={a.balance} start={start} end={end} />)}
-              <TableRow><TableCell className="font-bold">Total Pendapatan</TableCell><TableCell className="text-right font-bold">{rp(pl.revenue.total)}</TableCell></TableRow>
-              <TableRow><TableCell colSpan={2} className="font-bold bg-muted/40">Beban</TableCell></TableRow>
+              <TableRow><TableCell className="font-semibold">Total Pendapatan</TableCell><TableCell className="text-right font-semibold">{rp(pl.revenue.total)}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={2} className="font-semibold bg-muted/40">Beban</TableCell></TableRow>
               {pl.expense.perAccount.length === 0 && <TableRow><TableCell colSpan={2} className="text-muted-foreground">Belum ada beban di periode ini.</TableCell></TableRow>}
               {pl.expense.perAccount.map((a) => <AccountRow key={a.code} code={a.code} name={a.name} balance={a.balance} start={start} end={end} />)}
-              <TableRow><TableCell className="font-bold">Total Beban</TableCell><TableCell className="text-right font-bold">{rp(pl.expense.total)}</TableCell></TableRow>
-              <TableRow><TableCell className="font-bold text-base">Laba Bersih</TableCell><TableCell className={`text-right font-bold text-base ${pl.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{rp(pl.netProfit)}</TableCell></TableRow>
+              <TableRow><TableCell className="font-semibold">Total Beban</TableCell><TableCell className="text-right font-semibold">{rp(pl.expense.total)}</TableCell></TableRow>
+              <TableRow><TableCell className="font-semibold text-base">Laba Bersih</TableCell><TableCell className={`text-right font-semibold text-base ${pl.netProfit >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{rp(pl.netProfit)}</TableCell></TableRow>
             </TableBody>
           </Table>
         </Card>
@@ -117,19 +117,19 @@ export default function FinancialReports() {
           <Table>
             <TableHeader><TableRow><TableHead>Akun</TableHead><TableHead className="text-right">Jumlah</TableHead></TableRow></TableHeader>
             <TableBody>
-              <TableRow><TableCell colSpan={2} className="font-bold bg-muted/40">Aset</TableCell></TableRow>
+              <TableRow><TableCell colSpan={2} className="font-semibold bg-muted/40">Aset</TableCell></TableRow>
               {bs.assets.perAccount.length === 0 && <TableRow><TableCell colSpan={2} className="text-muted-foreground">Belum ada aset tercatat.</TableCell></TableRow>}
               {bs.assets.perAccount.map((a) => <AccountRow key={a.code} code={a.code} name={a.name} balance={a.balance} start="" end={end} />)}
-              <TableRow><TableCell className="font-bold">Total Aset</TableCell><TableCell className="text-right font-bold">{rp(bs.totalAssets)}</TableCell></TableRow>
-              <TableRow><TableCell colSpan={2} className="font-bold bg-muted/40">Kewajiban</TableCell></TableRow>
+              <TableRow><TableCell className="font-semibold">Total Aset</TableCell><TableCell className="text-right font-semibold">{rp(bs.totalAssets)}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={2} className="font-semibold bg-muted/40">Kewajiban</TableCell></TableRow>
               {bs.liabilities.perAccount.map((a) => <AccountRow key={a.code} code={a.code} name={a.name} balance={a.balance} start="" end={end} />)}
-              <TableRow><TableCell colSpan={2} className="font-bold bg-muted/40">Modal & Laba</TableCell></TableRow>
+              <TableRow><TableCell colSpan={2} className="font-semibold bg-muted/40">Modal & Laba</TableCell></TableRow>
               {bs.equity.perAccount.map((a) => <AccountRow key={a.code} code={a.code} name={a.name} balance={a.balance} start="" end={end} />)}
-              <TableRow><TableCell>Laba berjalan (dari seluruh laba-rugi s.d. tanggal neraca)</TableCell><TableCell className="text-right font-bold">{rp(bs.retainedProfit)}</TableCell></TableRow>
-              <TableRow><TableCell className="font-bold">Total Kewajiban + Modal + Laba</TableCell><TableCell className="text-right font-bold">{rp(bs.totalLiabEquity)}</TableCell></TableRow>
+              <TableRow><TableCell>Laba berjalan (dari seluruh laba-rugi s.d. tanggal neraca)</TableCell><TableCell className="text-right font-semibold">{rp(bs.retainedProfit)}</TableCell></TableRow>
+              <TableRow><TableCell className="font-semibold">Total Kewajiban + Modal + Laba</TableCell><TableCell className="text-right font-semibold">{rp(bs.totalLiabEquity)}</TableCell></TableRow>
               <TableRow>
-                <TableCell className="font-bold">Status neraca</TableCell>
-                <TableCell className={`text-right font-bold ${bs.balanced ? 'text-emerald-600' : 'text-rose-600'}`}>
+                <TableCell className="font-semibold">Status neraca</TableCell>
+                <TableCell className={`text-right font-semibold ${bs.balanced ? 'text-emerald-600' : 'text-red-600'}`}>
                   {bs.balanced ? 'Seimbang' : `Selisih ${rp(bs.totalAssets - bs.totalLiabEquity)}`}
                 </TableCell>
               </TableRow>
@@ -144,15 +144,15 @@ export default function FinancialReports() {
             <Table>
               <TableHeader><TableRow><TableHead>Keterangan</TableHead><TableHead className="text-right">Jumlah</TableHead></TableRow></TableHeader>
               <TableBody>
-                <TableRow><TableCell>Saldo awal kas & bank (1100 + 1110)</TableCell><TableCell className="text-right font-bold">{rp(cf.opening)}</TableCell></TableRow>
+                <TableRow><TableCell>Saldo awal kas & bank (1100 + 1110)</TableCell><TableCell className="text-right font-semibold">{rp(cf.opening)}</TableCell></TableRow>
                 {Object.entries({ operasi: 'Arus kas operasi', investasi: 'Arus kas investasi', pendanaan: 'Arus kas pendanaan' }).map(([key, label]) => (
                   <TableRow key={key}>
                     <TableCell>{label} <span className="text-muted-foreground text-[12px]">(masuk {rp(cf.groups[key].masuk)} − keluar {rp(cf.groups[key].keluar)})</span></TableCell>
-                    <TableCell className={`text-right font-bold ${cf.groups[key].masuk - cf.groups[key].keluar >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{rp(cf.groups[key].masuk - cf.groups[key].keluar)}</TableCell>
+                    <TableCell className={`text-right font-semibold ${cf.groups[key].masuk - cf.groups[key].keluar >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{rp(cf.groups[key].masuk - cf.groups[key].keluar)}</TableCell>
                   </TableRow>
                 ))}
-                <TableRow><TableCell className="font-bold">Kenaikan / (penurunan) kas bersih</TableCell><TableCell className="text-right font-bold">{rp(cf.netChange)}</TableCell></TableRow>
-                <TableRow><TableCell className="font-bold text-base">Saldo akhir kas & bank</TableCell><TableCell className="text-right font-bold text-base">{rp(cf.closing)}</TableCell></TableRow>
+                <TableRow><TableCell className="font-semibold">Kenaikan / (penurunan) kas bersih</TableCell><TableCell className="text-right font-semibold">{rp(cf.netChange)}</TableCell></TableRow>
+                <TableRow><TableCell className="font-semibold text-base">Saldo akhir kas & bank</TableCell><TableCell className="text-right font-semibold text-base">{rp(cf.closing)}</TableCell></TableRow>
               </TableBody>
             </Table>
             <p className="text-[12px] text-muted-foreground mt-3">Klasifikasi: operasi = lawan akun pendapatan, beban, piutang, hutang, PPN, uang muka; pendanaan = modal & kewajiban lain; investasi = aset non-kas (misal persediaan). Rincian per jurnal ada di bawah.</p>
@@ -163,7 +163,7 @@ export default function FinancialReports() {
               {cf.groups[key].rows.map((r, i) => (
                 <p key={i} className="text-[13px] flex flex-wrap justify-between gap-2 py-1.5 border-b border-line last:border-0">
                   <span>{r.date} · {r.journalId} · {r.memo} <span className="text-muted-foreground">({r.accountName} ↔ {r.lawan})</span></span>
-                  <span className={r.masuk > 0 ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>{r.masuk > 0 ? `+ ${rp(r.masuk)}` : `− ${rp(r.keluar)}`}</span>
+                  <span className={r.masuk > 0 ? 'text-emerald-600 font-semibold' : 'text-red-600 font-semibold'}>{r.masuk > 0 ? `+ ${rp(r.masuk)}` : `− ${rp(r.keluar)}`}</span>
                 </p>
               ))}
             </Card>

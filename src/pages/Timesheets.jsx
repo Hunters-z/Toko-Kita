@@ -45,19 +45,19 @@ export default function Timesheets() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold">Timesheet</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold">Timesheet</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Catat jam kerja per proyek dan tugas. Data tersimpan lokal di browser ini.</p>
 
       <div className="grid md:grid-cols-3 gap-3.5 mb-4">
         <div className="bg-white border border-line rounded-2xl p-4">
           <div className="text-[11px] text-muted-foreground font-semibold">Total jam tercatat</div>
-          <div className="text-[20px] font-extrabold mt-1">{totalJam.toLocaleString('id-ID')} jam</div>
+          <div className="text-[20px] font-semibold mt-1">{totalJam.toLocaleString('id-ID')} jam</div>
           <div className="text-[11px] text-muted-foreground">{entries.length} catatan</div>
         </div>
         {Object.entries(perProyek).slice(0, 2).map(([nama, jam]) => (
           <div key={nama} className="bg-white border border-line rounded-2xl p-4">
             <div className="text-[11px] text-muted-foreground font-semibold truncate">{nama}</div>
-            <div className="text-[20px] font-extrabold mt-1">{jam.toLocaleString('id-ID')} jam</div>
+            <div className="text-[20px] font-semibold mt-1">{jam.toLocaleString('id-ID')} jam</div>
             <div className="text-[11px] text-muted-foreground">akumulasi jam proyek</div>
           </div>
         ))}
@@ -82,7 +82,7 @@ export default function Timesheets() {
           <Button size="sm" type="submit">Simpan</Button>
         </form>
         {projects.length === 0 && (
-          <p className="text-[12.5px] text-amber-700 mt-2">Belum ada proyek. Buat dulu di halaman Proyek agar bisa dipilih di sini.</p>
+          <p className="text-[12px] text-amber-700 mt-2">Belum ada proyek. Buat dulu di halaman Proyek agar bisa dipilih di sini.</p>
         )}
       </Card>
 
@@ -95,8 +95,8 @@ export default function Timesheets() {
         {entries.map(en => (
           <div key={en.id} className="bg-white border border-line rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
             <div>
-              <b className="text-[13.5px]">{en.projectName}</b>
-              <span className="text-muted-foreground text-[12.5px] block">{en.task || '—'} · {en.date} · {en.note || ''}</span>
+              <b className="text-[13px]">{en.projectName}</b>
+              <span className="text-muted-foreground text-[12px] block">{en.task || '—'} · {en.date} · {en.note || ''}</span>
             </div>
             <div className="flex gap-2 items-center">
               <b className="text-[14px]">{Number(en.hours).toLocaleString('id-ID')} jam</b>

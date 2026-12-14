@@ -42,12 +42,12 @@ export default function Fleet() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold">Armada (Fleet)</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold">Armada (Fleet)</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Daftar kendaraan operasional: plat, jenis, jadwal servis, dan biaya operasional. Data tersimpan lokal di browser ini.</p>
 
       <div className="bg-white border border-line rounded-2xl p-4 mb-4">
         <div className="text-[11px] text-muted-foreground font-semibold">Total biaya operasional / bulan</div>
-        <div className="text-[20px] font-extrabold mt-1">{rp(totalBiaya)}</div>
+        <div className="text-[20px] font-semibold mt-1">{rp(totalBiaya)}</div>
         <div className="text-[11px] text-muted-foreground">{vehicles.length} kendaraan terdaftar</div>
       </div>
 
@@ -73,12 +73,12 @@ export default function Fleet() {
           <div key={v.id} className="bg-white border border-line rounded-2xl p-5">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <b className="text-[15px] font-mono">{v.plate}</b>
-                <span className="text-muted-foreground text-[12.5px] block">{v.type || '—'}{v.year ? ` · ${v.year}` : ''}</span>
+                <b className="text-[14px] font-mono">{v.plate}</b>
+                <span className="text-muted-foreground text-[12px] block">{v.type || '—'}{v.year ? ` · ${v.year}` : ''}</span>
               </div>
               <Badge>Servis: {v.nextService || '—'}</Badge>
             </div>
-            <div className="text-[12.5px] mt-2">Biaya operasional: {rp(v.monthlyCost || 0)} / bulan</div>
+            <div className="text-[12px] mt-2">Biaya operasional: {rp(v.monthlyCost || 0)} / bulan</div>
             <div className="flex flex-wrap gap-2.5 items-end mt-3">
               <label className="flex flex-col gap-1">
                 <span className="text-[12px] font-medium">Kilometer</span>

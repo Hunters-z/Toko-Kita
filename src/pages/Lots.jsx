@@ -62,7 +62,7 @@ export default function Lots() {
       <div className="flex items-center gap-2.5 mb-6">
         <Icon as={Tags} size="lg" className="text-hero" />
         <div>
-          <h1 className="font-disp text-lg md:text-xl font-extrabold">Lot, Serial & Kedaluwarsa</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold">Lot, Serial & Kedaluwarsa</h1>
           <p className="text-[12px] text-muted-foreground">FEFO: keluarkan lot yang paling dekat kedaluwarsa dulu.</p>
         </div>
       </div>
@@ -70,7 +70,7 @@ export default function Lots() {
       {expiring.length > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4 mb-4">
           <b className="text-[13px] text-red-800 flex items-center gap-1.5"><Icon as={TriangleAlert} size="sm" /> {expiring.filter(l => l.expired).length} lot kedaluwarsa, {expiring.filter(l => l.nearExpiry).length} lot mendekati kedaluwarsa (≤ {EXPIRY_WARNING_DAYS} hari)</b>
-          <div className="text-[12.5px] text-red-800 mt-1 space-y-0.5">
+          <div className="text-[12px] text-red-800 mt-1 space-y-0.5">
             {expiring.slice(0, 5).map(l => (
               <div key={l.id}>{productName(l.productId)} · {l.lotNumber} · {l.qty} unit · {l.expired ? 'kedaluwarsa' : `${l.daysLeft} hari lagi`} ({warehouseName(l.warehouseId)})</div>
             ))}
@@ -169,7 +169,7 @@ export default function Lots() {
           )}
         </Card>
       </div>
-      <p className="text-[11.5px] text-muted-foreground mt-3">Saat penjualan/pengiriman, lot yang dikeluarkan mengikuti FEFO (lihat <code>pickFefoLots</code> di src/lib/inventory.js). Lot kedaluwarsa sebaiknya tidak dijual. Keluarkan lewat opname atau penyesuaian.</p>
+      <p className="text-[11px] text-muted-foreground mt-3">Saat penjualan/pengiriman, lot yang dikeluarkan mengikuti FEFO (lihat <code>pickFefoLots</code> di src/lib/inventory.js). Lot kedaluwarsa sebaiknya tidak dijual. Keluarkan lewat opname atau penyesuaian.</p>
     </div>
   )
 }

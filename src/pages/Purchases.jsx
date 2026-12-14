@@ -120,7 +120,7 @@ export default function Purchases() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-4">
         <Icon as={Truck} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Pembelian</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Pembelian</h1>
       </div>
       <p className="text-muted-foreground text-[13px] -mt-2 mb-4">
         Alur: Draft → Terkirim → Diterima Sebagian/Penuh → Selesai. Stok baru masuk saat barang diterima, bukan saat PO dibuat.
@@ -167,7 +167,7 @@ export default function Purchases() {
             <Input className="w-20" type="number" min="1" value={l.qty} onChange={e => setLine(i, 'qty', e.target.value)} placeholder="Qty" />
             <Input className="w-32" type="number" value={l.cost} onChange={e => setLine(i, 'cost', e.target.value)} placeholder="Harga beli" />
             <Button variant="ghost" size="icon" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Hapus baris" className="h-7 w-7 text-coral px-2"><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
-            {cheapestHint(l.productId) && <span className="text-[11.5px] text-muted-foreground w-full">{cheapestHint(l.productId)}</span>}
+            {cheapestHint(l.productId) && <span className="text-[11px] text-muted-foreground w-full">{cheapestHint(l.productId)}</span>}
           </div>
         ))}
       </Card>
@@ -192,14 +192,14 @@ export default function Purchases() {
                 <div>
                   <b className="text-[13px]">{sname(po.supplierId)}</b>
                   {po.isDropship && <span className="pill bg-ocean-soft text-ocean-ink ml-2">Dropship{po.salesOrderId ? ` → ${soLabel(po.salesOrderId)}` : ''}</span>}
-                  <div className="text-[11.5px] text-muted-foreground">{po.number || po.id.slice(0, 10)} · {po.date} · {po.items.length} item{po.rfqId ? ` · dari RFQ ${po.rfqId.slice(0, 10)}` : ''}</div>
+                  <div className="text-[11px] text-muted-foreground">{po.number || po.id.slice(0, 10)} · {po.date} · {po.items.length} item{po.rfqId ? ` · dari RFQ ${po.rfqId.slice(0, 10)}` : ''}</div>
                 </div>
-                <b className="ml-auto text-[13.5px]">{rp(po.total)}</b>
+                <b className="ml-auto text-[13px]">{rp(po.total)}</b>
                 <Badge variant={STATUS_VARIANT[status] || 'outline'}>{status}</Badge>
               </div>
               <div className="mt-2 ml-12 space-y-1">
                 {po.items.map(l => (
-                  <div key={l.productId} className="flex items-center gap-2 text-[12.5px]">
+                  <div key={l.productId} className="flex items-center gap-2 text-[12px]">
                     <span className="flex-1">{pname(l.productId)}</span>
                     <span className="text-muted-foreground">Dipesan {l.qty} · Diterima {l.receivedQty || 0}</span>
                     <span className="w-24 h-1.5 rounded bg-card2 overflow-hidden"><span className="block h-full bg-lime" style={{ width: `${l.qty ? Math.min(100, ((l.receivedQty || 0) / l.qty) * 100) : 0}%` }} /></span>
@@ -230,7 +230,7 @@ export default function Purchases() {
                     )
                   })}
                   <Input className="w-full mt-2" placeholder="Catatan penerimaan (opsional)" value={receiveNote} onChange={e => setReceiveNote(e.target.value)} />
-                  {error && <p className="text-coral text-[12.5px] mt-2">{error}</p>}
+                  {error && <p className="text-coral text-[12px] mt-2">{error}</p>}
                   <div className="flex gap-2 mt-2">
                     <Button size="sm" onClick={() => doReceive(po)}>Simpan Penerimaan</Button>
                     <Button size="sm" variant="outline" onClick={() => setReceiveFor(null)}>Batal</Button>

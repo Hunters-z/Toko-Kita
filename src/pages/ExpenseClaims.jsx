@@ -109,15 +109,15 @@ export default function ExpenseClaims() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2.5">
           <Icon as={Receipt} size="lg" className="text-blue-600" />
-          <h1 className="font-disp text-lg md:text-xl font-extrabold text-slate-900">Klaim Pengeluaran</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold text-slate-900">Klaim Pengeluaran</h1>
         </div>
-        {pending > 0 && <span className="bg-gold-soft text-gold text-[11px] font-semibold px-2.5 py-0.5 rounded-full">{pending} menunggu</span>}
+        {pending > 0 && <span className="bg-gold-soft text-gold text-[11px] font-semibold px-2.5 py-0.5 rounded-md">{pending} menunggu</span>}
         {totalDibayar > 0 && <span className="text-[12px] text-slate-500">Total dibayar: <b className="text-slate-700">{rp(totalDibayar)}</b></span>}
       </div>
 
       {!admin && me && (
         <form onSubmit={submit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
-          <h3 className="font-disp font-bold text-[14.5px] text-slate-900">Ajukan Klaim</h3>
+          <h3 className="font-disp font-semibold text-[14px] text-slate-900">Ajukan Klaim</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-slate-700">Tanggal pengeluaran</Label>
@@ -141,7 +141,7 @@ export default function ExpenseClaims() {
       )}
 
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <h3 className="font-disp font-bold text-[14.5px] mb-3 text-slate-900">{admin ? 'Semua Klaim Karyawan' : 'Riwayat Klaim Saya'}</h3>
+        <h3 className="font-disp font-semibold text-[14px] mb-3 text-slate-900">{admin ? 'Semua Klaim Karyawan' : 'Riwayat Klaim Saya'}</h3>
         {visible.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada klaim.</p>}
         {visible.map(c => (
           <div key={c.id} className="py-3 border-b border-slate-100 last:border-0">
@@ -157,7 +157,7 @@ export default function ExpenseClaims() {
                 <StatusBadge status={c.status} />
                 {admin && c.status === 'Diajukan' && (
                   <span className="flex gap-1.5">
-                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-green-700 hover:bg-green-50" onClick={() => decide(c.id, 'Disetujui')}><Icon as={CheckCircle2} size="sm" /> Setujui</Button>
+                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-emerald-700 hover:bg-emerald-50" onClick={() => decide(c.id, 'Disetujui')}><Icon as={CheckCircle2} size="sm" /> Setujui</Button>
                     <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-red-600 hover:bg-red-50" onClick={() => decide(c.id, 'Ditolak')}><Icon as={XCircle} size="sm" /> Tolak</Button>
                   </span>
                 )}
@@ -168,7 +168,7 @@ export default function ExpenseClaims() {
                 )}
               </div>
             </div>
-            {c.status === 'Dibayar' && <p className="text-[11.5px] text-slate-500 pl-[46px] mt-1">Dibayar {c.paidAt ? fmtDate(c.paidAt.slice(0, 10)) : ''}. Tercatat di Pengeluaran toko + jurnal 5200/1100.</p>}
+            {c.status === 'Dibayar' && <p className="text-[11px] text-slate-500 pl-[48px] mt-1">Dibayar {c.paidAt ? fmtDate(c.paidAt.slice(0, 10)) : ''}. Tercatat di Pengeluaran toko + jurnal 5200/1100.</p>}
           </div>
         ))}
       </div>

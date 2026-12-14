@@ -95,7 +95,7 @@ export default function Accounting() {
 
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Akuntansi</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Akuntansi</h1>
       <p className="text-[13px] text-muted-foreground mb-5">Chart of Accounts, jurnal umum double-entry, dan buku besar. Semuanya dari jurnal tk_journal yang sama dengan POS, Pembelian, dan Invoice.</p>
 
       <div className="flex gap-2 mb-5 flex-wrap">
@@ -116,7 +116,7 @@ export default function Accounting() {
               </div>
               {jLines.map((l, idx) => (
                 <div key={idx} className="flex flex-wrap gap-2.5 items-end">
-                  <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Akun
+                  <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun
                     <Select value={l.account} onValueChange={v => setJLines(jLines.map((x, i) => (i === idx ? { ...x, account: v } : x)))}>
                       <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
@@ -130,7 +130,7 @@ export default function Accounting() {
               ))}
               <div className="flex flex-wrap gap-2 items-center">
                 <Button size="sm" variant="outline" type="button" onClick={() => setJLines([...jLines, { account: '5200', debit: '', credit: '' }])}>+ Tambah baris</Button>
-                <span className={`text-[13px] font-bold ${jBalanced ? 'text-emerald-600' : 'text-red-600'}`}>
+                <span className={`text-[13px] font-semibold ${jBalanced ? 'text-emerald-600' : 'text-red-600'}`}>
                   Total debit {rp(jTotalDebit)} · Total kredit {rp(jTotalCredit)} {jBalanced ? '· seimbang' : '· belum seimbang'}
                 </span>
                 <Button size="sm" type="submit" disabled={!jBalanced} className="ml-auto">Simpan jurnal</Button>
@@ -142,7 +142,7 @@ export default function Accounting() {
             <div className="flex flex-wrap gap-2.5 items-end mb-3">
               <Input label="Dari tanggal" type="date" value={fStart} onChange={(e) => setFStart(e.target.value)} />
               <Input label="Sampai tanggal" type="date" value={fEnd} onChange={(e) => setFEnd(e.target.value)} />
-              <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Akun
+              <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun
                 <Select value={(fAccount) || '__all__'} onValueChange={v => setFAccount((v === '__all__' ? '' : v))}>
                   <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Semua akun" /></SelectTrigger>
                   <SelectContent>
@@ -150,7 +150,7 @@ export default function Accounting() {
                     {coa.map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
                   </SelectContent>
                 </Select></label>
-              <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Sumber
+              <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Sumber
                 <Select value={fSource} onValueChange={v => setFSource(v)}>
                   <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
@@ -166,14 +166,14 @@ export default function Accounting() {
                   <span className="text-muted-foreground">{e.date}</span>
                   <Badge variant="outline">{e.source}</Badge>
                   {e.ref && <span className="text-muted-foreground font-mono text-[12px]">{e.ref}</span>}
-                  <span className="ml-auto font-bold">{rp((e.lines || []).reduce((s, l) => s + (l.debit || 0), 0))}</span>
+                  <span className="ml-auto font-semibold">{rp((e.lines || []).reduce((s, l) => s + (l.debit || 0), 0))}</span>
                 </div>
                 <p className="text-muted-foreground mt-1">{e.memo}</p>
                 <div className="mt-1 space-y-0.5">
                   {(e.lines || []).map((l, i) => (
                     <p key={i} className="text-[12px] flex justify-between gap-4">
                       <span>{l.account} — {l.accountName}</span>
-                      <span>{l.debit > 0 ? <span className="text-emerald-600">Debit {rp(l.debit)}</span> : <span className="text-rose-600">Kredit {rp(l.credit)}</span>}</span>
+                      <span>{l.debit > 0 ? <span className="text-emerald-600">Debit {rp(l.debit)}</span> : <span className="text-red-600">Kredit {rp(l.credit)}</span>}</span>
                     </p>
                   ))}
                 </div>
@@ -189,7 +189,7 @@ export default function Accounting() {
             <form onSubmit={submitAccount} className="flex flex-wrap gap-2.5 items-end">
               <Input label="Kode (4 digit)" value={accForm.code} onChange={(e) => setAccForm({ ...accForm, code: e.target.value })} required />
               <Input label="Nama akun" value={accForm.name} onChange={(e) => setAccForm({ ...accForm, name: e.target.value })} required />
-              <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Jenis
+              <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Jenis
                 <Select value={accForm.type} onValueChange={v => setAccForm({ ...accForm, type: v })}>
                   <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
@@ -205,7 +205,7 @@ export default function Accounting() {
               <TableBody>
                 {coa.map((a) => (
                   <TableRow key={a.code}>
-                    <TableCell className="font-mono font-bold">{a.code}</TableCell>
+                    <TableCell className="font-mono font-semibold">{a.code}</TableCell>
                     <TableCell>
                       {editCode === a.code
                         ? <span className="flex gap-2"><ShadInput className="border border-line rounded px-2 py-1 text-[13px]" value={editName} onChange={(e) => setEditName(e.target.value)} /><Button size="sm" onClick={() => saveEdit(a.code)}>Simpan</Button></span>
@@ -229,7 +229,7 @@ export default function Accounting() {
       {tab === 'ledger' && (
         <Card title="Buku besar per akun">
           <div className="flex flex-wrap gap-2.5 items-end mb-3">
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Akun
+            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun
               <Select value={ledgerAccount} onValueChange={v => setLedgerAccount(v)}>
                 <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>
@@ -252,7 +252,7 @@ export default function Accounting() {
                     <TableCell className="text-muted-foreground">{r.memo}{r.ref ? ` (${r.ref})` : ''}</TableCell>
                     <TableCell className="text-right">{r.debit ? rp(r.debit) : '—'}</TableCell>
                     <TableCell className="text-right">{r.credit ? rp(r.credit) : '—'}</TableCell>
-                    <TableCell className="text-right font-bold">{rp(r.balance)}</TableCell>
+                    <TableCell className="text-right font-semibold">{rp(r.balance)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

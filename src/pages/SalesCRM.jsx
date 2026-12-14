@@ -35,7 +35,7 @@ export default function SalesCRM() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Penjualan & CRM (Sales)</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Penjualan & CRM (Sales)</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Dasbor penjualan. Semua angka dibaca dari data nyata: lead, quotation, SO, delivery, invoice.</p>
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -68,7 +68,7 @@ export default function SalesCRM() {
         <Card title="Sales Order terbaru">
           {orders.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada Sales Order.</p>}
           {orders.slice(0, 5).map(o => (
-            <div key={o.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+            <div key={o.id} className="flex items-center gap-3 py-2 border-b border-[#E2E8F0] last:border-0 text-[13px]">
               <b className="font-disp">{o.number}</b>
               <span>{o.customerName}</span>
               <Badge variant="outline">{o.status}</Badge>
@@ -79,10 +79,10 @@ export default function SalesCRM() {
         <Card title="Lead skor tertinggi">
           {leads.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada lead.</p>}
           {[...leads].sort((a, b) => leadScore(b) - leadScore(a)).slice(0, 5).map(l => (
-            <div key={l.id} className="flex items-center gap-3 py-2 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+            <div key={l.id} className="flex items-center gap-3 py-2 border-b border-[#E2E8F0] last:border-0 text-[13px]">
               <b>{l.name}</b>
               <span className="text-muted-foreground">{l.stage} · {l.source}</span>
-              <span className="ml-auto pill bg-gold-soft text-gold font-bold">Skor {leadScore(l)}</span>
+              <span className="ml-auto pill bg-gold-soft text-gold font-semibold">Skor {leadScore(l)}</span>
             </div>
           ))}
         </Card>

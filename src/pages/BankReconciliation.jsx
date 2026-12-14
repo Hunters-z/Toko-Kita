@@ -152,13 +152,13 @@ export default function BankReconciliation() {
 
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Rekonsiliasi Bank</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Rekonsiliasi Bank</h1>
       <p className="text-[13px] text-muted-foreground mb-5">Rekonsiliasi manual: impor mutasi bank dari CSV, lalu cocokkan dengan jurnal akun Bank (1110). <b>Tanpa sinkron bank otomatis</b>. Tidak ada koneksi ke bank mana pun.</p>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
-        <div className="card p-5"><p className="text-[12px] text-muted-foreground">Saldo Bank di buku (1110)</p><p className="font-disp font-extrabold text-lg">{rp(bankBalance)}</p></div>
-        <div className="card p-5"><p className="text-[12px] text-muted-foreground">Mutasi bank diimpor ({statements.length} baris)</p><p className="font-disp font-extrabold text-lg">{rp(stmtTotal)}</p><p className="text-[12px] text-muted-foreground">Sudah dicocokkan: {rp(matchedTotal)}</p></div>
-        <div className="card p-5"><p className="text-[12px] text-muted-foreground">Belum cocok</p><p className="font-disp font-extrabold text-lg">{unmatchedStmts.length} mutasi · {unmatchedLines.length} baris jurnal</p><p className="text-[12px] text-muted-foreground">Selisih mutasi belum cocok: {rp(stmtTotal - matchedTotal)}</p></div>
+        <div className="card p-5"><p className="text-[12px] text-muted-foreground">Saldo Bank di buku (1110)</p><p className="font-disp font-semibold text-lg">{rp(bankBalance)}</p></div>
+        <div className="card p-5"><p className="text-[12px] text-muted-foreground">Mutasi bank diimpor ({statements.length} baris)</p><p className="font-disp font-semibold text-lg">{rp(stmtTotal)}</p><p className="text-[12px] text-muted-foreground">Sudah dicocokkan: {rp(matchedTotal)}</p></div>
+        <div className="card p-5"><p className="text-[12px] text-muted-foreground">Belum cocok</p><p className="font-disp font-semibold text-lg">{unmatchedStmts.length} mutasi · {unmatchedLines.length} baris jurnal</p><p className="text-[12px] text-muted-foreground">Selisih mutasi belum cocok: {rp(stmtTotal - matchedTotal)}</p></div>
       </div>
 
       <Card title="Impor mutasi bank (CSV)">
@@ -171,7 +171,7 @@ export default function BankReconciliation() {
       </Card>
 
       <div className="mt-4 bg-white border border-line rounded-2xl p-5">
-        <h2 className="font-disp font-bold mb-3">Mutasi bank yang belum cocok ({unmatchedStmts.length})</h2>
+        <h2 className="font-disp font-semibold mb-3">Mutasi bank yang belum cocok ({unmatchedStmts.length})</h2>
         {unmatchedStmts.length === 0 && <p className="text-muted-foreground text-[13px]">Semua mutasi sudah dicocokkan, atau belum ada impor CSV.</p>}
         {unmatchedStmts.map((s) => {
           const a = adjust[s.id] || { type: 'biaya', account: '5200' }
@@ -179,10 +179,10 @@ export default function BankReconciliation() {
             <div key={s.id} className="py-3 border-b border-line last:border-0 text-[13px]">
               <div className="flex flex-wrap gap-3 items-center">
                 <span>{s.date}</span><b>{s.desc}</b>
-                <span className={`ml-auto font-bold ${s.debit > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{s.debit > 0 ? `+ ${rp(s.debit)}` : `− ${rp(s.credit)}`}</span>
+                <span className={`ml-auto font-semibold ${s.debit > 0 ? 'text-emerald-600' : 'text-red-600'}`}>{s.debit > 0 ? `+ ${rp(s.debit)}` : `− ${rp(s.credit)}`}</span>
               </div>
               <div className="flex flex-wrap gap-2 items-end mt-2">
-                <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Cocok dengan jurnal Bank
+                <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Cocok dengan jurnal Bank
                   <Select value={(matchSel[s.id] || '') || '__all__'} onValueChange={v => setMatchSel({ ...matchSel, [s.id]: (v === '__all__' ? '' : v) })}>
                     <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="— pilih baris jurnal —" /></SelectTrigger>
                     <SelectContent>
@@ -194,7 +194,7 @@ export default function BankReconciliation() {
                   </Select></label>
                 <Button size="sm" onClick={() => match(s)}>Tandai cocok</Button>
                 <span className="text-muted-foreground text-[12px] pb-2">atau buat jurnal penyesuaian:</span>
-                <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Jenis
+                <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Jenis
                   <Select value={a.type} onValueChange={v => setAdjust({ ...adjust, [s.id]: { ...a, type: v } })}>
                     <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                     <SelectContent>
@@ -202,7 +202,7 @@ export default function BankReconciliation() {
                       <SelectItem value="masuk">Pemasukan belum tercatat (masuk)</SelectItem>
                     </SelectContent>
                   </Select></label>
-                <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Akun lawan
+                <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun lawan
                   <Select value={a.account} onValueChange={v => setAdjust({ ...adjust, [s.id]: { ...a, account: v } })}>
                     <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                     <SelectContent>
@@ -217,7 +217,7 @@ export default function BankReconciliation() {
       </div>
 
       <div className="mt-4 bg-white border border-line rounded-2xl p-5">
-        <h2 className="font-disp font-bold mb-3">Sudah dicocokkan ({recon.length})</h2>
+        <h2 className="font-disp font-semibold mb-3">Sudah dicocokkan ({recon.length})</h2>
         {recon.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pencocokan.</p>}
         {recon.map((r) => {
           const s = statements.find((x) => x.id === r.statementId)

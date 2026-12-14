@@ -57,7 +57,7 @@ export default function Tables() {
     <div className="p-4 md:p-7 max-w-4xl mx-auto">
       <div className="flex items-center gap-2.5 mb-1">
         <Icon as={Armchair} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Meja</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Meja</h1>
       </div>
       <p className="text-muted-foreground text-[13px] mb-5">
         Daftar meja cafe/restoran. Pelanggan scan QR meja (atau buka tautannya) untuk pesan sendiri dari toko online — pesanannya masuk sebagai pesanan online dengan nama meja.
@@ -70,9 +70,9 @@ export default function Tables() {
               <div key={t.id} className="card2 p-3 rounded-xl flex flex-wrap items-center gap-3">
                 <span className="w-9 h-9 rounded-lg bg-card2 grid place-items-center text-hero"><Icon as={QrCode} size="md" /></span>
                 <div className="min-w-[140px] flex-1">
-                  <Input value={t.name} onChange={e => rename(t, e.target.value)} className="font-bold text-[13.5px] h-8 w-40" aria-label="Nama meja" />
-                  <div className="text-[11.5px] text-muted-foreground mt-1">{t.seats} kursi · kode: <span className="font-mono">{t.id}</span></div>
-                  <div className="text-[11.5px] text-muted-foreground break-all font-mono">{url}</div>
+                  <Input value={t.name} onChange={e => rename(t, e.target.value)} className="font-semibold text-[13px] h-8 w-40" aria-label="Nama meja" />
+                  <div className="text-[11px] text-muted-foreground mt-1">{t.seats} kursi · kode: <span className="font-mono">{t.id}</span></div>
+                  <div className="text-[11px] text-muted-foreground break-all font-mono">{url}</div>
                 </div>
                 <div className="flex gap-1.5">
                   <Button variant="outline" size="sm" onClick={() => copyUrl(url)} className="gap-1"><Icon as={Copy} size="sm" /> Salin tautan</Button>

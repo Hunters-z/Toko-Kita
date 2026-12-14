@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button.jsx'
 import { loadDB } from '../lib/store.js'
 import { logout } from '../lib/session.js'
 import { getTheme, applyTheme } from '../lib/theme.js'
-import { GROUP_DOT } from '../lib/menu.js'
 import { logAction } from '../lib/audit.js'
 import CommandPalette from './CommandPalette.jsx'
 
@@ -123,7 +122,7 @@ export default function AppShell({
   const showAdminPhoto = Boolean(adminPhoto) && userRoleLabel === 'Admin'
   const avatar = (cls) => showAdminPhoto
     ? <img src={adminPhoto} alt="Foto profil admin" title={userRoleLabel} className={`${cls} rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0`} />
-    : <div className={`${cls} rounded-full bg-gradient-to-br from-blue-500 to-amber-500 grid place-items-center text-white font-bold text-sm shrink-0`} title={userRoleLabel}>{(userName || 'A').slice(0, 1).toUpperCase()}</div>
+    : <div className={`${cls} rounded-full bg-blue-600 grid place-items-center text-white font-semibold text-sm shrink-0`} title={userRoleLabel}>{(userName || 'A').slice(0, 1).toUpperCase()}</div>
 
   const handleLogout = () => {
     try {
@@ -156,16 +155,16 @@ export default function AppShell({
   const brand = (
     <div className="flex items-center gap-2.5">
       {logo ? (
-        <img src={logo} alt="Logo usaha" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 border border-slate-200 dark:border-slate-700 shadow-[0_4px_14px_rgba(37,99,235,0.35)] shrink-0" />
+        <img src={logo} alt="Logo usaha" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 border border-slate-200 dark:border-slate-700 shrink-0" />
       ) : (
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white grid place-items-center shadow-[0_4px_14px_rgba(37,99,235,0.35)] shrink-0">
+        <div className="w-9 h-9 rounded-xl bg-blue-600 text-white grid place-items-center shrink-0">
           <StoreIcon className="w-4 h-4" />
         </div>
       )}
       {!collapsed && (
         <div className="min-w-0 leading-tight">
-          <p className="font-disp font-extrabold text-[15px] text-slate-900 dark:text-white truncate">Toko Kita</p>
-          <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">{shopName} · {userRoleLabel}</p>
+          <p className="font-disp font-semibold text-[14px] text-slate-900 dark:text-white truncate">Toko Kita</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{shopName} · {userRoleLabel}</p>
         </div>
       )}
     </div>
@@ -186,14 +185,14 @@ export default function AppShell({
     <div className="flex flex-col flex-1 min-h-0">
       {!isCollapsed && (
         <div className="px-3 pt-3 shrink-0">
-          <div className="flex items-center gap-2 px-2.5 h-9 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus-within:border-blue-500">
-            <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <div className="flex items-center gap-2 px-2.5 h-9 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 focus-within:border-blue-600">
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
             <input value={menuQuery} onChange={e => setMenuQuery(e.target.value)}
               placeholder="Cari menu..." aria-label="Cari menu"
               className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none" />
             {menuQuery && (
               <button onClick={() => setMenuQuery('')} aria-label="Bersihkan pencarian"
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xs px-1">✕</button>
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-1"><X className="w-4 h-4" /></button>
             )}
           </div>
         </div>
@@ -203,12 +202,9 @@ export default function AppShell({
       {filteredGroups.map(g => (
         <div key={g.label}>
           {isCollapsed ? (
-            <div className="flex justify-center pb-1.5" title={g.label}>
-              <span className={`w-1.5 h-1.5 rounded-full ${GROUP_DOT[g.label] || 'bg-slate-400'}`} />
-            </div>
+            <div className="mx-2 mb-2 h-px bg-slate-200 dark:bg-slate-800" title={g.label} />
           ) : (
-            <p className="px-2.5 mb-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
-              <span className={`w-1.5 h-1.5 rounded-full ${GROUP_DOT[g.label] || 'bg-slate-400'}`} />
+            <p className="px-2.5 mb-1.5 text-[12px] font-medium text-slate-500 dark:text-slate-400">
               {g.label}
             </p>
           )}
@@ -216,8 +212,8 @@ export default function AppShell({
             {g.items.map(m => (
               <NavLink key={m.path + m.label} to={m.path} end={m.path === '/admin'}
                 title={isCollapsed ? m.label : undefined}
-                className={({ isActive }) => `group relative flex items-center gap-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 ${isCollapsed ? 'justify-center px-0 py-2.5' : 'px-2.5 py-2'} ${isActive
-                  ? 'bg-blue-600 text-white shadow-[0_4px_14px_rgba(37,99,235,0.35)]'
+                className={({ isActive }) => `group relative flex items-center gap-2.5 rounded-xl text-[13px] font-medium transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-150 ${isCollapsed ? 'justify-center px-0 py-2.5' : 'px-2.5 py-2'} ${isActive
+                  ? 'bg-blue-600 text-white'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'}`}>
                 {({ isActive }) => (
                   <>
@@ -246,11 +242,11 @@ export default function AppShell({
     <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
       {groups.map(g => (
         <div key={g.label}>
-          <p className="px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">{g.label}</p>
+          <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-400">{g.label}</p>
           <div className="space-y-0.5">
             {g.items.map(m => (
               <NavLink key={m.path + m.label} to={m.path} end={m.path === '/admin'}
-                className={({ isActive }) => `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition ${isActive ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}>
+                className={({ isActive }) => `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition ${isActive ? 'bg-blue-50 text-blue-600 dark:bg-blue-600/15 dark:text-blue-300' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}>
                 {({ isActive }) => (
                   <>
                     <m.icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-300' : 'text-slate-400 dark:text-slate-500'}`} />
@@ -305,7 +301,7 @@ export default function AppShell({
   return (
     <div className="admin-shell min-h-screen bg-[#F8FAFC] dark:bg-slate-950">
       {/* Desktop: fixed sidebar putih */}
-      <aside className={`hidden md:flex fixed left-0 top-0 h-screen bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex-col z-40 transition-all duration-200 ${collapsed ? 'w-[76px]' : 'w-64'}`}>
+      <aside className={`hidden md:flex fixed left-0 top-0 h-screen bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex-col z-40 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 ${collapsed ? 'w-[76px]' : 'w-64'}`}>
         <div className="px-3 pt-4 pb-3 shrink-0">
           <div className="flex items-center justify-between gap-2">
             {collapsed ? (
@@ -338,9 +334,9 @@ export default function AppShell({
                 {logo ? (
                   <img src={logo} alt="Logo usaha" className="w-7 h-7 rounded-lg bg-white object-contain p-0.5 border border-slate-200 dark:border-slate-700" />
                 ) : (
-                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">TK</div>
+                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white font-semibold text-xs flex items-center justify-center">TK</div>
                 )}
-                <span className="font-bold text-sm text-slate-900 dark:text-white">Toko Kita</span>
+                <span className="font-semibold text-sm text-slate-900 dark:text-white">Toko Kita</span>
               </div>
               <button onClick={() => setDrawerOpen(false)} aria-label="Tutup menu" className="w-8 h-8 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
                 <X className="w-4 h-4" />
@@ -365,10 +361,10 @@ export default function AppShell({
       )}
 
       {/* Content */}
-      <div className={`flex flex-col min-h-screen transition-all duration-200 ${collapsed ? 'md:ml-[76px]' : 'md:ml-64'}`}>
+      <div className={`flex flex-col min-h-screen transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 ${collapsed ? 'md:ml-[76px]' : 'md:ml-64'}`}>
         <header className="h-[52px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 flex items-center justify-between z-30 sticky top-0 shadow-sm">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="font-bold text-sm text-slate-900 dark:text-white truncate">
+            <span className="min-w-0 truncate pl-1 text-sm font-semibold text-slate-900 dark:text-white">
               {(() => {
                 for (const g of groups) {
                   const m = g.items.find(i => i.path === location.pathname)
@@ -379,12 +375,12 @@ export default function AppShell({
             </span>
           </div>
           <button onClick={() => setPaletteOpen(true)} type="button"
-            className="shrink-0 w-[180px] min-[480px]:w-[220px] md:w-[260px] mx-2 sm:mx-3 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50/60 dark:hover:bg-blue-500/10 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500/50 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 transition">
+            className="shrink-0 w-[180px] min-[480px]:w-[220px] md:w-[260px] mx-2 sm:mx-3 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50/60 dark:hover:bg-blue-600/10 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600/50 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 transition">
             <span className="flex items-center gap-2 min-w-0">
-              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <Search className="w-4 h-4 text-slate-400 shrink-0" />
               <span className="truncate text-left">Cari modul, produk, SKU, karyawan...</span>
             </span>
-            <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md shrink-0">Ctrl K</kbd>
+            <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md shrink-0">Ctrl K</kbd>
           </button>
           <div className="flex items-center gap-1.5 shrink-0">
             <button onClick={toggleTheme} aria-label="Ganti tema" title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
@@ -393,7 +389,7 @@ export default function AppShell({
             </button>
             {kasirPath && (
               <NavLink to={kasirPath} className="h-9 w-9 sm:w-auto px-0 sm:px-3 flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition shrink-0" title="Buka Kasir">
-                <Monitor className="w-3.5 h-3.5" />
+                <Monitor className="w-4 h-4" />
                 <span className="hidden sm:inline">Buka Kasir</span>
               </NavLink>
             )}
@@ -410,9 +406,9 @@ export default function AppShell({
       {/* Mobile: floating dock (pola referensi) — mengambang di bawah tengah,
           pil aktif biru solid BERGESER mengikuti tombol aktif (.nav-spring) */}
       <div className="md:hidden fixed bottom-3 inset-x-0 z-40 flex justify-center px-2 pointer-events-none" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <nav ref={dockRef} className="floating-dock pointer-events-auto relative max-w-full overflow-x-auto rounded-full px-3 py-1.5 flex items-center gap-2" aria-label="Navigasi bawah">
+        <nav ref={dockRef} className="floating-dock pointer-events-auto relative max-w-full overflow-x-auto rounded-md px-3 py-1.5 flex items-center gap-2" aria-label="Navigasi bawah">
           <span aria-hidden
-            className="nav-spring absolute rounded-full bg-blue-600 shadow-[0_4px_14px_rgba(37,99,235,0.4)] pointer-events-none"
+            className="nav-spring absolute rounded-full bg-blue-600 shadow-sm pointer-events-none"
             style={{
               left: 0,
               transform: `translateX(${dockPill.left}px)`,
@@ -430,10 +426,10 @@ export default function AppShell({
             const inner = (
               <>
                 <item.icon className="w-5 h-5 shrink-0" />
-                <span className={`whitespace-nowrap overflow-hidden transition-all duration-300 ${active ? 'max-w-[90px] opacity-100 ml-1.5' : 'max-w-0 opacity-0 ml-0'}`}>{item.label}</span>
+                <span className={`whitespace-nowrap overflow-hidden transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${active ? 'max-w-[90px] opacity-100 ml-1.5' : 'max-w-0 opacity-0 ml-0'}`}>{item.label}</span>
               </>
             )
-            const cls = `relative z-10 h-11 min-w-11 rounded-full text-xs font-semibold flex items-center justify-center shrink-0 transition-all duration-300 ${active ? 'px-3.5 text-white' : 'px-0 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400'}`
+            const cls = `relative z-10 h-11 min-w-11 rounded-full text-xs font-semibold flex items-center justify-center shrink-0 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${active ? 'px-3.5 text-white' : 'px-0 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400'}`
             return item.path ? (
               <NavLink key={item.label} to={item.path} end={item.path === '/admin'} data-nav-active={active} aria-label={item.label} title={item.label} className={cls}>{inner}</NavLink>
             ) : (

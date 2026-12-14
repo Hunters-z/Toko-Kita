@@ -110,7 +110,7 @@ export function BarcodeScannerModal({ onScan, onClose }) {
     <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
       <div className="card max-w-sm w-full p-5 space-y-4 bg-white relative rounded-2xl shadow-pop">
         <div className="flex justify-between items-center border-b border-line pb-3">
-          <h3 className="font-disp font-bold text-sm flex items-center gap-2 text-foreground">
+          <h3 className="font-disp font-semibold text-sm flex items-center gap-2 text-foreground">
             <Icon as={ScanBarcode} size="md" className="text-hero"/> Scan Barcode Kamera
           </h3>
           <Button variant="ghost" size="icon" onClick={() => { stopCamera(); onClose() }} className="h-8 w-8 rounded-full text-muted-foreground">
@@ -129,9 +129,9 @@ export function BarcodeScannerModal({ onScan, onClose }) {
           ) : (
             <>
               <div className="absolute inset-6 border-2 border-dashed border-hero rounded-lg flex flex-col items-center justify-between p-3 pointer-events-none">
-                <span className="text-[10px] bg-black/60 px-2 py-0.5 rounded text-white font-medium">Arahkan Barcode ke Kotak Ini</span>
-                <div className="w-full h-0.5 bg-hero/80 animate-pulse shadow-glow"/>
-                <span className="text-[9px] text-slate-300">{cameraOn ? 'Auto Scan Aktif' : 'Menyalakan kamera…'}</span>
+                <span className="text-[11px] bg-black/60 px-2 py-0.5 rounded text-white font-medium">Arahkan Barcode ke Kotak Ini</span>
+                <div className="w-full h-0.5 bg-hero/80 animate-pulse"/>
+                <span className="text-[11px] text-slate-300">{cameraOn ? 'Auto Scan Aktif' : 'Menyalakan kamera…'}</span>
               </div>
               <Button variant="ghost" size="icon"
                 onClick={flipCamera}
@@ -166,7 +166,7 @@ export function BarcodeScannerModal({ onScan, onClose }) {
             />
             <Button type="submit" size="sm" className="rounded-xl text-xs px-3">OK</Button>
           </div>
-          <p className="text-[10.5px] text-muted-foreground text-center">Mendukung kamera HP Android/iOS & scanner fisik USB/Bluetooth.</p>
+          <p className="text-[11px] text-muted-foreground text-center">Mendukung kamera HP Android/iOS & scanner fisik USB/Bluetooth.</p>
         </form>
       </div>
     </div>

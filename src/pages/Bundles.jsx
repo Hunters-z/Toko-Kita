@@ -77,7 +77,7 @@ export default function Bundles() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-4">
         <Icon as={Gift} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Produksi & Paket</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Produksi & Paket</h1>
       </div>
       <Card title="Buat paket / produksi (komponen otomatis keluar dari stok)">
         <div className="flex flex-wrap gap-2.5 items-end mb-3">
@@ -121,8 +121,8 @@ export default function Bundles() {
             return (
             <div key={b.id} className="card2 p-4">
               <div className="mb-1 text-muted-foreground"><Icon as={Gift} size="md" /></div>
-              <b className="text-[13.5px]">{b.name}</b>
-              <div className="text-hero font-bold text-[13px]">{rp(b.price)}</div>
+              <b className="text-[13px]">{b.name}</b>
+              <div className="text-hero font-semibold text-[13px]">{rp(b.price)}</div>
               <div className="text-[11px] text-muted-foreground mt-1">{b.items.map(i=>`${i.qty}× ${db.products.find(p=>p.id===i.productId)?.name}`).join(' + ')}</div>
               <div className="text-[11px] text-muted-foreground">stok {b.stock}</div>
               <div className="text-[11px] text-muted-foreground mt-1">

@@ -61,7 +61,7 @@ export default function SalesOrders() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Sales Order</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Sales Order</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Semua pesanan dari Quotation, POS, dan Online, lengkap dengan rincian produk, pengiriman sebagian, dropship, dan invoice.</p>
 
       <div className="flex flex-wrap gap-2 mb-4">
@@ -86,9 +86,9 @@ export default function SalesOrders() {
           const remaining = so.lines.map(l => ({ ...l, remaining: l.qty - (so.deliveredQty?.[l.productId] || 0) }))
           const canDeliver = remaining.some(l => l.remaining > 0) && so.status !== 'Cancelled' && so.status !== 'Quotation'
           return (
-            <div key={so.id} className="py-3 border-b border-[#EEF1EB] last:border-0 text-[13px]">
+            <div key={so.id} className="py-3 border-b border-[#E2E8F0] last:border-0 text-[13px]">
               <div className="flex flex-wrap items-center gap-3">
-                <Button variant="link" onClick={() => setExpanded(expanded === so.id ? null : so.id)} className="font-disp font-bold p-0 h-auto">
+                <Button variant="link" onClick={() => setExpanded(expanded === so.id ? null : so.id)} className="font-disp font-semibold p-0 h-auto">
                   {so.number} {expanded === so.id ? '▾' : '▸'}
                 </Button>
                 <span>{so.customerName}</span>
@@ -101,9 +101,9 @@ export default function SalesOrders() {
               {expanded === so.id && (
                 <div className="mt-3 ml-1 space-y-3">
                   <div className="border border-line rounded-xl p-3">
-                    <b className="text-[12.5px]">Rincian produk</b>
+                    <b className="text-[12px]">Rincian produk</b>
                     {so.lines.map(l => (
-                      <div key={l.productId} className="flex gap-3 py-1 text-[12.5px]">
+                      <div key={l.productId} className="flex gap-3 py-1 text-[12px]">
                         <span className="flex-1">{l.name}</span>
                         <span>{rp(l.price)} × {l.qty}</span>
                         {l.discount > 0 && <span className="text-muted-foreground">diskon {rp(l.discount)}</span>}
@@ -111,7 +111,7 @@ export default function SalesOrders() {
                         <b>{rp(l.price * l.qty - (l.discount || 0))}</b>
                       </div>
                     ))}
-                    <div className="flex justify-end gap-4 pt-1 border-t border-line text-[12.5px]">
+                    <div className="flex justify-end gap-4 pt-1 border-t border-line text-[12px]">
                       <span>Subtotal {rp(so.subtotal)}</span>
                       {so.tax > 0 && <span>PPN {rp(so.tax)}</span>}
                       <b>Total {rp(so.total)}</b>
@@ -120,29 +120,29 @@ export default function SalesOrders() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="text-[12.5px]">Status</label>
+                    <label className="text-[12px]">Status</label>
                     <Select value={so.status} onValueChange={v => { updateSalesOrder(so.id, { status: v }); refresh() }}>
                       <SelectTrigger className="h-9 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
                       {SO_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                       </SelectContent>
                     </Select>
-                    <label className="flex items-center gap-1.5 text-[12.5px]">
+                    <label className="flex items-center gap-1.5 text-[12px]">
                       <input type="checkbox" checked={!!so.dropship} onChange={e => { markDropship(so.id, e.target.checked); refresh(); toast({ title: e.target.checked ? 'Ditandai dropship. Diteruskan ke pemasok, stok tidak keluar' : 'Dropship dibatalkan' }) }} />
                       Dropship
                     </label>
                   </div>
 
                   {so.status === 'Quotation' && (
-                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">SO masih berstatus Quotation — konfirmasi dulu dengan mengubah Status di atas menjadi Confirmed, baru tombol Buat Delivery dan Buat Invoice muncul.</p>
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">SO masih berstatus Quotation — konfirmasi dulu dengan mengubah Status di atas menjadi Confirmed, baru tombol Buat Delivery dan Buat Invoice muncul.</p>
                   )}
 
                   {canDeliver && (
                     <div className="border border-line rounded-xl p-3">
-                      <b className="text-[12.5px]">Kirim sebagian / penuh</b>
+                      <b className="text-[12px]">Kirim sebagian / penuh</b>
                       <div className="flex flex-wrap gap-3 mt-2">
                         {remaining.filter(l => l.remaining > 0).map(l => (
-                          <label key={l.productId} className="flex items-center gap-1.5 text-[12.5px]">{l.name} (sisa {l.remaining})
+                          <label key={l.productId} className="flex items-center gap-1.5 text-[12px]">{l.name} (sisa {l.remaining})
                             <ShadInput type="number" min="0" max={l.remaining} className="w-16 h-8 rounded-lg border border-line px-2 text-[13px]" value={delQty[`${so.id}:${l.productId}`] ?? ''} placeholder={String(l.remaining)} onChange={e => setDelQty({ ...delQty, [`${so.id}:${l.productId}`]: e.target.value })} />
                           </label>
                         ))}
@@ -158,7 +158,7 @@ export default function SalesOrders() {
                       <span className="text-muted-foreground text-[12px]">DP mengurangi sisa tagih invoice.</span>
                     </div>
                   )}
-                  {so.invoiceId && <p className="text-muted-foreground text-[12.5px]">Invoice {so.invoiceId} sudah dibuat dari SO ini.</p>}
+                  {so.invoiceId && <p className="text-muted-foreground text-[12px]">Invoice {so.invoiceId} sudah dibuat dari SO ini.</p>}
                 </div>
               )}
             </div>

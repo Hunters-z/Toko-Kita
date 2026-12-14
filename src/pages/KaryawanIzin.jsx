@@ -166,32 +166,32 @@ export default function IzinCuti() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2.5">
           <Icon as={Plane} size="lg" className="text-blue-600" />
-          <h1 className="font-disp text-lg md:text-xl font-extrabold text-slate-900">Izin / Cuti</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold text-slate-900">Izin / Cuti</h1>
         </div>
-        {pending > 0 && <span className="bg-gold-soft text-gold text-[11px] font-semibold px-2.5 py-0.5 rounded-full">{pending} menunggu</span>}
+        {pending > 0 && <span className="bg-gold-soft text-gold text-[11px] font-semibold px-2.5 py-0.5 rounded-md">{pending} menunggu</span>}
       </div>
 
       {/* SALDO CUTI SAYA — karyawan */}
       {!admin && me && myBalance && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 className="font-disp font-bold text-[14.5px] mb-3 text-slate-900 flex items-center gap-2">
+          <h3 className="font-disp font-semibold text-[14px] mb-3 text-slate-900 flex items-center gap-2">
             <Icon as={CalendarClock} size="md" className="text-blue-600" /> Saldo Cuti Tahunan {year}
           </h3>
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-slate-50 p-3">
               <div className="text-[11px] font-semibold text-slate-500">Total hak</div>
-              <div className="text-lg font-extrabold text-slate-900 mt-0.5">{myBalance.totalDays} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
+              <div className="text-lg font-semibold text-slate-900 mt-0.5">{myBalance.totalDays} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
             </div>
             <div className="rounded-xl bg-slate-50 p-3">
               <div className="text-[11px] font-semibold text-slate-500">Terpakai</div>
-              <div className="text-lg font-extrabold text-slate-900 mt-0.5">{myBalance.usedDays} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
+              <div className="text-lg font-semibold text-slate-900 mt-0.5">{myBalance.usedDays} <span className="text-[11px] font-medium text-slate-400">hari</span></div>
             </div>
             <div className="rounded-xl bg-blue-50 p-3">
               <div className="text-[11px] font-semibold text-blue-600">Sisa</div>
-              <div className="text-lg font-extrabold text-blue-700 mt-0.5">{myBalance.remainingDays} <span className="text-[11px] font-medium text-blue-400">hari</span></div>
+              <div className="text-lg font-semibold text-blue-700 mt-0.5">{myBalance.remainingDays} <span className="text-[11px] font-medium text-blue-400">hari</span></div>
             </div>
           </div>
-          <p className="text-[11.5px] text-slate-500 mt-2">
+          <p className="text-[11px] text-slate-500 mt-2">
             Saldo bertambah {leaveData.rules.accrualPerMonth} hari per bulan masa kerja, maksimal {leaveData.rules.annualTotal} hari/tahun.
             Hanya Cuti Tahunan yang memotong saldo. Izin Pribadi, Sakit, dan Dinas Luar tidak.
           </p>
@@ -201,7 +201,7 @@ export default function IzinCuti() {
       {/* SALDO SEMUA PEGAWAI + ATURAN — admin */}
       {admin && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <h3 className="font-disp font-bold text-[14.5px] text-slate-900">Saldo Cuti Tahunan {year}</h3>
+          <h3 className="font-disp font-semibold text-[14px] text-slate-900">Saldo Cuti Tahunan {year}</h3>
           <div className="flex flex-wrap gap-3 items-end">
             <div className="space-y-1">
               <Label className="text-slate-700">Accrual (hari/bulan masa kerja)</Label>
@@ -213,7 +213,7 @@ export default function IzinCuti() {
               <Input type="number" min="0" value={leaveData.rules.annualTotal}
                 onChange={e => saveRules({ annualTotal: e.target.value })} className="w-28" />
             </div>
-            <p className="text-[11.5px] text-slate-500">Saldo = bulan masa kerja × accrual, dibatasi batas tahunan. Terpakai dihitung dari cuti yang disetujui.</p>
+            <p className="text-[11px] text-slate-500">Saldo = bulan masa kerja × accrual, dibatasi batas tahunan. Terpakai dihitung dari cuti yang disetujui.</p>
           </div>
           {activeEmps.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada pegawai aktif.</p>}
           {activeEmps.map(emp => {
@@ -234,12 +234,12 @@ export default function IzinCuti() {
       {/* FORM — hanya karyawan */}
       {!admin && me && (
         <form onSubmit={submit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
-          <h3 className="font-disp font-bold text-[14.5px] text-slate-900">Ajukan Izin / Cuti</h3>
+          <h3 className="font-disp font-semibold text-[14px] text-slate-900">Ajukan Izin / Cuti</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-slate-700">Jenis</Label>
               <Select value={form.type} onValueChange={v => setForm({ ...form, type: v })}>
-                <SelectTrigger className="w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] outline-none focus:border-blue-500"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                <SelectTrigger className="w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-[13px] outline-none focus:border-blue-600"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>
                 {TYPES.map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}
                 </SelectContent>
@@ -276,7 +276,7 @@ export default function IzinCuti() {
       {/* RIWAYAT PEMAKAIAN CUTI */}
       {cutiUsage.length > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 className="font-disp font-bold text-[14.5px] mb-3 text-slate-900">Riwayat Pemakaian Cuti Tahunan {year}</h3>
+          <h3 className="font-disp font-semibold text-[14px] mb-3 text-slate-900">Riwayat Pemakaian Cuti Tahunan {year}</h3>
           {cutiUsage.map(l => (
             <div key={l.id} className="flex flex-wrap items-center gap-2.5 py-2 border-b border-slate-100 last:border-0 text-[13px]">
               {admin && <b className="text-slate-900">{empName(l.employeeId)}</b>}
@@ -289,7 +289,7 @@ export default function IzinCuti() {
 
       {/* RIWAYAT */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <h3 className="font-disp font-bold text-[14.5px] mb-3 text-slate-900">{admin ? 'Semua Ajuan Karyawan' : 'Riwayat Ajuan Saya'}</h3>
+        <h3 className="font-disp font-semibold text-[14px] mb-3 text-slate-900">{admin ? 'Semua Ajuan Karyawan' : 'Riwayat Ajuan Saya'}</h3>
         {myLeaves.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada ajuan.</p>}
         {myLeaves.map(l => (
           <div key={l.id} className="py-3 border-b border-slate-100 last:border-0">
@@ -303,12 +303,12 @@ export default function IzinCuti() {
                 <StatusBadge status={l.status} />
                 {admin && l.status === 'menunggu' && (
                   <span className="flex gap-1.5">
-                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-green-700 hover:bg-green-50" onClick={() => decide(l.id, 'disetujui')}><Icon as={CheckCircle2} size="sm" /> Setujui</Button>
+                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-emerald-700 hover:bg-emerald-50" onClick={() => decide(l.id, 'disetujui')}><Icon as={CheckCircle2} size="sm" /> Setujui</Button>
                     <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-red-600 hover:bg-red-50" onClick={() => decide(l.id, 'ditolak')}><Icon as={XCircle} size="sm" /> Tolak</Button>
                   </span>
                 )}
               </div>
-              {l.reason && <p className="w-full text-[12px] text-slate-500 pl-[46px]">"{l.reason}"</p>}
+              {l.reason && <p className="w-full text-[12px] text-slate-500 pl-[48px]">"{l.reason}"</p>}
             </div>
           </div>
         ))}

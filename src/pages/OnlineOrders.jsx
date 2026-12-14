@@ -183,7 +183,7 @@ export default function OnlineOrders() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Pesanan Online</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Pesanan Online</h1>
         <p className="text-sm text-muted-foreground">
           Pesanan dari toko online (/), bukan transaksi kasir. Stok baru berkurang saat pesanan ditandai Dibayar,
           dan pesanan yang Selesai tercatat sebagai sales order (sumber: online).
@@ -193,8 +193,8 @@ export default function OnlineOrders() {
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         {['Semua', ...STATUSES].map(s => (
           <button key={s} onClick={() => setFilter(s)} className={`card p-3 text-left ${filter === s ? 'ring-2 ring-primary' : ''}`}>
-            <div className="text-[11px] font-semibold uppercase text-muted-foreground">{s}</div>
-            <div className="font-display font-extrabold text-lg mt-0.5">{counts[s] || 0}</div>
+            <div className="text-[11px] font-semibold text-muted-foreground">{s}</div>
+            <div className="font-display font-semibold text-lg mt-0.5">{counts[s] || 0}</div>
           </button>
         ))}
       </div>
@@ -232,29 +232,29 @@ export default function OnlineOrders() {
                   <React.Fragment key={o.id}>
                     <TableRow>
                       <TableCell>
-                        <Button variant="link" onClick={() => setExpandedId(expandedId === o.id ? null : o.id)} className="font-mono text-xs font-bold p-0 h-auto">
+                        <Button variant="link" onClick={() => setExpandedId(expandedId === o.id ? null : o.id)} className="font-mono text-xs font-semibold p-0 h-auto">
                           {o.number || o.id}
                         </Button>
                         <br /><span className="text-xs text-muted-foreground">{o.createdAt ? new Date(o.createdAt).toLocaleString('id-ID') : ''}</span>
                       </TableCell>
                       <TableCell className="font-medium">{o.customerName}<br /><span className="text-xs text-muted-foreground">{o.phone}</span></TableCell>
                       <TableCell><Badge variant={statusVariant(o.status)}>{o.status}</Badge>{o.resi && <div className="text-xs text-muted-foreground mt-1">Resi: {o.resi}</div>}</TableCell>
-                      <TableCell className="text-right font-bold">{rp(o.total || 0)}</TableCell>
+                      <TableCell className="text-right font-semibold">{rp(o.total || 0)}</TableCell>
                       <TableCell className="text-center space-x-2 whitespace-nowrap">
                         {o.status === 'Menunggu Bayar' && (
-                          <Button size="sm" onClick={() => markPaid(o)}><Banknote className="w-3.5 h-3.5 mr-1" /> Tandai Bayar</Button>
+                          <Button size="sm" onClick={() => markPaid(o)}><Banknote className="w-4 h-4 mr-1" /> Tandai Bayar</Button>
                         )}
                         {o.status === 'Dikirim' && (
-                          <Button size="sm" onClick={() => markDone(o)}><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Selesai</Button>
+                          <Button size="sm" onClick={() => markDone(o)}><CheckCircle2 className="w-4 h-4 mr-1" /> Selesai</Button>
                         )}
                         {(o.status === 'Menunggu Bayar' || o.status === 'Dibayar') && (
-                          <Button size="sm" variant="outline" onClick={() => cancelOrder(o)}><XCircle className="w-3.5 h-3.5 mr-1" /> Batalkan</Button>
+                          <Button size="sm" variant="outline" onClick={() => cancelOrder(o)}><XCircle className="w-4 h-4 mr-1" /> Batalkan</Button>
                         )}
                       </TableCell>
                     </TableRow>
                     {expandedId === o.id && (
                       <TableRow>
-                        <TableCell colSpan={5} className="bg-gray-50">
+                        <TableCell colSpan={5} className="bg-slate-50">
                           <div className="grid sm:grid-cols-2 gap-4 text-sm py-2">
                             <div>
                               <p className="font-semibold mb-1">Item pesanan</p>
@@ -265,9 +265,9 @@ export default function OnlineOrders() {
                               ))}
                               <div className="border-t mt-2 pt-2 space-y-0.5 text-[13px]">
                                 <div className="flex justify-between"><span>Subtotal</span><span>Rp{(o.subtotal || 0).toLocaleString('id-ID')}</span></div>
-                                {(o.discount || 0) > 0 && <div className="flex justify-between text-green-700"><span>Diskon{o.couponCode ? ` (${o.couponCode})` : ''}</span><span>− Rp{(o.discount || 0).toLocaleString('id-ID')}</span></div>}
+                                {(o.discount || 0) > 0 && <div className="flex justify-between text-emerald-700"><span>Diskon{o.couponCode ? ` (${o.couponCode})` : ''}</span><span>− Rp{(o.discount || 0).toLocaleString('id-ID')}</span></div>}
                                 <div className="flex justify-between"><span>Ongkir ({o.courierName || '-'})</span><span>Rp{(o.shippingCost || 0).toLocaleString('id-ID')}</span></div>
-                                <div className="flex justify-between font-bold"><span>Total</span><span>{rp(o.total || 0)}</span></div>
+                                <div className="flex justify-between font-semibold"><span>Total</span><span>{rp(o.total || 0)}</span></div>
                               </div>
                             </div>
                             <div className="space-y-1 text-[13px]">
@@ -279,7 +279,7 @@ export default function OnlineOrders() {
                               {o.status === 'Dibayar' && (
                                 <div className="flex gap-2 pt-2">
                                   <Input placeholder="Nomor resi pengiriman" value={resiInput} onChange={e => setResiInput(e.target.value)} className="inp" />
-                                  <Button size="sm" onClick={() => markShipped(o)}><Truck className="w-3.5 h-3.5 mr-1" /> Tandai Kirim</Button>
+                                  <Button size="sm" onClick={() => markShipped(o)}><Truck className="w-4 h-4 mr-1" /> Tandai Kirim</Button>
                                 </div>
                               )}
                             </div>

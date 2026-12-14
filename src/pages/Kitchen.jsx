@@ -54,7 +54,7 @@ export default function Kitchen() {
     <div className="p-4 md:p-7 max-w-4xl mx-auto">
       <div className="flex items-center gap-2.5 mb-1 flex-wrap">
         <Icon as={ChefHat} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Dapur</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Dapur</h1>
         <Button variant="outline" size="sm" onClick={refresh} className="ml-auto gap-1.5"><Icon as={RefreshCw} size="sm" /> Segarkan</Button>
       </div>
       <p className="text-muted-foreground text-[13px] mb-5">
@@ -80,7 +80,7 @@ export default function Kitchen() {
                     ))}
                   </div>
                   <div className="flex justify-between items-center mt-2 pt-2 border-t border-line">
-                    <b className="text-[13.5px]">Total {rp(o.total || 0)}</b>
+                    <b className="text-[13px]">Total {rp(o.total || 0)}</b>
                     <Button size="sm" onClick={() => advance(o)} className="gap-1.5">
                       <Icon as={CheckCircle2} size="sm" />
                       {o.status === 'Dibayar' ? 'Siap disajikan' : 'Selesai'}
@@ -111,7 +111,7 @@ export default function Kitchen() {
                       ))}
                     </div>
                     <div className="flex justify-between items-center mt-2 pt-2 border-t border-line">
-                      <b className="text-[13.5px]">Total {rp(t.total || 0)}</b>
+                      <b className="text-[13px]">Total {rp(t.total || 0)}</b>
                       <Button size="sm" onClick={() => donePos(t)} className="gap-1.5"><Icon as={CheckCircle2} size="sm" /> Selesai</Button>
                     </div>
                   </div>

@@ -27,7 +27,7 @@ function JournalRow({ e, children }) {
         <TableCell>{children}</TableCell>
         <TableCell className="text-sm text-muted-foreground">{e.memo}</TableCell>
         <TableCell><Badge variant="outline">{e.source}</Badge></TableCell>
-        <TableCell className="text-right font-bold">Rp {total.toLocaleString('id-ID')}</TableCell>
+        <TableCell className="text-right font-semibold">Rp {total.toLocaleString('id-ID')}</TableCell>
       </TableRow>
       {open && (
         <TableRow>
@@ -39,7 +39,7 @@ function JournalRow({ e, children }) {
                   <span>{l.account} — {l.accountName}</span>
                   <span>
                     {l.debit > 0 && <span className="text-emerald-600">Debit Rp {l.debit.toLocaleString('id-ID')}</span>}
-                    {l.credit > 0 && <span className="text-rose-600">Kredit Rp {l.credit.toLocaleString('id-ID')}</span>}
+                    {l.credit > 0 && <span className="text-red-600">Kredit Rp {l.credit.toLocaleString('id-ID')}</span>}
                   </span>
                 </p>
               ))}
@@ -106,7 +106,7 @@ export default function Finance() {
     <div className="p-6 space-y-6">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Keuangan</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Keuangan</h1>
           <p className="text-sm text-muted-foreground">Saldo dan arus kas dihitung dari jurnal akuntansi (double-entry).</p>
         </div>
         <div className="flex items-center gap-2 text-sm">
@@ -124,7 +124,7 @@ export default function Finance() {
             <Wallet className="w-4 h-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{rp(summary.kas)}</div>
+            <div className="text-2xl font-semibold">{rp(summary.kas)}</div>
             <p className="text-xs text-muted-foreground mt-1">Saldo akun Kas dari jurnal</p>
           </CardContent>
         </Card>
@@ -134,27 +134,27 @@ export default function Finance() {
             <Landmark className="w-4 h-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{rp(summary.bank)}</div>
+            <div className="text-2xl font-semibold">{rp(summary.bank)}</div>
             <p className="text-xs text-muted-foreground mt-1">Saldo akun Bank dari jurnal</p>
           </CardContent>
         </Card>
         <Card className="card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-emerald-600">Pemasukan Periode</CardTitle>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <CardTitle className="text-sm font-medium text-muted-foreground">Pemasukan periode</CardTitle>
+            <TrendingUp className="w-4 h-4 text-slate-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">{rp(summary.masuk)}</div>
+            <div className="text-2xl font-semibold">{rp(summary.masuk)}</div>
             <p className="text-xs text-muted-foreground mt-1">Debit Kas/Bank pada jurnal di periode ini</p>
           </CardContent>
         </Card>
         <Card className="card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-rose-600">Pengeluaran Periode</CardTitle>
-            <TrendingDown className="w-4 h-4 text-rose-600" />
+            <CardTitle className="text-sm font-medium text-muted-foreground">Pengeluaran periode</CardTitle>
+            <TrendingDown className="w-4 h-4 text-slate-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-rose-600">{rp(summary.keluar)}</div>
+            <div className="text-2xl font-semibold">{rp(summary.keluar)}</div>
             <p className="text-xs text-muted-foreground mt-1">Kredit Kas/Bank pada jurnal di periode ini</p>
           </CardContent>
         </Card>
@@ -242,7 +242,7 @@ export default function Finance() {
         </CardContent>
       </Card>
 
-      <p className="text-xs text-muted-foreground flex items-center gap-1.5"><DollarSign className="w-3.5 h-3.5" /> Semua angka di halaman ini dihitung dari jurnal (tk_journal). Data buku kas lama di tk_finance tidak lagi dipakai.</p>
+      <p className="text-xs text-muted-foreground flex items-center gap-1.5"><DollarSign className="w-4 h-4" /> Semua angka di halaman ini dihitung dari jurnal (tk_journal). Data buku kas lama di tk_finance tidak lagi dipakai.</p>
     </div>
   );
 }

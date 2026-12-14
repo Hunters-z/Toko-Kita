@@ -79,19 +79,19 @@ export default function Aging() {
 
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
-      <h1 className="font-disp text-lg md:text-xl font-extrabold mb-1">Aging Piutang</h1>
+      <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Aging Piutang</h1>
       <p className="text-[13px] text-muted-foreground mb-5">Umur piutang dihitung dari tanggal jatuh tempo invoice. Hanya invoice dengan sisa tagihan &gt; 0 yang muncul di sini.</p>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-5">
         <div className="card p-5 md:col-span-1 col-span-2">
           <p className="text-[12px] text-muted-foreground">Total piutang</p>
-          <p className="font-disp font-extrabold text-lg text-red-600">{rp(totals.total)}</p>
+          <p className="font-disp font-semibold text-lg text-red-600">{rp(totals.total)}</p>
           <p className="text-[12px] text-muted-foreground">{open.length} invoice terbuka</p>
         </div>
         {BUCKETS.map((b) => (
           <div key={b.key} className="card p-5">
             <p className="text-[12px] text-muted-foreground">{b.label}</p>
-            <p className="font-disp font-extrabold text-lg">{rp(totals[b.key])}</p>
+            <p className="font-disp font-semibold text-lg">{rp(totals[b.key])}</p>
           </div>
         ))}
       </div>
@@ -104,12 +104,12 @@ export default function Aging() {
             <TableBody>
               {open.map((i) => (
                 <TableRow key={i.id}>
-                  <TableCell className="font-mono font-bold text-[12px]">{i.id}</TableCell>
+                  <TableCell className="font-mono font-semibold text-[12px]">{i.id}</TableCell>
                   <TableCell>{i.customer}</TableCell>
                   <TableCell>{i.dueDate}</TableCell>
-                  <TableCell>{i.overdue > 0 ? <span className="text-red-600 font-bold">{i.overdue} hari telat</span> : 'Belum jatuh tempo'}</TableCell>
+                  <TableCell>{i.overdue > 0 ? <span className="text-red-600 font-semibold">{i.overdue} hari telat</span> : 'Belum jatuh tempo'}</TableCell>
                   <TableCell><Badge variant="outline">{i.status}</Badge></TableCell>
-                  <TableCell className="text-right font-bold text-red-600">{rp(i.remaining)}</TableCell>
+                  <TableCell className="text-right font-semibold text-red-600">{rp(i.remaining)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -121,7 +121,7 @@ export default function Aging() {
       <div className="mt-4 space-y-4">
         <Card title="Catat follow-up (pengingat / telepon)">
           <form onSubmit={addFollowup} className="flex flex-wrap gap-2.5 items-end">
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Invoice
+            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Invoice
               <Select value={(followForm.invoiceId) || '__all__'} onValueChange={v => setFollowForm({ ...followForm, invoiceId: (v === '__all__' ? '' : v) })}>
                 <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="— pilih invoice —" /></SelectTrigger>
                 <SelectContent>
@@ -129,7 +129,7 @@ export default function Aging() {
                   {open.map((i) => <SelectItem key={i.id} value={i.id}>{i.id} — {i.customer} (sisa {rp(i.remaining)})</SelectItem>)}
                 </SelectContent>
               </Select></label>
-            <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Cara
+            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Cara
               <Select value={followForm.method} onValueChange={v => setFollowForm({ ...followForm, method: v })}>
                 <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>

@@ -60,23 +60,23 @@ export default function Marketing() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Pemasaran & Kampanye</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Pemasaran & Kampanye</h1>
         <p className="text-sm text-muted-foreground">Lacak kampanye promo dan seberapa efektif salurannya.</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Card className="card p-4">
-          <div className="flex items-center gap-2 text-muted-foreground text-[11.5px] font-semibold uppercase"><Target className="w-3.5 h-3.5" /> Total lead (CRM)</div>
-          <div className="font-display font-extrabold text-2xl mt-1">{leads.length}</div>
+          <div className="flex items-center gap-2 text-muted-foreground text-[11px] font-semibold "><Target className="w-4 h-4" /> Total lead (CRM)</div>
+          <div className="font-display font-semibold text-2xl mt-1">{leads.length}</div>
           <p className="text-xs text-muted-foreground mt-1">Dihitung dari data lead CRM nyata (tk_crm_leads). Lead tidak lagi diisi manual per kampanye.</p>
         </Card>
         <Card className="card p-4">
-          <div className="flex items-center gap-2 text-muted-foreground text-[11.5px] font-semibold uppercase"><Megaphone className="w-3.5 h-3.5" /> Kampanye aktif</div>
-          <div className="font-display font-extrabold text-2xl mt-1">{campaigns.filter(c => c.status === 'Aktif').length} <span className="text-sm font-semibold text-muted-foreground">dari {campaigns.length}</span></div>
+          <div className="flex items-center gap-2 text-muted-foreground text-[11px] font-semibold "><Megaphone className="w-4 h-4" /> Kampanye aktif</div>
+          <div className="font-display font-semibold text-2xl mt-1">{campaigns.filter(c => c.status === 'Aktif').length} <span className="text-sm font-semibold text-muted-foreground">dari {campaigns.length}</span></div>
         </Card>
         <Card className="card p-4">
-          <div className="flex items-center gap-2 text-muted-foreground text-[11.5px] font-semibold uppercase"><BarChart3 className="w-3.5 h-3.5" /> Total anggaran</div>
-          <div className="font-display font-extrabold text-2xl mt-1">Rp {totalBudget.toLocaleString('id-ID')}</div>
+          <div className="flex items-center gap-2 text-muted-foreground text-[11px] font-semibold "><BarChart3 className="w-4 h-4" /> Total anggaran</div>
+          <div className="font-display font-semibold text-2xl mt-1">Rp {totalBudget.toLocaleString('id-ID')}</div>
         </Card>
       </div>
 
@@ -129,7 +129,7 @@ export default function Marketing() {
                     <TableCell>{c.channel}</TableCell>
                     <TableCell>Rp {(c.budget || 0).toLocaleString('id-ID')}</TableCell>
                     <TableCell><Badge>{c.status}</Badge></TableCell>
-                    <TableCell className="font-bold text-primary">{leadsByCampaign[c.id] || 0} Leads</TableCell>
+                    <TableCell className="font-semibold text-primary">{leadsByCampaign[c.id] || 0} Leads</TableCell>
                     <TableCell className="text-center">
                       <Button size="sm" variant="outline" onClick={() => toggleStatus(c)}>
                         {c.status === 'Aktif' ? 'Tandai Selesai' : 'Aktifkan lagi'}

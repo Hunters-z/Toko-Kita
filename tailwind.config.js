@@ -30,8 +30,9 @@ export default {
       amber:{DEFAULT:'#D97706', soft:'#FEF3E2'},
       mint:{DEFAULT:'#16A34A', soft:'#E8F7EE'},
     },
-    fontFamily: { disp:['Sora','sans-serif'], body:['"Plus Jakarta Sans"','sans-serif'] },
-    boxShadow: { soft:'0 2px 12px rgba(16,19,26,.06)', pop:'0 10px 30px rgba(37,99,235,.18)' },
+    fontFamily: { disp:['Sora','sans-serif'], display:['Sora','sans-serif'], body:['"Plus Jakarta Sans"','sans-serif'] },
+    transitionTimingFunction: { DEFAULT:'cubic-bezier(0.2,0,0,1)' },
+    boxShadow: { soft:'0 1px 4px rgba(15,23,42,.06)', pop:'0 4px 16px rgba(15,23,42,.10)' },
     borderRadius: { xl2:'20px' },
   } },
   plugins: [require('tailwindcss-animate')]

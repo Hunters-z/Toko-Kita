@@ -19,7 +19,7 @@ export default function KaryawanProfil() {
   return (
     <div className="p-4 md:p-7 max-w-xl mx-auto space-y-5">
       <div>
-        <h1 className="text-xl md:text-2xl font-extrabold font-disp">Profil Karyawan</h1>
+        <h1 className="text-xl md:text-2xl font-semibold font-disp">Profil Karyawan</h1>
         <p className="text-sm text-muted-foreground">Informasi akun Anda.</p>
       </div>
       <Card>
@@ -37,7 +37,7 @@ export default function KaryawanProfil() {
             <Label>Jabatan</Label>
             <Input value={emp.role || ''} disabled className="bg-muted/30" />
           </div>
-          <p className="text-[12.5px] text-muted-foreground pt-2 border-t border-border">
+          <p className="text-[12px] text-muted-foreground pt-2 border-t border-border">
             Untuk mengganti PIN akses atau tampilan, buka{' '}
             <Link to="/karyawan/pengaturan" className="font-semibold text-primary underline underline-offset-2">Pengaturan Saya →</Link>
           </p>

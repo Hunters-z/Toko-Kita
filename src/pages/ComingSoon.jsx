@@ -9,7 +9,7 @@ export default function ComingSoon({ title }) {
         <Icon as={Construction} size="xl" />
       </div>
       <div>
-        <h1 className="text-2xl font-extrabold font-disp text-foreground">{title}</h1>
+        <h1 className="text-2xl font-semibold font-disp text-foreground">{title}</h1>
         <p className="text-muted-foreground text-sm mt-1">Fitur ini masih dikembangkan.</p>
       </div>
       <Card className="border-dashed bg-card text-card-foreground">

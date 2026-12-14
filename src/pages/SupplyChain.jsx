@@ -33,7 +33,7 @@ export default function SupplyChain() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Supply Chain Management</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Supply Chain Management</h1>
         <p className="text-sm text-muted-foreground">Monitoring pembelian (PO) dan status pengiriman barang dari pemasok.</p>
       </div>
 
@@ -44,17 +44,17 @@ export default function SupplyChain() {
             <Truck className="w-4 h-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{pending}</div>
+            <div className="text-2xl font-semibold">{pending}</div>
             <p className="text-xs text-muted-foreground">dari {purchases.length} pembelian tercatat</p>
           </CardContent>
         </Card>
         <Card className="card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-rose-500">Low Stock Alert</CardTitle>
-            <AlertTriangle className="w-4 h-4 text-rose-500" />
+            <CardTitle className="text-sm font-medium text-red-500">Low Stock Alert</CardTitle>
+            <AlertTriangle className="w-4 h-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{lowAll.length}</div>
+            <div className="text-2xl font-semibold">{lowAll.length}</div>
             <p className="text-xs text-muted-foreground">
               {lowAll.length === 0 ? 'Semua stok aman.' : `${lowAll.filter(p => p.stock === 0).length} habis · ${lowAll.filter(p => p.stock > 0).length} menipis`}
             </p>
@@ -66,7 +66,7 @@ export default function SupplyChain() {
             <ShoppingBag className="w-4 h-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{rp(totalNilai)}</div>
+            <div className="text-2xl font-semibold">{rp(totalNilai)}</div>
             <p className="text-xs text-muted-foreground">akumulasi semua pembelian</p>
           </CardContent>
         </Card>

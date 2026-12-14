@@ -12,12 +12,12 @@ const CardHeader = React.forwardRef(({ className, ...props }, ref) => (
 CardHeader.displayName = "CardHeader"
 
 const CardTitle = React.forwardRef(({ className, ...props }, ref) => (
-  <h3 ref={ref} className={cn("font-disp font-bold text-[15px] leading-none tracking-tight", className)} {...props} />
+  <h3 ref={ref} className={cn("font-disp font-semibold text-[14px] leading-none", className)} {...props} />
 ))
 CardTitle.displayName = "CardTitle"
 
 const CardDescription = React.forwardRef(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn("text-[12.5px] text-muted-foreground", className)} {...props} />
+  <p ref={ref} className={cn("text-[12px] text-muted-foreground", className)} {...props} />
 ))
 CardDescription.displayName = "CardDescription"
 

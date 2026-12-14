@@ -38,7 +38,7 @@ export default function OwnerAssign({ customers, currentOwnerId, onAssign }) {
       </p>
       <p className="text-[12px] text-muted-foreground">Tetapkan pemilik supaya record ini muncul di portal pelanggan yang benar saja.</p>
       <div className="flex flex-wrap gap-2 items-end">
-        <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-muted-foreground">Tetapkan pemilik
+        <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Tetapkan pemilik
           <Select value={selected || '__none__'} onValueChange={v => setSelected(v === '__none__' ? '' : v)}>
             <SelectTrigger className="h-9 w-64 rounded-xl border border-line bg-white px-2 text-[13px] font-normal text-foreground"><SelectValue placeholder="— Pilih pelanggan —" /></SelectTrigger>
             <SelectContent>

@@ -4,6 +4,7 @@ import { loadDB, saveDB, rp, effPrice } from '../lib/store.js'
 import { logAction } from '../lib/audit.js'
 import { toast } from '@/components/ui/use-toast.jsx'
 import { processProductPhotoFile, productPhotoSrc, mimeFromDataUrl } from '../lib/productPhoto.js'
+import ProductPhoto from '../components/ProductPhoto.jsx'
 import { uploadFotoGas, getGasToken } from '../lib/gas-adapter.js'
 import { Card } from './Dashboard.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
@@ -277,7 +278,7 @@ export default function Inventory() {
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div className="flex items-center gap-2.5">
           <Icon as={Package} size="lg" className="text-hero" />
-          <h1 className="font-disp text-lg md:text-xl font-extrabold">Inventori</h1>
+          <h1 className="font-disp text-lg md:text-xl font-semibold">Inventori</h1>
         </div>
         {tab === 'produk' && (
         <div className="flex items-center gap-2">
@@ -305,15 +306,15 @@ export default function Inventory() {
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
         <div className="bg-white border border-line rounded-2xl p-4">
           <div className="text-[11px] text-muted-foreground font-semibold">Total Nilai Persediaan (AVCO)</div>
-          <div className="text-lg font-extrabold">{rp(totalValue)}</div>
+          <div className="text-lg font-semibold">{rp(totalValue)}</div>
         </div>
         <div className="bg-white border border-line rounded-2xl p-4">
           <div className="text-[11px] text-muted-foreground font-semibold">Perlu Reorder (aturan reorder)</div>
-          <div className="text-lg font-extrabold">{suggestions.length} produk</div>
+          <div className="text-lg font-semibold">{suggestions.length} produk</div>
         </div>
         <div className="bg-white border border-line rounded-2xl p-4">
           <div className="text-[11px] text-muted-foreground font-semibold">Lot Mendekati Kedaluwarsa</div>
-          <div className="text-lg font-extrabold">{expiring.length} lot</div>
+          <div className="text-lg font-semibold">{expiring.length} lot</div>
         </div>
       </div>
 
@@ -349,15 +350,14 @@ export default function Inventory() {
               const racks = normalizeRacks(p)
               const rackSum = rackTotal(racks)
               const rackDrift = rackSum - (Number(p.stock) || 0)
-              // Foto tampil: photoUrl (Drive) > photo (data URL lokal) > emoji.
-              const src = productPhotoSrc(p)
+              // Foto tampil: ProductPhoto (photoUrl > photo > emoji, fallback saat gagal muat).
               return (
                 <TableRow key={p.id}>
                   <TableCell>
                     <div className="flex items-start gap-2.5">
-                      {src
-                        ? <img src={src} alt={p.name} className="h-10 w-10 shrink-0 rounded-lg border border-line bg-white object-cover" />
-                        : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-zinc-100 text-xl dark:bg-zinc-800" role="img" aria-label={p.name}>{p.emoji || '📦'}</span>}
+                      <ProductPhoto product={p}
+                        imgClassName="h-10 w-10 shrink-0 rounded-lg border border-line bg-white object-cover"
+                        fallbackClassName="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-slate-100 text-xl dark:bg-slate-800" />
                       <div className="min-w-0">
                         <b className="block leading-tight">{p.name}</b>
                         <span className="block text-[11px] text-muted-foreground">SKU: {skuOf(p)}{p.barcode ? ` · Barcode: ${p.barcode}` : ''}</span>
@@ -373,7 +373,7 @@ export default function Inventory() {
                     <b>{p.stock}</b>
                     <span className="block text-[11px] text-muted-foreground">{racksToText(racks)}</span>
                     {rackDrift !== 0 && (
-                      <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
+                      <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
                         <Icon as={TriangleAlert} size="sm" /> Selisih rak {rackDrift > 0 ? '+' : ''}{rackDrift}
                       </span>
                     )}
@@ -414,14 +414,14 @@ export default function Inventory() {
         </Table>
       </Card>
       <form onSubmit={save} className="mt-4 bg-white border border-line rounded-2xl p-5">
-        <div className="text-[13px] font-bold mb-3">{editingId ? `Ubah produk: ${form.name || ''}` : 'Tambah produk'}</div>
+        <div className="text-[13px] font-semibold mb-3">{editingId ? `Ubah produk: ${form.name || ''}` : 'Tambah produk'}</div>
         <div className="flex flex-wrap gap-2.5 items-end">
         <div className="flex flex-col gap-1">
           <Label>Foto</Label>
           <div className="flex items-center gap-2">
             {(form.photo || form.photoUrl)
               ? <img src={form.photo || form.photoUrl} alt="Foto produk" className="h-14 w-14 rounded-lg border border-line bg-white object-cover" />
-              : <span className="flex h-14 w-14 items-center justify-center rounded-lg border border-line bg-zinc-100 text-2xl dark:bg-zinc-800" role="img" aria-label="Tanpa foto">📦</span>}
+              : <span className="flex h-14 w-14 items-center justify-center rounded-lg border border-line bg-slate-100 text-2xl dark:bg-slate-800" role="img" aria-label="Tanpa foto">📦</span>}
             <div className="flex flex-col gap-1">
               <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => photoInputRef.current?.click()}><Icon as={Upload} size="sm" strokeWidth={1.5} /> {form.photo ? 'Ganti foto' : 'Unggah foto'}</Button>
               {(form.photo || form.photoUrl) && <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => setForm(f => ({ ...f, photo: '', photoUrl: '' }))}><Icon as={X} size="sm" strokeWidth={1.5} /> Hapus foto</Button>}
@@ -430,7 +430,7 @@ export default function Inventory() {
           </div>
           {(form.photo || form.photoUrl)
             ? (form.photoUrl
-              ? <span className="text-[11px] font-semibold text-emerald-700">✓ Tersinkron ke Drive</span>
+              ? <span className="text-[11px] font-semibold text-emerald-700">Tersinkron ke Drive</span>
               : <span className="text-[11px] font-semibold text-amber-700">Hanya lokal — tersinkron ke Drive saat disimpan bila GAS terhubung</span>)
             : null}
           <span className="text-[11px] text-muted-foreground">Maks 2 MB, dikecilkan otomatis (&lt; ~200 KB). Tanpa foto memakai emoji.</span>
@@ -454,7 +454,7 @@ export default function Inventory() {
         </label>
         {/* Stok per rak (2026-11-30): rincian letak stok. Stok global tetap
             sumber kebenaran; jumlah rak harus sama dengan Stok. */}
-        <div className="w-full rounded-xl border border-line bg-zinc-50 dark:bg-zinc-900 p-3">
+        <div className="w-full rounded-xl border border-line bg-slate-50 dark:bg-slate-900 p-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <Label>Stok per rak</Label>
             <div className="flex items-center gap-2">
@@ -487,7 +487,7 @@ export default function Inventory() {
         {editingId && <Button size="sm" type="button" variant="outline" onClick={cancelEdit}>Batal</Button>}
         </div>
       </form>
-      <p className="text-[11.5px] text-muted-foreground mt-3 flex items-center gap-1.5"><Icon as={Warehouse} size="sm"/> Kelola gudang, lokasi & pindah stok di halaman Gudang. <Icon as={Clock} size="sm"/> Lot & kedaluwarsa di halaman Lot.</p>
+      <p className="text-[11px] text-muted-foreground mt-3 flex items-center gap-1.5"><Icon as={Warehouse} size="sm"/> Kelola gudang, lokasi & pindah stok di halaman Gudang. <Icon as={Clock} size="sm"/> Lot & kedaluwarsa di halaman Lot.</p>
         </TabsContent>
 
         <TabsContent value="log" className="mt-0">

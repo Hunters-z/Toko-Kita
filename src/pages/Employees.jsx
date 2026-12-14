@@ -229,7 +229,7 @@ export default function Employees() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-5">
         <Icon as={Briefcase} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-extrabold">Pegawai</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Pegawai</h1>
       </div>
       {msg && <div className="card p-3.5 mb-4 text-[13px] font-semibold">{msg}</div>}
       {/* TK1-A2-F1: kartu ini hanya untuk sesi admin. Sebelumnya manajer
@@ -268,7 +268,7 @@ export default function Employees() {
           return (
             <div key={emp.id} className={'py-3 border-b border-line last:border-0' + (inactive ? ' opacity-60' : '')}>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-ocean to-blue-600 text-white grid place-items-center font-bold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</div>
+                <div className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-semibold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</div>
                 <div>
                   <b className="text-[14px]">{emp.name || 'Tanpa nama'}</b>
                   <div className="text-[12px] text-muted-foreground">{emp.role}{emp.department ? ` · ${emp.department}` : ''}{emp.hireDate ? ` · masuk ${fmtDate(emp.hireDate)}` : ''}</div>
@@ -294,7 +294,7 @@ export default function Employees() {
                   </Button>
                 </div>
               </div>
-              <div className="text-[11.5px] text-muted-foreground mt-1 pl-[52px]">
+              <div className="text-[11px] text-muted-foreground mt-1 pl-[52px]">
                 {emp.username ? <>Username: <b className="text-muted-foreground">{emp.username}</b> · login aktif</> : 'Belum punya akses login. Atur lewat tombol Akses login'}
                 {emp.address ? <> · {emp.address}</> : ''}
               </div>
@@ -309,7 +309,7 @@ export default function Employees() {
         const pay = effectivePay(emp)
         return (
           <form onSubmit={simpanEdit} className="mt-4 card p-5 space-y-3">
-            <h3 className="font-disp font-bold text-[14.5px]">Ubah data — {emp.name || 'Tanpa nama'}</h3>
+            <h3 className="font-disp font-semibold text-[14px]">Ubah data — {emp.name || 'Tanpa nama'}</h3>
             {activeContract(emp.id) && <p className="text-[12px] text-amber-700 bg-amber-soft rounded-lg px-3 py-2">Pegawai ini punya kontrak aktif. Gaji yang dipakai di Slip Gaji mengikuti kontrak ({rp(pay.baseSalary)} + tunjangan {rp(pay.allowance)}). Ubah gaji lewat menu Kontrak.</p>}
             <div className="flex flex-wrap gap-2.5 items-end">
               <Input label="Nama" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} required />
@@ -329,7 +329,7 @@ export default function Employees() {
               ) : (
               <div className="space-y-1.5">
                 <Label>Jabatan</Label>
-                <div className="text-[13.5px] h-10 flex items-center">{edit.role || '—'}</div>
+                <div className="text-[13px] h-10 flex items-center">{edit.role || '—'}</div>
               </div>
               )}
               <Input label="Departemen" value={edit.department} onChange={e => setEdit({ ...edit, department: e.target.value })} placeholder="cth. Operasional" list="dept-list" />
@@ -358,7 +358,7 @@ export default function Employees() {
         const emp = db.employees.find(x => x.id === loginId)
         return (
           <form onSubmit={e => { e.preventDefault(); simpanLogin() }} className="mt-4 card p-5 space-y-3">
-            <h3 className="font-disp font-bold text-[14.5px]">Akses login — {emp.name || 'Tanpa nama'}</h3>
+            <h3 className="font-disp font-semibold text-[14px]">Akses login — {emp.name || 'Tanpa nama'}</h3>
             <div className="flex flex-wrap gap-2.5 items-end">
               <Input label="Username" value={login.username} onChange={e => setLogin({ ...login, username: e.target.value })} placeholder="cth. rina" required />
               {emp.pin ? (
@@ -372,14 +372,14 @@ export default function Employees() {
               <Button size="sm" type="submit">Simpan akses</Button>
               <Button size="sm" variant="outline" type="button" onClick={() => setLoginId(null)}>Batal</Button>
             </div>
-            <p className="text-[11.5px] text-muted-foreground">PIN tidak pernah ditampilkan, hanya bisa diganti. {emp.pin ? 'Masukkan PIN lama pegawai untuk menggantinya dengan PIN baru.' : 'Pegawai memakai username dan PIN awal ini untuk login di halaman Absen.'}</p>
+            <p className="text-[11px] text-muted-foreground">PIN tidak pernah ditampilkan, hanya bisa diganti. {emp.pin ? 'Masukkan PIN lama pegawai untuk menggantinya dengan PIN baru.' : 'Pegawai memakai username dan PIN awal ini untuk login di halaman Absen.'}</p>
           </form>
         )
       })()}
 
       {/* Tambah pegawai */}
       <form onSubmit={add} className="mt-4 card p-5 space-y-3">
-        <h3 className="font-disp font-bold text-[14.5px]">Tambah pegawai</h3>
+        <h3 className="font-disp font-semibold text-[14px]">Tambah pegawai</h3>
         <div className="flex flex-wrap gap-2.5 items-end">
           <Input label="Nama" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
           {/* TK1-A2-F1: editor jabatan hanya untuk sesi admin. Bukan admin:
@@ -419,10 +419,10 @@ export default function Employees() {
           <Button size="sm" type="submit">Tambah pegawai</Button>
         </div>
       </form>
-      <p className="text-[11.5px] text-muted-foreground mt-2">Isi username dan PIN agar pegawai bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap pegawai lewat tombol "Daftar wajah" — absen memakai verifikasi wajah + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Pegawai nonaktif tidak muncul di daftar absen dan gaji.</p>
+      <p className="text-[11px] text-muted-foreground mt-2">Isi username dan PIN agar pegawai bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap pegawai lewat tombol "Daftar wajah" — absen memakai verifikasi wajah + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Pegawai nonaktif tidak muncul di daftar absen dan gaji.</p>
 
       <div className="mt-4 card p-5">
-        <h3 className="font-disp font-bold text-[14.5px] mb-3">Riwayat absensi terbaru</h3>
+        <h3 className="font-disp font-semibold text-[14px] mb-3">Riwayat absensi terbaru</h3>
         {db.attendance.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada absensi. Pegawai absen lewat menu Absen.</p>}
         {[...db.attendance].reverse().slice(0, 15)?.map((a, i) => (
           <div key={i} className="flex gap-3 py-2 text-[13px] border-b border-line last:border-0">
