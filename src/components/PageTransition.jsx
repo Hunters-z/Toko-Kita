@@ -20,6 +20,11 @@ export default function PageTransition({ children }) {
       translateX: [28, 0],
       duration: 300,
       ease: 'outCubic',
+      // Bersihkan transform sesudah selesai: transform yang tertinggal
+      // menjadikan wrapper ini containing block, sehingga modal
+      // position:fixed di dalam halaman jadi relatif ke halaman
+      // (turun ke bawah/tertutup navbar), bukan ke layar.
+      onComplete: () => { el.style.transform = '' },
     })
     return () => anim.cancel()
   }, [pathname])

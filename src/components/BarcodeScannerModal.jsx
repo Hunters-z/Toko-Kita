@@ -3,6 +3,7 @@
 // Dipakai semua kolom pencarian: hasil scan masuk ke state pencarian halaman
 // lewat onScan — persis seperti ketikan manual.
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Html5Qrcode } from 'html5-qrcode'
 import { Button } from '@/components/ui/button.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
@@ -109,9 +110,12 @@ export function BarcodeScannerModal({ onScan, onClose }) {
     }
   }
 
-  return (
-    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-      <div className="card max-w-sm w-full p-5 space-y-4 bg-white relative rounded-2xl shadow-pop">
+  // Portal ke body: modal harus selalu di tengah layar dan di atas
+  // navbar bawah (z-40) serta command palette (z-[60]), tidak boleh
+  // terjebak transform/overflow leluhur halaman.
+  return createPortal(
+    <div className="fixed inset-0 bg-black/70 z-[80] flex items-center justify-center p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Scan Barcode Kamera">
+      <div className="card max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 space-y-4 bg-white relative rounded-2xl shadow-pop">
         <div className="flex justify-between items-center border-b border-line pb-3">
           <h3 className="font-disp font-semibold text-sm flex items-center gap-2 text-foreground">
             <Icon as={ScanBarcode} size="md" className="text-hero"/> Scan Barcode Kamera
@@ -171,6 +175,7 @@ export function BarcodeScannerModal({ onScan, onClose }) {
           <p className="text-[11px] text-muted-foreground text-center">Mendukung kamera HP Android/iOS & scanner fisik USB/Bluetooth.</p>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
