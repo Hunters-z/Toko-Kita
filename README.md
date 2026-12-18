@@ -190,9 +190,13 @@ Supabase sumber utama, perangkat hanya cache offline. Variabel
 Redeploy — tersimpan terenkripsi di Vercel dan hanya dibaca serverless
 proxy `api/cloud.js`, tidak pernah masuk bundle browser. Perangkat baru
 buka langsung otomatis sinkron tanpa isi URL/key dan tanpa tarik manual;
-PIN portal diverifikasi server. Field di Pengaturan admin → Backend
-Data → Supabase otomatis adalah panduan nama variabel, bukan tempat
-menarik data dan nilainya tidak disimpan di browser. Mode **Lokal
+PIN portal diverifikasi server. Kolom di Pengaturan admin → Backend
+Data → Supabase otomatis juga bisa diisi langsung: nilainya disimpan
+terenkripsi AES-GCM dengan kunci dari PIN admin di perangkat itu
+(ciphertext saja, tampil tersamar, bisa dihapus) dan dipakai sinkron
+otomatis lewat proxy sendiri; sesudah reload perlu dibuka lagi dengan
+PIN admin. Jalur utama perangkat baru tetap Environment Variables
+Vercel. Mode **Lokal
 sendiri** tetap ada untuk orang yang memakai project ini sendiri.
 
 | Backend | Cocok untuk | Cara pilih |

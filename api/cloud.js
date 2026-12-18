@@ -20,9 +20,14 @@ const TABLE = 'toko_kita_kv'
 const ROW_KEY = 'toko_kita_db_v1'
 const TOKEN_MS = 12 * 60 * 60 * 1000
 
+// Jalur utama: Environment Variables Vercel (perangkat baru otomatis).
+// Cadangan: variabel yang diisi admin di Pengaturan, tersimpan terenkripsi
+// di perangkatnya, dikirim hanya ke proxy ini lewat header HTTPS.
+let reqAktif = null
 function env() {
-  const url = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '').replace(/\/(rest|auth|storage|realtime)\/v1$/i, '')
-  const key = String(process.env.SUPABASE_ANON_KEY || '').trim()
+  const h = reqAktif?.headers || {}
+  const url = String(process.env.SUPABASE_URL || h['x-supabase-url'] || '').trim().replace(/\/+$/, '').replace(/\/(rest|auth|storage|realtime)\/v1$/i, '')
+  const key = String(process.env.SUPABASE_ANON_KEY || h['x-supabase-anon-key'] || '').trim()
   return { url, key, configured: Boolean(url && key) }
 }
 function kirim(res, status, body) {
@@ -89,6 +94,7 @@ async function bacaBody(req) {
 }
 
 export default async function handler(req, res) {
+  reqAktif = req
   const { configured } = env()
   const q = new URL(req.url || '/', 'http://localhost').searchParams
   if (req.method === 'GET' && q.get('status')) return kirim(res, 200, { configured })

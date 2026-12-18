@@ -14,6 +14,7 @@ import { Input } from '../components/ui/input.jsx'
 import { Badge } from '../components/ui/badge.jsx'
 import { ambilLokasi, fmtJarak } from '../lib/absen.js'
 import { processLogoFile } from '../lib/logo.js'
+import { adaVariabelTerenkripsi, simpanVariabelTerenkripsi, bukaVariabelTerenkripsi, hapusVariabelTerenkripsi, samarkan, variabelDiMemori } from '../lib/variabelCloud.js'
 import { toast } from '../components/ui/use-toast.jsx'
 // Isi supabase/schema.sql sebagai teks (Vite ?raw) untuk tombol "Salin SQL".
 import schemaSql from '../../supabase/schema.sql?raw'
@@ -62,6 +63,12 @@ export default function Settings() {
   const [dbTestMsg, setDbTestMsg] = useState('')
   const [dbTestOk, setDbTestOk] = useState(false)
   const [copySqlMsg, setCopySqlMsg] = useState('')
+  const [varUrl, setVarUrl] = useState('')
+  const [varKey, setVarKey] = useState('')
+  const [varPin, setVarPin] = useState('')
+  const [varMsg, setVarMsg] = useState('')
+  const [varAda, setVarAda] = useState(() => adaVariabelTerenkripsi())
+  const [varTerbuka, setVarTerbuka] = useState(() => variabelDiMemori())
   const [dbSyncBusy, setDbSyncBusy] = useState(false)
   const [dbSyncMsg, setDbSyncMsg] = useState('')
   // Status jujur: belum pernah sinkron (error bawaan null) dan status sisa
@@ -607,18 +614,39 @@ export default function Settings() {
           {backendCfg.adapter === 'cloud' && (
             <div className="space-y-2.5" data-testid="cloud-variabel">
               <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-2">
-                <div className="font-semibold">Variabel server Supabase (terenkripsi, tidak terekspos)</div>
-                <p className="text-muted-foreground">Field di bawah ini <b className="text-foreground">bukan untuk menarik data</b> dan nilainya <b className="text-foreground">tidak disimpan di browser</b>. Isi variabelnya sekali di <b className="text-foreground">Vercel → project Toko-Kita → Settings → Environment Variables</b> (Production), lalu <b className="text-foreground">Redeploy</b>. Vercel menyimpannya terenkripsi di server; browser tidak pernah menerima anon key. Sesudah itu perangkat baru buka langsung otomatis sinkron — tanpa isi URL/key, tanpa tarik manual.</p>
+                <div className="font-semibold">Variabel Supabase — bisa diisi di sini</div>
+                <p className="text-muted-foreground">Isi kolom di bawah lalu tekan <b className="text-foreground">Simpan terenkripsi</b>. Nilai disimpan <b className="text-foreground">terenkripsi AES-GCM dengan kunci dari PIN admin</b> di perangkat ini — yang tersimpan hanya ciphertext, tidak plaintext, tidak masuk bundle publik. Jalur utama perangkat baru tetap <b className="text-foreground">Vercel Environment Variables</b> (SUPABASE_URL + SUPABASE_ANON_KEY tanpa awalan VITE_), lalu Redeploy.</p>
               </div>
               <div>
                 <label className="form-label block mb-1.5">SUPABASE_URL</label>
-                <Input readOnly placeholder="Diisi di Vercel Environment Variables — contoh https://xxxx.supabase.co" value="" autoComplete="off" />
+                <Input placeholder={varTerbuka ? samarkan(varTerbuka.url) : 'https://xxxx.supabase.co'} value={varUrl} onChange={e => setVarUrl(e.target.value)} autoComplete="off" data-testid="var-supabase-url" />
               </div>
               <div>
                 <label className="form-label block mb-1.5">SUPABASE_ANON_KEY</label>
-                <Input readOnly type="password" placeholder="Diisi di Vercel Environment Variables — anon public key, bukan service_role" value="" autoComplete="off" />
+                <Input type="password" placeholder={varTerbuka ? samarkan(varTerbuka.anonKey) : 'Anon public key, bukan service_role'} value={varKey} onChange={e => setVarKey(e.target.value)} autoComplete="off" data-testid="var-supabase-key" />
               </div>
-              <p className="text-[12px] text-muted-foreground">Jangan pakai awalan <code>VITE_</code> — variabel berawalan itu masuk bundle publik. Syarat sekali: <b className="text-foreground">supabase/schema.sql</b> + blok kebijakan A sudah dijalankan di SQL Editor Supabase.</p>
+              <div>
+                <label className="form-label block mb-1.5">PIN admin (kunci enkripsi)</label>
+                <Input type="password" inputMode="numeric" placeholder="PIN admin untuk menyimpan / membuka variabel" value={varPin} onChange={e => setVarPin(e.target.value)} autoComplete="off" data-testid="var-pin" />
+              </div>
+              {varAda && <p className="text-[12px] text-muted-foreground">Status: variabel tersimpan terenkripsi di perangkat ini{varTerbuka ? ' dan sedang terbuka untuk sinkron otomatis' : ' — masukkan PIN admin lalu tekan Buka untuk memakai sinkron otomatis'}.</p>}
+              {varMsg && <p className="text-[12px] font-semibold">{varMsg}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" data-testid="var-simpan" onClick={async () => {
+                  try {
+                    if (!varPin) throw new Error('Isi PIN admin dulu sebagai kunci enkripsi.')
+                    const v = await simpanVariabelTerenkripsi(varPin, varUrl || varTerbuka?.url, varKey || varTerbuka?.anonKey)
+                    setVarAda(true); setVarTerbuka(v); setVarUrl(''); setVarKey(''); setVarPin('')
+                    setVarMsg('Variabel tersimpan terenkripsi dan aktif untuk sinkron otomatis.')
+                  } catch (e) { setVarMsg(e.message) }
+                }}>Simpan terenkripsi</Button>
+                {varAda && !varTerbuka && <Button size="sm" variant="outline" data-testid="var-buka" onClick={async () => {
+                  try { const v = await bukaVariabelTerenkripsi(varPin); setVarTerbuka(v); setVarPin(''); setVarMsg('Variabel terbuka — sinkron otomatis aktif di sesi ini.') }
+                  catch (e) { setVarMsg(e.message) }
+                }}>Buka dengan PIN</Button>}
+                {varAda && <Button size="sm" variant="outline" data-testid="var-hapus" onClick={() => { hapusVariabelTerenkripsi(); setVarAda(false); setVarTerbuka(null); setVarMsg('Variabel terenkripsi di perangkat ini dihapus.') }}>Hapus variabel</Button>}
+              </div>
+              <p className="text-[12px] text-muted-foreground">Jangan pakai awalan <code>VITE_</code> di Vercel — variabel berawalan itu masuk bundle publik. Syarat sekali: <b className="text-foreground">supabase/schema.sql</b> + blok kebijakan A sudah dijalankan di SQL Editor Supabase.</p>
             </div>
           )}
           {backendCfg.adapter === 'supabase' && (

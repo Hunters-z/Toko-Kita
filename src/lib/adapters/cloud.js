@@ -1,6 +1,7 @@
 // Adapter cloud otomatis: browser bicara ke proxy server /api/cloud.
 // Anon key Supabase hanya ada di Environment Variables Vercel
 // (server-side) — tidak pernah sampai ke browser/bundle/localStorage.
+import { variabelDiMemori } from '../variabelCloud.js'
 const TOKEN_KEY = 'tk_cloud_token'
 
 export function simpanTokenCloud(token) {
@@ -14,7 +15,7 @@ async function panggil(opts = {}) {
   try {
     r = await fetch('/api/cloud' + (opts.query || ''), {
       method: opts.method || 'GET',
-      headers: { 'Content-Type': 'application/json', ...(tokenCloud() ? { Authorization: `Bearer ${tokenCloud()}` } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(tokenCloud() ? { Authorization: `Bearer ${tokenCloud()}` } : {}), ...(variabelDiMemori() ? { 'X-Supabase-Url': variabelDiMemori().url, 'X-Supabase-Anon-Key': variabelDiMemori().anonKey } : {}) },
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     })
   } catch {
