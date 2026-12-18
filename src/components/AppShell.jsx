@@ -130,7 +130,7 @@ export default function AppShell({
       logAction({ action: 'logout', entity: 'sesi', entityId: userName, detail: `${userName} (${userRoleLabel}) keluar dari aplikasi`, before: null, after: null })
     } catch { /* audit tidak boleh menggagalkan logout */ }
     logout()
-    navigate('/login', { replace: true })
+    navigate('/portal', { replace: true })
   }
 
 

@@ -133,7 +133,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
           <Icon as={CircleAlert} size="xl" className="text-coral mx-auto mb-3"/>
           <h1 className="font-disp text-lg font-semibold mb-2">Sesi tidak valid</h1>
           <p className="text-[13px] text-muted-foreground mb-4">Data pegawai untuk sesi ini sudah tidak ada. Silakan keluar lalu masuk kembali di halaman login.</p>
-          <a href="/login" className="text-hero underline text-[13px] font-semibold">Ke halaman login</a>
+          <a href="/portal" className="text-hero underline text-[13px] font-semibold">Ke portal login</a>
         </div>
       </div>
     )

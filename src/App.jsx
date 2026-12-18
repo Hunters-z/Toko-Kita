@@ -86,8 +86,8 @@ const Protected = ({ role, children }) => {
   // admin. Pegawai (manajer/kasir/gudang/karyawan) yang membuka /admin
   // dialihkan ke /karyawan/absen — bukan ke login (mereka sudah login).
   // Modul per rute dijaga ModuleGuard di bawah; tanpa sesi apa pun -> login.
-  if (role === 'admin' && !admin) return <Navigate to={pegawai ? '/karyawan/absen' : '/login'} state={{ dari: loc.pathname }} replace />
-  if (role === 'karyawan' && !pegawai) return <Navigate to="/login" state={{ dari: loc.pathname }} replace />
+  if (role === 'admin' && !admin) return <Navigate to={pegawai ? '/karyawan/absen' : '/portal'} state={{ dari: loc.pathname }} replace />
+  if (role === 'karyawan' && !pegawai) return <Navigate to={admin ? '/admin' : '/portal'} state={{ dari: loc.pathname }} replace />
   return children
 }
 
@@ -102,7 +102,7 @@ const ModuleGuard = ({ children }) => {
   const db = loadDB()
   const role = getCurrentRole(db)
   const loc = useLocation()
-  if (!role) return <Navigate to="/login" state={{ dari: loc.pathname }} replace />
+  if (!role) return <Navigate to="/portal" state={{ dari: loc.pathname }} replace />
   if (!roleCanAccessPath(role, loc.pathname)) return <Navigate to={firstAllowedPath(role)} replace />
   if (!routeAllowedForMode(loc.pathname, getBusinessMode(db.settings))) return <Navigate to={firstAllowedPath(role)} replace />
   return children
@@ -118,13 +118,13 @@ const RequireKasir = ({ children }) => {
   return children
 }
 
-// Rute /login & catch-all sebagai KOMPONEN (bukan ternary inline di App):
+// Rute /portal & catch-all sebagai KOMPONEN (bukan ternary inline di App):
 // App hanya me-render sekali per muat halaman penuh, jadi ternary inline
 // membekukan nilai sesi saat itu — setelah reload dalam keadaan login,
-// /login membeku jadi <Navigate to="/admin"> dan logout SPA menampilkan halaman
+// /portal membeku jadi <Navigate to="/admin"> dan logout SPA menampilkan halaman
 // kosong (hanya Toaster). Komponen ini membaca sesi SEGAR tiap kali Routes
 // me-render-nya, jadi tidak pernah basi.
-const LoginRoute = () => {
+const PortalRoute = () => {
   const db = loadDB()
   // TK1-A1-F4: db diteruskan supaya invalidasi sesi PIN-default bekerja.
   const admin = getAdminSession(db)
@@ -134,12 +134,18 @@ const LoginRoute = () => {
   return <Login />
 }
 
+// /login lama -> /portal (satu pintu), state tujuan dipertahankan.
+const LoginRedirect = () => {
+  const loc = useLocation()
+  return <Navigate to="/portal" state={loc.state} replace />
+}
+
 const CatchAllRoute = () => {
   const db = loadDB()
   // TK1-A1-F4: db diteruskan supaya invalidasi sesi PIN-default bekerja.
   const admin = getAdminSession(db)
   const pegawai = getPegawaiSession(db)
-  return <Navigate to={admin ? '/admin' : pegawai ? '/karyawan/absen' : '/login'} replace />
+  return <Navigate to={admin ? '/admin' : pegawai ? '/karyawan/absen' : '/portal'} replace />
 }
 
 // /belanja lama (QR meja tercetak) dialihkan ke / dengan query
@@ -165,7 +171,8 @@ export default function App() {
     <>
       <Suspense fallback={<div className="flex min-h-screen items-center justify-center p-8 text-sm text-muted-foreground">Memuat halaman…</div>}>
       <Routes>
-        <Route path="/login" element={<LoginRoute />} />
+        <Route path="/portal" element={<PortalRoute />} />
+        <Route path="/login" element={<LoginRedirect />} />
 
         {/* Toko online adalah halaman utama (index, publik, tanpa login). */}
         <Route path="/" element={<PublicStore/>}/>
