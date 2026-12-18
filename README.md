@@ -183,40 +183,31 @@ Bila mau parity, perlu dibangun terpisah lalu deploy ulang Web App.
 
 ## 💾 Backend data
 
-Aplikasi ini **cloud-first bila Supabase dihubungkan**: Supabase sumber
-utama, perangkat hanya cache offline. Menghubungkan Supabase dilakukan
-**di Pengaturan admin → Backend Data** (bukan layar awal): portal dibuka
-seperti biasa, admin masuk, lalu pilih Supabase, isi URL + anon key, dan
-tekan **Hubungkan & tarik data cloud** — data toko, admin
-(username/nama/hash PIN), dan pegawai ditarik dari cloud. Mode **Lokal
-sendiri** tetap ada sebagai pilihan di Pengaturan yang sama, untuk orang
-yang memakai project ini sendiri di satu perangkat. Migrasi alamat lama
-→ domain baru: di alamat lama Pengaturan → Backend Data → Supabase →
-Sinkron Sekarang, lalu di domain baru masuk sebagai admin dan hubungkan
-URL + anon key yang sama di Pengaturan admin.
+Aplikasi ini **cloud-first bila variabel server Supabase diisi**:
+Supabase sumber utama, perangkat hanya cache offline. Variabel
+`SUPABASE_URL` + `SUPABASE_ANON_KEY` diisi sekali di **Vercel → Settings
+→ Environment Variables** (Production, tanpa awalan `VITE_`), lalu
+Redeploy — tersimpan terenkripsi di Vercel dan hanya dibaca serverless
+proxy `api/cloud.js`, tidak pernah masuk bundle browser. Perangkat baru
+buka langsung otomatis sinkron tanpa isi URL/key dan tanpa tarik manual;
+PIN portal diverifikasi server. Field di Pengaturan admin → Backend
+Data → Supabase otomatis adalah panduan nama variabel, bukan tempat
+menarik data dan nilainya tidak disimpan di browser. Mode **Lokal
+sendiri** tetap ada untuk orang yang memakai project ini sendiri.
 
 | Backend | Cocok untuk | Cara pilih |
 |---|---|---|
 | **Lokal sendiri** | Satu perangkat, pemakaian sendiri | Pengaturan admin → Backend Data |
-| **Supabase (cloud, utama)** | Multi-perangkat/domain, tanpa kelola server | Pengaturan admin → Backend Data, isi URL + anon key project Supabase, tekan Hubungkan & tarik data cloud. Panduannya ada di dalam aplikasi: buat project → jalankan `supabase/schema.sql` di SQL Editor (tombol Salin SQL) → jalankan blok kebijakan A → tempel URL + anon key → Uji Koneksi. Pesan gagal Uji Koneksi sudah diterjemahkan ke bahasa Indonesia beserta langkah perbaikannya. Uji Koneksi memeriksa baca + tulis (baris uji sementara yang langsung dihapus) supaya penolakan RLS yang diam-diam ikut ketahuan. Fitur/koleksi baru otomatis ikut tersinkron (satu baris `toko_kita_kv` — satu tabel untuk jalur blok A; blok B menambah tabel allowlist `toko_kita_admins`) — tidak perlu tambah tabel/SQL lagi. |
+| **Supabase otomatis (utama)** | Multi-perangkat/domain | Isi `SUPABASE_URL` + `SUPABASE_ANON_KEY` di Vercel Environment Variables lalu Redeploy; syarat sekali `supabase/schema.sql` + blok kebijakan A di SQL Editor. Perangkat baru otomatis sinkron. |
 | **MySQL** | Data di server/MySQL sendiri | Pengaturan → Backend data, isi URL API + API key server tipis `server/` |
 
-**Supabase jujur:** pilihan backend + URL proyek + anon key tersimpan
-**per perangkat/browser** dan tidak ikut tersinkron — di HP/komputer kedua,
-pilih backend Supabase lalu isi URL + anon key yang sama, kalau tidak
-perangkat itu tetap memakai data lokalnya sendiri. URL yang ditempel dengan
-garis miring di akhir atau akhiran `/rest/v1` dibersihkan otomatis; URL
-dashboard Supabase ditolak dengan pesan yang jelas. Kebijakan yang dipakai
-aplikasi ini adalah **blok A (DEV TERBUKA)**: siapa pun yang memegang URL +
-anon key project bisa membaca dan menulis semua data toko, karena anon key
-memang terlihat di browser — pakai hanya untuk toko sendiri / data yang
-tidak sensitif. Blok B (hanya pemilik terdaftar via Supabase Auth) lebih
-aman, tapi login Supabase Auth di aplikasi belum ada, jadi blok B belum bisa
-dipakai. Status sinkron di Pengaturan apa adanya: belum pernah sinkron
-tampil sebagai belum pernah (bukan berhasil), kegagalan tampil beserta
-pesan Indonesia dan langkah perbaikannya (tabel belum ada, RLS menolak,
-anon key salah, jaringan), dan berhasil hanya bila sinkron/push memang
-pernah tercatat untuk backend yang sedang aktif.
+**Supabase jujur:** anon key hanya di server Vercel (terenkripsi), tidak
+di bundle/localStorage. Tarik publik lewat proxy membuang hash PIN;
+didorong hanya sesudah login PIN terverifikasi server (token sesi).
+Data toko non-kredensial tetap bisa dibaca siapa pun yang tahu alamat
+situs (etalase memang publik, kebijakan blok A) — pakai hanya untuk toko
+sendiri. Cara manual lama (URL + anon key di browser) masih ada sebagai
+pilihan, tapi kunci itu terlihat di DevTools.
 
 Detail lengkap — arsitektur, env var, skema tabel, aturan gabung/konflik,
 keamanan, dan batas-batasnya — ada di [`docs/data-layer.md`](docs/data-layer.md).
@@ -247,7 +238,7 @@ pemakaian sinkron.
    | Variabel | Kapan diisi |
    |---|---|
    | `VITE_DB_ADAPTER` | Kalau backend awal bukan Lokal (`supabase` / `mysql`) |
-   | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` | Kalau backend awal Supabase |
+   | `SUPABASE_URL` + `SUPABASE_ANON_KEY` | Supabase otomatis — server-side, tanpa `VITE_`, terenkripsi Vercel |
    | `VITE_MYSQL_API_URL` | Kalau backend awal MySQL (URL server tipis `server/`) |
 
    Backend Lokal tidak butuh env var apa pun. Env var hanya nilai **awal**:

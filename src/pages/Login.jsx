@@ -15,7 +15,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { loadDB } from '../lib/store.js'
 import { loginAdmin, loginPegawai, getSession, migrateLegacyPins, adminPinIsSet, setupAdminPin, changeAdminPin, changePegawaiPin, adminUsername } from '../lib/session.js'
-import { getDataMode, getBackendConfig, syncNow } from '../lib/db.js'
+import { getDataMode, getBackendConfig, syncNow, loginCloudOtomatis } from '../lib/db.js'
 import { logAction } from '../lib/audit.js'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -52,7 +52,14 @@ export default function Login() {
         if (!adminPinIsSet(loadDB()) && getDataMode() === 'cloud') {
           try { await syncNow() } catch {}
         }
-        setNeedsSetup(!adminPinIsSet(loadDB()))
+        let setup = !adminPinIsSet(loadDB())
+        if (setup) {
+          try {
+            const { statusCloud } = await import('../lib/adapters/cloud.js')
+            if (await statusCloud()) setup = false // cloud punya admin; login portal biasa
+          } catch {}
+        }
+        setNeedsSetup(setup)
       })
       .catch(() => {})
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,7 +74,7 @@ export default function Login() {
   const doAdmin = async pin => {
     setBusy(true)
     try {
-      const hasil = await loginAdmin(pin, db, form.username)
+      const hasil = await loginAdmin(pin, loadDB(), form.username)
       if (!hasil.ok) {
         // PIN belum diatur (instalasi baru / PIN seed lama): alihkan ke
         // layar pengaturan awal, bukan menampilkan "PIN salah".
@@ -93,7 +100,7 @@ export default function Login() {
   const doPegawai = async (username, pin) => {
     setBusy(true)
     try {
-      const hasil = await loginPegawai(username, pin, db)
+      const hasil = await loginPegawai(username, pin, loadDB())
       if (!hasil || !hasil.ok) {
         setErr(hasil?.locked
           ? 'Terlalu banyak PIN salah untuk username ini. Coba lagi dalam 5 menit.'
@@ -120,6 +127,11 @@ export default function Login() {
     e.preventDefault()
     const username = form.username.trim().toLowerCase()
     if (!form.pin.trim()) { setErr('PIN masih kosong. Isi PIN Anda terlebih dahulu.'); return }
+    // Perangkat baru: bila variabel server Supabase terisi, PIN
+    // diverifikasi server dan data cloud diadopsi otomatis — tanpa
+    // isi URL/key, tanpa tarik manual. Gagal cloud tidak menghalangi
+    // login lokal yang sudah ada.
+    try { await loginCloudOtomatis(form.username, form.pin) } catch {}
     if (username === '' || username === adminUsername(db)) return doAdmin(form.pin)
     return doPegawai(form.username, form.pin)
   }

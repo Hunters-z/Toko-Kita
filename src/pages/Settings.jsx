@@ -550,7 +550,7 @@ export default function Settings() {
             <p className="text-[11px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB (dikecilkan otomatis &lt; ~200 KB). Foto tampil di sidebar sebagai ganti huruf awal. Tersimpan di perangkat ini &amp; ikut backup JSON; tidak ikut sinkron Google Sheets.</p>
           </div>
           <p className="text-[12px] text-muted-foreground">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh memakai PIN yang sudah pernah tersebar sebagai PIN awal.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="form-label block mb-1.5">PIN lama</label>
               <Input type="password" inputMode="numeric" value={pinLama} onChange={e => { setPinLama(e.target.value); setPinMsg('') }} placeholder="PIN saat ini" autoComplete="current-password"/>
@@ -593,7 +593,8 @@ export default function Settings() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {[
               { id: 'local', nama: 'Lokal sendiri', ket: 'Data hanya di browser ini — untuk pemakaian sendiri.' },
-              { id: 'supabase', nama: 'Supabase (cloud)', ket: 'Sumber utama di cloud; lokal hanya cache offline.' },
+              { id: 'cloud', nama: 'Supabase otomatis', ket: 'Variabel di server Vercel; perangkat baru langsung sinkron.' },
+              { id: 'supabase', nama: 'Supabase (manual, lama)', ket: 'URL + anon key di browser ini. Cara lama.' },
               { id: 'mysql', nama: 'MySQL (server sendiri)', ket: 'Sinkron ke server MySQL sendiri via API tipis.' },
             ].map(p => (
               <button key={p.id} type="button" onClick={() => gantiBackend(p.id)}
@@ -603,6 +604,23 @@ export default function Settings() {
               </button>
             ))}
           </div>
+          {backendCfg.adapter === 'cloud' && (
+            <div className="space-y-2.5" data-testid="cloud-variabel">
+              <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-2">
+                <div className="font-semibold">Variabel server Supabase (terenkripsi, tidak terekspos)</div>
+                <p className="text-muted-foreground">Field di bawah ini <b className="text-foreground">bukan untuk menarik data</b> dan nilainya <b className="text-foreground">tidak disimpan di browser</b>. Isi variabelnya sekali di <b className="text-foreground">Vercel → project Toko-Kita → Settings → Environment Variables</b> (Production), lalu <b className="text-foreground">Redeploy</b>. Vercel menyimpannya terenkripsi di server; browser tidak pernah menerima anon key. Sesudah itu perangkat baru buka langsung otomatis sinkron — tanpa isi URL/key, tanpa tarik manual.</p>
+              </div>
+              <div>
+                <label className="form-label block mb-1.5">SUPABASE_URL</label>
+                <Input readOnly placeholder="Diisi di Vercel Environment Variables — contoh https://xxxx.supabase.co" value="" autoComplete="off" />
+              </div>
+              <div>
+                <label className="form-label block mb-1.5">SUPABASE_ANON_KEY</label>
+                <Input readOnly type="password" placeholder="Diisi di Vercel Environment Variables — anon public key, bukan service_role" value="" autoComplete="off" />
+              </div>
+              <p className="text-[12px] text-muted-foreground">Jangan pakai awalan <code>VITE_</code> — variabel berawalan itu masuk bundle publik. Syarat sekali: <b className="text-foreground">supabase/schema.sql</b> + blok kebijakan A sudah dijalankan di SQL Editor Supabase.</p>
+            </div>
+          )}
           {backendCfg.adapter === 'supabase' && (
             <div className="space-y-2.5">
               <div data-testid="supabase-guide" className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-2">
@@ -728,7 +746,7 @@ export default function Settings() {
           {dbTestMsg && <p data-testid="db-test-msg" className={'text-[12px] font-semibold ' + (dbTestOk ? 'text-emerald-700' : 'text-red-600')}>{dbTestMsg}</p>}
           <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-1">
             <div className="font-semibold">Status sinkronisasi backend</div>
-            <div>Backend aktif: <b>{backendCfg.adapter === 'supabase' ? 'Supabase' : backendCfg.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
+            <div>Backend aktif: <b>{backendCfg.adapter === 'cloud' ? 'Supabase otomatis (variabel server)' : backendCfg.adapter === 'supabase' ? 'Supabase (manual)' : backendCfg.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
             {dbStatusRingkas.keadaan === 'belum' ? (
               <div className="text-muted-foreground">Belum pernah sinkron untuk backend ini{backendCfg.adapter === 'local' ? ' — mode lokal tidak menyinkronkan data ke mana pun.' : ' — tekan "Sinkron Sekarang" untuk menarik data dari backend dan mendorong data lokal.'}</div>
             ) : (

@@ -57,10 +57,11 @@ export const BACKEND_CONFIG_KEY = 'tk_db_backend'
 export const DATA_MODE_KEY = 'tk_data_mode' // 'cloud' | 'local' (pilihan eksplisit)
 export const SYNC_STATUS_KEY = 'tk_db_sync_status'
 
-const ADAPTER_IDS = ['local', 'supabase', 'mysql']
+const ADAPTER_IDS = ['local', 'cloud', 'supabase', 'mysql']
 export const ADAPTER_LABELS = {
   local: 'Lokal (localStorage)',
-  supabase: 'Supabase',
+  cloud: 'Supabase otomatis (variabel server)',
+  supabase: 'Supabase (manual, lama)',
   mysql: 'MySQL (via API)',
 }
 
@@ -178,6 +179,7 @@ const localAdapter = {
 //     diunduh saat adapter itu dipakai). Menambah adapter baru = tambah satu
 //     baris di peta ini + id di ADAPTER_IDS.
 const ADAPTER_MODULES = {
+  cloud: () => import('./adapters/cloud.js'),
   supabase: () => import('./adapters/supabase.js'),
   mysql: () => import('./adapters/mysql.js'),
 }
@@ -794,7 +796,21 @@ export function schedulePush() {
 export function initSync() {
   if (syncStarted) return
   syncStarted = true
-  syncNow().catch(() => {})
+  ;(async () => {
+    // Otomatis: bila variabel server Supabase terisi di Vercel dan
+    // pengguna tidak memilih mode Lokal sendiri, perangkat baru langsung
+    // memakai cloud tanpa isi URL/key dan tanpa tarik manual.
+    try {
+      if (getActiveAdapter() === 'local' && getDataMode() !== 'local') {
+        const { statusCloud } = await import('./adapters/cloud.js')
+        if (await statusCloud()) {
+          setBackendConfig({ ...getBackendConfig(), adapter: 'cloud' })
+          setDataMode('cloud')
+        }
+      }
+    } catch {}
+    syncNow().catch(() => {})
+  })()
   syncIntervalId = setInterval(() => {
     syncNow().catch(() => {})
   }, SYNC_INTERVAL_MS)
@@ -835,4 +851,20 @@ export async function testBackend(cfg) {
   if (config.adapter === 'local') return 'Mode lokal aktif'
   const adapter = await resolveAdapter(config.adapter)
   return adapter.test(config)
+}
+
+// Login cloud perangkat baru: PIN diverifikasi server proxy, data utuh
+// (termasuk hash PIN) diadopsi, token dorong disimpan per sesi.
+// Mengembalikan null bila variabel server belum terisi.
+export async function loginCloudOtomatis(username, pin) {
+  const { statusCloud, loginCloud } = await import('./adapters/cloud.js')
+  if (!(await statusCloud())) return null
+  const hasil = await loginCloud(username, pin)
+  setBackendConfig({ ...getBackendConfig(), adapter: 'cloud' })
+  setDataMode('cloud')
+  const merged = mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true })
+  abaikanSchedulePushBerikutnya = true
+  try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
+  writeSyncStatus({ adapter:'cloud', lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error:null })
+  return hasil
 }
