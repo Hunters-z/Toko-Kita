@@ -126,17 +126,11 @@ td { padding:12px; font-size:13px; border-bottom:1px solid hsl(var(--border)); }
 .dark .admin-shell .text-blue-700 { color: hsl(213 94% 78%); }
 .dark .admin-shell .bg-amber-50 { background-color: hsl(43 96% 20%); }
 .dark .admin-shell .bg-emerald-50 { background-color: hsl(152 76% 18%); }
-.dark .admin-shell .bg-emerald-50 { background-color: hsl(152 76% 18%); }
 .dark .admin-shell .bg-red-50 { background-color: hsl(0 72% 20%); }
-.dark .admin-shell .bg-amber-50 { background-color: hsl(24 94% 20%); }
-.dark .admin-shell .bg-slate-50 { background-color: hsl(270 70% 22%); }
-.dark .admin-shell .bg-blue-50 { background-color: hsl(192 70% 18%); }
-.dark .admin-shell .text-emerald-600 { color: hsl(152 60% 60%); }
 .dark .admin-shell .text-emerald-600 { color: hsl(152 60% 60%); }
 .dark .admin-shell .text-red-600 { color: hsl(0 84% 70%); }
 .dark .admin-shell .text-amber-600 { color: hsl(43 96% 62%); }
 .dark .admin-shell .text-amber-700 { color: hsl(43 96% 62%); }
-.dark .admin-shell .text-amber-600 { color: hsl(24 94% 68%); }
 /* Token "soft" kustom (tailwind.config.js): latarnya hampir putih
    (#FEF2F2 dsb.) sehingga di mode gelap pill/badge tampil seperti
    strip putih — ini penyebab peringatan "Belum ada sesi kasir" dan
@@ -158,9 +152,7 @@ td { padding:12px; font-size:13px; border-bottom:1px solid hsl(var(--border)); }
 .dark .admin-shell .bg-blue-100 { background-color: hsl(217 91% 22%); }
 .dark .admin-shell .bg-red-100 { background-color: hsl(0 72% 20%); }
 .dark .admin-shell .bg-emerald-100 { background-color: hsl(152 76% 18%); }
-.dark .admin-shell .bg-emerald-100 { background-color: hsl(152 76% 18%); }
 .dark .admin-shell .bg-card2 { background-color: hsl(217 33% 17%); }
-.dark .admin-shell .text-emerald-700 { color: hsl(152 60% 60%); }
 .dark .admin-shell .text-emerald-700 { color: hsl(152 60% 60%); }
 .dark .admin-shell .text-red-700 { color: hsl(0 84% 70%); }
 

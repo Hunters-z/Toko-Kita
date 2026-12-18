@@ -6,7 +6,7 @@ ERP + kasir lengkap untuk UMKM Indonesia — **ringan, tanpa server, gratis**. A
 
 ![license](https://img.shields.io/badge/license-MIT-black)
 
-> 🎨 **Desain**: tema biru-terang (`toko-kita-blue`) — netral slate, satu biru primer `#2563EB`, font Sora + Plus Jakarta Sans (bobot 400–600), angka tabular, ikon Lucide satu ukuran utama; mode gelap tersedia sebagai varian. Status tampil sebagai cap mono kecil berbingkai tipis. Emoji hanya fallback produk tanpa foto atau yang fotonya gagal dimuat.
+> 🎨 **Desain**: tema biru-terang (`toko-kita-blue`) — netral slate, satu biru primer `#2563EB`, font Sora + Plus Jakarta Sans (bobot 400–600), angka tabular, ikon Lucide satu ukuran utama; mode gelap tersedia sebagai varian biru/slate (tanpa aksen ungu). Status tampil sebagai cap mono kecil berbingkai tipis. Emoji hanya fallback produk tanpa foto atau yang fotonya gagal dimuat.
 
 ## ✨ Fitur
 
@@ -33,7 +33,7 @@ ERP + kasir lengkap untuk UMKM Indonesia — **ringan, tanpa server, gratis**. A
 **Lainnya**
 - ⚙️ **Pengaturan** — nama toko, **logo usaha bisa diganti** (kartu Toko: PNG/JPG/WebP/SVG maks 2 MB, dikecilkan otomatis maks 512px + WebP, target < 200 KB; tampil di header toko online, sidebar admin, drawer mobile, dan favicon; hapus → kembali tile "tk" di toko online — fallback sidebar admin adalah ikon Store; tidak ikut sinkron Sheets/GAS, belum dipakai di struk, tersimpan per perangkat), PPN, jam mulai shift, **lokasi & radius absensi**, **backup & pulihkan data (JSON)**, reset
 - 📱 **Responsif penuh** — desktop, tablet, HP (bottom-nav mengambang ala aplikasi native)
-- 🌙 **Mode gelap** — varian gelap tersedia (latar gelap `#0C1221`); sidebar mengikuti tema (ikut gelap di dark mode). Batas: permukaan dengan warna arbitrer dan grafik canvas tetap terang.
+- 🌙 **Mode gelap** — varian gelap biru/slate tersedia (latar gelap `#0C1221`, tanpa aksen ungu); sidebar mengikuti tema (ikut gelap di dark mode). Batas: permukaan dengan warna arbitrer dan grafik canvas tetap terang.
 - ⌨️ **Command palette** — tekan Ctrl+K untuk mencari menu, produk, dan karyawan; kolom pencarian dengan lebar tetap; tombol **Scan Barcode** di samping kolom cari — scan cocok persis ke barcode / kode / SKU, lalu buka Inventaris bila peran boleh melihatnya, atau tambah produk ke keranjang Kasir bila tidak (produk tidak ketemu → toast, palette tetap terbuka supaya bisa coba lagi). Batas: kamera live di HP sungguhan belum dites (baru decode gambar di headless)
 - 🛍️ **Toko online** — katalog untuk pembeli, keranjang, checkout (lihat bagian Toko Online di bawah)
 - 💾 **Tanpa server** — data tersimpan lokal di perangkat (localStorage)
