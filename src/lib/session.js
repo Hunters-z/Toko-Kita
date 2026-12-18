@@ -451,4 +451,9 @@ export async function changePegawaiPin(db, employeeId, oldPin, newPin) {
 export function logoutAdmin() { localStorage.removeItem(ADMIN_KEY) }
 export function logoutPegawai() { localStorage.removeItem(EMP_KEY) }
 // Keluar dari semua peran (dipakai tombol logout di kedua layout).
-export function logout() { logoutAdmin(); logoutPegawai() }
+export function logout() {
+  logoutAdmin(); logoutPegawai()
+  // Token dorong cloud ikut dibuang saat keluar, supaya perangkat
+  // bersama tidak bisa mendorong data atas nama sesi sebelumnya.
+  try { localStorage.removeItem('tk_cloud_token'); sessionStorage.removeItem('tk_cloud_token') } catch {}
+}

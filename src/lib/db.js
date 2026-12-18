@@ -801,7 +801,13 @@ export function initSync() {
     // pengguna tidak memilih mode Lokal sendiri, perangkat baru langsung
     // memakai cloud tanpa isi URL/key dan tanpa tarik manual.
     try {
-      if (getActiveAdapter() === 'local' && getDataMode() !== 'local') {
+      // Adapter manual lama ('supabase', URL+key di browser) ikut
+      // dialihkan ke cloud otomatis bila variabel server terisi —
+      // perangkat itu sebelumnya tidak pernah memakai env Vercel.
+      // Mode Lokal sendiri yang dipilih eksplisit tetap dihormati,
+      // begitu juga backend MySQL/GAS pilihan pengguna.
+      const adapterAwal = getActiveAdapter()
+      if ((adapterAwal === 'local' || adapterAwal === 'supabase') && getDataMode() !== 'local') {
         const { statusCloud } = await import('./adapters/cloud.js')
         if (await statusCloud()) {
           setBackendConfig({ ...getBackendConfig(), adapter: 'cloud' })
@@ -854,7 +860,8 @@ export async function testBackend(cfg) {
 }
 
 // Login cloud perangkat baru: PIN diverifikasi server proxy, data utuh
-// (termasuk hash PIN) diadopsi, token dorong disimpan per sesi.
+// (termasuk hash PIN) diadopsi, token dorong disimpan 12 jam sejajar
+// sesi admin/pegawai (localStorage, bertahan tab ditutup).
 // Mengembalikan null bila variabel server belum terisi.
 export async function loginCloudOtomatis(username, pin) {
   const { statusCloud, loginCloud } = await import('./adapters/cloud.js')

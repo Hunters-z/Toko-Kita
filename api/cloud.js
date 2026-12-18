@@ -14,6 +14,7 @@
 //   POST /api/cloud {action:'push', db} + Authorization: Bearer <token>
 //                             -> dorong data; tanpa token ditolak
 //   POST /api/cloud {action:'test'} + token -> uji baca Supabase
+//   POST /api/cloud {action:'refresh'} + token sah -> token baru 12 jam
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
 const TABLE = 'toko_kita_kv'
@@ -76,15 +77,19 @@ function buatToken(peran, id) {
   const sig = createHmac('sha256', env().key).update(payload).digest('base64url')
   return `${payload}.${sig}`
 }
-function tokenSah(req) {
+function isiToken(req) {
   const t = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
   const [payload, sig] = t.split('.')
-  if (!payload || !sig) return false
+  if (!payload || !sig) return null
   const harap = createHmac('sha256', env().key).update(payload).digest('base64url')
   const a = Buffer.from(sig), b = Buffer.from(harap)
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return false
-  try { return JSON.parse(Buffer.from(payload, 'base64url').toString()).exp > Date.now() } catch { return false }
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null
+  try {
+    const isi = JSON.parse(Buffer.from(payload, 'base64url').toString())
+    return isi.exp > Date.now() ? isi : null
+  } catch { return null }
 }
+function tokenSah(req) { return Boolean(isiToken(req)) }
 async function bacaBody(req) {
   if (req.body && typeof req.body === 'object') return req.body
   const chunks = []
@@ -123,6 +128,10 @@ export default async function handler(req, res) {
       return kirim(res, 200, { db, token: buatToken('pegawai', emp.id), peran: 'pegawai' })
     }
     if (!tokenSah(req)) return kirim(res, 401, { error: 'Sesi cloud tidak sah — login ulang lewat portal.' })
+    if (body.action === 'refresh') {
+      const isi = isiToken(req)
+      return kirim(res, 200, { token: buatToken(isi.peran || 'admin', isi.id || 'admin') })
+    }
     if (body.action === 'test') {
       await supa(`${TABLE}?select=key&limit=1`)
       return kirim(res, 200, { pesan: 'Variabel server terisi dan Supabase bisa dibaca.' })

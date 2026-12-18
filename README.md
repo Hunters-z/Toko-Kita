@@ -190,7 +190,12 @@ Supabase sumber utama, perangkat hanya cache offline. Variabel
 Redeploy — tersimpan terenkripsi di Vercel dan hanya dibaca serverless
 proxy `api/cloud.js`, tidak pernah masuk bundle browser. Perangkat baru
 buka langsung otomatis sinkron tanpa isi URL/key dan tanpa tarik manual;
-PIN portal diverifikasi server. Kolom di Pengaturan admin → Backend
+PIN portal diverifikasi server. Token dorong cloud berlaku 12 jam
+sejajar sesi admin/pegawai dan bertahan saat tab ditutup (diperpanjang
+otomatis lewat proxy), jadi sinkron tetap jalan tanpa login ulang;
+perangkat yang masih memakai adapter Supabase manual lama dialihkan
+otomatis ke jalur ini bila variabel server terisi (mode Lokal sendiri
+yang dipilih eksplisit tetap dihormati). Kolom di Pengaturan admin → Backend
 Data → Supabase otomatis juga bisa diisi langsung: nilainya disimpan
 terenkripsi AES-GCM dengan kunci dari PIN admin di perangkat itu
 (ciphertext saja, tampil tersamar, bisa dihapus) dan dipakai sinkron
