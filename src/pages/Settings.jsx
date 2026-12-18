@@ -3,7 +3,7 @@ import { loadDB, saveDB, resetDB, ppnRateOf, formatPpnRate } from '../lib/store.
 import { logAction } from '../lib/audit.js'
 import { changeAdminPin, adminMustChangePin } from '../lib/session.js'
 import { getSyncStatus, syncGas, testGasConnection, loginGas, getGasSessionInfo, clearGasToken } from '../lib/gas-adapter.js'
-import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials } from '../lib/db.js'
+import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials, ringkasStatusSinkron, pesanGagalHasilSinkron } from '../lib/db.js'
 import { getPricelists, saveList, KEYS as CRM_KEYS } from '../lib/crm.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
@@ -64,6 +64,9 @@ export default function Settings() {
   const [copySqlMsg, setCopySqlMsg] = useState('')
   const [dbSyncBusy, setDbSyncBusy] = useState(false)
   const [dbSyncMsg, setDbSyncMsg] = useState('')
+  // Status jujur: belum pernah sinkron (error bawaan null) dan status sisa
+  // backend lain tidak boleh tampil sebagai "Sinkron terakhir berhasil".
+  const dbStatusRingkas = ringkasStatusSinkron(dbSyncStatus, backendCfg.adapter)
   // Daftar Harga / pricelist (2026-12-10): penyesuaian % terhadap harga
   // ecer (setelah diskon produk). Disimpan di localStorage tk_pricelists —
   // per perangkat, TIDAK ikut sinkron Supabase/MySQL/GAS (koleksi terpisah
@@ -364,11 +367,11 @@ export default function Settings() {
         <CardContent>
         <div className="space-y-3">
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Nama toko</label>
+            <label className="form-label block mb-1.5">Nama toko</label>
             <Input value={db.settings?.shopName||''} onChange={e=>set('shopName',e.target.value)}/>
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Logo Usaha</label>
+            <label className="form-label block mb-1.5">Logo Usaha</label>
             <div className="flex items-center gap-3">
               {db.settings?.logo ? (
                 <img src={db.settings.logo} alt="Logo usaha" className="h-16 w-16 rounded-xl border border-border bg-white object-contain p-1 shrink-0" />
@@ -388,12 +391,12 @@ export default function Settings() {
             <div><b className="text-[14px]">PPN {formatPpnRate(ppnRateOf(db.settings))}%</b><div className="text-[12px] text-muted-foreground">Tambahkan pajak di Kasir</div></div>
           </label>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Tarif PPN (%)</label>
+            <label className="form-label block mb-1.5">Tarif PPN (%)</label>
             <Input type="number" min="0" max="100" step="0.1" value={ppnRateOf(db.settings)} onChange={e=>set('ppnRate', Math.min(100, Math.max(0, Number(e.target.value) || 0)))} className="w-32" />
             <p className="text-[11px] text-muted-foreground mt-1.5">Tarif pajak penjualan yang dipakai Kasir &amp; Quotation. Isi 0–100 (boleh desimal, mis. 10,5). Tarif PPN vendor bill tidak ikut berubah.</p>
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Jam mulai shift (absensi)</label>
+            <label className="form-label block mb-1.5">Jam mulai shift (absensi)</label>
             <Input type="time" value={db.settings?.shiftStart||'08:00'} onChange={e=>set('shiftStart',e.target.value)} className="w-32"/>
           </div>
           <div>
@@ -431,23 +434,23 @@ export default function Settings() {
           )}
           {modeTampil === 'retail' && (
             <div>
-              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Batas qty grosir otomatis (per baris keranjang)</label>
+              <label className="form-label block mb-1.5">Batas qty grosir otomatis (per baris keranjang)</label>
               <Input type="number" min="0" value={paramMode('wholesaleMinQty', 10)} onChange={e => ubahParamMode('wholesaleMinQty', Math.max(0, Number(e.target.value) || 0))} className="w-32" />
               <p className="text-[11px] text-muted-foreground mt-1.5">Bila qty satu produk di keranjang mencapai batas ini, harganya otomatis memakai pricelist Grosir (diskon pricelist yang sudah ada). Isi 0 untuk menonaktifkan.</p>
             </div>
           )}
           {modeTampil === 'percetakan' && (
-            <div className="flex flex-wrap gap-2.5 items-end">
+            <div className="form-grid">
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Min. luas (m²)</label>
+                <label className="form-label block mb-1.5">Min. luas (m²)</label>
                 <Input type="number" min="0" step="0.1" value={paramMode('printMinArea', 1)} onChange={e => ubahParamMode('printMinArea', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Min. sisi (meter)</label>
+                <label className="form-label block mb-1.5">Min. sisi (meter)</label>
                 <Input type="number" min="0" step="0.1" value={paramMode('printMinSide', 0.5)} onChange={e => ubahParamMode('printMinSide', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pembulatan luas (m²)</label>
+                <label className="form-label block mb-1.5">Pembulatan luas (m²)</label>
                 <Input type="number" min="0" step="0.1" value={paramMode('printRoundStep', 0.5)} onChange={e => ubahParamMode('printRoundStep', Math.max(0, Number(e.target.value) || 0))} className="w-28" />
               </div>
               <p className="text-[11px] text-muted-foreground w-full">Harga produk dibaca sebagai harga per m². Luas dihitung panjang × lebar, dibatasi min. luas &amp; min. sisi, lalu dibulatkan ke atas per langkah pembulatan. Contoh: 3m × 1,5m = 4,5 m².</p>
@@ -505,7 +508,7 @@ export default function Settings() {
             <p className="text-[12px] text-muted-foreground">Pegawai hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
             <div className="flex flex-wrap items-end gap-2.5">
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Radius boleh absen (meter)</label>
+                <label className="form-label block mb-1.5">Radius boleh absen (meter)</label>
                 <Input type="number" min="10" max="2000" value={radius ?? 100} onChange={e=>set('officeRadius', Math.max(10, Number(e.target.value)||100))} className="w-32"/>
               </div>
               <Button variant="outline" className="gap-2" onClick={ambilLokasiToko}><Icon as={MapPin} size="md" strokeWidth={1.5}/> Ambil posisi toko sekarang</Button>
@@ -528,7 +531,7 @@ export default function Settings() {
             </p>
           )}
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Foto Profil Admin</label>
+            <label className="form-label block mb-1.5">Foto Profil Admin</label>
             <div className="flex items-center gap-3">
               {db.settings?.adminPhoto ? (
                 <img src={db.settings.adminPhoto} alt="Foto profil admin" className="h-16 w-16 rounded-full border border-border bg-white object-cover shrink-0" />
@@ -546,15 +549,15 @@ export default function Settings() {
           <p className="text-[12px] text-muted-foreground">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh memakai PIN yang sudah pernah tersebar sebagai PIN awal.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PIN lama</label>
+              <label className="form-label block mb-1.5">PIN lama</label>
               <Input type="password" inputMode="numeric" value={pinLama} onChange={e => { setPinLama(e.target.value); setPinMsg('') }} placeholder="PIN saat ini" autoComplete="current-password"/>
             </div>
             <div>
-              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PIN baru</label>
+              <label className="form-label block mb-1.5">PIN baru</label>
               <Input type="password" inputMode="numeric" value={pinBaru} onChange={e => { setPinBaru(e.target.value); setPinMsg('') }} placeholder="4–6 angka" autoComplete="new-password"/>
             </div>
             <div>
-              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Konfirmasi PIN baru</label>
+              <label className="form-label block mb-1.5">Konfirmasi PIN baru</label>
               <Input type="password" inputMode="numeric" value={pinKonfirmasi} onChange={e => { setPinKonfirmasi(e.target.value); setPinMsg('') }} placeholder="Ulangi PIN baru" autoComplete="new-password"/>
             </div>
           </div>
@@ -618,13 +621,14 @@ export default function Settings() {
                   <li>Tekan <b className="text-foreground">Uji Koneksi</b> di bawah — pastikan langkah 2 sudah dijalankan, karena tanpa tabel <code>toko_kita_kv</code> tes pasti gagal. Bila gagal, pesannya berisi langkah perbaikannya.</li>
                 </ol>
                 <p className="text-muted-foreground">Fitur/koleksi baru (mis. Reservasi Marketplace) <b className="text-foreground">otomatis ikut tersinkron</b> — tidak perlu tambah tabel atau SQL lagi: seluruh database toko tersimpan sebagai satu baris di tabel <code>toko_kita_kv</code>.</p>
+                <p className="text-muted-foreground"><b className="text-foreground">Di perangkat lain</b> (HP/komputer kedua): pilih backend Supabase lalu isi <b className="text-foreground">URL Proyek + Anon Key yang sama</b> — pengaturan backend tersimpan per perangkat/browser dan tidak ikut tersinkron, jadi perangkat yang belum diisi akan tetap memakai data lokalnya sendiri. URL yang ditempel dengan garis miring di akhir atau akhiran <code>/rest/v1</code> dibersihkan otomatis.</p>
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">URL Proyek Supabase</label>
+                <label className="form-label block mb-1.5">URL Proyek Supabase</label>
                 <Input placeholder="https://xxxx.supabase.co" value={backendCfg.supabase?.url || ''} onChange={e => gantiKredensial('supabase', 'url', e.target.value)} />
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Anon Key</label>
+                <label className="form-label block mb-1.5">Anon Key</label>
                 <Input type="password" placeholder="Anon key proyek Supabase" value={backendCfg.supabase?.anonKey || ''} onChange={e => gantiKredensial('supabase', 'anonKey', e.target.value)} autoComplete="off" />
               </div>
             </div>
@@ -632,11 +636,11 @@ export default function Settings() {
           {backendCfg.adapter === 'mysql' && (
             <div className="space-y-2.5">
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">URL API</label>
+                <label className="form-label block mb-1.5">URL API</label>
                 <Input placeholder="https://server-anda.com/api" value={backendCfg.mysql?.apiUrl || ''} onChange={e => gantiKredensial('mysql', 'apiUrl', e.target.value)} />
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">API Key</label>
+                <label className="form-label block mb-1.5">API Key</label>
                 <Input type="password" placeholder="API key server MySQL Anda" value={backendCfg.mysql?.apiKey || ''} onChange={e => gantiKredensial('mysql', 'apiKey', e.target.value)} autoComplete="off" />
               </div>
             </div>
@@ -661,38 +665,58 @@ export default function Settings() {
                 setDbSyncStatus(hasil.status)
                 const dbSesudah = loadDB()
                 setDb(dbSesudah)
-                const ringkas = `Sinkron selesai: ${jumlahBaris(hasil.status?.pulledRows)} baris ditarik, ${jumlahBaris(hasil.status?.pushedRows)} baris didorong.`
-                setDbSyncMsg(ringkas)
-                logAction({
-                  action: 'sinkron', entity: 'pengaturan', entityId: 'backend',
-                  detail: `Sinkron backend (${backendCfg.adapter}): ${ringkas}`,
-                  before: null,
-                  after: { backend: backendCfg.adapter, ditarik: jumlahBaris(hasil.status?.pulledRows), didorong: jumlahBaris(hasil.status?.pushedRows) },
-                })
-                logStockDiffs(db, dbSesudah, 'sinkron backend')
-                toast({ title: 'Sinkronisasi backend selesai.' })
+                // syncNow tidak throw bila push gagal — kegagalannya ada di
+                // hasil.status.error. Tanpa pemeriksaan ini tombol ini
+                // menampilkan toast "selesai" padahal data tidak terdorong.
+                const pesanGagal = pesanGagalHasilSinkron(hasil)
+                if (pesanGagal) {
+                  setDbSyncMsg(pesanGagal)
+                  logAction({
+                    action: 'sinkron', entity: 'pengaturan', entityId: 'backend',
+                    detail: `Sinkron backend (${backendCfg.adapter}) gagal: ${pesanGagal}`,
+                    before: null,
+                    after: { backend: backendCfg.adapter, ditarik: jumlahBaris(hasil.status?.pulledRows), didorong: jumlahBaris(hasil.status?.pushedRows) },
+                  })
+                  // Data hasil tarikan sudah tergabung lokal walau push
+                  // gagal — selisih stoknya tetap harus berjejak.
+                  logStockDiffs(db, dbSesudah, 'sinkron backend')
+                  toast({ title: 'Sinkronisasi backend gagal.', description: pesanGagal, variant: 'destructive' })
+                } else {
+                  const ringkas = `Sinkron selesai: ${jumlahBaris(hasil.status?.pulledRows)} baris ditarik, ${jumlahBaris(hasil.status?.pushedRows)} baris didorong.`
+                  setDbSyncMsg(ringkas)
+                  logAction({
+                    action: 'sinkron', entity: 'pengaturan', entityId: 'backend',
+                    detail: `Sinkron backend (${backendCfg.adapter}): ${ringkas}`,
+                    before: null,
+                    after: { backend: backendCfg.adapter, ditarik: jumlahBaris(hasil.status?.pulledRows), didorong: jumlahBaris(hasil.status?.pushedRows) },
+                  })
+                  logStockDiffs(db, dbSesudah, 'sinkron backend')
+                  toast({ title: 'Sinkronisasi backend selesai.' })
+                }
               } catch (e) {
                 setDbSyncStatus(getDbSyncStatus())
-                setDbSyncMsg('Sinkron gagal: ' + e.message)
+                const pesanGagal = String(e?.message || e || '')
+                setDbSyncMsg(pesanGagal.startsWith('Gagal') ? pesanGagal : 'Sinkron gagal: ' + pesanGagal)
+                toast({ title: 'Sinkronisasi backend gagal.', description: pesanGagal, variant: 'destructive' })
               } finally { setDbSyncBusy(false) }
             }}><Icon as={RefreshCw} size="sm" /> {dbSyncBusy ? 'Menyinkronkan…' : 'Sinkron Sekarang'}</Button>
           </div>
           {dbTestMsg && <p data-testid="db-test-msg" className={'text-[12px] font-semibold ' + (dbTestOk ? 'text-emerald-700' : 'text-red-600')}>{dbTestMsg}</p>}
           <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-1">
             <div className="font-semibold">Status sinkronisasi backend</div>
-            {dbSyncStatus ? (
+            <div>Backend aktif: <b>{backendCfg.adapter === 'supabase' ? 'Supabase' : backendCfg.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
+            {dbStatusRingkas.keadaan === 'belum' ? (
+              <div className="text-muted-foreground">Belum pernah sinkron untuk backend ini{backendCfg.adapter === 'local' ? ' — mode lokal tidak menyinkronkan data ke mana pun.' : ' — tekan "Sinkron Sekarang" untuk menarik data dari backend dan mendorong data lokal.'}</div>
+            ) : (
               <>
-                <div>Backend aktif: <b>{dbSyncStatus.adapter === 'supabase' ? 'Supabase' : dbSyncStatus.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
-                <div>Terakhir sinkron: <b>{dbSyncStatus.lastSyncAt ? new Date(dbSyncStatus.lastSyncAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}</b></div>
+                <div>Terakhir sinkron: <b>{dbStatusRingkas.terakhirPada ? new Date(dbStatusRingkas.terakhirPada).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}</b></div>
                 <div>{jumlahBaris(dbSyncStatus.pulledRows)} baris ditarik · {jumlahBaris(dbSyncStatus.pushedRows)} baris didorong</div>
-                {dbSyncStatus.error
-                  ? <div className="text-red-600 font-semibold">Sinkron terakhir bermasalah: {dbSyncStatus.error}</div>
+                {dbStatusRingkas.keadaan === 'error'
+                  ? <div className="text-red-600 font-semibold">Sinkron terakhir bermasalah: {dbStatusRingkas.error}</div>
                   : <div className="text-emerald-700 font-semibold flex items-center gap-1.5"><Icon as={CheckCircle2} size="sm" /> Sinkron terakhir berhasil.</div>}
               </>
-            ) : (
-              <div className="text-muted-foreground">Belum pernah sinkron.</div>
             )}
-            {dbSyncMsg && <div className="font-semibold">{dbSyncMsg}</div>}
+            {dbSyncMsg && dbSyncMsg !== dbStatusRingkas.error && <div className="font-semibold">{dbSyncMsg}</div>}
           </div>
           <p className="text-[12px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
             <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/>
@@ -709,7 +733,7 @@ export default function Settings() {
           <p className="text-[12px] text-muted-foreground">Hubungkan aplikasi Vercel ini ke Google Apps Script / Google Sheets Anda agar data aman dari kehilangan lokal. Sinkronisasi menggabungkan data per ID (baris yang sama dimenangkan data Sheets) lalu mendorong hasilnya kembali.</p>
           <p className="text-[12px] text-muted-foreground">Sejak perbaikan keamanan 29 Nov 2026, sinkron butuh login: masukkan PIN admin Web App GAS (PIN yang sama dipakai login di halaman Web App — bisa berbeda dengan PIN admin aplikasi ini) lalu tekan "Hubungkan". Sesi berlaku 12 jam; bila kedaluwarsa, sinkron menolak dengan pesan yang jelas dan data lokal tetap utuh — hubungkan ulang, jangan ulangi sinkron.</p>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PIN admin Google Sheets</label>
+            <label className="form-label block mb-1.5">PIN admin Google Sheets</label>
             <div className="flex gap-2">
               <Input type="password" inputMode="numeric" placeholder="PIN admin Web App GAS" value={gasPin} onChange={e => { setGasPin(e.target.value); setGasLoginMsg('') }} autoComplete="off" />
               {gasSession.loggedIn ? (
@@ -739,7 +763,7 @@ export default function Settings() {
             {gasLoginMsg && <p className="text-[12px] font-semibold mt-1.5">{gasLoginMsg}</p>}
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">URL Web App Google Apps Script</label>
+            <label className="form-label block mb-1.5">URL Web App Google Apps Script</label>
             <div className="flex gap-2">
               <Input placeholder="https://script.google.com/macros/s/.../exec" value={db.settings?.gasUrl || ''} onChange={e => set('gasUrl', e.target.value)} />
               <Button variant="outline" onClick={async () => {

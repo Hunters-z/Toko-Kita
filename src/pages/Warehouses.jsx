@@ -67,7 +67,7 @@ export default function Warehouses() {
   const fromLots = transfer.fromWarehouseId ? lots.filter(l => l.warehouseId === transfer.fromWarehouseId && Number(l.qty) > 0) : []
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-6">
         <Icon as={Warehouse} size="lg" className="text-hero" />
         <div>
@@ -109,7 +109,7 @@ export default function Warehouses() {
             ))}
           </TableBody>
         </Table>
-        <form onSubmit={saveWarehouse} className="mt-4 flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={saveWarehouse} className="mt-4 form-grid">
           <Field label="Nama gudang" value={whForm.name} onChange={v => setWhForm({ ...whForm, name: v })} required />
           <Field label="Kode" value={whForm.code} onChange={v => setWhForm({ ...whForm, code: v })} />
           <Field label="Alamat" value={whForm.address} onChange={v => setWhForm({ ...whForm, address: v })} wide />
@@ -127,8 +127,8 @@ export default function Warehouses() {
               <Button variant="ghost" size="icon" onClick={() => removeLocation(l.id)} aria-label="Hapus lokasi" className="ml-auto h-7 w-7 text-coral"><Icon as={Trash2} size="sm" /></Button>
             </div>
           ))}
-          <form onSubmit={saveLocation} className="mt-4 flex flex-wrap gap-2.5 items-end">
-            <label className="flex flex-col gap-1">
+          <form onSubmit={saveLocation} className="mt-4 form-grid">
+            <label className="flex flex-col gap-1.5">
               <Label>Gudang</Label>
               <Select value={(locForm.warehouseId) || '__all__'} required onValueChange={v => setLocForm({ ...locForm, warehouseId: (v === '__all__' ? '' : v) })}>
                 <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="— Pilih gudang —" /></SelectTrigger>
@@ -147,8 +147,8 @@ export default function Warehouses() {
 
       <div className="mt-4">
         <Card title="Pindah stok antar gudang / lokasi">
-          <form onSubmit={doTransfer} className="flex flex-wrap gap-2.5 items-end">
-            <label className="flex flex-col gap-1">
+          <form onSubmit={doTransfer} className="form-grid">
+            <label className="flex flex-col gap-1.5">
               <Label>Produk</Label>
               <Select value={(transfer.productId) || '__all__'} required onValueChange={v => setTransfer({ ...transfer, productId: (v === '__all__' ? '' : v) })}>
                 <SelectTrigger className="w-48 h-9 text-[13px]"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
@@ -159,7 +159,7 @@ export default function Warehouses() {
               </Select>
             </label>
             <Field label="Jumlah" type="number" value={transfer.qty} onChange={v => setTransfer({ ...transfer, qty: v })} required />
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <Label>Dari gudang</Label>
               <Select value={(transfer.fromWarehouseId) || '__all__'} required onValueChange={v => setTransfer({ ...transfer, fromWarehouseId: (v === '__all__' ? '' : v), fromLocationId: '' })}>
                 <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="— Asal —" /></SelectTrigger>
@@ -169,7 +169,7 @@ export default function Warehouses() {
                 </SelectContent>
               </Select>
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <Label>Dari lokasi</Label>
               <Select value={(transfer.fromLocationId) || '__all__'} onValueChange={v => setTransfer({ ...transfer, fromLocationId: (v === '__all__' ? '' : v) })}>
                 <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="— Semua —" /></SelectTrigger>
@@ -179,7 +179,7 @@ export default function Warehouses() {
                 </SelectContent>
               </Select>
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <Label>Ke gudang</Label>
               <Select value={(transfer.toWarehouseId) || '__all__'} required onValueChange={v => setTransfer({ ...transfer, toWarehouseId: (v === '__all__' ? '' : v), toLocationId: '' })}>
                 <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="— Tujuan —" /></SelectTrigger>
@@ -189,7 +189,7 @@ export default function Warehouses() {
                 </SelectContent>
               </Select>
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <Label>Ke lokasi</Label>
               <Select value={(transfer.toLocationId) || '__all__'} onValueChange={v => setTransfer({ ...transfer, toLocationId: (v === '__all__' ? '' : v) })}>
                 <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="— Tanpa lokasi —" /></SelectTrigger>
@@ -213,9 +213,9 @@ export default function Warehouses() {
 
 function Field({ label, value, onChange, type = 'text', required, wide }) {
   return (
-    <label className="flex flex-col gap-1">
-      <Label>{label}</Label>
-      <ShadInput className={`${wide ? 'w-56' : 'w-40'} h-9 text-[13px]`} type={type} value={value} onChange={e => onChange(e.target.value)} required={required} />
+    <label className="field-row">
+      <Label className="field-label">{label}</Label>
+      <ShadInput className="w-full h-9 text-[13px]" type={type} value={value} onChange={e => onChange(e.target.value)} required={required} />
     </label>
   )
 }

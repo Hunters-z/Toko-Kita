@@ -238,7 +238,7 @@ export default function Employees() {
       {isAdmin && (
       <Card title="Pengaturan Peran (Role)">
         <div className="flex gap-2">
-          <Input placeholder="Nama Peran baru" id="newRole" />
+          <Input placeholder="Nama Peran baru" id="newRole" className="min-w-0 flex-1 max-w-md" />
           <Button onClick={() => {
             // Penegakan di fungsi data, bukan hanya UI: tombol hanya
             // dirender untuk admin, tapi handler tetap memeriksa sesi segar.
@@ -311,7 +311,7 @@ export default function Employees() {
           <form onSubmit={simpanEdit} className="mt-4 card p-5 space-y-3">
             <h3 className="font-disp font-semibold text-[14px]">Ubah data — {emp.name || 'Tanpa nama'}</h3>
             {activeContract(emp.id) && <p className="text-[12px] text-amber-700 bg-amber-soft rounded-lg px-3 py-2">Pegawai ini punya kontrak aktif. Gaji yang dipakai di Slip Gaji mengikuti kontrak ({rp(pay.baseSalary)} + tunjangan {rp(pay.allowance)}). Ubah gaji lewat menu Kontrak.</p>}
-            <div className="flex flex-wrap gap-2.5 items-end">
+            <div className="form-grid">
               <Input label="Nama" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} required />
               {/* TK1-A2-F1: editor jabatan hanya untuk sesi admin. Bukan
                   admin: jabatan tampil sebagai teks saja, dan simpanEdit
@@ -320,7 +320,7 @@ export default function Employees() {
               <div className="space-y-1.5">
                 <Label>Jabatan</Label>
                 <Select value={edit.role} onValueChange={v => setEdit({ ...edit, role: v })}>
-                  <SelectTrigger><SelectValue placeholder="Pilih Jabatan" /></SelectTrigger>
+                  <SelectTrigger className="w-44"><SelectValue placeholder="Pilih Jabatan" /></SelectTrigger>
                   <SelectContent>
                     {db.settings.roles?.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
                   </SelectContent>
@@ -338,7 +338,7 @@ export default function Employees() {
               <div className="space-y-1.5">
                 <Label>Status kontrak</Label>
                 <Select value={edit.contractType} onValueChange={v => setEdit({ ...edit, contractType: v })}>
-                  <SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger>
+                  <SelectTrigger className="w-44"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>{CONTRACT_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
@@ -359,7 +359,7 @@ export default function Employees() {
         return (
           <form onSubmit={e => { e.preventDefault(); simpanLogin() }} className="mt-4 card p-5 space-y-3">
             <h3 className="font-disp font-semibold text-[14px]">Akses login — {emp.name || 'Tanpa nama'}</h3>
-            <div className="flex flex-wrap gap-2.5 items-end">
+            <div className="form-grid">
               <Input label="Username" value={login.username} onChange={e => setLogin({ ...login, username: e.target.value })} placeholder="cth. rina" required />
               {emp.pin ? (
                 <>
@@ -380,7 +380,7 @@ export default function Employees() {
       {/* Tambah pegawai */}
       <form onSubmit={add} className="mt-4 card p-5 space-y-3">
         <h3 className="font-disp font-semibold text-[14px]">Tambah pegawai</h3>
-        <div className="flex flex-wrap gap-2.5 items-end">
+        <div className="form-grid">
           <Input label="Nama" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
           {/* TK1-A2-F1: editor jabatan hanya untuk sesi admin. Bukan admin:
               pegawai baru tersimpan tanpa jabatan; admin yang menetapkannya. */}
@@ -388,7 +388,7 @@ export default function Employees() {
           <div className="space-y-1.5">
             <Label>Jabatan</Label>
             <Select value={form.role} onValueChange={v => setForm({ ...form, role: v })}>
-              <SelectTrigger><SelectValue placeholder="Pilih Jabatan" /></SelectTrigger>
+              <SelectTrigger className="w-44"><SelectValue placeholder="Pilih Jabatan" /></SelectTrigger>
               <SelectContent>
                 {db.settings.roles?.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
               </SelectContent>
@@ -406,7 +406,7 @@ export default function Employees() {
           <div className="space-y-1.5">
             <Label>Status kontrak</Label>
             <Select value={form.contractType} onValueChange={v => setForm({ ...form, contractType: v })}>
-              <SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger>
+              <SelectTrigger className="w-44"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>{CONTRACT_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
             </Select>
           </div>

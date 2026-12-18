@@ -86,7 +86,7 @@ export default function WorkSchedules() {
       {msg && <div className="card p-3.5 mb-4 text-[13px] font-semibold">{msg}</div>}
 
       <Card title="Buat shift">
-        <form onSubmit={addShift} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={addShift} className="form-grid">
           <Input label="Nama shift" value={shiftForm.name} onChange={e => setShiftForm({ ...shiftForm, name: e.target.value })} placeholder="cth. Pagi / Sore / Malam" required />
           <Input label="Jam mulai" type="time" value={shiftForm.start} onChange={e => setShiftForm({ ...shiftForm, start: e.target.value })} required />
           <Input label="Jam selesai" type="time" value={shiftForm.end} onChange={e => setShiftForm({ ...shiftForm, end: e.target.value })} required />
@@ -124,7 +124,7 @@ export default function WorkSchedules() {
       </div>
 
       <Card title="Tetapkan shift per pegawai (per minggu)">
-        <form onSubmit={assign} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={assign} className="form-grid">
           <div className="space-y-1.5">
             <Label>Pegawai</Label>
             <Select value={asg.employeeId} onValueChange={v => setAsg({ ...asg, employeeId: v })}>

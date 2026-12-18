@@ -41,7 +41,7 @@ export default function Fleet() {
   const totalBiaya = vehicles.reduce((s, v) => s + (Number(v.monthlyCost) || 0), 0)
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold">Armada (Fleet)</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Daftar kendaraan operasional: plat, jenis, jadwal servis, dan biaya operasional. Data tersimpan lokal di browser ini.</p>
 
@@ -52,7 +52,7 @@ export default function Fleet() {
       </div>
 
       <Card title="Tambah kendaraan">
-        <form onSubmit={tambah} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={tambah} className="form-grid">
           <Input label="Plat nomor" value={form.plate} onChange={e => setForm({ ...form, plate: e.target.value })} required />
           <Input label="Jenis kendaraan" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} />
           <Input label="Tahun" type="number" value={form.year} onChange={e => setForm({ ...form, year: e.target.value })} />
@@ -79,13 +79,13 @@ export default function Fleet() {
               <Badge>Servis: {v.nextService || '—'}</Badge>
             </div>
             <div className="text-[12px] mt-2">Biaya operasional: {rp(v.monthlyCost || 0)} / bulan</div>
-            <div className="flex flex-wrap gap-2.5 items-end mt-3">
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-medium">Kilometer</span>
+            <div className="form-grid mt-3">
+              <label className="flex flex-col gap-1.5">
+                <span className="form-label">Kilometer</span>
                 <ShadInput className="h-9 text-[13px] w-28" type="number" min="0" value={v.km || ''} onChange={e => ubahKm(v.id, e.target.value)} />
               </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-medium">Servis berikutnya</span>
+              <label className="flex flex-col gap-1.5">
+                <span className="form-label">Servis berikutnya</span>
                 <ShadInput className="h-9 text-[13px] w-36" type="date" value={v.nextService || ''} onChange={e => ubahServis(v.id, e.target.value)} />
               </label>
               <Button size="sm" variant="destructive" onClick={() => hapus(v.id)}>Hapus</Button>

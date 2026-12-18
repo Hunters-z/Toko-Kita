@@ -73,7 +73,7 @@ export default function Suppliers() {
         <h1 className="font-disp text-lg md:text-xl font-semibold">Pemasok</h1>
       </div>
       <Card title={editingId ? 'Ubah pemasok' : 'Tambah pemasok'}>
-        <form onSubmit={save} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={save} className="form-grid">
           <Input label="Nama" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
           <Input label="Telepon" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
           <Input label="Barang utama" value={form.item} onChange={e => setForm({ ...form, item: e.target.value })} />
@@ -81,7 +81,7 @@ export default function Suppliers() {
           <Input label="Email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
           <Input label="Alamat" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Termin pembayaran</label>
+            <label className="form-label block mb-1.5">Termin pembayaran</label>
             <Select value={form.paymentTerms} onValueChange={v => setForm({ ...form, paymentTerms: v })}>
               <SelectTrigger className="w-36"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
@@ -100,10 +100,10 @@ export default function Suppliers() {
           {editingId && <Button size="sm" variant="outline" type="button" onClick={cancelEdit}>Batal</Button>}
         </form>
       </Card>
-      <div className="relative mb-4 max-w-md">
-        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari pemasok / barang / kontak…" className="h-9 text-[13px] pr-10" />
-        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
-          <ScanBarcode className="w-4 h-4" />
+      <div className="relative mt-5 mb-5 max-w-md">
+        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari pemasok / barang / kontak…" className="h-11 text-sm pl-4 pr-12 rounded-xl" />
+        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-slate-500 hover:text-blue-600" title="Scan Barcode" aria-label="Scan barcode">
+          <ScanBarcode className="w-5 h-5" />
         </Button>
       </div>
       <div className="grid md:grid-cols-2 gap-3.5 mt-4">

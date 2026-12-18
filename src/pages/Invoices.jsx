@@ -215,7 +215,7 @@ export default function Invoices() {
   const missingJournal = db.invoices.filter((i) => !i.journalPosted && !i.journalId).length
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <div className="flex flex-wrap justify-between items-end gap-3 mb-6">
         <div>
           <h1 className="font-disp text-lg md:text-xl font-semibold">Invoice</h1>
@@ -229,7 +229,7 @@ export default function Invoices() {
       </div>
 
       <Card title="Terbitkan invoice">
-        <form onSubmit={issue} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={issue} className="form-grid">
           <Input label="Pelanggan" value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} required />
           <Input label="Keterangan" value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} />
           <Input label="Total (Rp)" type="number" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} required />
@@ -301,7 +301,7 @@ export default function Invoices() {
                           <div key={idx} className="border border-line rounded-[9px] px-3 py-2 space-y-2">
                             <p className="text-muted-foreground">{c.date} · {c.method} · <b className="text-foreground">{rp(c.amount)}</b>{c.note ? ` · ${c.note}` : ''} · <b className={pending ? 'text-amber-700' : c.status === 'Diterima' ? 'text-emerald-700' : 'text-red-600'}>{c.status}</b>{c.adminNote ? ` · Catatan admin: ${c.adminNote}` : ''}</p>
                             {pending && (
-                              <div className="flex flex-wrap gap-2 items-end">
+                              <div className="form-grid">
                                 <Input label="Catatan penolakan (bila ditolak)" value={rejectNote[key] || ''} onChange={(e) => setRejectNote({ ...rejectNote, [key]: e.target.value })} />
                                 <Button size="sm" onClick={() => acceptConfirmation(i, idx)}>Terima</Button>
                                 <Button size="sm" variant="outline" onClick={() => rejectConfirmation(i, idx)}>Tolak</Button>
@@ -313,11 +313,11 @@ export default function Invoices() {
                     </div>
                   )}
                   {remaining > 0 && (
-                    <div className="flex flex-wrap gap-2 items-end">
+                    <div className="form-grid">
                       <Input label="Bayar sebagian / lunas (Rp)" type="number" value={p.amount} onChange={(e) => setPay({ ...pay, [i.id]: { ...p, amount: e.target.value } })} />
-                      <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Metode
+                      <label className="form-label flex flex-col gap-1.5">Metode
                         <Select value={p.method || 'Tunai'} onValueChange={v => setPay({ ...pay, [i.id]: { ...p, method: v } })}>
-                          <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                          <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                           <SelectContent>
                           {METHODS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                           </SelectContent>

@@ -116,11 +116,15 @@ export function recordReturn({ txId, customerId = null, customerName = '', items
   return r
 }
 
-// Jumlah item yang sudah diretur dari satu transaksi (per produk).
+// Jumlah item yang sudah diretur dari satu transaksi (per produk+varian;
+// item lama tanpa varian memakai kunci productId saja, seperti dulu).
 export function returnedQtyByTx(txId) {
   const map = {}
   listReturns().filter(r => r.txId === txId).forEach(r => {
-    r.items.forEach(i => { map[i.productId] = (map[i.productId] || 0) + (i.qty || 0) })
+    r.items.forEach(i => {
+      const key = i.variantId ? `${i.productId}::${i.variantId}` : i.productId
+      map[key] = (map[key] || 0) + (i.qty || 0)
+    })
   })
   return map
 }
@@ -251,7 +255,7 @@ export const listHeld = () => getStore(POS_KEYS.held, [])
 export function holdOrder({ cart, customerId = null, customerName = '', note = '' }) {
   if (!cart?.length) return { ok: false, message: 'Keranjang masih kosong.' }
   const h = {
-    id: uid('HLD-'), items: cart?.map(l => ({ productId: l.p.id, qty: l.qty, isBundle: !!l.p.isBundle, rack: l.rack || '' })),
+    id: uid('HLD-'), items: cart?.map(l => ({ productId: l.p.id, ...(l.variant ? { variantId: l.variant.id, variantName: l.variant.name } : {}), qty: l.qty, isBundle: !!l.p.isBundle, rack: l.rack || '' })),
     customerId, customerName, note, createdAt: nowIso(),
   }
   setStore(POS_KEYS.held, [h, ...listHeld()])

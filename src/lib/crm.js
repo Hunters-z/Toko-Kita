@@ -89,8 +89,8 @@ export function nextNumber(prefix, list, pad = 4) {
 }
 
 // ---------- harga & hitung ----------
-export function priceForProduct(product, pricelist) {
-  const base = effPrice(product)
+export function priceForProduct(product, pricelist, variant = null) {
+  const base = effPrice(product, variant)
   const adj = pricelist?.adjustment || 0
   return Math.max(0, Math.round(base * (1 + adj / 100)))
 }
@@ -104,6 +104,7 @@ export function calcTotals(lines, taxOn = false) {
 export function normalizeLines(lines) {
   return (lines || []).map(l => ({
     productId: l.productId || null,
+    ...(l.variantId ? { variantId: l.variantId, variantName: l.variantName || '' } : {}),
     name: l.name || '',
     qty: Number(l.qty) || 0,
     price: Number(l.price) || 0,
@@ -359,6 +360,7 @@ export function decreaseStockForLines(lines, meta = {}) {
     .filter(l => l.productId && Number(l.qty))
     .map(l => ({
       productId: l.productId,
+      ...(l.variantId ? { variantId: l.variantId, variantName: l.variantName || '' } : {}),
       qty: -Math.abs(Number(l.qty)),
       type: moveType,
       ref: meta.ref || '',

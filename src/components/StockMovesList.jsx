@@ -172,7 +172,7 @@ export default function StockMovesList({ compact = false }) {
 
       <Card title="Filter">
         {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
-        <div className="flex flex-wrap gap-2.5 items-end">
+        <div className="form-grid">
           <Filter label="Cari produk / SKU / ref">
             <div className="relative">
               <Input className="w-52 h-9 text-[13px] pr-10" placeholder="Nama, SKU, atau no. dokumen…" value={dSearch} onChange={e => setDSearch(e.target.value)} />
@@ -268,7 +268,7 @@ export default function StockMovesList({ compact = false }) {
 
 function Filter({ label, children }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className="flex flex-col gap-1.5">
       <Label>{label}</Label>
       {children}
     </label>

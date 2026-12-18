@@ -278,7 +278,7 @@ function Sparkline({ values }) {
 }
 export function Card({title, children}) {
   return (
-    <ShadCard>
+    <ShadCard className="mb-5">
       <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
       <CardContent>{children}</CardContent>
     </ShadCard>

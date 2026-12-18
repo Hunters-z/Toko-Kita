@@ -30,7 +30,7 @@ export default function ApiDocs() {
   const setP = (name, key, value) => setParam(p => ({ ...p, [name]: { ...(p[name] || {}), [key]: value } }))
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold">API Lokal</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">
         Antarmuka baca/tulis data toko yang bisa dipanggil dari kode atau konsol browser.
@@ -62,21 +62,21 @@ TokoKitaAPI.getReports('day')`}
         {FUNGSI.map(f => (
           <Card key={f.name} title={f.name + '()'}>
             <p className="text-[13px] text-muted-foreground">{f.desc}</p>
-            <div className="flex flex-wrap gap-2.5 items-end mt-3">
+            <div className="form-grid mt-3">
               {f.params && (
-                <label className="flex flex-col gap-1">
-                  <span className="text-[12px] font-medium">{f.params.label}</span>
+                <label className="flex flex-col gap-1.5">
+                  <span className="form-label">{f.params.label}</span>
                   <Input className="h-9 text-[13px] w-40" placeholder={f.params.placeholder} value={(param[f.name] || {})[f.params.key] || ''} onChange={e => setP(f.name, f.params.key, e.target.value)} />
                 </label>
               )}
               {f.name === 'createSale' && (
                 <>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-[12px] font-medium">Jumlah (qty)</span>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="form-label">Jumlah (qty)</span>
                     <Input className="h-9 text-[13px] w-24" type="number" min="1" placeholder="1" value={(param[f.name] || {}).qty || ''} onChange={e => setP(f.name, 'qty', e.target.value)} />
                   </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-[12px] font-medium">Metode bayar</span>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="form-label">Metode bayar</span>
                     <Select value={(param[f.name] || {}).method || 'Tunai'} onValueChange={v => setP(f.name, 'method', v)}>
                       <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>

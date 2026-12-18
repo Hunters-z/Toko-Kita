@@ -202,14 +202,14 @@ export default function IzinCuti() {
       {admin && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <h3 className="font-disp font-semibold text-[14px] text-slate-900">Saldo Cuti Tahunan {year}</h3>
-          <div className="flex flex-wrap gap-3 items-end">
+          <div className="form-grid">
             <div className="space-y-1">
-              <Label className="text-slate-700">Accrual (hari/bulan masa kerja)</Label>
+              <Label>Accrual (hari/bulan masa kerja)</Label>
               <Input type="number" min="0" step="0.5" value={leaveData.rules.accrualPerMonth}
                 onChange={e => saveRules({ accrualPerMonth: e.target.value })} className="w-28" />
             </div>
             <div className="space-y-1">
-              <Label className="text-slate-700">Batas tahunan (hari)</Label>
+              <Label>Batas tahunan (hari)</Label>
               <Input type="number" min="0" value={leaveData.rules.annualTotal}
                 onChange={e => saveRules({ annualTotal: e.target.value })} className="w-28" />
             </div>
@@ -237,16 +237,16 @@ export default function IzinCuti() {
           <h3 className="font-disp font-semibold text-[14px] text-slate-900">Ajukan Izin / Cuti</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Jenis</Label>
+              <Label>Jenis</Label>
               <Select value={form.type} onValueChange={v => setForm({ ...form, type: v })}>
-                <SelectTrigger className="w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-[13px] outline-none focus:border-blue-600"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                <SelectTrigger className="w-full h-10 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>
                 {TYPES.map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Durasi</Label>
+              <Label>Durasi</Label>
               <div className="text-[13px] text-slate-500 h-10 flex items-center">
                 {days > 0 ? `${days} hari` : '—'}
                 {form.type === 'cuti' && myBalance && days > 0 && (
@@ -257,16 +257,16 @@ export default function IzinCuti() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Mulai</Label>
+              <Label>Mulai</Label>
               <Input type="date" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Selesai</Label>
+              <Label>Selesai</Label>
               <Input type="date" value={form.endDate} onChange={e => setForm({ ...form, endDate: e.target.value })} min={form.startDate} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-slate-700">Alasan</Label>
+            <Label>Alasan</Label>
             <Input value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} placeholder="cth. acara keluarga / kontrol dokter" />
           </div>
           <Button type="submit" className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={Send} size="sm" /> Kirim ajuan</Button>

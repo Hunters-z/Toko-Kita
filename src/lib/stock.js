@@ -4,6 +4,7 @@ import { getStore, setStore } from './erpModulesStore.js'
 import { uid } from './store.js'
 import { logAction } from './audit.js'
 import { adjustRacksForDelta, applyRackAlloc, reconcileRacksToStock } from './racks.js'
+import { variantsOf, productStock, applyVariantDelta } from './variants.js'
 
 // Aksi jejak audit untuk tiap tipe pergerakan stok (dipakai applyStockChanges).
 // Satu entri per produk per transaksi, dengan stok lama → baru, supaya tidak
@@ -21,10 +22,10 @@ const STOCK_AUDIT_ACTION = {
 }
 
 export function getLowStock(products = []) {
-  return products.filter(p => p.stock <= p.minStock && p.stock > 0)
+  return products.filter(p => productStock(p) <= p.minStock && productStock(p) > 0)
 }
 export function getOutOfStock(products = []) {
-  return products.filter(p => p.stock === 0)
+  return products.filter(p => productStock(p) === 0)
 }
 
 // ---------------------------------------------------------------------------
@@ -59,6 +60,7 @@ export function recordStockMove(move) {
     date: move.date || new Date().toISOString(),
     productId: move.productId || '',
     productName: move.productName || '',
+    ...(move.variantId ? { variantId: move.variantId, variantName: move.variantName || '' } : {}),
     qty: Number(move.qty) || 0,
     type: move.type || 'adjustment',
     ref: move.ref || '',
@@ -130,7 +132,7 @@ export function currentUserRole(db) {
  * retur, delivery) agar jejak selalu tercatat.
  *
  * @param {object} db - database hasil loadDB()
- * @param {Array} changes - [{ productId, qty, type, ref, from, to, lot, user }]
+ * @param {Array} changes - [{ productId, variantId?, variantName?, qty, type, ref, from, to, lot, user }]
  *   qty positif = masuk, negatif = keluar. Bila satu change menyertakan
  *   `rackAlloc: [{ name, qty }]` (bertanda, negatif = keluar), rak
  *   dikurangi/ditambah mengikuti alokasi itu dulu (dipakai POS saat kasir
@@ -148,32 +150,43 @@ export function currentUserRole(db) {
  * @returns {object} db baru (produk sudah berubah stoknya, move sudah tersimpan)
  */
 export function applyStockChanges(db, changes = [], opts = {}) {
-  const byId = {}
-  changes.forEach(c => {
-    if (!c?.productId || !Number(c.qty)) return
-    byId[c.productId] = (byId[c.productId] || 0) + Number(c.qty)
-  })
   const products = db.products.map(p => {
-    const d = byId[p.id]
-    if (!d) return p
+    const mine = changes.filter(c => c?.productId === p.id && Number(c.qty))
+    if (!mine.length) return p
+    const oldStock = productStock(p)
+    let variants = variantsOf(p)
+    let newStock
+    if (variants.length) {
+      // Varian: tiap change diterapkan berurutan ke variannya (change
+      // tanpa variantId = FIFO varian, lihat variants.js). Stok total
+      // produk selalu gabungan stok varian sesudahnya.
+      let cur = { ...p, variants }
+      for (const c of mine) {
+        const r = applyVariantDelta(cur, c.variantId || null, Number(c.qty))
+        cur = { ...cur, variants: r.variants, stock: r.stock }
+      }
+      variants = cur.variants
+      newStock = cur.stock
+    } else {
+      const d = mine.reduce((sum, c) => sum + Number(c.qty), 0)
+      newStock = Math.max(0, oldStock + d)
+    }
     // Stok per rak (2026-11-30): rak ikut berubah dengan delta EFEKTIF
     // (setelah clamp stok di 0) supaya sum(racks) == stock tetap terjaga
     // walau yang diminta keluar melebihi stok. Keluar = FIFO dari rak
     // pertama yang berisi; masuk = ke rak pertama. Semua jalur yang
     // mengubah stok (POS, pembelian, produksi, retur, kirim) lewat sini.
-    const oldStock = Number(p.stock) || 0
-    const newStock = Math.max(0, oldStock + d)
     // Alokasi rak eksplisit (POS: kasir memilih rak; retur: kembali ke rak
     // asal) dipakai dulu; selisih yang tidak tercakup alokasi (komponen
     // paket yang ikut berkurang, drift data) ditutup dengan reconcile ke
     // stok baru — hanya selisihnya yang menyesuaikan rak pertama.
-    const allocs = changes
-      .filter(c => c?.productId === p.id && Array.isArray(c.rackAlloc))
+    const allocs = mine
+      .filter(c => Array.isArray(c.rackAlloc))
       .flatMap(c => c.rackAlloc)
     const racks = allocs.length
       ? reconcileRacksToStock(applyRackAlloc(p.racks, allocs), newStock)
       : adjustRacksForDelta(p.racks, newStock - oldStock)
-    return { ...p, stock: newStock, racks }
+    return { ...p, stock: newStock, racks, ...(variants.length ? { variants } : {}) }
   })
   const nextDb = { ...db, products }
   // Catat move dengan nama produk dari db (sebelum perubahan).
@@ -181,26 +194,46 @@ export function applyStockChanges(db, changes = [], opts = {}) {
   // berurutan per produk supaya transaksi multi-baris yang menyentuh produk
   // yang sama tetap benar.
   const running = {}
-  db.products.forEach(p => { running[p.id] = Number(p.stock) || 0 })
+  db.products.forEach(p => { running[p.id] = productStock(p) })
   const who = { user: currentUserName(db), role: currentUserRole(db) }
   recordStockMoves(changes
     .filter(c => c?.productId && Number(c.qty))
     .map(c => {
+      const prod = db.products.find(p => p.id === c.productId)
       const old = running[c.productId] ?? 0
-      const nw = Math.max(0, old + Number(c.qty))
+      // Delta efektif varian (clamp per varian) — move mencatat yang
+      // benar-benar terjadi, bukan yang diminta.
+      const effective = prod && variantsOf(prod).length
+        ? applyVariantDelta({ ...prod, variants: variantsOf(prod).map(v => ({ ...v, stock: Math.max(0, v.stock + (running[`${c.productId}::${v.id}`] ?? 0)) })) }, c.variantId || null, Number(c.qty)).effective
+        : Math.max(0, old + Number(c.qty)) - old
+      if (prod && variantsOf(prod).length) {
+        // Lacak delta kumulatif per varian untuk change berikutnya.
+        const key = c.variantId ? `${c.productId}::${c.variantId}` : null
+        if (key) running[key] = (running[key] ?? 0) + effective
+        else {
+          // FIFO tanpa variantId: catat ke varian yang benar-benar berubah
+          // dengan membandingkan sebelum/sesudah.
+          const before = variantsOf(prod).map(v => Math.max(0, v.stock + (running[`${c.productId}::${v.id}`] ?? 0)))
+          const after = applyVariantDelta({ ...prod, variants: variantsOf(prod).map((v, i) => ({ ...v, stock: before[i] })) }, null, Number(c.qty)).variants
+          after.forEach((v, i) => { running[`${c.productId}::${v.id}`] = v.stock - variantsOf(prod)[i].stock })
+        }
+      }
+      const nw = Math.max(0, old + effective)
       running[c.productId] = nw
+      const variantName = c.variantName || (c.variantId ? variantsOf(prod).find(v => v.id === c.variantId)?.name || '' : '')
       return {
         ...c,
-        productName: db.products.find(p => p.id === c.productId)?.name || c.productName || '',
+        ...(c.variantId ? { variantId: c.variantId, variantName } : {}),
+        productName: prod?.name || c.productName || '',
+        qty: effective,
         user: c.user || who.user,
         role: c.role || who.role,
         oldStock: old,
         newStock: nw,
       }
     }))
-  // Jejak audit (2026-11-29): satu entri per produk dengan stok lama → baru.
-  // Dijumlah per produk dulu supaya satu transaksi multi-baris yang menyentuh
-  // produk yang sama tidak menulis entri ganda dengan angka yang sama.
+  // Jejak audit (2026-11-29): satu entri per produk (per varian bila
+  // change-nya bervarian) dengan stok lama → baru.
   // logAction tidak pernah melempar (try/catch di dalam) — pencatatan gagal
   // tidak boleh menggagalkan perubahan stok.
   // DEDUP 2026-11-29 (Temuan 6): bila opts.audit === false, lewati blok ini
@@ -211,22 +244,24 @@ export function applyStockChanges(db, changes = [], opts = {}) {
   const audited = {}
   changes.forEach(c => {
     if (!c?.productId || !Number(c.qty)) return
-    const cur = audited[c.productId] || { qty: 0, first: c }
+    const key = `${c.productId}::${c.variantId || ''}`
+    const cur = audited[key] || { qty: 0, first: c }
     cur.qty += Number(c.qty)
-    audited[c.productId] = cur
+    audited[key] = cur
   })
-  Object.entries(audited).forEach(([productId, { qty, first }]) => {
-    const product = db.products.find(p => p.id === productId)
-    const oldStock = Number(product?.stock) || 0
-    const newStock = Math.max(0, oldStock + qty)
-    const name = product?.name || first.productName || productId
+  Object.values(audited).forEach(({ qty, first }) => {
+    const product = db.products.find(p => p.id === first.productId)
+    const oldStock = productStock(product)
+    const newStock = products.find(p => p.id === first.productId)?.stock ?? oldStock
+    const variantName = first.variantName || (first.variantId ? variantsOf(product).find(v => v.id === first.variantId)?.name || '' : '')
+    const name = (product?.name || first.productName || first.productId) + (variantName ? ` — ${variantName}` : '')
     const action = first.auditAction || STOCK_AUDIT_ACTION[first.type] || 'sesuaikan'
     const arah = qty > 0 ? 'masuk' : 'keluar'
     const rute = [first.from, first.to].filter(Boolean).join(' → ')
     logAction({
       action,
       entity: first.auditEntity || 'produk',
-      entityId: String(first.auditEntityId || first.ref || productId),
+      entityId: String(first.auditEntityId || first.ref || first.productId),
       detail: `${name}: stok ${arah} ${Math.abs(qty)} · ${oldStock} → ${newStock}${first.ref ? ` · ref ${first.ref}` : ''}${first.rackNote ? ` · rak ${first.rackNote}` : ''}${rute ? ` · ${rute}` : ''}`,
       before: { produk: name, stok: oldStock },
       after: { produk: name, stok: newStock },

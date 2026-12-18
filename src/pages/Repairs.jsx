@@ -39,7 +39,7 @@ export default function Repairs() {
     .reduce((s, i) => s + (Number(i.cost) || 0), 0)
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold">Perbaikan (Repairs)</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Catat barang masuk perbaikan: keluhan, status pengerjaan, dan biaya. Data tersimpan lokal di browser ini.</p>
 
@@ -50,7 +50,7 @@ export default function Repairs() {
       </div>
 
       <Card title="Terima perbaikan baru">
-        <form onSubmit={tambah} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={tambah} className="form-grid">
           <Input label="Barang" value={form.item} onChange={e => setForm({ ...form, item: e.target.value })} required />
           <Input label="Keluhan" value={form.complaint} onChange={e => setForm({ ...form, complaint: e.target.value })} required />
           <Input label="Pemilik / pelanggan" value={form.customer} onChange={e => setForm({ ...form, customer: e.target.value })} />

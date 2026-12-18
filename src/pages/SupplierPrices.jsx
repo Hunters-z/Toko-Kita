@@ -50,9 +50,9 @@ export default function SupplierPrices() {
       <p className="text-muted-foreground text-[13px] -mt-2 mb-4">Pricelist pemasok per produk. Harga termurah dipakai sebagai saran saat buat PO dan RFQ.</p>
 
       <Card title="Tambah / perbarui harga pemasok">
-        <div className="flex flex-wrap gap-2.5 items-end">
+        <div className="form-grid">
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pemasok</label>
+            <label className="form-label block mb-1.5">Pemasok</label>
             <Select value={(form.supplierId) || '__all__'} onValueChange={v => setForm({ ...form, supplierId: (v === '__all__' ? '' : v) })}>
               <SelectTrigger className="w-48"><SelectValue placeholder="— Pilih pemasok —" /></SelectTrigger>
               <SelectContent>
@@ -62,7 +62,7 @@ export default function SupplierPrices() {
             </Select>
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Produk</label>
+            <label className="form-label block mb-1.5">Produk</label>
             <Select value={(form.productId) || '__all__'} onValueChange={v => setForm({ ...form, productId: (v === '__all__' ? '' : v) })}>
               <SelectTrigger className="w-48"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
               <SelectContent>
@@ -72,15 +72,15 @@ export default function SupplierPrices() {
             </Select>
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Harga beli (Rp)</label>
+            <label className="form-label block mb-1.5">Harga beli (Rp)</label>
             <Input className="w-32" type="number" min="0" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} />
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Min. qty</label>
+            <label className="form-label block mb-1.5">Min. qty</label>
             <Input className="w-20" type="number" min="1" value={form.minQty} onChange={e => setForm({ ...form, minQty: e.target.value })} />
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Berlaku sampai</label>
+            <label className="form-label block mb-1.5">Berlaku sampai</label>
             <Input className="w-40" type="date" value={form.validUntil} onChange={e => setForm({ ...form, validUntil: e.target.value })} />
           </div>
           <Button size="sm" onClick={save} className="gap-1.5"><Icon as={Plus} size="sm" /> Simpan Harga</Button>

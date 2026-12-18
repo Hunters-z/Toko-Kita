@@ -52,7 +52,7 @@ export default function Outlets() {
   }
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold">Outlet & Mata Uang</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">
         Kelola cabang/outlet toko dan mata uang yang dipakai. Semua data tersimpan lokal di browser ini —
@@ -72,13 +72,13 @@ export default function Outlets() {
       )}
 
       <Card title="Tambah outlet">
-        <form onSubmit={tambah} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={tambah} className="form-grid">
           <Input label="Nama outlet" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
           <Input label="Alamat" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
           <Input label="Telepon" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
           <Input label="Gudang default" value={form.warehouse} onChange={e => setForm({ ...form, warehouse: e.target.value })} />
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">Mata uang default</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="form-label">Mata uang default</span>
             <Select value={form.currency} onValueChange={v => setForm({ ...form, currency: v })}>
               <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
@@ -120,7 +120,7 @@ export default function Outlets() {
             Perbarui sendiri sesuai kurs yang berlaku. Semua jumlah di database tetap disimpan dalam Rupiah.
           </p>
           {editRates ? (
-            <form onSubmit={simpanKurs} className="flex flex-wrap gap-2.5 items-end">
+            <form onSubmit={simpanKurs} className="form-grid">
               {CURRENCIES.filter(c => c.code !== 'IDR').map(c => (
                 <Input
                   key={c.code}

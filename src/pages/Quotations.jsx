@@ -89,25 +89,25 @@ export default function Quotations() {
   }
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Quotation (Penawaran)</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Buat penawaran dari produk nyata. Harga mengikuti pricelist pelanggan, dan penawaran bisa langsung jadi Sales Order.</p>
 
       <Card title="Buat quotation baru">
         <form onSubmit={submit} className="space-y-3">
-          <div className="flex flex-wrap gap-2.5 items-end">
-            <label className="flex flex-col gap-1 text-[13px]">Pelanggan
+          <div className="form-grid">
+            <label className="form-label flex flex-col gap-1.5">Pelanggan
               <Select value={(customerId) || '__all__'} onValueChange={v => setCustomerId((v === '__all__' ? '' : v))}>
-                <SelectTrigger className="h-9 w-52 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="— Pilih pelanggan —" /></SelectTrigger>
+                <SelectTrigger className="h-9 w-52 text-[13px]"><SelectValue placeholder="— Pilih pelanggan —" /></SelectTrigger>
                 <SelectContent>
                 <SelectItem value="__all__">— Pilih pelanggan —</SelectItem>
                   {db.customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name} ({c.phone || 'tanpa HP'})</SelectItem>)}
                 </SelectContent>
               </Select>
             </label>
-            <label className="flex flex-col gap-1 text-[13px]">Pricelist
+            <label className="form-label flex flex-col gap-1.5">Pricelist
               <Select value={pricelistId} onValueChange={v => setPricelistId(v)}>
-                <SelectTrigger className="h-9 w-44 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                <SelectTrigger className="h-9 w-44 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>
                 {pricelists.map(p => <SelectItem key={p.id} value={p.id}>{p.name}{p.adjustment ? ` (${p.adjustment}%)` : ''}</SelectItem>)}
                 </SelectContent>
@@ -119,10 +119,10 @@ export default function Quotations() {
             </label>
           </div>
 
-          <div className="flex flex-wrap gap-2.5 items-end">
-            <label className="flex flex-col gap-1 text-[13px]">Produk
+          <div className="form-grid">
+            <label className="form-label flex flex-col gap-1.5">Produk
               <Select value={(pickProduct) || '__all__'} onValueChange={v => setPickProduct((v === '__all__' ? '' : v))}>
-                <SelectTrigger className="h-9 w-64 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
+                <SelectTrigger className="h-9 w-64 text-[13px]"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
                 <SelectContent>
                 <SelectItem value="__all__">— Pilih produk —</SelectItem>
                   {db.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name} — {rp(priceForProduct(p, pricelist))} (stok {p.stock})</SelectItem>)}
@@ -139,9 +139,9 @@ export default function Quotations() {
                 <div key={l.productId} className="flex flex-wrap items-center gap-2">
                   <b className="flex-1">{l.name}</b>
                   <span>{rp(l.price)} ×</span>
-                  <ShadInput type="number" min="1" className="w-16 h-8 rounded-lg border border-line px-2 text-[13px]" value={l.qty} onChange={e => setLines(lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) || 0 } : x))} />
+                  <ShadInput type="number" min="1" className="w-16 h-8 text-[13px]" value={l.qty} onChange={e => setLines(lines.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) || 0 } : x))} />
                   <span>diskon</span>
-                  <ShadInput type="number" min="0" className="w-24 h-8 rounded-lg border border-line px-2 text-[13px]" placeholder="Rp" value={l.discount || ''} onChange={e => setLines(lines.map((x, j) => j === i ? { ...x, discount: Number(e.target.value) || 0 } : x))} />
+                  <ShadInput type="number" min="0" className="w-24 h-8 text-[13px]" placeholder="Rp" value={l.discount || ''} onChange={e => setLines(lines.map((x, j) => j === i ? { ...x, discount: Number(e.target.value) || 0 } : x))} />
                   <b>{rp(l.price * l.qty - (l.discount || 0))}</b>
                   <Button type="button" variant="secondary" size="sm" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="h-7 rounded-full bg-coral-soft text-coral">Hapus</Button>
                 </div>
@@ -157,10 +157,10 @@ export default function Quotations() {
         </form>
       </Card>
 
-      <div className="relative mt-4 mb-4 max-w-md">
-        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nomor quotation / pelanggan / produk…" className="h-9 text-[13px] pr-10" />
-        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
-          <ScanBarcode className="w-4 h-4" />
+      <div className="relative mt-5 mb-5 max-w-md">
+        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nomor quotation / pelanggan / produk…" className="h-11 text-sm pl-4 pr-12 rounded-xl" />
+        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-slate-500 hover:text-blue-600" title="Scan Barcode" aria-label="Scan barcode">
+          <ScanBarcode className="w-5 h-5" />
         </Button>
       </div>
       <label className="flex items-center gap-1.5 text-[12px] mb-4">

@@ -4,6 +4,7 @@
 // Stok produk di DB utama (toko_kita_db_v1) tetap sumber kebenaran jumlah;
 // gudang/lokasi/lot adalah rincian di atasnya.
 import { getStore, setStore } from './erpModulesStore.js'
+import { variantsOf, productStock } from './variants.js'
 import { uid } from './store.js'
 import { recordStockMove, currentUserName } from './stock.js'
 import { logAction } from './audit.js'
@@ -327,7 +328,12 @@ export function getFifoCost(productId, qty, db) {
 export function getProductStockValue(productId, db) {
   const product = db?.products?.find(p => p.id === productId)
   if (!product) return 0
-  return (Number(product.stock) || 0) * getAverageCost(productId, db)
+  const avco = getAverageCost(productId, db)
+  const vs = variantsOf(product)
+  // Varian ber-harga-beli sendiri dinilai dari harga beli variannya;
+  // varian tanpa harga beli memakai AVCO produk seperti sebelumnya.
+  if (vs.length) return vs.reduce((sum, v) => sum + v.stock * (Number(v.buyPrice) > 0 ? Number(v.buyPrice) : avco), 0)
+  return productStock(product) * avco
 }
 
 /** Total nilai persediaan semua produk (stok × AVCO). */

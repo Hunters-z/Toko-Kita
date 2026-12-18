@@ -58,17 +58,17 @@ export default function Projects() {
   }
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold">Proyek</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Kelola proyek beserta tugas dan penanggung jawabnya. Data tersimpan lokal di browser ini.</p>
 
       <Card title="Tambah proyek">
-        <form onSubmit={tambah} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={tambah} className="form-grid">
           <Input label="Nama proyek" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
           <Input label="Penanggung jawab" value={form.owner} onChange={e => setForm({ ...form, owner: e.target.value })} />
           <Input label="Tenggat" type="date" value={form.deadline} onChange={e => setForm({ ...form, deadline: e.target.value })} />
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">Status</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="form-label">Status</span>
             <Select value={form.status} onValueChange={v => setForm({ ...form, status: v })}>
               <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>

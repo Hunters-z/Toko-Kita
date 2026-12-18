@@ -23,9 +23,16 @@
 //   syncGas membuang field photo dari baris produk sebelum push (dan
 //   Code.gs memang tidak punya kolom 'photo' di SHEETS.produk).
 //   Rak produk (2026-11-30): p.racks ikut sinkron sebagai JSON di kolom
-//   'racks' (paling akhir SHEETS.produk); produk tanpa rak -> sel kosong.
+//   'racks'; produk tanpa rak -> sel kosong.
 //   Sel berisi JSON rusak / bukan array -> racks kosong (bukan crash,
 //   stok tidak berubah); baris lama tanpa kolom racks tetap terbaca.
+//   Varian produk: p.variants ikut sinkron sebagai JSON di kolom
+//   'variants' (paling akhir SHEETS.produk, setelah racks) — id, nama,
+//   SKU, harga, harga beli, stok per varian. Produk tanpa varian -> sel
+//   kosong; JSON rusak / bukan array -> variants kosong (produk dibaca
+//   tanpa varian, stok total dari kolom stock). Butuh redeploy Web App
+//   GAS versi ini supaya kolomnya ada di sheet lama (ensureSheets_
+//   menambahkan kolom baru di akhir).
 //   Web App GAS SELALU menjawab HTTP 200: penolakan auth dibaca dari
 //   `data.code` ('UNAUTHORIZED' = token hilang/kedaluwarsa,
 //   'FORBIDDEN' = peran bukan admin), BUKAN dari status HTTP.
@@ -180,7 +187,7 @@ const NUMERIC_FIELDS = {
 
 // Kolom berisi array/objek yang di Sheets tersimpan sebagai string JSON.
 const JSON_FIELDS = {
-  produk: ['racks'],
+  produk: ['racks', 'variants'],
   transaksi: ['items'],
   pembelian: ['items'],
 }
@@ -203,6 +210,13 @@ function normalizeRow(sheet, row) {
   // jadi satu rak "Rak Utama" berisi seluruh stok saat ditampilkan.
   if (sheet === 'produk' && out.racks !== undefined && !Array.isArray(out.racks)) {
     out.racks = []
+  }
+  // Varian: sel rusak / bukan array -> tanpa varian (stok dari kolom stock).
+  if (sheet === 'produk' && out.variants !== undefined && !Array.isArray(out.variants)) {
+    out.variants = []
+  }
+  if (sheet === 'produk' && Array.isArray(out.variants) && out.variants.length === 0) {
+    delete out.variants
   }
   return out
 }

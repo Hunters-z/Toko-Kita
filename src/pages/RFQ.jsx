@@ -110,7 +110,7 @@ export default function RFQ() {
 
       <Card title="Buat RFQ baru">
         <div className="mb-3">
-          <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pemasok yang dimintai penawaran</label>
+          <label className="form-label block mb-1.5">Pemasok yang dimintai penawaran</label>
           {!db.suppliers.length && <p className="text-muted-foreground text-[13px]">Belum ada pemasok. Tambahkan dulu di halaman Pemasok.</p>}
           <div className="flex flex-wrap gap-2">
             {db.suppliers.map(s => (
@@ -120,13 +120,13 @@ export default function RFQ() {
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 items-end mb-2">
+        <div className="form-grid mb-2">
           <Button size="sm" variant="secondary" onClick={() => addLine()} className="gap-1.5"><Icon as={Plus} size="sm" strokeWidth={1.5} /> Barang</Button>
           <Input className="flex-1 min-w-48" placeholder="Catatan RFQ (opsional)" value={notes} onChange={e => setNotes(e.target.value)} />
           <Button size="sm" onClick={save}>Simpan RFQ</Button>
         </div>
         {lines.map((l, i) => (
-          <div key={i} className="flex flex-wrap gap-2 items-end mb-2">
+          <div key={i} className="form-grid mb-2">
             <Select value={l.productId} onValueChange={v => setLine(i, 'productId', v)}>
               <SelectTrigger className="w-48"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>

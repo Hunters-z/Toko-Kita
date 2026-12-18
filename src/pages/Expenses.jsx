@@ -105,25 +105,25 @@ export default function Expenses() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold mb-5">Pengeluaran</h1>
       <Card title="Catat pengeluaran">
-        <form onSubmit={add} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={add} className="form-grid">
           <Input label="Keterangan" value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} required />
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Kategori
+          <label className="form-label flex flex-col gap-1.5">Kategori
             <Select value={form.cat} onValueChange={v => { setForm({ ...form, cat: v }); setAccount(catAccount(v)) }}>
-              <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+              <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
               {CATS.map((c) => <SelectItem key={c.label} value={c.label}>{c.label}</SelectItem>)}
               </SelectContent>
             </Select></label>
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun beban (CoA)
+          <label className="form-label flex flex-col gap-1.5">Akun beban (CoA)
             <Select value={account} onValueChange={v => setAccount(v)}>
-              <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+              <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
               {expenseAccounts.map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
               </SelectContent>
             </Select></label>
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Dibayar dari
+          <label className="form-label flex flex-col gap-1.5">Dibayar dari
             <Select value={form.source} onValueChange={v => setForm({ ...form, source: v })}>
-              <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+              <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
               <SelectItem value="1100">Kas (1100)</SelectItem>
                 <SelectItem value="1110">Bank (1110)</SelectItem>

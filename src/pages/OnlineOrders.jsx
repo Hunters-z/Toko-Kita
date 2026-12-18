@@ -9,6 +9,7 @@ import { loadDB, saveDB, rp } from '../lib/store.js';
 import { createSalesOrder, decreaseStockForLines } from '../lib/crm.js';
 import { applyStockChanges, getStockMoves } from '../lib/stock.js';
 import { logAction } from '../lib/audit.js';
+import { variantsOf, variantById, productStock, lineName } from '../lib/variants.js';
 import { Package, Truck, CheckCircle2, XCircle, Banknote, ScanBarcode } from 'lucide-react';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx';
 
@@ -65,16 +66,23 @@ export default function OnlineOrders() {
     const db = loadDB();
     const lacking = (order.items || []).filter(i => {
       const p = (db.products || []).find(x => x.id === i.id);
-      return !p || (p.stock || 0) < i.qty;
+      if (!p) return true;
+      // Stok dicek per varian pesanan; pesanan lama tanpa varian untuk
+      // produk yang kini bervarian tidak ditebak variannya.
+      if (variantsOf(p).length) {
+        const v = i.variantId ? variantById(p, i.variantId) : null;
+        return !v || v.stock < i.qty;
+      }
+      return productStock(p) < i.qty;
     });
     if (lacking.length) {
-      alert(`Stok tidak cukup untuk: ${lacking.map(i => i.name).join(', ')}. Lengkapi stok dulu sebelum menandai dibayar.`);
+      alert(`Stok tidak cukup untuk: ${lacking.map(i => lineName(i.name, i.variantName)).join(', ')}. Lengkapi stok dulu sebelum menandai dibayar.`);
       return;
     }
     if (!order.stockApplied) {
       // Stok keluar lewat decreaseStockForLines (applyStockChanges): move +
       // entri audit 'jual' per produk, ref nomor pesanan online ini.
-      decreaseStockForLines((order.items || []).map(i => ({ productId: i.id, name: i.name, qty: i.qty, price: i.price })), {
+      decreaseStockForLines((order.items || []).map(i => ({ productId: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '' } : {}), name: i.name, qty: i.qty, price: i.price })), {
         ref: order.number || order.id, auditAction: 'jual',
         auditEntity: 'pesanan-online', auditEntityId: order.id,
       });
@@ -85,7 +93,8 @@ export default function OnlineOrders() {
       date: new Date().toISOString(),
       items: (order.items || []).map(i => {
         const p = (freshDb.products || []).find(x => x.id === i.id);
-        return { id: i.id, name: i.name, price: i.price, qty: i.qty, cost: p?.cost || 0 };
+        const v = i.variantId && p ? variantById(p, i.variantId) : null;
+        return { id: i.id, productId: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '' } : {}), name: i.name, price: i.price, qty: i.qty, cost: v?.buyPrice || p?.cost || p?.buyPrice || 0 };
       }),
       sub: order.subtotal || 0,
       disc: order.discount || 0,
@@ -132,7 +141,7 @@ export default function OnlineOrders() {
     try {
       createSalesOrder({
         customerName: order.customerName || 'Pelanggan Online',
-        lines: (order.items || []).map(i => ({ productId: i.id, name: i.name, qty: i.qty, price: i.price })),
+        lines: (order.items || []).map(i => ({ productId: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '' } : {}), name: lineName(i.name, i.variantName), qty: i.qty, price: i.price })),
         tax: 0,
         source: 'online',
         date: new Date().toISOString().slice(0, 10),
@@ -162,7 +171,7 @@ export default function OnlineOrders() {
       // per produk) — SEBELUMNYA langsung map products tanpa jejak apa pun.
       const db = loadDB();
       const afterStock = applyStockChanges(db, (order.items || []).map(i => ({
-        productId: i.id, qty: i.qty, type: 'adjustment', ref: order.number || order.id,
+        productId: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '' } : {}), qty: i.qty, type: 'adjustment', ref: order.number || order.id,
         auditAction: 'batal', auditEntity: 'pesanan-online', auditEntityId: order.id,
       })));
       const txs = (db.txs || []).map(t => (t.onlineOrderId === order.id ? { ...t, status: 'dibatalkan' } : t));
@@ -205,10 +214,10 @@ export default function OnlineOrders() {
           <CardTitle className="text-base flex items-center gap-2"><Package className="w-4 h-4" /> Daftar Pesanan</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="relative mb-4">
-            <Input placeholder="Cari nomor pesanan / nama / HP…" value={query} onChange={e => setQuery(e.target.value)} className="inp pr-10" />
-            <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
-              <ScanBarcode className="w-4 h-4" />
+          <div className="relative mt-5 mb-5">
+            <Input placeholder="Cari nomor pesanan / nama / HP…" value={query} onChange={e => setQuery(e.target.value)} className="h-11 text-sm pl-4 pr-12 rounded-xl" />
+            <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-slate-500 hover:text-blue-600" title="Scan Barcode" aria-label="Scan barcode">
+              <ScanBarcode className="w-5 h-5" />
             </Button>
           </div>
           {scanning && (
@@ -260,7 +269,7 @@ export default function OnlineOrders() {
                               <p className="font-semibold mb-1">Item pesanan</p>
                               {(o.items || []).map((i, idx) => (
                                 <div key={idx} className="flex justify-between text-[13px] py-0.5">
-                                  <span>{i.qty} × {i.name}</span><span>Rp{((i.price || 0) * i.qty).toLocaleString('id-ID')}</span>
+                                  <span>{i.qty} × {lineName(i.name, i.variantName)}</span><span>Rp{((i.price || 0) * i.qty).toLocaleString('id-ID')}</span>
                                 </div>
                               ))}
                               <div className="border-t mt-2 pt-2 space-y-0.5 text-[13px]">
@@ -278,7 +287,7 @@ export default function OnlineOrders() {
                               {o.salesOrderCreated === false && o.status === 'Selesai' && <p className="text-amber-700">Pencatatan sales order di CRM gagal saat penyelesaian.</p>}
                               {o.status === 'Dibayar' && (
                                 <div className="flex gap-2 pt-2">
-                                  <Input placeholder="Nomor resi pengiriman" value={resiInput} onChange={e => setResiInput(e.target.value)} className="inp" />
+                                  <Input placeholder="Nomor resi pengiriman" value={resiInput} onChange={e => setResiInput(e.target.value)} />
                                   <Button size="sm" onClick={() => markShipped(o)}><Truck className="w-4 h-4 mr-1" /> Tandai Kirim</Button>
                                 </div>
                               )}

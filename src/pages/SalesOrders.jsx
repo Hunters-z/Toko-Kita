@@ -60,7 +60,7 @@ export default function SalesOrders() {
   }
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Sales Order</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Semua pesanan dari Quotation, POS, dan Online, lengkap dengan rincian produk, pengiriman sebagian, dropship, dan invoice.</p>
 
@@ -72,10 +72,10 @@ export default function SalesOrders() {
         ))}
       </div>
 
-      <div className="relative mb-4 max-w-md">
-        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nomor SO / pelanggan / produk…" className="h-9 text-[13px] pr-10" />
-        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
-          <ScanBarcode className="w-4 h-4" />
+      <div className="relative mt-5 mb-5 max-w-md">
+        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nomor SO / pelanggan / produk…" className="h-11 text-sm pl-4 pr-12 rounded-xl" />
+        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-slate-500 hover:text-blue-600" title="Scan Barcode" aria-label="Scan barcode">
+          <ScanBarcode className="w-5 h-5" />
         </Button>
       </div>
       {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
@@ -120,9 +120,9 @@ export default function SalesOrders() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="text-[12px]">Status</label>
+                    <label className="form-label">Status</label>
                     <Select value={so.status} onValueChange={v => { updateSalesOrder(so.id, { status: v }); refresh() }}>
-                      <SelectTrigger className="h-9 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                      <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
                       {SO_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                       </SelectContent>
@@ -143,7 +143,7 @@ export default function SalesOrders() {
                       <div className="flex flex-wrap gap-3 mt-2">
                         {remaining.filter(l => l.remaining > 0).map(l => (
                           <label key={l.productId} className="flex items-center gap-1.5 text-[12px]">{l.name} (sisa {l.remaining})
-                            <ShadInput type="number" min="0" max={l.remaining} className="w-16 h-8 rounded-lg border border-line px-2 text-[13px]" value={delQty[`${so.id}:${l.productId}`] ?? ''} placeholder={String(l.remaining)} onChange={e => setDelQty({ ...delQty, [`${so.id}:${l.productId}`]: e.target.value })} />
+                            <ShadInput type="number" min="0" max={l.remaining} className="w-16 h-8 text-[13px]" value={delQty[`${so.id}:${l.productId}`] ?? ''} placeholder={String(l.remaining)} onChange={e => setDelQty({ ...delQty, [`${so.id}:${l.productId}`]: e.target.value })} />
                           </label>
                         ))}
                         <Button size="sm" onClick={() => doDelivery(so)}>Buat Delivery</Button>

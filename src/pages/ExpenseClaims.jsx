@@ -120,20 +120,20 @@ export default function ExpenseClaims() {
           <h3 className="font-disp font-semibold text-[14px] text-slate-900">Ajukan Klaim</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Tanggal pengeluaran</Label>
+              <Label>Tanggal pengeluaran</Label>
               <Input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Nominal (Rp)</Label>
+              <Label>Nominal (Rp)</Label>
               <Input type="number" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} placeholder="cth. 150000" />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-slate-700">Keterangan</Label>
+            <Label>Keterangan</Label>
             <Input value={form.desc} onChange={e => setForm({ ...form, desc: e.target.value })} placeholder="cth. Bensin antar barang ke pelanggan" />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-slate-700">Catatan / lampiran</Label>
+            <Label>Catatan / lampiran</Label>
             <Textarea value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="cth. Kwitansi SPBU no. 123, foto kwitansi tersimpan di arsip toko" />
           </div>
           <Button type="submit" className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={Send} size="sm" /> Kirim klaim</Button>

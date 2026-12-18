@@ -100,7 +100,7 @@ export default function Recruitment() {
       {msg && <div className="card p-3.5 mb-4 text-[13px] font-semibold">{msg}</div>}
 
       <Card title="Buat lowongan">
-        <form onSubmit={addJob} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={addJob} className="form-grid">
           <Input label="Judul lowongan" value={jobForm.title} onChange={e => setJobForm({ ...jobForm, title: e.target.value })} placeholder="cth. Kasir" required />
           <Input label="Departemen" value={jobForm.department} onChange={e => setJobForm({ ...jobForm, department: e.target.value })} placeholder="cth. Operasional" />
           <Input label="Tawaran gaji (Rp/bulan)" type="number" value={jobForm.salaryOffer} onChange={e => setJobForm({ ...jobForm, salaryOffer: e.target.value })} />
@@ -133,7 +133,7 @@ export default function Recruitment() {
       </div>
 
       <Card title="Tambah pelamar">
-        <form onSubmit={addApplicant} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={addApplicant} className="form-grid">
           <div className="space-y-1.5">
             <Label>Lowongan</Label>
             <Select value={appForm.jobId} onValueChange={v => setAppForm({ ...appForm, jobId: v })}>
@@ -145,7 +145,7 @@ export default function Recruitment() {
           <Input label="Nomor HP" value={appForm.phone} onChange={e => setAppForm({ ...appForm, phone: e.target.value })} placeholder="cth. 0812-3456-7890" />
           <div className="space-y-1.5 w-full sm:w-auto">
             <Label>Catatan CV</Label>
-            <Textarea className="w-72 min-h-9 h-9" value={appForm.notes} onChange={e => setAppForm({ ...appForm, notes: e.target.value })} placeholder="Pengalaman, pendidikan, dsb." />
+            <Textarea className="w-72" value={appForm.notes} onChange={e => setAppForm({ ...appForm, notes: e.target.value })} placeholder="Pengalaman, pendidikan, dsb." />
           </div>
           <Button size="sm" type="submit">Tambah pelamar</Button>
         </form>

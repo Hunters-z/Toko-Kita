@@ -16,6 +16,7 @@
 // lapisan ini.
 import { schedulePush } from './db.js'
 import { normalizeRacks } from './racks.js'
+import { normalizeVariants } from './variants.js'
 
 const KEY = 'toko_kita_db_v1'
 // Deskripsi produk (2026-12-07): ditampilkan di kartu katalog & sheet
@@ -202,6 +203,14 @@ function migrate(db) {
     // isi untuk produk lama yang tersimpan sebelum foto/deskripsi Inggris ada.
     if (!p.photo && productPhotos[p.id]) p.photo = productPhotos[p.id]
     if (!p.descriptionEn && productDescriptionsEn[p.id]) p.descriptionEn = productDescriptionsEn[p.id]
+    // Varian produk: bersihkan strukturnya; bila ada varian, stok total
+    // produk = gabungan stok varian (sumber kebenaran varian). Produk
+    // lama tanpa varian tidak disentuh sama sekali.
+    if (Array.isArray(p.variants)) {
+      p.variants = normalizeVariants(p.variants, p.price)
+      if (p.variants.length) p.stock = p.variants.reduce((sum, v) => sum + v.stock, 0)
+      else delete p.variants
+    }
     // Stok per rak (2026-11-30): produk lama tanpa racks -> satu rak
     // "Rak Utama" berisi seluruh stok. Rak yang sudah ada hanya dibersihkan
     // strukturnya (nama ganda digabung); jumlahnya TIDAK diubah di sini —
@@ -245,5 +254,7 @@ export const formatPpnRate = rate => {
   const v = ppnRateOf({ ppnRate: rate })
   return String(v).replace('.', ',')
 }
-export const effPrice = p => Math.round(p.price * (1 - (p.discount||0)/100))
+// Harga efektif; argumen kedua opsional = varian terpilih (objek varian)
+// — harga varian yang dipakai, diskon % produk tetap berlaku.
+export const effPrice = (p, variant) => Math.round(((variant && variant.price != null && variant.price !== '') ? Number(variant.price) || 0 : p.price) * (1 - (p.discount||0)/100))
 export const uid = pre => pre + Date.now().toString(36) + Math.random().toString(36).slice(2,6)

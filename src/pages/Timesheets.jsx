@@ -44,7 +44,7 @@ export default function Timesheets() {
   }, {})
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold">Timesheet</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Catat jam kerja per proyek dan tugas. Data tersimpan lokal di browser ini.</p>
 
@@ -64,9 +64,9 @@ export default function Timesheets() {
       </div>
 
       <Card title="Catat jam kerja">
-        <form onSubmit={tambah} className="flex flex-wrap gap-2.5 items-end">
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">Proyek</span>
+        <form onSubmit={tambah} className="form-grid">
+          <label className="flex flex-col gap-1.5">
+            <span className="form-label">Proyek</span>
             <Select value={(form.projectId) || '__all__'} required onValueChange={v => setForm({ ...form, projectId: (v === '__all__' ? '' : v) })}>
               <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder="Pilih proyek…" /></SelectTrigger>
               <SelectContent>

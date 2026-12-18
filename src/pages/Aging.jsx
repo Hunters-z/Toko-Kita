@@ -120,18 +120,18 @@ export default function Aging() {
 
       <div className="mt-4 space-y-4">
         <Card title="Catat follow-up (pengingat / telepon)">
-          <form onSubmit={addFollowup} className="flex flex-wrap gap-2.5 items-end">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Invoice
+          <form onSubmit={addFollowup} className="form-grid">
+            <label className="form-label flex flex-col gap-1.5">Invoice
               <Select value={(followForm.invoiceId) || '__all__'} onValueChange={v => setFollowForm({ ...followForm, invoiceId: (v === '__all__' ? '' : v) })}>
-                <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="— pilih invoice —" /></SelectTrigger>
+                <SelectTrigger className="text-[13px]"><SelectValue placeholder="— pilih invoice —" /></SelectTrigger>
                 <SelectContent>
                 <SelectItem value="__all__">— pilih invoice —</SelectItem>
                   {open.map((i) => <SelectItem key={i.id} value={i.id}>{i.id} — {i.customer} (sisa {rp(i.remaining)})</SelectItem>)}
                 </SelectContent>
               </Select></label>
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Cara
+            <label className="form-label flex flex-col gap-1.5">Cara
               <Select value={followForm.method} onValueChange={v => setFollowForm({ ...followForm, method: v })}>
-                <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>
                 {METHODS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                 </SelectContent>

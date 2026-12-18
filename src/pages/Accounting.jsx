@@ -109,16 +109,16 @@ export default function Accounting() {
         <div className="space-y-4">
           <Card title="Tambah jurnal manual">
             <form onSubmit={submitJournal} className="space-y-3">
-              <div className="flex flex-wrap gap-2.5 items-end">
+              <div className="form-grid">
                 <Input label="Tanggal" type="date" value={jDate} onChange={(e) => setJDate(e.target.value)} required />
                 <Input label="Keterangan / memo" value={jMemo} onChange={(e) => setJMemo(e.target.value)} />
                 <span className="text-[12px] text-muted-foreground pb-2">Nomor berikutnya: <b className="font-mono">{nextJournalNumberFor(jDate)}</b></span>
               </div>
               {jLines.map((l, idx) => (
-                <div key={idx} className="flex flex-wrap gap-2.5 items-end">
-                  <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun
+                <div key={idx} className="form-grid">
+                  <label className="form-label flex flex-col gap-1.5">Akun
                     <Select value={l.account} onValueChange={v => setJLines(jLines.map((x, i) => (i === idx ? { ...x, account: v } : x)))}>
-                      <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                      <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
                       {coa.filter((a) => a.active !== false).map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
                       </SelectContent>
@@ -139,20 +139,20 @@ export default function Accounting() {
           </Card>
 
           <Card title={`Daftar jurnal (${filteredJournal.length})`}>
-            <div className="flex flex-wrap gap-2.5 items-end mb-3">
+            <div className="form-grid mb-3">
               <Input label="Dari tanggal" type="date" value={fStart} onChange={(e) => setFStart(e.target.value)} />
               <Input label="Sampai tanggal" type="date" value={fEnd} onChange={(e) => setFEnd(e.target.value)} />
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun
+              <label className="form-label flex flex-col gap-1.5">Akun
                 <Select value={(fAccount) || '__all__'} onValueChange={v => setFAccount((v === '__all__' ? '' : v))}>
-                  <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Semua akun" /></SelectTrigger>
+                  <SelectTrigger className="text-[13px]"><SelectValue placeholder="Semua akun" /></SelectTrigger>
                   <SelectContent>
                   <SelectItem value="__all__">Semua akun</SelectItem>
                     {coa.map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
                   </SelectContent>
                 </Select></label>
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Sumber
+              <label className="form-label flex flex-col gap-1.5">Sumber
                 <Select value={fSource} onValueChange={v => setFSource(v)}>
-                  <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                  <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
                   {SOURCES.map((s) => <SelectItem key={s} value={s}>{s === '' ? 'Semua sumber' : s}</SelectItem>)}
                   </SelectContent>
@@ -186,12 +186,12 @@ export default function Accounting() {
       {tab === 'coa' && (
         <div className="space-y-4">
           <Card title="Tambah akun baru">
-            <form onSubmit={submitAccount} className="flex flex-wrap gap-2.5 items-end">
+            <form onSubmit={submitAccount} className="form-grid">
               <Input label="Kode (4 digit)" value={accForm.code} onChange={(e) => setAccForm({ ...accForm, code: e.target.value })} required />
               <Input label="Nama akun" value={accForm.name} onChange={(e) => setAccForm({ ...accForm, name: e.target.value })} required />
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Jenis
+              <label className="form-label flex flex-col gap-1.5">Jenis
                 <Select value={accForm.type} onValueChange={v => setAccForm({ ...accForm, type: v })}>
-                  <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                  <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
                   {Object.entries(ACCOUNT_TYPE_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                   </SelectContent>
@@ -208,7 +208,7 @@ export default function Accounting() {
                     <TableCell className="font-mono font-semibold">{a.code}</TableCell>
                     <TableCell>
                       {editCode === a.code
-                        ? <span className="flex gap-2"><ShadInput className="border border-line rounded px-2 py-1 text-[13px]" value={editName} onChange={(e) => setEditName(e.target.value)} /><Button size="sm" onClick={() => saveEdit(a.code)}>Simpan</Button></span>
+                        ? <span className="flex gap-2"><ShadInput className="text-[13px]" value={editName} onChange={(e) => setEditName(e.target.value)} /><Button size="sm" onClick={() => saveEdit(a.code)}>Simpan</Button></span>
                         : a.name}
                     </TableCell>
                     <TableCell>{ACCOUNT_TYPE_LABEL[a.type] || a.type}</TableCell>
@@ -228,10 +228,10 @@ export default function Accounting() {
 
       {tab === 'ledger' && (
         <Card title="Buku besar per akun">
-          <div className="flex flex-wrap gap-2.5 items-end mb-3">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun
+          <div className="form-grid mb-3">
+            <label className="form-label flex flex-col gap-1.5">Akun
               <Select value={ledgerAccount} onValueChange={v => setLedgerAccount(v)}>
-                <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>
                 {coa.map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
                 </SelectContent>

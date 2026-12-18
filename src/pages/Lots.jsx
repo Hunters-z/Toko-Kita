@@ -58,7 +58,7 @@ export default function Lots() {
   }
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-6">
         <Icon as={Tags} size="lg" className="text-hero" />
         <div>
@@ -80,8 +80,8 @@ export default function Lots() {
       )}
 
       <Card title="Tambah lot">
-        <form onSubmit={save} className="flex flex-wrap gap-2.5 items-end">
-          <label className="flex flex-col gap-1">
+        <form onSubmit={save} className="form-grid">
+          <label className="flex flex-col gap-1.5">
             <Label>Produk</Label>
             <Select value={(form.productId) || '__all__'} required onValueChange={v => setForm({ ...form, productId: (v === '__all__' ? '' : v) })}>
               <SelectTrigger className="w-48 h-9 text-[13px]"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
@@ -95,7 +95,7 @@ export default function Lots() {
           <Field label="No. serial (opsional)" value={form.serialNumber} onChange={v => setForm({ ...form, serialNumber: v })} />
           <Field label="Jumlah" type="number" value={form.qty} onChange={v => setForm({ ...form, qty: v })} required />
           <Field label="Tgl kedaluwarsa" type="date" value={form.expiryDate} onChange={v => setForm({ ...form, expiryDate: v })} />
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5">
             <Label>Gudang</Label>
             <Select value={(form.warehouseId) || '__all__'} onValueChange={v => setForm({ ...form, warehouseId: (v === '__all__' ? '' : v), locationId: '' })}>
               <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="— Pilih gudang —" /></SelectTrigger>
@@ -105,7 +105,7 @@ export default function Lots() {
               </SelectContent>
             </Select>
           </label>
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5">
             <Label>Lokasi</Label>
             <Select value={(form.locationId) || '__all__'} onValueChange={v => setForm({ ...form, locationId: (v === '__all__' ? '' : v) })}>
               <SelectTrigger className="w-36 h-9 text-[13px]"><SelectValue placeholder="— Tanpa lokasi —" /></SelectTrigger>
@@ -176,9 +176,9 @@ export default function Lots() {
 
 function Field({ label, value, onChange, type = 'text', required }) {
   return (
-    <label className="flex flex-col gap-1">
-      <Label>{label}</Label>
-      <ShadInput className="w-36 h-9 text-[13px]" type={type} value={value} onChange={e => onChange(e.target.value)} required={required} />
+    <label className="field-row">
+      <Label className="field-label">{label}</Label>
+      <ShadInput className="w-full h-9 text-[13px]" type={type} value={value} onChange={e => onChange(e.target.value)} required={required} />
     </label>
   )
 }

@@ -50,7 +50,7 @@ export default function Helpdesk() {
   const terbuka = tickets.filter(t => t.status !== 'Selesai').length
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold">Helpdesk</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Tiket bantuan pelanggan: laporan masalah, prioritas, status, dan balasan. Data tersimpan lokal di browser ini.</p>
 
@@ -61,11 +61,11 @@ export default function Helpdesk() {
       </div>
 
       <Card title="Buat tiket baru">
-        <form onSubmit={tambah} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={tambah} className="form-grid">
           <Input label="Pelapor" value={form.reporter} onChange={e => setForm({ ...form, reporter: e.target.value })} required />
           <Input label="Judul" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} required />
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">Prioritas</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="form-label">Prioritas</span>
             <Select value={form.priority} onValueChange={v => setForm({ ...form, priority: v })}>
               <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>

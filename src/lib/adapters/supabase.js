@@ -35,32 +35,60 @@ import { createClient } from '@supabase/supabase-js'
 const TABLE = 'toko_kita_kv'
 const ROW_KEY = 'toko_kita_db_v1'
 
+// Normalisasi URL proyek yang ditempel pengguna. Yang sering terjadi:
+// garis miring di akhir, URL REST API (…/rest/v1) yang disalin dari
+// dokumentasi API, atau tanpa skema https://. createClient menambahkan
+// sendiri /rest/v1, jadi sufiks itu harus dibuang di sini — kalau tidak,
+// permintaannya menjadi …/rest/v1/rest/v1/… dan selalu gagal. URL
+// dashboard (supabase.com/dashboard/…) BUKAN URL proyek: ditolak dengan
+// pesan yang jelas, bukan dibiarkan gagal sebagai kesalahan jaringan.
+// Path lain dibiarkan apa adanya (Supabase self-hosted di belakang
+// reverse-proxy bisa punya awalan path).
+export function normalizeSupabaseUrl(rawUrl) {
+  let url = String(rawUrl ?? '').trim()
+  if (!url) return ''
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url
+  let parsed
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new Error('Periksa URL dan anon key — URL proyek tidak valid. Salin Project URL dari Supabase → Project Settings → API. Formatnya https://xxxx.supabase.co.')
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Periksa URL dan anon key — URL proyek harus diawali https://. Salin Project URL dari Supabase → Project Settings → API. Formatnya https://xxxx.supabase.co.')
+  }
+  if (parsed.hostname === 'supabase.com' || parsed.hostname === 'www.supabase.com') {
+    throw new Error('Periksa URL dan anon key — itu URL dashboard Supabase, bukan URL proyek. Salin Project URL dari Supabase → Project Settings → API. Formatnya https://xxxx.supabase.co.')
+  }
+  // Buang sufiks endpoint API yang mungkin ikut tersalin (boleh berulang,
+  // mis. …/rest/v1/rest/v1), lalu garis miring di akhir.
+  let path = parsed.pathname.replace(/\/+$/, '')
+  for (;;) {
+    const dibersihkan = path.replace(/\/(rest|auth|storage|realtime)\/v1$/i, '')
+    if (dibersihkan === path) break
+    path = dibersihkan.replace(/\/+$/, '')
+  }
+  return parsed.origin + path
+}
+
 function getCredentials(cfg) {
   // Bentuk utama: cfg.supabase.{url, anonKey}. Terima juga bentuk datar
   // cfg.{url, anonKey} sebagai toleransi bila integrator memakai itu.
   const supabaseCfg = cfg?.supabase ?? {}
-  const url = String(supabaseCfg.url ?? cfg?.url ?? '').trim()
+  const urlMentah = String(supabaseCfg.url ?? cfg?.url ?? '').trim()
   const anonKey = String(supabaseCfg.anonKey ?? cfg?.anonKey ?? '').trim()
-  if (!url) {
+  if (!urlMentah) {
     throw new Error('URL Supabase belum diisi. Isi di Pengaturan → Supabase (atau VITE_SUPABASE_URL).')
   }
   if (!anonKey) {
     throw new Error('Anon key Supabase belum diisi. Isi di Pengaturan → Supabase (atau VITE_SUPABASE_ANON_KEY).')
   }
-  return { url, anonKey }
+  return { url: normalizeSupabaseUrl(urlMentah), anonKey }
 }
 
 function createClientFromCfg(cfg) {
   const { url, anonKey } = getCredentials(cfg)
   return createClient(url, anonKey)
-}
-
-function describeError(error, konteks) {
-  // Pesan Supabase kadang berupa objek; ambil pesannya saja, tanpa
-  // kredensial (error Supabase tidak berisi kredensial, tapi tetap
-  // jangan sertakan url/key di sini).
-  const detail = error?.message || error?.error_description || String(error || 'kesalahan tidak diketahui')
-  return new Error(`${konteks}: ${detail}`)
 }
 
 async function pull(cfg) {
@@ -70,7 +98,7 @@ async function pull(cfg) {
     .select('value')
     .eq('key', ROW_KEY)
     .maybeSingle()
-  if (error) throw describeError(error, 'Gagal menarik data dari Supabase')
+  if (error) throw klasifikasiErrorSupabase(error)
   if (!data) return null
   if (data.value === null || typeof data.value !== 'object') {
     throw new Error('Data di Supabase rusak: isi baris toko_kita_db_v1 bukan objek database yang valid.')
@@ -89,7 +117,7 @@ async function push(cfg, db) {
       { key: ROW_KEY, value: db, updated_at: new Date().toISOString() },
       { onConflict: 'key' },
     )
-  if (error) throw describeError(error, 'Gagal mengirim data ke Supabase')
+  if (error) throw klasifikasiErrorSupabase(error)
 }
 
 async function test(cfg) {
@@ -97,10 +125,10 @@ async function test(cfg) {
   try {
     client = createClientFromCfg(cfg)
   } catch (e) {
-    throw klasifikasiGagalTes(e)
+    throw klasifikasiErrorSupabase(e)
   }
   // 1) Baca: tabel tidak ada / RLS / kredensial / jaringan dibedakan di
-  //    klasifikasiGagalTes. data [] berarti tabel kosong ATAU RLS menolak
+  //    klasifikasiErrorSupabase. data [] berarti tabel kosong ATAU RLS menolak
   //    baca diam-diam — dibedakan oleh uji tulis-baca di bawah.
   let data
   try {
@@ -108,7 +136,7 @@ async function test(cfg) {
     if (res.error) throw res.error
     data = res.data
   } catch (e) {
-    throw klasifikasiGagalTes(e)
+    throw klasifikasiErrorSupabase(e)
   }
   // 2) Uji tulis-baca aman (probe): RLS yang menolak SELECT mengembalikan
   //    [] TANPA error, jadi baca saja bisa salah melaporkan sukses. Tulis
@@ -134,41 +162,63 @@ async function test(cfg) {
   } catch (e) {
     // Pesan RLS baca di atas sudah jelas — teruskan apa adanya.
     if (String(e?.message || '').startsWith('RLS menolak membaca')) throw e
-    throw klasifikasiGagalTes(e)
+    throw klasifikasiErrorSupabase(e)
   }
   if (!data || data.length === 0) return 'Terhubung — belum ada data tersinkron.'
   return 'Koneksi Supabase berhasil, tabel toko_kita_kv bisa dibaca.'
 }
 
-// Klasifikasi kegagalan tes koneksi menjadi pesan Indonesia + langkah
-// perbaikan. Kode/pesan PostgREST yang dicocokkan (bukan tebakan):
+// Klasifikasi kegagalan Supabase menjadi pesan Indonesia + langkah
+// perbaikan di dashboard. Dipakai pull(), push(), DAN test() — sebelumnya
+// hanya test() yang terklasifikasi, sedangkan pull/push menampilkan pesan
+// mentah PostgREST berbahasa Inggris (mis. "Could not find the table …")
+// ke status sinkron. Kode/pesan PostgREST yang dicocokkan (bukan tebakan):
 // PGRST205 "Could not find the table ..." (tabel belum dibuat),
 // 42501 "permission denied / row-level security" (policy/GRANT belum
 // dijalankan), 401 "Invalid API key" (anon key salah), "Failed to fetch"
-// (jaringan). Pesan getCredentials (URL/key belum diisi) sudah Indonesia
-// dan diteruskan apa adanya.
-export function klasifikasiGagalTes(error) {
+// (jaringan). Pesan yang sudah Indonesia (getCredentials, data rusak,
+// hasil klasifikasi ini sendiri) diteruskan apa adanya supaya tidak
+// terklasifikasi dua kali. Konteks ("Gagal menarik/mendorong …")
+// ditambahkan pemanggil (db.js), bukan di sini, supaya tidak dobel.
+export function klasifikasiErrorSupabase(error) {
   const code = String(error?.code || '')
-  const msg = String(error?.message || error?.error_description || error || '')
+  const status = Number(error?.status || 0)
+  const msg = String(error?.message || error?.error_description || error || 'kesalahan tidak diketahui')
   const s = msg.toLowerCase()
-  if (s.includes('url supabase belum diisi') || s.includes('anon key supabase belum diisi')) return new Error(msg)
-  if (code === 'PGRST205' || s.includes('could not find the table') || s.includes('42p01') || s.includes('does not exist')) {
-    return new Error('Tabel belum ada — jalankan schema.sql di SQL Editor Supabase, lalu tekan Uji Koneksi lagi.')
+  if (
+    s.includes('url supabase belum diisi') ||
+    s.includes('anon key supabase belum diisi') ||
+    s.startsWith('periksa url dan anon key') ||
+    s.startsWith('tabel belum ada') ||
+    s.startsWith('rls menolak') ||
+    s.startsWith('periksa koneksi internet') ||
+    s.startsWith('data di supabase rusak') ||
+    s.startsWith('tidak ada data toko')
+  ) return new Error(msg)
+  if (code === 'PGRST205' || code === '42P01' || s.includes('could not find the table') || s.includes('42p01') || s.includes('does not exist') || s.includes('schema cache')) {
+    return new Error('Tabel belum ada (toko_kita_kv) — jalankan schema.sql di SQL Editor Supabase (New query → tempel → Run), lalu jalankan blok kebijakan A dari file yang sama sebagai query terpisah, lalu coba lagi.')
   }
-  if (code === '42501' || s.includes('permission denied') || s.includes('row-level security') || s.includes('row level security') || s.includes('violates row')) {
-    return new Error('RLS menolak akses — jalankan blok kebijakan di schema.sql (blok A untuk aplikasi ini), lalu tekan Uji Koneksi lagi.')
+  if (code === '42501' || s.includes('42501') || s.includes('permission denied') || s.includes('row-level security') || s.includes('row level security') || s.includes('violates row')) {
+    return new Error('RLS menolak akses — tabel ada tapi kebijakan/GRANT belum dijalankan. Jalankan blok kebijakan A (DEV TERBUKA) di schema.sql sebagai query terpisah di SQL Editor Supabase (hapus pembungkus /* … */-nya lalu Run), lalu coba lagi. Blok B belum bisa dipakai aplikasi ini karena belum ada login Supabase Auth.')
   }
-  if (s.includes('invalid api key') || s.includes('invalid jwt') || s.includes('401')) {
-    return new Error('Periksa URL dan anon key — anon key salah atau kedaluwarsa. Salin ulang dari Supabase → Project Settings → API.')
+  if (status === 401 || s.includes('invalid api key') || s.includes('invalid jwt') || s.includes('jwt expired') || s.includes('no api key') || s.includes('401')) {
+    return new Error('Periksa URL dan anon key — anon key salah atau kedaluwarsa. Salin ulang anon public key (bukan service_role) dari Supabase → Project Settings → API, lalu tempel di Pengaturan → Backend Data.')
   }
-  if (s.includes('invalid url')) {
-    return new Error('Periksa URL dan anon key — URL proyek tidak valid. Formatnya https://xxxx.supabase.co.')
+  if (s.includes('invalid url') || s.includes('supabaseurl is required')) {
+    return new Error('Periksa URL dan anon key — URL proyek tidak valid. Salin Project URL dari Supabase → Project Settings → API. Formatnya https://xxxx.supabase.co.')
   }
-  if (s.includes('failed to fetch') || s.includes('networkerror') || s.includes('network request failed') || s.includes('econnrefused') || s.includes('enotfound') || s.includes('fetch failed')) {
-    return new Error('Periksa koneksi internet — tidak bisa terhubung ke Supabase. Pastikan perangkat online dan URL proyek benar.')
+  if (s.includes('failed to fetch') || s.includes('networkerror') || s.includes('network request failed') || s.includes('econnrefused') || s.includes('enotfound') || s.includes('fetch failed') || s.includes('load failed') || s.includes('aborterror') || s.includes('timed out') || s.includes('timeout')) {
+    return new Error('Periksa koneksi internet — tidak bisa terhubung ke Supabase. Pastikan perangkat online dan URL proyek benar (https://xxxx.supabase.co). Di perangkat lain, URL + anon key yang sama harus diisi dan backend Supabase dipilih, karena pengaturan backend tersimpan per perangkat.')
   }
-  return new Error('Tes koneksi Supabase gagal: ' + msg)
+  if (status >= 500 || s.includes('service unavailable') || s.includes('bad gateway') || s.includes('gateway timeout')) {
+    return new Error('Periksa koneksi internet — server Supabase sedang tidak bisa dijangkau' + (status ? ' (HTTP ' + status + ')' : '') + '. Periksa status project di dashboard Supabase (project gratis bisa berstatus paused), lalu coba lagi.')
+  }
+  const kode = code && !msg.includes(code) ? ' (kode ' + code + ')' : ''
+  return new Error('Kesalahan Supabase belum dikenali: ' + msg + kode)
 }
+
+// Nama lama (dipakai tes lama / pemanggil luar) — alias klasifikasi umum.
+export const klasifikasiGagalTes = klasifikasiErrorSupabase
 
 export const supabaseAdapter = {
   id: 'supabase',

@@ -12,9 +12,10 @@
 //
 // ALUR:
 //   - saveDB() (store.js) tetap sinkron ke localStorage, lalu memicu
-//     schedulePush() lewat dynamic import (debounce 3 detik, no-op bila
-//     adapter lokal) — jadi tiap perubahan lokal akhirnya terdorong ke
-//     remote tanpa pernah memblokir UI atau membuat saveDB gagal.
+//     schedulePush() (debounce 3 detik, no-op bila adapter lokal; push
+//     yang tertahan sync/cooldown dijadwal ulang, bukan dibuang) — jadi
+//     tiap perubahan lokal akhirnya terdorong ke remote tanpa pernah
+//     memblokir UI atau membuat saveDB gagal.
 //   - initSync() (dipanggil sekali dari main.jsx) menarik + menggabung data
 //     remote sekali di latar belakang, lalu mengulang tiap 5 menit.
 //   - syncNow() selalu re-base dari loadDB() segar — JANGAN pernah memakai
@@ -237,6 +238,43 @@ function writeSyncStatus(patch) {
 }
 
 const nowISO = () => new Date().toISOString()
+
+// Ringkasan status sinkron yang jujur untuk UI (Settings.jsx).
+// Status bawaan (belum pernah sinkron) error-nya null, jadi "error kosong"
+// TIDAK boleh dibaca sebagai "sinkron terakhir berhasil" — berhasil hanya
+// bila memang pernah ada sinkron/push yang tercatat untuk backend yang
+// sedang aktif. Status dari backend lain (mis. sisa Supabase setelah
+// pindah ke MySQL) juga tidak boleh diklaim sebagai status backend ini.
+export function ringkasStatusSinkron(status, adapterAktif) {
+  const cocok = !adapterAktif || !status?.adapter || status.adapter === adapterAktif
+  if (!status || !cocok) {
+    return { keadaan: 'belum', terakhirPada: null, error: null }
+  }
+  const waktu = [status.lastSyncAt, status.lastPushAt]
+    .map((v) => (v ? Date.parse(v) : NaN))
+    .filter((v) => Number.isFinite(v))
+  const terakhirPada = waktu.length ? new Date(Math.max(...waktu)).toISOString() : null
+  if (status.error) return { keadaan: 'error', terakhirPada, error: status.error }
+  if (!terakhirPada) return { keadaan: 'belum', terakhirPada: null, error: null }
+  return { keadaan: 'berhasil', terakhirPada, error: null }
+}
+
+// syncNow() TIDAK selalu throw saat gagal: kegagalan push (seed maupun
+// hasil merge) dikembalikan sebagai { db, status: { error } } supaya data
+// lokal yang sudah tergabung tidak hilang. Pemanggil yang hanya memeriksa
+// throw akan melaporkan "selesai" padahal gagal — helper ini membuat
+// pemeriksaan itu eksplisit dan bisa dites.
+export function pesanGagalHasilSinkron(hasil) {
+  const error = hasil?.status?.error
+  return error ? String(error) : null
+}
+
+// Tambahkan konteks ke pesan error adapter tanpa menggandakannya bila
+// adapter sudah memakai awalan yang sama.
+function denganKonteks(konteks, pesan) {
+  const msg = String(pesan || 'kesalahan tidak diketahui')
+  return msg.startsWith(konteks) ? msg : konteks + ': ' + msg
+}
 
 // ---------------------------------------------------------------------------
 // Merge dua objek DB utuh
@@ -462,9 +500,17 @@ let syncPromise = null
 let syncStarted = false
 let syncIntervalId = null
 // Waktu (ms epoch) syncNow terakhir SELESAI — dipakai schedulePush sebagai
-// cooldown supaya saveDB yang dipicu syncNow tidak memicu push lagi.
+// cooldown supaya push tidak menabrak sync yang baru saja selesai.
 let lastSyncEndMs = 0
-let pushTimer = null
+// saveDB(merged) di dalam syncNow memicu schedulePush lewat store.js,
+// padahal hasil merge itu sendiri sedang didorong syncNow — panggilan
+// schedulePush yang satu itu diabaikan supaya tidak ada push ganda.
+// Perubahan pengguna yang lain tetap menjadwalkan push seperti biasa.
+let abaikanSchedulePushBerikutnya = false
+// Push terjadwal (schedulePush) yang sedang berjalan. syncNow menunggu
+// push ini selesai dulu (maks 15 detik) supaya upsert snapshot lama dari
+// push terjadwal tidak menimpa hasil merge syncNow yang selesai duluan.
+let pushJadwalBerjalan = false
 
 export async function syncNow() {
   // Bila sudah ada sync yang berjalan, ikut promise yang sama supaya tidak
@@ -477,6 +523,13 @@ export async function syncNow() {
     // Adapter lokal: tidak ada jaringan, tidak ada yang perlu disinkronkan.
     if (adapterId === 'local') {
       return { db: loadDB(), status: getSyncStatus() }
+    }
+
+    // Tunggu push terjadwal yang sedang berjalan (lihat pushJadwalBerjalan).
+    // syncPromise sudah terisi sejak syncNow dipanggil, jadi penjadwal
+    // tidak akan memulai push baru selama sync ini berjalan.
+    for (let tungguMs = 0; pushJadwalBerjalan && tungguMs < 15000; tungguMs += 200) {
+      await new Promise((resolve) => setTimeout(resolve, 200))
     }
 
     let adapter
@@ -501,7 +554,7 @@ export async function syncNow() {
       const status = writeSyncStatus({
         adapter: adapterId,
         lastSyncAt: nowISO(),
-        error: 'Gagal menarik data dari ' + (ADAPTER_LABELS[adapterId] || adapterId) + ': ' + msg,
+        error: denganKonteks('Gagal menarik data dari ' + (ADAPTER_LABELS[adapterId] || adapterId), msg),
       })
       lastSyncEndMs = Date.now()
       throw new Error(status.error)
@@ -521,7 +574,7 @@ export async function syncNow() {
           lastSyncAt: nowISO(),
           lastPullAt: pulledAt,
           pushedRows: 0,
-          error: 'Gagal mendorong data awal ke ' + (ADAPTER_LABELS[adapterId] || adapterId) + ': ' + msg,
+          error: denganKonteks('Gagal mendorong data awal ke ' + (ADAPTER_LABELS[adapterId] || adapterId), msg),
         })
         lastSyncEndMs = Date.now()
         // Data lokal aman (tidak diubah); kembalikan db + status.error.
@@ -544,7 +597,12 @@ export async function syncNow() {
     //    pakai snapshot DB yang dipegang dari sebelum pull (snapshot basi
     //    akan menimpa perubahan yang terjadi selama pull berjalan).
     const merged = mergeDatabases(loadDB(), remote)
-    saveDB(merged)
+    abaikanSchedulePushBerikutnya = true
+    try {
+      saveDB(merged)
+    } finally {
+      abaikanSchedulePushBerikutnya = false
+    }
 
     // 3. DORONG hasil gabungan. Gagal di sini TIDAK boleh menghapus data
     //    lokal yang baru saja tersimpan: catat error, kembalikan db.
@@ -558,7 +616,7 @@ export async function syncNow() {
         lastPullAt: pulledAt,
         pulledRows: countRows(merged),
         pushedRows: 0,
-        error: 'Gagal mendorong data ke ' + (ADAPTER_LABELS[adapterId] || adapterId) + ': ' + msg,
+        error: denganKonteks('Gagal mendorong data ke ' + (ADAPTER_LABELS[adapterId] || adapterId), msg),
       })
       lastSyncEndMs = Date.now()
       return { db: merged, status }
@@ -583,25 +641,78 @@ export async function syncNow() {
   }
 }
 
-// Dorong DB lokal ke remote setelah jeda (debounce). Dipanggil dari saveDB()
-// lewat dynamic import — jadi perubahan lokal yang beruntun hanya memicu
-// satu push. No-op bila adapter lokal, bila sedang sync, atau bila belum
-// 5 detik sejak sync terakhir (mencegah saveDB hasil syncNow memicu push
-// lagi). Gagal push hanya dicatat ke status, tidak pernah throw.
-export function schedulePush() {
-  if (getActiveAdapter() === 'local') return
-  if (pushTimer) clearTimeout(pushTimer)
-  pushTimer = setTimeout(async () => {
-    pushTimer = null
+// Penjadwal push yang bisa dites dengan timer palsu. Aturannya:
+//   - perubahan beruntun di-debounce (satu push untuk banyak saveDB);
+//   - bila saat timer berbunyi sedang ada sync/push lain berjalan, atau
+//     masih dalam cooldown sesudah sync terakhir, push DIJADWAL ULANG —
+//     bukan dibuang. Versi lama membuangnya, jadi perubahan yang disimpan
+//     saat sync berjalan / <5 detik sesudahnya bisa tidak pernah
+//     terdorong sampai ada perubahan berikutnya atau sync berkala 5 menit
+//     (dan hilang dari remote bila tab ditutup sebelum itu);
+//   - adapter lokal = tidak ada yang dijadwalkan.
+// jalankanPush bertanggung jawab mencatat kegagalannya sendiri ke status.
+export function buatPenjadwalPush({
+  debounceMs,
+  cooldownMs,
+  retryMs = 1000,
+  sekarang = () => Date.now(),
+  setTimer = setTimeout,
+  clearTimer = clearTimeout,
+  bolehPush,
+  sedangSync,
+  terakhirSyncMs,
+  jalankanPush,
+}) {
+  let timer = null
+  let pushBerjalan = false
+  function jadwalkanUlang(jedaMs) {
+    if (timer) clearTimer(timer)
+    timer = setTimer(cobaPush, jedaMs)
+    // Di Node (tes) timer tidak boleh menahan proses tetap hidup.
+    if (timer && typeof timer.unref === 'function') timer.unref()
+  }
+  async function cobaPush() {
+    timer = null
+    if (!bolehPush()) return
+    if (pushBerjalan || sedangSync()) {
+      jadwalkanUlang(retryMs)
+      return
+    }
+    const berlaluMs = sekarang() - (terakhirSyncMs() || 0)
+    if (berlaluMs >= 0 && berlaluMs < cooldownMs) {
+      // +50 ms supaya tidak berbunyi persis di batas cooldown. Timestamp
+      // masa depan (jam perangkat mundur) diabaikan — kalau tidak, push
+      // tertahan sampai jam mengejar timestamp itu.
+      jadwalkanUlang(cooldownMs - berlaluMs + 50)
+      return
+    }
+    pushBerjalan = true
     try {
-      if (getActiveAdapter() === 'local') return
-      if (syncPromise) return
-      const lastSyncAt = getSyncStatus().lastSyncAt
-      const lastSyncMs = Math.max(
-        lastSyncEndMs,
-        lastSyncAt ? Date.parse(lastSyncAt) || 0 : 0,
-      )
-      if (Date.now() - lastSyncMs < SYNC_COOLDOWN_MS) return
+      await jalankanPush()
+    } catch {
+      // jalankanPush mencatat error ke status; penjadwal tidak throw.
+    } finally {
+      pushBerjalan = false
+    }
+  }
+  return function jadwalkan() {
+    if (!bolehPush()) return
+    jadwalkanUlang(debounceMs)
+  }
+}
+
+const jadwalPush = buatPenjadwalPush({
+  debounceMs: PUSH_DEBOUNCE_MS,
+  cooldownMs: SYNC_COOLDOWN_MS,
+  bolehPush: () => getActiveAdapter() !== 'local',
+  sedangSync: () => syncPromise !== null,
+  terakhirSyncMs: () => Math.max(
+    lastSyncEndMs,
+    Date.parse(getSyncStatus().lastSyncAt) || 0,
+  ),
+  jalankanPush: async () => {
+    pushJadwalBerjalan = true
+    try {
       const cfg = getBackendConfig()
       const adapter = await resolveAdapter(cfg.adapter)
       // Re-base segar: jangan dorong snapshot basi.
@@ -617,10 +728,26 @@ export function schedulePush() {
       const msg = e instanceof Error ? e.message : String(e)
       writeSyncStatus({
         adapter: getActiveAdapter(),
-        error: 'Gagal mendorong data: ' + msg,
+        lastSyncAt: nowISO(),
+        error: denganKonteks('Gagal mendorong data', msg),
       })
+    } finally {
+      pushJadwalBerjalan = false
     }
-  }, PUSH_DEBOUNCE_MS)
+  },
+})
+
+// Dorong DB lokal ke remote setelah jeda (debounce). Dipanggil dari saveDB()
+// di store.js — perubahan lokal yang beruntun hanya memicu satu push, dan
+// push yang tertahan sync/cooldown dijadwal ulang (lihat buatPenjadwalPush),
+// bukan dibuang. No-op bila adapter lokal. Gagal push hanya dicatat ke
+// status, tidak pernah throw.
+export function schedulePush() {
+  if (abaikanSchedulePushBerikutnya) {
+    abaikanSchedulePushBerikutnya = false
+    return
+  }
+  jadwalPush()
 }
 
 // Jalankan satu sync di latar belakang, lalu ulang tiap 5 menit. Tidak pernah

@@ -10,6 +10,7 @@ import { useState, useMemo } from 'react'
 import { loadDB, saveDB, rp } from '../lib/store.js'
 import { rentalLateDays, calcRentalFine } from '../lib/businessMode.js'
 import { applyStockChanges, getStockMoves } from '../lib/stock.js'
+import { lineName } from '../lib/variants.js'
 import { racksToText } from '../lib/racks.js'
 import { getOpenSession, addSessionCashReturn, appendJournal, buildRentalReturnJournal } from '../lib/pos.js'
 import { logAction } from '../lib/audit.js'
@@ -94,10 +95,10 @@ export default function Rentals() {
     let products = fresh.products
     try {
       products = applyStockChanges(fresh, (rental.items || []).map(it => {
-        const originRacks = (saleTx?.items || []).find(i => i.productId === it.productId)?.racks
+        const originRacks = (saleTx?.items || []).find(i => i.productId === it.productId && (i.variantId || '') === (it.variantId || ''))?.racks
         const rackAlloc = clampRackAllocToQty(originRacks, it.qty)
         return {
-          productId: it.productId, qty: it.qty, type: 'return', ref: rental.id,
+          productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), qty: it.qty, type: 'return', ref: rental.id,
           auditEntity: 'penyewaan', auditEntityId: rental.id, auditAction: 'kembali',
           ...(rackAlloc.length ? { rackAlloc, note: racksToText(rackAlloc), rackNote: racksToText(rackAlloc) } : {}),
         }
@@ -175,7 +176,7 @@ export default function Rentals() {
                     <TableRow key={r.id}>
                       <TableCell><b className="text-[13px]">{r.id}</b><br /><span className="text-[11px] text-muted-foreground">{fmtDateTime(r.rentedAt)}</span></TableCell>
                       <TableCell>{r.customerName || 'Umum'}</TableCell>
-                      <TableCell>{(r.items || []).map(it => <div key={it.productId} className="text-[12px]">{it.qty}× {it.name} <span className="text-muted-foreground">· {rp(it.rate || 0)}/hari</span></div>)}</TableCell>
+                      <TableCell>{(r.items || []).map(it => <div key={`${it.productId}::${it.variantId || ''}`} className="text-[12px]">{it.qty}× {lineName(it.name, it.variantName)} <span className="text-muted-foreground">· {rp(it.rate || 0)}/hari</span></div>)}</TableCell>
                       <TableCell>{r.days} hari</TableCell>
                       <TableCell>
                         <span className={r.status === 'active' && l > 0 ? 'text-coral font-semibold' : ''}>{fmtDate(r.dueDate)}</span>
@@ -212,7 +213,7 @@ export default function Rentals() {
           {ret && (
             <div className="space-y-3 text-[13px]">
               <div className="space-y-1">
-                {(ret.items || []).map(it => <div key={it.productId} className="flex justify-between"><span>{it.qty}× {it.name}</span><span className="text-muted-foreground">{rp(it.rate || 0)}/hari</span></div>)}
+                {(ret.items || []).map(it => <div key={`${it.productId}::${it.variantId || ''}`} className="flex justify-between"><span>{it.qty}× {lineName(it.name, it.variantName)}</span><span className="text-muted-foreground">{rp(it.rate || 0)}/hari</span></div>)}
                 <div className="flex justify-between text-muted-foreground"><span>Disewa</span><span>{fmtDateTime(ret.rentedAt)}</span></div>
                 <div className="flex justify-between text-muted-foreground"><span>Pelanggan</span><span>{ret.customerName || 'Umum'}</span></div>
               </div>

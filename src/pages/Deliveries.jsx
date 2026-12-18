@@ -24,7 +24,7 @@ export default function Deliveries() {
   })
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Delivery Order</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Daftar pengiriman dari Sales Order. Delivery dibuat dari halaman Sales Order (termasuk kirim sebagian); dropship tidak mengeluarkan stok.</p>
 
@@ -34,10 +34,10 @@ export default function Deliveries() {
         ))}
       </div>
 
-      <div className="relative mb-4 max-w-md">
-        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nomor delivery / SO / pelanggan…" className="h-9 text-[13px] pr-10" />
-        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
-          <ScanBarcode className="w-4 h-4" />
+      <div className="relative mt-5 mb-5 max-w-md">
+        <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nomor delivery / SO / pelanggan…" className="h-11 text-sm pl-4 pr-12 rounded-xl" />
+        <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-slate-500 hover:text-blue-600" title="Scan Barcode" aria-label="Scan barcode">
+          <ScanBarcode className="w-5 h-5" />
         </Button>
       </div>
       {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}

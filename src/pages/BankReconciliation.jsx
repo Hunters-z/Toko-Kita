@@ -181,10 +181,10 @@ export default function BankReconciliation() {
                 <span>{s.date}</span><b>{s.desc}</b>
                 <span className={`ml-auto font-semibold ${s.debit > 0 ? 'text-emerald-600' : 'text-red-600'}`}>{s.debit > 0 ? `+ ${rp(s.debit)}` : `− ${rp(s.credit)}`}</span>
               </div>
-              <div className="flex flex-wrap gap-2 items-end mt-2">
-                <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Cocok dengan jurnal Bank
+              <div className="form-grid mt-2">
+                <label className="form-label flex flex-col gap-1.5">Cocok dengan jurnal Bank
                   <Select value={(matchSel[s.id] || '') || '__all__'} onValueChange={v => setMatchSel({ ...matchSel, [s.id]: (v === '__all__' ? '' : v) })}>
-                    <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="— pilih baris jurnal —" /></SelectTrigger>
+                    <SelectTrigger className="text-[13px]"><SelectValue placeholder="— pilih baris jurnal —" /></SelectTrigger>
                     <SelectContent>
                     <SelectItem value="__all__">— pilih baris jurnal —</SelectItem>
                       {unmatchedLines.map((l) => (
@@ -194,17 +194,17 @@ export default function BankReconciliation() {
                   </Select></label>
                 <Button size="sm" onClick={() => match(s)}>Tandai cocok</Button>
                 <span className="text-muted-foreground text-[12px] pb-2">atau buat jurnal penyesuaian:</span>
-                <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Jenis
+                <label className="form-label flex flex-col gap-1.5">Jenis
                   <Select value={a.type} onValueChange={v => setAdjust({ ...adjust, [s.id]: { ...a, type: v } })}>
-                    <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                    <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                     <SelectContent>
                     <SelectItem value="biaya">Biaya bank / potongan (keluar)</SelectItem>
                       <SelectItem value="masuk">Pemasukan belum tercatat (masuk)</SelectItem>
                     </SelectContent>
                   </Select></label>
-                <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Akun lawan
+                <label className="form-label flex flex-col gap-1.5">Akun lawan
                   <Select value={a.account} onValueChange={v => setAdjust({ ...adjust, [s.id]: { ...a, account: v } })}>
-                    <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                    <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                     <SelectContent>
                     {getActiveAccounts().filter((x) => x.code !== '1110').map((x) => <SelectItem key={x.code} value={x.code}>{x.code} — {x.name}</SelectItem>)}
                     </SelectContent>

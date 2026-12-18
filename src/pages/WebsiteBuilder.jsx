@@ -98,16 +98,16 @@ export default function WebsiteBuilder() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground ">Judul hero</label>
-              <Input value={data.heroTitle} onChange={e => set({ heroTitle: e.target.value })} className="inp" placeholder="cth: Belanja kebutuhan harian, harga bersahabat" />
+              <label className="form-label block">Judul hero</label>
+              <Input value={data.heroTitle} onChange={e => set({ heroTitle: e.target.value })} placeholder="cth: Belanja kebutuhan harian, harga bersahabat" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground ">Subjudul hero</label>
-              <Input value={data.heroSubtitle} onChange={e => set({ heroSubtitle: e.target.value })} className="inp" placeholder="cth: Belanja kebutuhan harian jadi lebih gampang" />
+              <label className="form-label block">Subjudul hero</label>
+              <Input value={data.heroSubtitle} onChange={e => set({ heroSubtitle: e.target.value })} placeholder="cth: Belanja kebutuhan harian jadi lebih gampang" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground ">Gambar hero (URL gambar)</label>
-              <Input value={data.heroImageUrl} onChange={e => set({ heroImageUrl: e.target.value })} className="inp" placeholder="https://…" />
+              <label className="form-label block">Gambar hero (URL gambar)</label>
+              <Input value={data.heroImageUrl} onChange={e => set({ heroImageUrl: e.target.value })} placeholder="https://…" />
               <p className="text-xs text-muted-foreground">Tempel alamat (URL) gambar yang sudah diunggah di internet. Kosongkan bila tidak pakai gambar.</p>
             </div>
           </CardContent>
@@ -120,8 +120,8 @@ export default function WebsiteBuilder() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground ">Teks banner promo</label>
-              <Input value={data.promoBanner} onChange={e => set({ promoBanner: e.target.value })} className="inp" placeholder="cth: Diskon 10% untuk semua kopi minggu ini" />
+              <label className="form-label block">Teks banner promo</label>
+              <Input value={data.promoBanner} onChange={e => set({ promoBanner: e.target.value })} placeholder="cth: Diskon 10% untuk semua kopi minggu ini" />
             </div>
             <label className="flex items-center justify-between py-2 border-t">
               <span className="text-sm font-medium">Tampilkan banner promo di toko</span>
@@ -159,16 +159,16 @@ export default function WebsiteBuilder() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground ">Nama toko</label>
-              <Input value={data.storeName} onChange={e => set({ storeName: e.target.value })} className="inp" placeholder="cth: Toko Kita" />
+              <label className="form-label block">Nama toko</label>
+              <Input value={data.storeName} onChange={e => set({ storeName: e.target.value })} placeholder="cth: Toko Kita" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground ">Nomor WhatsApp toko</label>
-              <Input value={data.contactPhone} onChange={e => set({ contactPhone: e.target.value })} className="inp" placeholder="08xx…" />
+              <label className="form-label block">Nomor WhatsApp toko</label>
+              <Input value={data.contactPhone} onChange={e => set({ contactPhone: e.target.value })} placeholder="08xx…" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground ">Jam buka</label>
-              <Input value={data.openingHours} onChange={e => set({ openingHours: e.target.value })} className="inp" placeholder="cth: Senin–Sabtu 08.00–21.00" />
+              <label className="form-label block">Jam buka</label>
+              <Input value={data.openingHours} onChange={e => set({ openingHours: e.target.value })} placeholder="cth: Senin–Sabtu 08.00–21.00" />
             </div>
             <div className="flex items-center justify-between py-2 border-t">
               <label className="text-sm font-medium">Toko Online Aktif</label>
@@ -197,8 +197,8 @@ export default function WebsiteBuilder() {
                 </div>
               ))}
             <div className="flex gap-2 pt-1">
-              <Input placeholder="Nama kurir (cth: JNE Reguler)" value={courierName} onChange={e => setCourierName(e.target.value)} className="inp" />
-              <Input type="number" min="0" placeholder="Tarif (Rp)" value={courierCost} onChange={e => setCourierCost(e.target.value)} className="inp w-32" />
+              <Input placeholder="Nama kurir (cth: JNE Reguler)" value={courierName} onChange={e => setCourierName(e.target.value)} />
+              <Input type="number" min="0" placeholder="Tarif (Rp)" value={courierCost} onChange={e => setCourierCost(e.target.value)} className="w-32" />
               <Button variant="outline" onClick={addCourier}><Plus className="w-4 h-4 mr-1" /> Tambah</Button>
             </div>
           </CardContent>
@@ -211,12 +211,12 @@ export default function WebsiteBuilder() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground ">Judul halaman</label>
-              <Input value={data.seoTitle} onChange={e => set({ seoTitle: e.target.value })} className="inp" placeholder="cth: Toko Kita — Belanja Kebutuhan Harian" />
+              <label className="form-label block">Judul halaman</label>
+              <Input value={data.seoTitle} onChange={e => set({ seoTitle: e.target.value })} placeholder="cth: Toko Kita — Belanja Kebutuhan Harian" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground ">Deskripsi halaman</label>
-              <Input value={data.seoDescription} onChange={e => set({ seoDescription: e.target.value })} className="inp" placeholder="cth: Toko kelontong online: sembako, kopi, dan kebutuhan harian." />
+              <label className="form-label block">Deskripsi halaman</label>
+              <Input value={data.seoDescription} onChange={e => set({ seoDescription: e.target.value })} placeholder="cth: Toko kelontong online: sembako, kopi, dan kebutuhan harian." />
             </div>
             <p className="text-xs text-muted-foreground">Judul halaman dipakai sebagai judul tab browser toko online. Deskripsi disimpan untuk dipakai saat toko dibagikan / diindeks.</p>
           </CardContent>
@@ -259,26 +259,26 @@ export default function WebsiteBuilder() {
                 )}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground ">Judul banner</label>
-                    <Input value={b.title || ''} onChange={e => updateBanner(b.id, { title: e.target.value })} className="inp" placeholder="cth: Promo Mainan Anak" />
+                    <label className="form-label block">Judul banner</label>
+                    <Input value={b.title || ''} onChange={e => updateBanner(b.id, { title: e.target.value })} placeholder="cth: Promo Mainan Anak" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground ">Subjudul</label>
-                    <Input value={b.subtitle || ''} onChange={e => updateBanner(b.id, { subtitle: e.target.value })} className="inp" placeholder="cth: Diskon pilihan minggu ini, stok terbatas" />
+                    <label className="form-label block">Subjudul</label>
+                    <Input value={b.subtitle || ''} onChange={e => updateBanner(b.id, { subtitle: e.target.value })} placeholder="cth: Diskon pilihan minggu ini, stok terbatas" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground ">Gambar banner (URL gambar)</label>
-                    <Input value={b.imageUrl || ''} onChange={e => updateBanner(b.id, { imageUrl: e.target.value })} className="inp" placeholder="https://…" />
+                    <label className="form-label block">Gambar banner (URL gambar)</label>
+                    <Input value={b.imageUrl || ''} onChange={e => updateBanner(b.id, { imageUrl: e.target.value })} placeholder="https://…" />
                     {imageInvalid && <p className="text-xs text-red-600">URL gambar tidak valid — harus diawali https://, http://, atau / (alamat internal). Gambar ini tidak akan ditampilkan.</p>}
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground ">Link tujuan tombol</label>
-                    <Input value={b.linkUrl || ''} onChange={e => updateBanner(b.id, { linkUrl: e.target.value })} className="inp" placeholder="https://… atau #katalog" />
+                    <label className="form-label block">Link tujuan tombol</label>
+                    <Input value={b.linkUrl || ''} onChange={e => updateBanner(b.id, { linkUrl: e.target.value })} placeholder="https://… atau #katalog" />
                     {linkInvalid && <p className="text-xs text-red-600">Link tidak valid — harus diawali https://, http://, / atau #. Tombol tidak akan ditampilkan.</p>}
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground ">Teks tombol</label>
-                    <Input value={b.buttonText || ''} onChange={e => updateBanner(b.id, { buttonText: e.target.value })} className="inp" placeholder="cth: Belanja Sekarang" />
+                    <label className="form-label block">Teks tombol</label>
+                    <Input value={b.buttonText || ''} onChange={e => updateBanner(b.id, { buttonText: e.target.value })} placeholder="cth: Belanja Sekarang" />
                     <p className="text-xs text-muted-foreground">Tombol hanya tampil bila link tujuan terisi. Kosong = “Lihat Promo”.</p>
                   </div>
                   <label className="flex items-center justify-between gap-3 self-end py-2">

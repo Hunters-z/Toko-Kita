@@ -60,7 +60,7 @@ export default function Leads() {
   const selActs = sel ? acts.filter(a => a.leadId === sel.id) : []
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Leads & Pipeline</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Pipeline lead dan opportunity ala kanban, dengan skor dan aktivitas terjadwal.</p>
 
@@ -73,12 +73,12 @@ export default function Leads() {
       )}
 
       <Card title="Tambah lead baru">
-        <form onSubmit={submit} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={submit} className="form-grid">
           <Input label="Nama / Perusahaan" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
           <Input label="No. HP" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
-          <label className="flex flex-col gap-1 text-[13px]">Sumber
+          <label className="form-label flex flex-col gap-1.5">Sumber
             <Select value={form.source} onValueChange={v => setForm({ ...form, source: v })}>
-              <SelectTrigger className="h-9 w-36 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
+              <SelectTrigger className="h-9 w-36 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
               {SOURCES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
               </SelectContent>
@@ -145,19 +145,19 @@ export default function Leads() {
 
       <div className="mt-4">
         <Card title="Jadwalkan aktivitas (telepon / meeting / catatan)">
-          <form onSubmit={submitAct} className="flex flex-wrap gap-2.5 items-end">
-            <label className="flex flex-col gap-1 text-[13px]">Lead
+          <form onSubmit={submitAct} className="form-grid">
+            <label className="form-label flex flex-col gap-1.5">Lead
               <Select value={(actForm.leadId) || '__all__'} onValueChange={v => setActForm({ ...actForm, leadId: (v === '__all__' ? '' : v) })}>
-                <SelectTrigger className="h-9 w-44 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="— Pilih lead —" /></SelectTrigger>
+                <SelectTrigger className="h-9 w-44 text-[13px]"><SelectValue placeholder="— Pilih lead —" /></SelectTrigger>
                 <SelectContent>
                 <SelectItem value="__all__">— Pilih lead —</SelectItem>
                   {leads.filter(l => l.stage !== 'Kalah' && l.stage !== 'Menang').map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </label>
-            <label className="flex flex-col gap-1 text-[13px]">Jenis
+            <label className="form-label flex flex-col gap-1.5">Jenis
               <Select value={actForm.type} onValueChange={v => setActForm({ ...actForm, type: v })}>
-                <SelectTrigger className="h-9 w-32 rounded-xl border border-line bg-white px-2 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                <SelectTrigger className="h-9 w-32 text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                 <SelectContent>
                 {['Telepon', 'Meeting', 'Catatan'].map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
                 </SelectContent>

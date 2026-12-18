@@ -110,7 +110,7 @@ export default function Finance() {
           <p className="text-sm text-muted-foreground">Saldo dan arus kas dihitung dari jurnal akuntansi (double-entry).</p>
         </div>
         <div className="flex items-center gap-2 text-sm">
-          <label className="text-muted-foreground">Periode</label>
+          <label className="form-label">Periode</label>
           <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="w-40" />
           <span className="text-muted-foreground">s.d.</span>
           <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="w-40" />
@@ -187,11 +187,11 @@ export default function Finance() {
               {lawanOptions.map((a) => <SelectItem key={a.code} value={a.code}>{a.code} — {a.name}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Input placeholder="Kategori (misal: Penjualan, Sewa)" value={category} onChange={(e) => setCategory(e.target.value)} className="inp text-sm" />
-            <Input type="number" placeholder="Jumlah (Rp)" value={amount} onChange={(e) => setAmount(e.target.value)} className="inp text-sm" />
+            <Input placeholder="Kategori (misal: Penjualan, Sewa)" value={category} onChange={(e) => setCategory(e.target.value)} className="text-sm" />
+            <Input type="number" placeholder="Jumlah (Rp)" value={amount} onChange={(e) => setAmount(e.target.value)} className="text-sm" />
             <Button type="submit" className="btn-primary w-full"><Plus className="w-4 h-4 mr-1" /> Catat & Jurnal</Button>
           </form>
-          <Input placeholder="Catatan / keterangan (opsional)" value={note} onChange={(e) => setNote(e.target.value)} className="inp text-sm mt-3 w-full" />
+          <Input placeholder="Catatan / keterangan (opsional)" value={note} onChange={(e) => setNote(e.target.value)} className="text-sm mt-3 w-full" />
         </CardContent>
       </Card>
 

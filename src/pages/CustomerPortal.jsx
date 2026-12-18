@@ -29,6 +29,7 @@ import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Input } from './Inventory.jsx'
+import { Textarea } from '@/components/ui/textarea.jsx'
 import { toast } from '../components/ui/use-toast.jsx'
 import { getQuotations, getSalesOrders, getDeliveries } from '../lib/crm.js'
 import { getLoyalty, LOYALTY_EARN_PER, LOYALTY_POINT_VALUE } from '../lib/pos.js'
@@ -484,11 +485,11 @@ export default function CustomerPortal() {
                 <form onSubmit={submitConfirmation} className="border-t border-line pt-3 space-y-2.5">
                   <p className="font-semibold text-[13px]">Konfirmasi pembayaran</p>
                   <p className="text-muted-foreground text-[12px]">Kirim bukti bahwa Anda sudah membayar. Tagihan baru berubah setelah admin memverifikasi — konfirmasi ini bukan bukti uang diterima.</p>
-                  <div className="flex flex-wrap gap-2.5 items-end">
+                  <div className="form-grid">
                     <Input label="Jumlah (Rp)" type="number" value={conf.amount} onChange={e => setConf({ ...conf, amount: e.target.value })} required />
-                    <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Metode
+                    <label className="form-label flex flex-col gap-1.5">Metode
                       <Select value={conf.method} onValueChange={v => setConf({ ...conf, method: v })}>
-                        <SelectTrigger className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white w-36 h-9"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                        <SelectTrigger className="text-[13px] w-36 h-9"><SelectValue placeholder="Pilih" /></SelectTrigger>
                         <SelectContent>
                           {CONF_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                         </SelectContent>
@@ -496,8 +497,8 @@ export default function CustomerPortal() {
                     </label>
                     <Input label="Tanggal bayar" type="date" value={conf.date} onChange={e => setConf({ ...conf, date: e.target.value })} required />
                   </div>
-                  <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Catatan / referensi transfer
-                    <textarea className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white w-full min-h-9" value={conf.note} onChange={e => setConf({ ...conf, note: e.target.value })} placeholder="Mis. bukti transfer BCA 123456" />
+                  <label className="form-label flex flex-col gap-1.5">Catatan / referensi transfer
+                    <Textarea className="min-h-10" value={conf.note} onChange={e => setConf({ ...conf, note: e.target.value })} placeholder="Mis. bukti transfer BCA 123456" />
                   </label>
                   <Button size="sm" type="submit">Kirim konfirmasi bayar</Button>
                 </form>
@@ -526,11 +527,11 @@ export default function CustomerPortal() {
                 Perhatian: nomor HP adalah kunci login portal. Bila nomor diubah, PIN login Anda ikut berubah mengikuti 4 digit terakhir nomor HP baru — Anda harus masuk lagi dengan nomor dan PIN baru.
               </p>
             )}
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Alamat
-              <textarea className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white w-full min-h-16" value={profile.address} onChange={e => setProfile({ ...profile, address: e.target.value })} placeholder="Jl. contoh No. 12, Kota" />
+            <label className="form-label flex flex-col gap-1.5">Alamat
+              <Textarea className="min-h-16" value={profile.address} onChange={e => setProfile({ ...profile, address: e.target.value })} placeholder="Jl. contoh No. 12, Kota" />
             </label>
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">Catatan
-              <textarea className="border border-line rounded-[9px] px-3 py-2 text-[13px] font-normal text-foreground bg-white w-full min-h-9" value={profile.note} onChange={e => setProfile({ ...profile, note: e.target.value })} placeholder="Catatan untuk toko (opsional)" />
+            <label className="form-label flex flex-col gap-1.5">Catatan
+              <Textarea className="min-h-10" value={profile.note} onChange={e => setProfile({ ...profile, note: e.target.value })} placeholder="Catatan untuk toko (opsional)" />
             </label>
             <div className="flex gap-2 pt-1">
               <Button size="sm" type="submit">Simpan profil</Button>

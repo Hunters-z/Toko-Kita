@@ -16,6 +16,7 @@ import { getWebsiteSettings, activePromoBanners } from '../lib/websiteSettings';
 import PromoBannerCarousel from '../components/PromoBannerCarousel.jsx';
 import { recordClick } from '../lib/marketing';
 import { loadDB, effPrice } from '../lib/store.js';
+import { variantsOf, variantById, productStock, variantPriceRange, cartLineKey, lineName } from '../lib/variants.js';
 import { productPhotoSrc } from '../lib/productPhoto.js';
 import ProductPhoto from '../components/ProductPhoto.jsx';
 import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight , Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn, Globe } from 'lucide-react';
@@ -38,7 +39,7 @@ function readCart() {
     if (!Array.isArray(list)) return [];
     return list
       .filter(i => i && typeof i.id === 'string' && Number.isFinite(Number(i.qty)) && Number(i.qty) > 0)
-      .map(i => ({ id: i.id, name: String(i.name || ''), price: Math.max(0, Number(i.price) || 0), qty: Math.min(Math.floor(Number(i.qty)), 99), stock: Math.max(0, Number(i.stock) || 0) }));
+      .map(i => ({ id: i.id, ...(i.variantId ? { variantId: String(i.variantId), variantName: String(i.variantName || ''), ...(i.variantSku ? { variantSku: String(i.variantSku) } : {}) } : {}), name: String(i.name || ''), price: Math.max(0, Number(i.price) || 0), qty: Math.min(Math.floor(Number(i.qty)), 99), stock: Math.max(0, Number(i.stock) || 0) }));
   } catch { return []; }
 }
 
@@ -95,9 +96,12 @@ const toneFor = (p) => {
 // Terlaris (null = bukan kartu Terlaris).
 // Klik kartu membuka Quick View (Dialog); tombol tambah tetap menambah 1.
 function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, actionLabel = null, outline = false, lang = 'id' }) {
-  const price = effPrice(p);
+  const pVariants = variantsOf(p);
+  const priceRange = variantPriceRange(p);
+  const price = priceRange ? priceRange.min : effPrice(p);
+  const pStock = productStock(p);
   const disc = (p.discount || 0) > 0;
-  const low = p.stock <= (p.minStock ?? 5);
+  const low = pStock <= (p.minStock ?? 5);
   const photo = productPhotoSrc(p);
   const desc = productDescription(p, lang);
   return (
@@ -123,17 +127,18 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           {p.category && <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{p.category}</span>}
           {p.sku && <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">SKU: {p.sku}</span>}
+          {pVariants.length > 0 && <span className="inline-flex items-center rounded-md bg-blue-600/10 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">{pVariants.length} {lang === 'en' ? 'variants' : 'varian'}</span>}
         </div>
       </CardHeader>
       <CardContent className="flex-1 space-y-2 p-3 pt-1 sm:p-4 sm:pt-1">
         {desc && <p className="line-clamp-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-400">{desc}</p>}
         <div className="border-t border-slate-100 pt-2 dark:border-slate-800/80">
           {disc && <p className="text-[11px] text-slate-400 line-through">Rp{p.price.toLocaleString('id-ID')}</p>}
-          <p className="whitespace-nowrap text-lg font-semibold tracking-tight text-slate-950 dark:text-white">Rp{price.toLocaleString('id-ID')}</p>
+          <p className="whitespace-nowrap text-lg font-semibold tracking-tight text-slate-950 dark:text-white">{priceRange && priceRange.min !== priceRange.max ? `Rp${priceRange.min.toLocaleString('id-ID')} – Rp${priceRange.max.toLocaleString('id-ID')}` : `Rp${price.toLocaleString('id-ID')}`}</p>
           <p className="pt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
             {sold > 0 && <span className="font-medium text-slate-600 dark:text-slate-300">{t(lang, 'sold', { n: sold })}</span>}
             {sold > 0 && ' · '}
-            {t(lang, 'remaining', { n: p.stock })}{p.unit ? ` ${p.unit}` : ''}
+            {t(lang, 'remaining', { n: pStock })}{p.unit ? ` ${p.unit}` : ''}
           </p>
         </div>
       </CardContent>
@@ -144,9 +149,9 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
           className={outline
             ? 'h-9 w-full'
             : 'h-9 w-full bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700'}
-          onClick={(e) => { e.stopPropagation(); onAdd(p); }}
+          onClick={(e) => { e.stopPropagation(); if (pVariants.length) onQuickView(p); else onAdd(p); }}
         >
-          <Plus className="mr-1.5 h-4 w-4" /> {actionLabel ?? t(lang, 'cart')}
+          <Plus className="mr-1.5 h-4 w-4" /> {pVariants.length ? (lang === 'en' ? 'Choose variant' : 'Pilih varian') : (actionLabel ?? t(lang, 'cart'))}
         </Button>
       </CardFooter>
     </Card>
@@ -212,6 +217,7 @@ export default function PublicStore() {
   // Quick View (Dialog): produk yang dibuka + jumlah yang dipilih.
   const [quickView, setQuickView] = useState(null);
   const [quickViewQty, setQuickViewQty] = useState(1);
+  const [quickViewVariantId, setQuickViewVariantId] = useState('');
   // Zoom foto Quick View: hover (desktop) / ketuk (mobile). Satu foto saja.
   const [qvZoomed, setQvZoomed] = useState(false);
   const [qvZoomOrigin, setQvZoomOrigin] = useState({ x: 50, y: 50 });
@@ -236,7 +242,16 @@ export default function PublicStore() {
       .filter(i => (db.products || []).some(p => p.id === i.id))
       .map(i => {
         const p = (db.products || []).find(x => x.id === i.id);
-        return { ...i, qty: Math.min(i.qty, p.stock), stock: p.stock, price: effPrice(p), name: p.name };
+        const pVars = variantsOf(p);
+        if (pVars.length) {
+          // Keranjang lama tanpa varian / varian sudah dihapus: buang
+          // barisnya — varian tidak ditebak.
+          const v = i.variantId ? variantById(p, i.variantId) : null;
+          if (!v) return { ...i, qty: 0 };
+          return { ...i, variantName: v.name, ...(v.sku ? { variantSku: v.sku } : {}), qty: Math.min(i.qty, v.stock), stock: v.stock, price: effPrice(p, v), name: p.name };
+        }
+        const { variantId, variantName, variantSku, ...rest } = i;
+        return { ...rest, qty: Math.min(i.qty, productStock(p)), stock: productStock(p), price: effPrice(p), name: p.name };
       })
       .filter(i => i.qty > 0));
     // Tracking klik kampanye: tautan berisi ?ref=<kode kampanye>.
@@ -269,7 +284,7 @@ export default function PublicStore() {
         id: draftId || `AC-${Date.now()}`,
         customerName: buyerRef.current.name || '',
         phone: buyerRef.current.phone || '',
-        items: items.map(i => ({ id: i.id, name: i.name, price: i.price, qty: i.qty })),
+        items: items.map(i => ({ id: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '' } : {}), name: i.name, price: i.price, qty: i.qty })),
         subtotal: items.reduce((s, i) => s + i.price * i.qty, 0),
         createdAt: new Date().toISOString(),
         followedUp: false,
@@ -306,45 +321,56 @@ export default function PublicStore() {
     setTheme(next);
   };
 
-  const openQuickView = (p) => { setQuickView(p); setQuickViewQty(1); setQvZoomed(false); setQvZoomOrigin({ x: 50, y: 50 }); };
+  const openQuickView = (p) => {
+    setQuickView(p); setQuickViewQty(1); setQvZoomed(false); setQvZoomOrigin({ x: 50, y: 50 });
+    const vs = variantsOf(p);
+    setQuickViewVariantId((vs.find(v => v.stock > 0) || vs[0])?.id || '');
+  };
 
-  const addToCart = (p) => {
-    const existing = cart.find(item => item.id === p.id);
+  const addToCart = (p, variant = null) => {
+    if (variantsOf(p).length && !variant) { openQuickView(p); return; }
+    const stok = variant ? variant.stock : productStock(p);
+    const key = cartLineKey(p.id, variant?.id);
+    const existing = cart.find(item => cartLineKey(item.id, item.variantId) === key);
     if (existing) {
-      if (existing.qty >= p.stock) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return; }
-      setCart(cart.map(item => item.id === p.id ? { ...item, qty: item.qty + 1 } : item));
+      if (existing.qty >= stok) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return; }
+      setCart(cart.map(item => cartLineKey(item.id, item.variantId) === key ? { ...item, qty: item.qty + 1 } : item));
     } else {
-      setCart([...cart, { id: p.id, name: p.name, price: effPrice(p), qty: 1, stock: p.stock }]);
+      setCart([...cart, { id: p.id, ...(variant ? { variantId: variant.id, variantName: variant.name, ...(variant.sku ? { variantSku: variant.sku } : {}) } : {}), name: p.name, price: effPrice(p, variant), qty: 1, stock: stok }]);
     }
-    toast({ title: t(lang, 'addedToCart', { name: p.name }) });
+    toast({ title: t(lang, 'addedToCart', { name: lineName(p.name, variant?.name) }) });
   };
 
   // Tambah dari Quick View dengan jumlah pilihan — aturan stok sama seperti
   // addToCart (tidak boleh melebihi stok).
-  const addToCartQty = (p, qty) => {
-    const want = Math.max(1, Math.min(qty, p.stock));
-    const existing = cart.find(item => item.id === p.id);
+  const addToCartQty = (p, qty, variant = null) => {
+    if (variantsOf(p).length && !variant) { toast({ title: lang === 'en' ? 'Choose a variant first' : 'Pilih varian dulu', variant: 'destructive' }); return; }
+    const stok = variant ? variant.stock : productStock(p);
+    const want = Math.max(1, Math.min(qty, stok));
+    const key = cartLineKey(p.id, variant?.id);
+    const existing = cart.find(item => cartLineKey(item.id, item.variantId) === key);
     const already = existing ? existing.qty : 0;
-    const canAdd = Math.max(0, p.stock - already);
+    const canAdd = Math.max(0, stok - already);
     const add = Math.min(want, canAdd);
     if (add <= 0) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return; }
-    if (existing) setCart(cart.map(item => item.id === p.id ? { ...item, qty: item.qty + add } : item));
-    else setCart([...cart, { id: p.id, name: p.name, price: effPrice(p), qty: add, stock: p.stock }]);
-    toast({ title: t(lang, 'addedToCartQty', { name: p.name, qty: add }) });
+    if (existing) setCart(cart.map(item => cartLineKey(item.id, item.variantId) === key ? { ...item, qty: item.qty + add } : item));
+    else setCart([...cart, { id: p.id, ...(variant ? { variantId: variant.id, variantName: variant.name, ...(variant.sku ? { variantSku: variant.sku } : {}) } : {}), name: p.name, price: effPrice(p, variant), qty: add, stock: stok }]);
+    toast({ title: t(lang, 'addedToCartQty', { name: lineName(p.name, variant?.name), qty: add }) });
   };
 
-  const changeQty = (id, delta) => {
+  const changeQty = (key, delta) => {
     setCart(cart.map(item => {
-      if (item.id !== id) return item;
+      if (cartLineKey(item.id, item.variantId) !== key) return item;
       const next = item.qty + delta;
       if (next <= 0) return item;
-      const p = products.find(x => x.id === id);
-      if (p && next > p.stock) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return item; }
+      const p = products.find(x => x.id === item.id);
+      const stok = p ? (item.variantId ? (variantById(p, item.variantId)?.stock ?? 0) : productStock(p)) : item.stock;
+      if (next > stok) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return item; }
       return { ...item, qty: next };
     }));
   };
 
-  const removeFromCart = (id) => setCart(cart.filter(item => item.id !== id));
+  const removeFromCart = (key) => setCart(cart.filter(item => cartLineKey(item.id, item.variantId) !== key));
 
   const applyCoupon = () => {
     const result = validateCoupon(findCoupon(couponCode), subtotal, lang);
@@ -371,7 +397,7 @@ export default function PublicStore() {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4)
       .map(([id]) => products.find(p => p.id === id))
-      .filter(p => p && p.stock > 0);
+      .filter(p => p && productStock(p) > 0);
   }, [cart, txs, products]);
 
   // Total qty terjual per produk — dihitung dari db.txs NYATA.
@@ -397,7 +423,7 @@ export default function PublicStore() {
     if (!txs.length) return [];
     return Object.entries(soldById)
       .map(([id, sold]) => ({ p: products.find(x => x.id === id), sold }))
-      .filter(x => x.p && x.p.stock > 0 && x.sold > 0)
+      .filter(x => x.p && productStock(x.p) > 0 && x.sold > 0)
       .sort((a, b) => b.sold - a.sold)
       .slice(0, 6);
   }, [soldById, txs, products]);
@@ -407,25 +433,26 @@ export default function PublicStore() {
   // Produk toko tidak punya field kategori — jadi pill filter memakai
   // turunan data asli (Semua / Diskon / Stok menipis), BUKAN kategori
   // referensi (Elektronik/Fashion/dll).
-  const inStock = useMemo(() => products.filter(p => p.stock > 0), [products]);
+  const inStock = useMemo(() => products.filter(p => productStock(p) > 0), [products]);
   const chipCounts = useMemo(() => ({
     semua: inStock.length,
     diskon: inStock.filter(p => (p.discount || 0) > 0).length,
-    menipis: inStock.filter(p => p.stock <= (p.minStock ?? 5)).length,
+    menipis: inStock.filter(p => productStock(p) <= (p.minStock ?? 5)).length,
   }), [inStock]);
   const searching = search.trim() !== '' || chip !== 'semua';
   const visibleProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     let list = inStock;
-    if (q) list = list.filter(p => p.name.toLowerCase().includes(q));
+    if (q) list = list.filter(p => p.name.toLowerCase().includes(q) || variantsOf(p).some(v => v.name.toLowerCase().includes(q) || (v.sku || '').toLowerCase().includes(q)));
     if (chip === 'diskon') list = list.filter(p => (p.discount || 0) > 0);
-    if (chip === 'menipis') list = list.filter(p => p.stock <= (p.minStock ?? 5));
+    if (chip === 'menipis') list = list.filter(p => productStock(p) <= (p.minStock ?? 5));
     return list;
   }, [inStock, search, chip]);
   // Urutkan dari field yang benar-benar ada (harga efektif / urutan array).
   const sortedProducts = useMemo(() => {
-    if (sortBy === 'harga-asc') return [...visibleProducts].sort((a, b) => effPrice(a) - effPrice(b));
-    if (sortBy === 'harga-desc') return [...visibleProducts].sort((a, b) => effPrice(b) - effPrice(a));
+    const sortPrice = p => { const r = variantPriceRange(p); return r ? r.min : effPrice(p); };
+    if (sortBy === 'harga-asc') return [...visibleProducts].sort((a, b) => sortPrice(a) - sortPrice(b));
+    if (sortBy === 'harga-desc') return [...visibleProducts].sort((a, b) => sortPrice(b) - sortPrice(a));
     if (sortBy === 'terbaru') return [...visibleProducts].reverse();
     return visibleProducts;
   }, [visibleProducts, sortBy]);
@@ -446,7 +473,7 @@ export default function PublicStore() {
       customerName: buyerName.trim(),
       phone: buyerPhone.trim(),
       address: buyerAddress.trim(),
-      items: cart.map(i => ({ id: i.id, name: i.name, price: i.price, qty: i.qty })),
+      items: cart.map(i => ({ id: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '', ...(i.variantSku ? { variantSku: i.variantSku } : {}) } : {}), name: i.name, price: i.price, qty: i.qty })),
       subtotal,
       shippingCost,
       discount,
@@ -532,8 +559,8 @@ export default function PublicStore() {
   const brandInitials = nameWords.slice(0, 2).map(w => w[0] || '').join('').toLowerCase() || 'tk';
   const featured = (website.featuredProductIds || [])
     .map(id => products.find(p => p.id === id))
-    .filter(p => p && p.stock > 0);
-  const regularProducts = products.filter(p => p.stock > 0 && !(website.featuredProductIds || []).includes(p.id));
+    .filter(p => p && productStock(p) > 0);
+  const regularProducts = products.filter(p => productStock(p) > 0 && !(website.featuredProductIds || []).includes(p.id));
   // Banner promo carousel (2026-12-13): hanya banner aktif + valid dari
   // pengaturan website. Kosong = tidak dirender, toko seperti sebelumnya.
   const promoBanners = activePromoBanners(website);
@@ -943,11 +970,14 @@ export default function PublicStore() {
         <DialogContent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-0 dark:bg-slate-950">
           {quickView && (() => {
             const qv = quickView;
-            const qvPrice = effPrice(qv);
+            const qvVariants = variantsOf(qv);
+            const qvVariant = qvVariants.length ? (variantById(qv, quickViewVariantId) || qvVariants.find(v => v.stock > 0) || qvVariants[0]) : null;
+            const qvStock = qvVariant ? qvVariant.stock : productStock(qv);
+            const qvPrice = effPrice(qv, qvVariant);
             const qvDisc = (qv.discount || 0) > 0;
             const qvPhoto = productPhotoSrc(qv);
-            const qvOut = qv.stock <= 0;
-            const qvLow = !qvOut && qv.stock <= (qv.minStock ?? 5);
+            const qvOut = qvStock <= 0;
+            const qvLow = !qvOut && qvStock <= (qv.minStock ?? 5);
             const qvSold = soldById[qv.id] || 0;
             const qvUnit = qv.unit ? ` ${qv.unit}` : '';
             const qvDesc = productDescription(qv, lang);
@@ -1000,20 +1030,35 @@ export default function PublicStore() {
                         {qv.category && <span className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{qv.category}</span>}
                         <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium ${qvOut ? 'bg-red-500/10 text-red-600 dark:text-red-400' : qvLow ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'}`}>
                           <span className={`h-1.5 w-1.5 rounded-full ${qvOut ? 'bg-red-500' : qvLow ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                          {qvOut ? t(lang, 'outOfStock') : qvLow ? `${t(lang, 'lowStockDetail', { n: qv.stock })}${qvUnit}` : `${t(lang, 'availableDetail', { n: qv.stock })}${qvUnit}`}
+                          {qvOut ? t(lang, 'outOfStock') : qvLow ? `${t(lang, 'lowStockDetail', { n: qvStock })}${qvUnit}` : `${t(lang, 'availableDetail', { n: qvStock })}${qvUnit}`}
                         </span>
                       </div>
                       <DialogHeader className="space-y-1.5 text-left">
                         <DialogTitle className="text-xl font-semibold leading-snug sm:text-2xl">{qv.name}</DialogTitle>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-                          {qv.sku && <span>SKU: {qv.sku}</span>}
+                          {(qvVariant?.sku || qv.sku) && <span>SKU: {qvVariant?.sku || qv.sku}</span>}
                           {qvSold > 0 && <span className="font-medium text-slate-700 dark:text-slate-300">{t(lang, 'sold', { n: qvSold })}</span>}
                         </div>
                       </DialogHeader>
                       <div className="flex items-baseline gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-900/70">
                         <span className="text-2xl font-semibold text-blue-600 dark:text-blue-600">Rp{qvPrice.toLocaleString('id-ID')}</span>
-                        {qvDisc && <span className="text-sm text-slate-400 line-through">Rp{qv.price.toLocaleString('id-ID')}</span>}
+                        {qvDisc && <span className="text-sm text-slate-400 line-through">Rp{(qvVariant ? qvVariant.price : qv.price).toLocaleString('id-ID')}</span>}
                       </div>
+                      {qvVariants.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{lang === 'en' ? 'Choose variant' : 'Pilih varian'}{qvVariant ? `: ${qvVariant.name}` : ''}</p>
+                          <div className="flex flex-wrap gap-2">
+                            {qvVariants.map(v => (
+                              <button key={v.id} type="button" disabled={v.stock <= 0}
+                                onClick={() => { setQuickViewVariantId(v.id); setQuickViewQty(q => Math.max(1, Math.min(q, v.stock || 1))); }}
+                                className={`rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${qvVariant?.id === v.id ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:text-slate-300'} ${v.stock <= 0 ? 'cursor-not-allowed opacity-50' : ''}`}>
+                                <span className="block font-semibold">{v.name}</span>
+                                <span className="block text-[11px] opacity-80">Rp{effPrice(qv, v).toLocaleString('id-ID')} · {v.stock > 0 ? `${lang === 'en' ? 'stock' : 'stok'} ${v.stock}` : t(lang, 'outOfStock')}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {qvDesc && (
                         <div className="space-y-1.5">
                           <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t(lang, 'description')}</h3>
@@ -1045,7 +1090,7 @@ export default function PublicStore() {
                         <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                           <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty <= 1} onClick={() => setQuickViewQty(q => Math.max(1, q - 1))} className="h-full w-9 rounded-l-lg rounded-r-none" aria-label={t(lang, 'decreaseQty')}><Minus className="h-4 w-4" /></Button>
                           <span className="w-10 text-center text-xs font-semibold">{quickViewQty}</span>
-                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty >= qv.stock} onClick={() => setQuickViewQty(q => Math.min(qv.stock, q + 1))} className="h-full w-9 rounded-l-none rounded-r-lg" aria-label={t(lang, 'increaseQty')}><Plus className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty >= qvStock} onClick={() => setQuickViewQty(q => Math.min(qvStock, q + 1))} className="h-full w-9 rounded-l-none rounded-r-lg" aria-label={t(lang, 'increaseQty')}><Plus className="h-4 w-4" /></Button>
                         </div>
                       </div>
                       <div className="flex items-center justify-between text-sm">
@@ -1057,14 +1102,14 @@ export default function PublicStore() {
                           variant="outline"
                           disabled={qvOut}
                           className="h-10 border-blue-600 text-sm font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/50"
-                          onClick={() => { addToCartQty(qv, quickViewQty); setQuickView(null); }}
+                          onClick={() => { addToCartQty(qv, quickViewQty, qvVariant); setQuickView(null); }}
                         >
                           <ShoppingBag className="mr-1.5 h-4 w-4" /> {t(lang, 'addToCart')}
                         </Button>
                         <Button
                           disabled={qvOut}
                           className="h-10 bg-blue-600 text-sm font-semibold hover:bg-blue-700"
-                          onClick={() => { addToCartQty(qv, quickViewQty); setQuickView(null); setCartOpen(true); }}
+                          onClick={() => { addToCartQty(qv, quickViewQty, qvVariant); setQuickView(null); setCartOpen(true); }}
                         >
                           {t(lang, 'buyNow')} <ArrowRight className="ml-1.5 h-4 w-4" />
                         </Button>
@@ -1109,16 +1154,17 @@ export default function PublicStore() {
                 <div className="space-y-3">
                   {cart.map(item => {
                     const itemProduct = products.find(p => p.id === item.id);
+                    const itemKey = cartLineKey(item.id, item.variantId);
                     return (
-                      <div key={item.id} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-900/40">
+                      <div key={itemKey} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-900/40">
                         <ProductPhoto product={itemProduct} name={item.name}
                           imgClassName="h-16 w-16 shrink-0 rounded-lg bg-slate-100 object-cover dark:bg-slate-800"
                           fallbackClassName="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-2xl dark:bg-slate-800" />
                         <div className="flex min-w-0 flex-1 flex-col justify-between">
                           <div>
                             <div className="flex items-start justify-between gap-2">
-                              <h4 className="line-clamp-1 text-xs font-semibold text-slate-900 dark:text-slate-100 sm:text-sm">{item.name}</h4>
-                              <button onClick={() => removeFromCart(item.id)} aria-label={t(lang, 'removeItem')} className="text-slate-400 transition-colors hover:text-red-500">
+                              <h4 className="line-clamp-1 text-xs font-semibold text-slate-900 dark:text-slate-100 sm:text-sm">{lineName(item.name, item.variantName)}</h4>
+                              <button onClick={() => removeFromCart(itemKey)} aria-label={t(lang, 'removeItem')} className="text-slate-400 transition-colors hover:text-red-500">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
@@ -1126,9 +1172,9 @@ export default function PublicStore() {
                           <div className="mt-2 flex items-center justify-between">
                             <span className="text-xs font-semibold sm:text-sm">Rp{(item.price * item.qty).toLocaleString('id-ID')}</span>
                             <div className="inline-flex h-7 items-center rounded-md border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-                              <button onClick={() => changeQty(item.id, -1)} className="flex h-full w-7 items-center justify-center rounded-l-md text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label={t(lang, 'decreaseQty')}><Minus className="h-3 w-3" /></button>
+                              <button onClick={() => changeQty(itemKey, -1)} className="flex h-full w-7 items-center justify-center rounded-l-md text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label={t(lang, 'decreaseQty')}><Minus className="h-3 w-3" /></button>
                               <span className="w-6 text-center text-xs font-semibold">{item.qty}</span>
-                              <button onClick={() => changeQty(item.id, 1)} className="flex h-full w-7 items-center justify-center rounded-r-md text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label={t(lang, 'increaseQty')}><Plus className="h-3 w-3" /></button>
+                              <button onClick={() => changeQty(itemKey, 1)} className="flex h-full w-7 items-center justify-center rounded-r-md text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" aria-label={t(lang, 'increaseQty')}><Plus className="h-3 w-3" /></button>
                             </div>
                           </div>
                         </div>
@@ -1164,20 +1210,20 @@ export default function PublicStore() {
                   <div className="space-y-2.5">
                     <div className="relative">
                       <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <Input value={buyerName} onChange={e => setBuyerName(e.target.value)} placeholder={t(lang, 'namePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:bg-slate-900 dark:text-slate-100" />
+                      <Input value={buyerName} onChange={e => setBuyerName(e.target.value)} placeholder={t(lang, 'namePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30" />
                     </div>
                     <div className="relative">
                       <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <Input value={buyerPhone} onChange={e => setBuyerPhone(e.target.value)} placeholder={t(lang, 'phonePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30 dark:bg-slate-900 dark:text-slate-100" />
+                      <Input value={buyerPhone} onChange={e => setBuyerPhone(e.target.value)} placeholder={t(lang, 'phonePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30" />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="buyer-address">{t(lang, 'addressLabel')}</Label>
-                      <Textarea id="buyer-address" placeholder={t(lang, 'addressPlaceholder')} rows={2} value={buyerAddress} onChange={e => setBuyerAddress(e.target.value)} className="dark:bg-slate-900 dark:text-slate-100" />
+                      <Textarea id="buyer-address" placeholder={t(lang, 'addressPlaceholder')} rows={2} value={buyerAddress} onChange={e => setBuyerAddress(e.target.value)} />
                     </div>
                     <div className="space-y-1.5">
                       <Label className="flex items-center gap-1"><Truck className="h-4 w-4" /> {t(lang, 'shippingLabel')}</Label>
                       <Select value={courierId} onValueChange={v => setCourierId(v)} disabled={!!table}>
-                        <SelectTrigger className="dark:bg-slate-900 dark:text-slate-100"><SelectValue placeholder={t(lang, 'shippingPlaceholder')} /></SelectTrigger>
+                        <SelectTrigger><SelectValue placeholder={t(lang, 'shippingPlaceholder')} /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="ambil">{t(lang, 'pickupOption')}</SelectItem>
                           {couriers.map(c => (

@@ -81,7 +81,7 @@ export default function FinancialReports() {
       <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Laporan Keuangan</h1>
       <p className="text-[13px] text-muted-foreground mb-5">Semua angka dihitung langsung dari jurnal (tk_journal). Klik baris akun untuk melihat rincian jurnal penyusunnya.</p>
 
-      <div className="flex flex-wrap gap-2.5 items-end mb-5">
+      <div className="form-grid mb-5">
         <Input label="Dari tanggal" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
         <Input label="Sampai tanggal" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         <Button variant="outline" size="sm" onClick={exportCsv}>Ekspor CSV</Button>

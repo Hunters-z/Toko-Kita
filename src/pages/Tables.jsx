@@ -85,12 +85,12 @@ export default function Tables() {
           {tables.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada meja. Tambah di bawah.</p>}
         </div>
       </Card>
-      <form onSubmit={add} className="mt-4 bg-white border border-line rounded-2xl p-5 flex flex-wrap gap-2.5 items-end">
-        <label className="flex flex-col gap-1">
+      <form onSubmit={add} className="mt-4 bg-white border border-line rounded-2xl p-5 form-grid">
+        <label className="flex flex-col gap-1.5">
           <span className="text-[12px] font-semibold">Nama meja</span>
           <Input value={name} onChange={e => setName(e.target.value)} placeholder="cth. Meja 11" className="w-44 h-9 text-[13px]" required />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1.5">
           <span className="text-[12px] font-semibold">Kursi</span>
           <Input type="number" min="1" value={seats} onChange={e => setSeats(e.target.value)} className="w-24 h-9 text-[13px]" />
         </label>

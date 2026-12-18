@@ -13,6 +13,7 @@ import { getWarehouses, getLocations, getLots, updateLot } from '../lib/inventor
 import { normalizeRacks, rackTotal, racksToText, reconcileRacksToStock, DEFAULT_RACK_NAME } from '../lib/racks.js'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Input } from '@/components/ui/input.jsx'
+import { variantsOf, applyVariantDelta } from '../lib/variants.js'
 
 // ZONA: zona hanya muncul bila user membuat zona baru (sebagai objek di opname)
 const DEFAULT_ZONES = []
@@ -204,6 +205,13 @@ export default function StockOpname() {
       if (!entry) return p
       const proj = projectOpname(p, entry)
       if (!proj) return p
+      // Produk bervarian: selisih opname didistribusikan ke varian (FIFO /
+      // varian pertama) supaya gabungan stok varian tetap = stok total
+      // hasil opname — tanpa ini migrate() mengembalikan total lama.
+      if (variantsOf(p).length) {
+        const r = applyVariantDelta(p, null, proj.stock - (Number(p.stock) || 0))
+        return { ...p, stock: r.stock, variants: r.variants, racks: proj.racks }
+      }
       return { ...p, stock: proj.stock, racks: proj.racks }
     })
 
@@ -289,19 +297,19 @@ export default function StockOpname() {
           <CardTitle>Tanggal & Zona Opname</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <Input type="date" value={opnameDate} onChange={e => setOpnameDate(e.target.value)} className="bg-white border border-line rounded-xl px-3.5 py-2 text-[14px] w-full sm:w-48" />
+          <Input type="date" value={opnameDate} onChange={e => setOpnameDate(e.target.value)} className="text-[14px] w-full sm:w-48" />
 
           {/* Gudang & lokasi opname */}
           <div className="flex flex-wrap gap-2">
             <Select value={(opnameWarehouse) || '__all__'} onValueChange={v => { setOpnameWarehouse((v === '__all__' ? '' : v)); setOpnameLocation('') }}>
-              <SelectTrigger className="bg-white border border-line rounded-xl px-3 py-2 text-[13px]"><SelectValue placeholder="— Semua gudang —" /></SelectTrigger>
+              <SelectTrigger className="text-[13px]"><SelectValue placeholder="— Semua gudang —" /></SelectTrigger>
               <SelectContent>
               <SelectItem value="__all__">— Semua gudang —</SelectItem>
                 {warehouses.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={(opnameLocation) || '__all__'} disabled={!opnameWarehouse} onValueChange={v => setOpnameLocation((v === '__all__' ? '' : v))}>
-              <SelectTrigger className="bg-white border border-line rounded-xl px-3 py-2 text-[13px]"><SelectValue placeholder="— Semua lokasi —" /></SelectTrigger>
+              <SelectTrigger className="text-[13px]"><SelectValue placeholder="— Semua lokasi —" /></SelectTrigger>
               <SelectContent>
               <SelectItem value="__all__">— Semua lokasi —</SelectItem>
                 {locations.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
@@ -316,7 +324,7 @@ export default function StockOpname() {
               <Button key={z} variant={activeZone===z?'default':'secondary'} size="sm" onClick={()=>setActiveZone(z)} className="h-8 rounded-full px-3 text-[12px]">{z}</Button>
             ))}
             <div className="flex items-center gap-1.5 ml-auto">
-              <Input type="text" placeholder="Zona baru…" value={customZone} onChange={e=>setCustomZone(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addZone()} className="bg-white border border-line rounded-lg px-2.5 py-1 text-[12px] w-32" />
+              <Input type="text" placeholder="Zona baru…" value={customZone} onChange={e=>setCustomZone(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addZone()} className="text-[12px] w-32" />
               <Button size="sm" variant="ghost" onClick={addZone} className="h-8 w-8 p-0"><Icon as={Plus} size="xs"/></Button>
             </div>
           </div>
@@ -339,9 +347,9 @@ export default function StockOpname() {
           <div className="flex items-center justify-between">
             <CardTitle>Input Stok Fisik</CardTitle>
             <div className="relative">
-              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"><Icon as={Search} size="xs"/></span>
-              <Input type="text" placeholder="Cari produk…" value={search} onChange={e=>setSearch(e.target.value)} className="bg-card2 border border-line rounded-lg pl-7 pr-9 py-1.5 text-[12px] w-44" />
-              <Button variant="ghost" size="icon" onClick={()=>setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" title="Scan Barcode" aria-label="Scan barcode">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"><Icon as={Search} size="xs"/></span>
+              <Input type="text" placeholder="Cari produk…" value={search} onChange={e=>setSearch(e.target.value)} className="bg-card2 pl-8 pr-10 text-[13px] w-52 h-10 rounded-lg" />
+              <Button variant="ghost" size="icon" onClick={()=>setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg text-slate-500 hover:text-blue-600" title="Scan Barcode" aria-label="Scan barcode">
                 <Icon as={ScanBarcode} size="xs"/>
               </Button>
             </div>
@@ -367,14 +375,14 @@ export default function StockOpname() {
                   <div className="flex items-center gap-3 shrink-0">
                     {getLots(p.id).length > 0 && (
                       <Select value={(entry?.lotId || '') || '__all__'} onValueChange={v => handleEntry(p.id, entry?.physicalStock ?? '', activeZone, (v === '__all__' ? '' : v))}>
-                        <SelectTrigger className="w-28 bg-white border border-line rounded-xl px-2 py-1.5 text-[12px]"><SelectValue placeholder="— Lot —" /></SelectTrigger>
+                        <SelectTrigger className="w-28 text-[12px]"><SelectValue placeholder="— Lot —" /></SelectTrigger>
                         <SelectContent>
                         <SelectItem value="__all__">— Lot —</SelectItem>
                           {getLots(p.id).map(l => <SelectItem key={l.id} value={l.id}>{l.lotNumber} ({l.qty})</SelectItem>)}
                         </SelectContent>
                       </Select>
                     )}
-                    <Input type="number" min="0" placeholder="Fisik" value={physicalStock} onChange={e => handleEntry(p.id, e.target.value, activeZone)} className="w-20 bg-white border border-line rounded-xl px-3 py-1.5 text-right text-[13px]" />
+                    <Input type="number" min="0" placeholder="Fisik" value={physicalStock} onChange={e => handleEntry(p.id, e.target.value, activeZone)} className="w-20 text-right text-[13px]" />
                     {diff !== null && (
                       <span className={`pill text-[11px] font-semibold px-2.5 py-1 ${diff === 0 ? 'bg-emerald-50 text-emerald-700' : diff > 0 ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'}`}>
                         {diff > 0 ? '+' : ''}{diff}
@@ -389,7 +397,7 @@ export default function StockOpname() {
                         <span className="text-[11px] text-amber-700 font-medium">Selisih rak {rackTotal(racks) - (Number(p.stock) || 0) > 0 ? '+' : ''}{rackTotal(racks) - (Number(p.stock) || 0)} — dirapikan otomatis saat disimpan (jumlah rak disamakan ke stok).</span>
                       )}
                       <Select value={entry?.target || TARGET_GLOBAL} onValueChange={v => handleTarget(p.id, v)}>
-                        <SelectTrigger className="w-44 bg-white border border-line rounded-xl px-2 py-1.5 text-[12px]"><SelectValue placeholder="Stok Global" /></SelectTrigger>
+                        <SelectTrigger className="w-44 text-[12px]"><SelectValue placeholder="Stok Global" /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value={TARGET_GLOBAL}>Stok Global (tanpa zonasi)</SelectItem>
                           {racks.map(r => <SelectItem key={r.name} value={r.name}>{r.name} (sistem: {r.qty})</SelectItem>)}
@@ -397,7 +405,7 @@ export default function StockOpname() {
                         </SelectContent>
                       </Select>
                       {entry?.target === TARGET_NEW_RACK && (
-                        <Input type="text" placeholder="Nama rak baru…" value={entry?.newRackName || ''} onChange={e => handleNewRackName(p.id, e.target.value)} className="w-32 bg-white border border-line rounded-lg px-2.5 py-1 text-[12px]" />
+                        <Input type="text" placeholder="Nama rak baru…" value={entry?.newRackName || ''} onChange={e => handleNewRackName(p.id, e.target.value)} className="w-32 text-[12px]" />
                       )}
                       {proj && (
                         <span className="text-[11px] text-muted-foreground">

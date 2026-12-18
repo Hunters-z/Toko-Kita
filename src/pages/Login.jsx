@@ -180,11 +180,11 @@ export default function Login() {
           {adminErr && <p className="text-[12px] text-amber-700 font-semibold mb-3">{adminErr}</p>}
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className="text-slate-700">PIN admin baru (4–6 angka)</Label>
+              <Label>PIN admin baru (4–6 angka)</Label>
               <Input type="password" inputMode="numeric" value={pinBaru} onChange={e => { setPinBaru(e.target.value); setPinErr('') }} placeholder="PIN baru" autoFocus autoComplete="new-password"/>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Konfirmasi PIN baru</Label>
+              <Label>Konfirmasi PIN baru</Label>
               <Input type="password" inputMode="numeric" value={pinKonfirmasi} onChange={e => { setPinKonfirmasi(e.target.value); setPinErr('') }} placeholder="Ulangi PIN baru" autoComplete="new-password"/>
             </div>
             <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Simpan PIN &amp; masuk</Button>
@@ -201,11 +201,11 @@ export default function Login() {
           {pinErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className="text-slate-700">PIN baru (4–6 angka)</Label>
+              <Label>PIN baru (4–6 angka)</Label>
               <Input type="password" inputMode="numeric" value={pinBaru} onChange={e => { setPinBaru(e.target.value); setPinErr('') }} placeholder="PIN baru" autoFocus autoComplete="new-password"/>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Konfirmasi PIN baru</Label>
+              <Label>Konfirmasi PIN baru</Label>
               <Input type="password" inputMode="numeric" value={pinKonfirmasi} onChange={e => { setPinKonfirmasi(e.target.value); setPinErr('') }} placeholder="Ulangi PIN baru" autoComplete="new-password"/>
             </div>
             <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Simpan PIN baru &amp; masuk</Button>
@@ -225,7 +225,7 @@ export default function Login() {
             {adminErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{adminErr}</p>}
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label className="text-slate-700">PIN Admin</Label>
+                <Label>PIN Admin</Label>
                 <Input type="password" inputMode="numeric" value={adminPin} onChange={e => { setAdminPin(e.target.value); setAdminErr('') }} placeholder="PIN admin" autoFocus autoComplete="current-password"/>
               </div>
               <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={ShieldCheck} size="md"/> Masuk ke aplikasi</Button>
@@ -240,11 +240,11 @@ export default function Login() {
             {empErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{empErr}</p>}
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label className="text-slate-700">Username</Label>
+                <Label>Username</Label>
                 <Input value={empForm.username} onChange={e => { setEmpForm({ ...empForm, username: e.target.value }); setEmpErr('') }} placeholder="cth. rina" autoComplete="username"/>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-slate-700">PIN</Label>
+                <Label>PIN</Label>
                 <Input type="password" inputMode="numeric" value={empForm.pin} onChange={e => { setEmpForm({ ...empForm, pin: e.target.value }); setEmpErr('') }} placeholder="PIN 4–6 angka" autoComplete="current-password"/>
               </div>
               <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Masuk untuk absen</Button>

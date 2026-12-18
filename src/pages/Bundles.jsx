@@ -80,12 +80,12 @@ export default function Bundles() {
         <h1 className="font-disp text-lg md:text-xl font-semibold">Produksi & Paket</h1>
       </div>
       <Card title="Buat paket / produksi (komponen otomatis keluar dari stok)">
-        <div className="flex flex-wrap gap-2.5 items-end mb-3">
+        <div className="form-grid mb-3">
           <Input label="Nama paket" value={form.name} onChange={e => setForm({...form, name: e.target.value})}/>
           <Input label="Harga jual" value={form.price} onChange={e => setForm({...form, price: e.target.value})} type="number"/>
           <Input label="Jumlah buat" value={stock} onChange={e => setStock(e.target.value)} type="number"/>
         </div>
-        <div className="flex flex-wrap gap-2 items-end mb-3">
+        <div className="form-grid mb-3">
           <Select value="__none__" onValueChange={v => {if((v === '__all__' ? '' : v)) setItems(i=>[...i,{productId:(v === '__all__' ? '' : v), qty:1}])}}>
             <SelectTrigger className="w-48"><SelectValue placeholder="+ Tambah komponen…" /></SelectTrigger>
             <SelectContent>
@@ -96,7 +96,7 @@ export default function Bundles() {
           {items.map((it,i)=>(
             <span key={i} className="pill bg-card2 text-muted-foreground flex items-center gap-1.5">
               {db.products.find(p=>p.id===it.productId)?.name}
-              <ShadInput type="number" min="1" value={it.qty} onChange={e=>setItems(items.map((x,j)=>j===i?{...x,qty:+e.target.value}:x))} className="w-12 bg-transparent text-center outline-none" />
+              <ShadInput type="number" min="1" value={it.qty} onChange={e=>setItems(items.map((x,j)=>j===i?{...x,qty:+e.target.value}:x))} className="w-12 bg-transparent text-center" />
               <Button variant="ghost" size="icon" onClick={()=>setItems(items.filter((_,j)=>j!==i))} aria-label="Hapus komponen" className="h-7 w-7 text-coral"><Icon as={X} size="sm" strokeWidth={1.5}/></Button>
             </span>
           ))}

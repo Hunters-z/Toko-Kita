@@ -189,7 +189,7 @@ export default function AppShell({
             <Search className="w-4 h-4 text-slate-400 shrink-0" />
             <input value={menuQuery} onChange={e => setMenuQuery(e.target.value)}
               placeholder="Cari menu..." aria-label="Cari menu"
-              className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none" />
+              className="flex-1 min-w-0 bg-transparent text-[13px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none" />
             {menuQuery && (
               <button onClick={() => setMenuQuery('')} aria-label="Bersihkan pencarian"
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-1"><X className="w-4 h-4" /></button>
@@ -406,7 +406,7 @@ export default function AppShell({
       {/* Mobile: floating dock (pola referensi) — mengambang di bawah tengah,
           pil aktif biru solid BERGESER mengikuti tombol aktif (.nav-spring) */}
       <div className="md:hidden fixed bottom-3 inset-x-0 z-40 flex justify-center px-2 pointer-events-none" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <nav ref={dockRef} className="floating-dock pointer-events-auto relative max-w-full overflow-x-auto rounded-md px-3 py-1.5 flex items-center gap-2" aria-label="Navigasi bawah">
+        <nav ref={dockRef} className="floating-dock pointer-events-auto relative max-w-full overflow-x-auto rounded-full px-2 py-1.5 flex items-center gap-1" aria-label="Navigasi bawah">
           <span aria-hidden
             className="nav-spring absolute rounded-full bg-blue-600 shadow-sm pointer-events-none"
             style={{

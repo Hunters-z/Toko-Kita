@@ -126,9 +126,9 @@ export default function Purchases() {
         Alur: Draft → Terkirim → Diterima Sebagian/Penuh → Selesai. Stok baru masuk saat barang diterima, bukan saat PO dibuat.
       </p>
       <Card title="Buat Purchase Order (PO)">
-        <div className="flex flex-wrap gap-2.5 items-end mb-3">
+        <div className="form-grid mb-3">
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pemasok</label>
+            <label className="form-label block mb-1.5">Pemasok</label>
             <Select value={(supplierId) || '__all__'} onValueChange={v => setSupplierId((v === '__all__' ? '' : v))}>
               <SelectTrigger className="w-52"><SelectValue placeholder="— Pilih pemasok —" /></SelectTrigger>
               <SelectContent>
@@ -143,7 +143,7 @@ export default function Purchases() {
           </label>
           {isDropship && (
             <div>
-              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Sales Order pelanggan</label>
+              <label className="form-label block mb-1.5">Sales Order pelanggan</label>
               <Select value={(salesOrderId) || '__all__'} onValueChange={v => setSalesOrderId((v === '__all__' ? '' : v))}>
                 <SelectTrigger className="w-64"><SelectValue placeholder="— Pilih sales order —" /></SelectTrigger>
                 <SelectContent>
@@ -157,7 +157,7 @@ export default function Purchases() {
         </div>
         {isDropship && <p className="text-[12px] text-muted-foreground mb-2">PO dropship: saat diterima, barang langsung tercatat terkirim ke pelanggan dan tidak masuk stok.</p>}
         {lines.map((l, i) => (
-          <div key={i} className="flex flex-wrap gap-2 items-end mb-2">
+          <div key={i} className="form-grid mb-2">
             <Select value={l.productId} onValueChange={v => setLine(i, 'productId', v)}>
               <SelectTrigger className="w-48"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
@@ -174,8 +174,8 @@ export default function Purchases() {
       <Card title="Riwayat pembelian">
         {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
         <div className="relative mb-3 max-w-md">
-          <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Cari pemasok / produk / PO…" className="h-9 text-[13px] pr-10" />
-          <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
+          <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Cari pemasok / produk / PO…" className="h-11 text-sm pl-4 pr-12 rounded-xl" />
+          <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-slate-500 hover:text-blue-600" title="Scan Barcode" aria-label="Scan barcode">
             <Icon as={ScanBarcode} size="sm" />
           </Button>
         </div>

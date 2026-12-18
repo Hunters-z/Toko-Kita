@@ -134,12 +134,12 @@ export default function Reports() {
       {/* Filter tanggal */}
       <div className="card p-4 mb-5 flex flex-wrap items-end gap-3">
         <div>
-          <label className="text-xs font-semibold text-muted-foreground ">Dari tanggal</label>
-          <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="inp mt-1" />
+          <label className="form-label block">Dari tanggal</label>
+          <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="mt-1" />
         </div>
         <div>
-          <label className="text-xs font-semibold text-muted-foreground ">Sampai tanggal</label>
-          <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="inp mt-1" />
+          <label className="form-label block">Sampai tanggal</label>
+          <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="mt-1" />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => setPreset(0)}>Hari ini</Button>

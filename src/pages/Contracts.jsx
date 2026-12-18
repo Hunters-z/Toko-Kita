@@ -95,7 +95,7 @@ export default function Contracts() {
       )}
 
       <Card title={editId ? 'Ubah kontrak' : 'Buat kontrak baru'}>
-        <form onSubmit={submit} className="flex flex-wrap gap-2.5 items-end">
+        <form onSubmit={submit} className="form-grid">
           <div className="space-y-1.5">
             <Label>Pegawai</Label>
             <Select value={form.employeeId} onValueChange={v => setForm({ ...form, employeeId: v })}>

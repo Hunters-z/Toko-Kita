@@ -91,14 +91,14 @@ export default function Marketing() {
         <CardHeader><CardTitle className="text-base">Luncurkan Kampanye Baru</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <Input placeholder="Nama Kampanye" value={name} onChange={e => setName(e.target.value)} className="inp text-sm" />
+            <Input placeholder="Nama Kampanye" value={name} onChange={e => setName(e.target.value)} className="text-sm" />
             <Select value={channel} onValueChange={v => setChannel(v)}>
               <SelectTrigger className="text-sm"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
               <SelectItem value="WhatsApp">WhatsApp</SelectItem><SelectItem value="SMS">SMS</SelectItem><SelectItem value="Sosial Media">Sosial Media</SelectItem><SelectItem value="Email">Email</SelectItem>
               </SelectContent>
             </Select>
-            <Input type="number" placeholder="Anggaran (Rp)" value={budget} onChange={e => setBudget(e.target.value)} className="inp text-sm" />
+            <Input type="number" placeholder="Anggaran (Rp)" value={budget} onChange={e => setBudget(e.target.value)} className="text-sm" />
             <Button type="submit" className="btn-primary w-full"><Plus className="w-4 h-4 mr-1" /> Mulai</Button>
           </form>
           <p className="text-xs text-muted-foreground mt-3">Pengiriman pesan kampanye (WhatsApp / email) dikelola di halaman Kampanye. Pengiriman massal lewat SMS/email butuh layanan pengiriman (API) yang belum terhubung.</p>

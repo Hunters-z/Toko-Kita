@@ -73,7 +73,7 @@ export function isDimensional(p) {
 // di-override per baris keranjang (default dari produk).
 // settings: printMinSide (m, default 0,5), printMinArea (m², default 1),
 // printRoundStep (m², default 0,5 — luas dibulatkan ke ATAS per langkah).
-export function calcPrintPricing(p, settings, dims = {}) {
+export function calcPrintPricing(p, settings, dims = {}, variant = null) {
   const minSide = Number(settings?.printMinSide) || 0
   const minArea = Number(settings?.printMinArea) || 0
   const step = Number(settings?.printRoundStep) || 0
@@ -82,7 +82,7 @@ export function calcPrintPricing(p, settings, dims = {}) {
   const area = L * W
   const effArea = Math.max(area, minArea)
   const rounded = step > 0 ? Math.ceil(effArea / step) * step : effArea
-  const unitPrice = Math.round(effPrice(p) * rounded)
+  const unitPrice = Math.round(effPrice(p, variant) * rounded)
   return {
     lengthM: L, widthM: W, area, effArea, roundedArea: rounded,
     unitPrice,
@@ -94,9 +94,9 @@ export function calcPrintPricing(p, settings, dims = {}) {
 // - percetakan + produk berdimensi -> harga per m² × luas (calcPrintPricing)
 // - retail + qty >= batas grosir -> harga pricelist Grosir (crm.js)
 // - selain itu -> effPrice biasa (harga ecer + diskon produk)
-export function lineUnitPrice(p, qty, businessMode, settings, dims = {}) {
+export function lineUnitPrice(p, qty, businessMode, settings, dims = {}, variant = null) {
   if (businessMode === 'percetakan' && isDimensional(p)) {
-    return calcPrintPricing(p, settings, dims).unitPrice
+    return calcPrintPricing(p, settings, dims, variant).unitPrice
   }
   if (businessMode === 'retail') {
     const batas = Number(settings?.wholesaleMinQty) || 0
@@ -105,10 +105,10 @@ export function lineUnitPrice(p, qty, businessMode, settings, dims = {}) {
       // kosong = ikut pricelist Grosir (crm.js, default -10%).
       if (Number(p?.wholesalePrice) > 0) return Math.round(Number(p.wholesalePrice))
       const grosir = getPricelists().find(x => /grosir/i.test(x.name || ''))
-      if (grosir) return priceForProduct(p, grosir)
+      if (grosir) return priceForProduct(p, grosir, variant)
     }
   }
-  return effPrice(p)
+  return effPrice(p, variant)
 }
 
 // Rincian dimensi untuk struk ('' bila bukan produk berdimensi di mode cetak).

@@ -86,9 +86,9 @@ export default function VendorBills() {
       <p className="text-muted-foreground text-[13px] -mt-2 mb-4">Tagihan dibuat dari PO yang barangnya sudah diterima. Pembayaran menulis jurnal hutang otomatis.</p>
 
       <Card title="Buat tagihan dari PO yang diterima">
-        <div className="flex flex-wrap gap-2.5 items-end">
+        <div className="form-grid">
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">PO yang diterima</label>
+            <label className="form-label block mb-1.5">PO yang diterima</label>
             <Select value={(poId) || '__all__'} onValueChange={v => setPoId((v === '__all__' ? '' : v))}>
               <SelectTrigger className="w-72"><SelectValue placeholder="— Pilih PO —" /></SelectTrigger>
               <SelectContent>
@@ -100,7 +100,7 @@ export default function VendorBills() {
             </Select>
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Jatuh tempo</label>
+            <label className="form-label block mb-1.5">Jatuh tempo</label>
             <Input className="w-40" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
           </div>
           <label className="flex items-center gap-1.5 text-[13px] font-semibold">
@@ -148,13 +148,13 @@ export default function VendorBills() {
                 </div>
               )}
               {paying && (
-                <div className="mt-2 flex flex-wrap gap-2 items-end">
+                <div className="mt-2 form-grid">
                   <div>
-                    <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Jumlah bayar</label>
+                    <label className="form-label block mb-1.5">Jumlah bayar</label>
                     <Input className="w-36" type="number" min="1" max={remaining} value={payAmount} onChange={e => setPayAmount(e.target.value)} />
                   </div>
                   <div>
-                    <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Metode</label>
+                    <label className="form-label block mb-1.5">Metode</label>
                     <Select value={payMethod} onValueChange={v => setPayMethod(v)}>
                       <SelectTrigger className="w-28"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>

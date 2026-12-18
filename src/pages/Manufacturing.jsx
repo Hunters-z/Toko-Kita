@@ -125,9 +125,9 @@ export default function Manufacturing() {
         {/* ================= BoM ================= */}
         <TabsContent value="bom">
           <Card title={editBomId ? 'Buat versi baru BoM (versi lama tetap tersimpan)' : 'Buat Bill of Materials'}>
-            <div className="flex flex-wrap gap-2.5 items-end mb-3">
+            <div className="form-grid mb-3">
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Produk jadi</label>
+                <label className="form-label block mb-1.5">Produk jadi</label>
                 <Select value={(bomProduct) || '__all__'} onValueChange={v => setBomProduct((v === '__all__' ? '' : v))}>
                   <SelectTrigger className="w-52"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
                   <SelectContent>
@@ -158,7 +158,7 @@ export default function Manufacturing() {
                 return (
                   <span key={i} className="pill bg-card2 text-muted-foreground flex items-center gap-1.5">
                     {productName(db, l.productId)}{sub ? ' (sub-BoM)' : ''}
-                    <ShadInput type="number" min="1" value={l.qty} onChange={e => setBomLines(bomLines.map((x, j) => j === i ? { ...x, qty: +e.target.value } : x))} className="w-12 bg-transparent text-center outline-none" />
+                    <ShadInput type="number" min="1" value={l.qty} onChange={e => setBomLines(bomLines.map((x, j) => j === i ? { ...x, qty: +e.target.value } : x))} className="w-12 bg-transparent text-center" />
                     <span className="text-muted-foreground">× {c.hasCost ? rp(c.cost) : '—'}</span>
                     <Button variant="ghost" size="icon" onClick={() => setBomLines(bomLines.filter((_, j) => j !== i))} aria-label="Hapus komponen" className="h-7 w-7 text-coral"><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
                   </span>
@@ -201,9 +201,9 @@ export default function Manufacturing() {
         <TabsContent value="mo">
           {moError && <p className="text-coral text-[13px] mb-3">{moError}</p>}
           <Card title="Buat Manufacturing Order dari BoM">
-            <div className="flex flex-wrap gap-2.5 items-end mb-3">
+            <div className="form-grid mb-3">
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">BoM (produk jadi)</label>
+                <label className="form-label block mb-1.5">BoM (produk jadi)</label>
                 <Select value={(moBom) || '__all__'} onValueChange={v => setMoBom((v === '__all__' ? '' : v))}>
                   <SelectTrigger className="w-56"><SelectValue placeholder="— Pilih BoM aktif —" /></SelectTrigger>
                   <SelectContent>
@@ -275,9 +275,9 @@ export default function Manufacturing() {
         {/* ================= Work Order ================= */}
         <TabsContent value="wo">
           <Card title="Work Order — tahapan kerja per MO">
-            <div className="flex flex-wrap gap-2.5 items-end mb-3">
+            <div className="form-grid mb-3">
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Manufacturing Order</label>
+                <label className="form-label block mb-1.5">Manufacturing Order</label>
                 <Select value={(woMo) || '__all__'} onValueChange={v => setWoMo((v === '__all__' ? '' : v))}>
                   <SelectTrigger className="w-56"><SelectValue placeholder="— Pilih MO —" /></SelectTrigger>
                   <SelectContent>
@@ -289,10 +289,10 @@ export default function Manufacturing() {
             </div>
             {woMo && (
               <>
-                <div className="flex flex-wrap gap-2.5 items-end mb-3">
+                <div className="form-grid mb-3">
                   <Input label="Nama tahap (mis. potong)" value={woForm.name} onChange={e => setWoForm({ ...woForm, name: e.target.value })} />
                   <div>
-                    <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Work center</label>
+                    <label className="form-label block mb-1.5">Work center</label>
                     <Select value={(woForm.workCenterId) || '__all__'} onValueChange={v => setWoForm({ ...woForm, workCenterId: (v === '__all__' ? '' : v), hourlyRate: wcs.find(w => w.id === (v === '__all__' ? '' : v))?.hourlyRate ?? '' })}>
                       <SelectTrigger className="w-44"><SelectValue placeholder="— Pilih —" /></SelectTrigger>
                       <SelectContent>
@@ -302,7 +302,7 @@ export default function Manufacturing() {
                     </Select>
                   </div>
                   <div>
-                    <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Penanggung jawab</label>
+                    <label className="form-label block mb-1.5">Penanggung jawab</label>
                     <Select value={(woForm.assignee) || '__all__'} onValueChange={v => setWoForm({ ...woForm, assignee: (v === '__all__' ? '' : v) })}>
                       <SelectTrigger className="w-40"><SelectValue placeholder="— Pilih pegawai —" /></SelectTrigger>
                       <SelectContent>
@@ -319,7 +319,7 @@ export default function Manufacturing() {
                   {woForm.subcontract && (
                     <>
                       <div>
-                        <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Pemasok subkontrak</label>
+                        <label className="form-label block mb-1.5">Pemasok subkontrak</label>
                         <Select value={(woForm.supplierId) || '__all__'} onValueChange={v => setWoForm({ ...woForm, supplierId: (v === '__all__' ? '' : v) })}>
                           <SelectTrigger className="w-44"><SelectValue placeholder="— Pilih pemasok —" /></SelectTrigger>
                           <SelectContent>
@@ -381,7 +381,7 @@ export default function Manufacturing() {
         {/* ================= Work Center ================= */}
         <TabsContent value="wc">
           <Card title="Work Center">
-            <form onSubmit={e => { e.preventDefault(); saveWc() }} className="flex flex-wrap gap-2.5 items-end">
+            <form onSubmit={e => { e.preventDefault(); saveWc() }} className="form-grid">
               <Input label="Nama (mis. Meja Potong)" value={wcForm.name} onChange={e => setWcForm({ ...wcForm, name: e.target.value })} required />
               <Input label="Kapasitas (mesin/orang)" type="number" min="1" value={wcForm.capacity} onChange={e => setWcForm({ ...wcForm, capacity: e.target.value })} />
               <Input label="Tarif/jam (Rp)" type="number" value={wcForm.hourlyRate} onChange={e => setWcForm({ ...wcForm, hourlyRate: e.target.value })} />
@@ -407,9 +407,9 @@ export default function Manufacturing() {
         {/* ================= Costing & Jurnal ================= */}
         <TabsContent value="costing">
           <Card title="Costing produksi per MO">
-            <div className="flex flex-wrap gap-2.5 items-end mb-3">
+            <div className="form-grid mb-3">
               <div>
-                <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Manufacturing Order</label>
+                <label className="form-label block mb-1.5">Manufacturing Order</label>
                 <Select value={selectedCostMo?.id || ''} onValueChange={v => setCostMo(v)}>
                   <SelectTrigger className="w-64"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>

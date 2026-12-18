@@ -46,7 +46,7 @@ export default function AuditTrail() {
   }
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold">Jejak Audit</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">
         Riwayat perubahan data toko. Log disimpan lokal di browser ini (bukan server),
@@ -54,11 +54,11 @@ export default function AuditTrail() {
       </p>
 
       <Card title="Filter">
-        <div className="flex flex-wrap gap-2.5 items-end">
+        <div className="form-grid">
           <Input label="Dari tanggal" type="date" value={dari} onChange={e => setDari(e.target.value)} />
           <Input label="Sampai tanggal" type="date" value={sampai} onChange={e => setSampai(e.target.value)} />
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">Pengguna</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="form-label">Pengguna</span>
             <Select value={(pengguna) || '__all__'} onValueChange={v => setPengguna((v === '__all__' ? '' : v))}>
               <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder="Semua pengguna" /></SelectTrigger>
               <SelectContent>
@@ -67,8 +67,8 @@ export default function AuditTrail() {
               </SelectContent>
             </Select>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">Aksi</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="form-label">Aksi</span>
             <Select value={(aksi) || '__all__'} onValueChange={v => setAksi((v === '__all__' ? '' : v))}>
               <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder="Semua aksi" /></SelectTrigger>
               <SelectContent>
@@ -77,8 +77,8 @@ export default function AuditTrail() {
               </SelectContent>
             </Select>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium">Entitas</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="form-label">Entitas</span>
             <Select value={(entitas) || '__all__'} onValueChange={v => setEntitas((v === '__all__' ? '' : v))}>
               <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder="Semua entitas" /></SelectTrigger>
               <SelectContent>

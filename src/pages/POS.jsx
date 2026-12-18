@@ -18,6 +18,7 @@ import { nextNumber, createSalesOrder, updateSalesOrder } from '../lib/crm.js'
 import { waLink } from '../lib/marketing.js'
 import { getAverageCost } from '../lib/inventory.js'
 import ProductPhoto from '../components/ProductPhoto.jsx'
+import { variantsOf, variantById, productStock, stockFor, basePriceFor, cartLineKey, applyVariantDelta, lineName } from '../lib/variants.js'
 import {
   getOpenSession, listSessions, openSession, closeSession, addSessionSale, addSessionCashReturn,
   listReturns, recordReturn, returnedQtyByTx,
@@ -55,9 +56,13 @@ async function calcHpp(cart, db) {
   const perItem = {}
   for (const l of cart) {
     let cost = 0
-    try {
-      if (typeof getAverageCost === 'function') cost = Number(await getAverageCost(l.p.id, db)) || 0
-    } catch { cost = 0 }
+    // Harga beli varian (bila diisi) lebih spesifik daripada AVCO produk.
+    if (l.variant && Number(l.variant.buyPrice) > 0) cost = Number(l.variant.buyPrice)
+    if (!cost) {
+      try {
+        if (typeof getAverageCost === 'function') cost = Number(await getAverageCost(l.p.id, db)) || 0
+      } catch { cost = 0 }
+    }
     if (!cost && !l.p.isBundle) cost = Number(l.p.cost ?? l.p.buyPrice ?? 0) || 0
     if (!cost && l.p.isBundle) {
       // Paket: HPP = jumlah HPP komponennya
@@ -67,7 +72,7 @@ async function calcHpp(cart, db) {
         cost += cc * (comp.qty || 0)
       }
     }
-    perItem[l.p.id] = cost
+    perItem[cartLineKey(l.p.id, l.variant?.id)] = cost
     total += cost * l.qty
   }
   return { total: Math.round(total), perItem }
@@ -76,15 +81,15 @@ async function calcHpp(cart, db) {
 // Stok yang bisa dijual untuk satu baris keranjang (2026-11-29, N2).
 // Produk biasa = stok fisik. Paket = yang paling membatasi antara stok
 // paket itu sendiri dan stok komponennya (komponen X butuh N per paket).
-export function availableQty(p, products = []) {
+export function availableQty(p, products = [], variantId = null) {
   if (!p) return 0
-  if (!p.isBundle) return Math.max(0, Number(p.stock) || 0)
+  if (!p.isBundle) return stockFor(p, variantId)
   let avail = p.stock == null ? Infinity : Number(p.stock) || 0
   for (const comp of p.items || []) {
     const need = Number(comp.qty) || 0
     if (need <= 0) continue
     const cp = products.find(x => x.id === comp.productId)
-    avail = Math.min(avail, Math.floor((Number(cp?.stock) || 0) / need))
+    avail = Math.min(avail, Math.floor(productStock(cp) / need))
   }
   return Math.max(0, avail === Infinity ? 0 : avail)
 }
@@ -114,7 +119,7 @@ async function recordSalesOrder({ tx, cashier }) {
         customer: tx.customerName || 'Umum', customerId: tx.customerId || null,
         customerName: tx.customerName || 'Umum',
         date: new Date().toISOString().split('T')[0],
-        lines: (tx.items || []).map(i => ({ productId: i.productId, name: i.name, qty: i.qty, price: i.price, discount: 0 })),
+        lines: (tx.items || []).map(i => ({ productId: i.productId, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '' } : {}), name: lineName(i.name, i.variantName), qty: i.qty, price: i.price, discount: 0 })),
         tax: tx.tax || 0, source: 'pos', salesPerson: cashier || 'Kasir',
         ref: tx.id,
       })
@@ -144,6 +149,8 @@ export default function POS({ mode } = {}) {
   const [closedSession, setClosedSession] = useState(null)
   const [q, setQ] = useState('')
   const [scanning, setScanning] = useState(false)
+  // Produk bervarian yang sedang dipilih variannya (dialog pemilih).
+  const [variantPicker, setVariantPicker] = useState(null)
   const warnedLow = useRef({})
   const warnedOut = useRef({})
 
@@ -175,7 +182,7 @@ export default function POS({ mode } = {}) {
   // meng-override dimensi produk.
   const unitOf = l => isRental
     ? rentalRateOf(l.p) * rentalDaysOf(rentalDays)
-    : lineUnitPrice(l.p, l.qty, businessMode, db.settings, { lengthM: l.lengthM ?? l.p.lengthM, widthM: l.widthM ?? l.p.widthM })
+    : lineUnitPrice(l.p, l.qty, businessMode, db.settings, { lengthM: l.lengthM ?? l.p.lengthM, widthM: l.widthM ?? l.p.widthM }, l.variant || null)
   const dimOf = l => lineDimDetail(l.p, businessMode, db.settings, { lengthM: l.lengthM ?? l.p.lengthM, widthM: l.widthM ?? l.p.widthM })
 
   // --- pelanggan & promo di keranjang ---
@@ -211,10 +218,17 @@ export default function POS({ mode } = {}) {
   const [gc, setGc] = useState({ code: '', balance: '' })
 
   const handleScan = (code) => {
-    const p = db.products.find(x => x.barcode === code || x.code === code || x.sku === code)
+    // SKU varian cocok persis = langsung varian itu; SKU produk bervarian
+    // membuka pemilih varian (lewat addP).
+    let p = null; let variant = null
+    for (const x of db.products) {
+      const v = variantsOf(x).find(vv => vv.sku && vv.sku === code)
+      if (v) { p = x; variant = v; break }
+    }
+    if (!p) p = db.products.find(x => x.barcode === code || x.code === code || x.sku === code)
     if (p) {
-      addP(p)
-      toast({ title: `Ditambahkan: ${p.name}` })
+      addP(p, variant)
+      if (variant || !variantsOf(p).length) toast({ title: `Ditambahkan: ${lineName(p.name, variant?.name)}` })
     } else {
       toast({ title: 'Produk tidak ditemukan', description: `Kode: ${code}`, variant: 'destructive' })
     }
@@ -243,7 +257,7 @@ export default function POS({ mode } = {}) {
   // Baris berdimensi (percetakan) tidak dihitung sebagai diskon — harga
   // per m²-nya memang bisa di atas harga satuan produk.
   // Mode sewa: tidak ada diskon produk (harga = tarif sewa per hari).
-  const disc = isRental ? 0 : cart.reduce((s, l) => s + (isPrint && isDimensional(l.p) ? 0 : (l.p.price - unitOf(l)) * l.qty), 0)
+  const disc = isRental ? 0 : cart.reduce((s, l) => s + (isPrint && isDimensional(l.p) ? 0 : (basePriceFor(l.p, l.variant) - unitOf(l)) * l.qty), 0)
   const couponDisc = isRental ? 0 : (appliedCoupon ? Math.min(appliedCoupon.discount, sub) : 0)
   const redeemPts = Math.min(
     Math.max(0, Math.floor(Number(redeemInput) || 0)),
@@ -291,44 +305,53 @@ export default function POS({ mode } = {}) {
       p.name.toLowerCase().includes(s)
       || (p.code || '').toLowerCase().includes(s)
       || (p.barcode || '').toLowerCase().includes(s)
-      || (p.sku || '').toLowerCase().includes(s))
+      || (p.sku || '').toLowerCase().includes(s)
+      || variantsOf(p).some(v => v.name.toLowerCase().includes(s) || (v.sku || '').toLowerCase().includes(s)))
   }, [db, q])
 
-  const notifyStock = p => {
+  const notifyStock = (p, variant = null) => {
     if (p.isBundle) return
     const now = Date.now()
-    if (p.stock === 0) {
-      if (!warnedOut.current[p.id] || now - warnedOut.current[p.id] > 5000) {
-        warnedOut.current[p.id] = now
-        toast({ title: `Stok ${p.name} habis`, variant: 'destructive' })
+    const stok = variant ? variant.stock : productStock(p)
+    const nama = lineName(p.name, variant?.name)
+    const key = cartLineKey(p.id, variant?.id)
+    if (stok === 0) {
+      if (!warnedOut.current[key] || now - warnedOut.current[key] > 5000) {
+        warnedOut.current[key] = now
+        toast({ title: `Stok ${nama} habis`, variant: 'destructive' })
       }
-    } else if (p.stock <= p.minStock) {
-      if (!warnedLow.current[p.id] || now - warnedLow.current[p.id] > 5000) {
-        warnedLow.current[p.id] = now
-        toast({ title: `Stok ${p.name} tinggal ${p.stock} (min ${p.minStock})` })
+    } else if (!variant && stok <= p.minStock) {
+      if (!warnedLow.current[key] || now - warnedLow.current[key] > 5000) {
+        warnedLow.current[key] = now
+        toast({ title: `Stok ${nama} tinggal ${stok} (min ${p.minStock})` })
       }
     }
   }
 
-  const addP = p => {
+  const addP = (p, variant = null) => {
     if (!session) { toast({ title: 'Buka sesi kasir dulu', description: 'Kasir tidak bisa jualan sebelum sesi dibuka.', variant: 'destructive' }); return }
     // Mode sewa: hanya produk bertarif sewa yang bisa masuk keranjang.
     if (isRental && !isRentable(p)) { toast({ title: `${p.name} tidak bisa disewakan`, description: 'Isi tarif sewa per hari di Inventaris dulu (kolom Sewa).', variant: 'destructive' }); return }
-    notifyStock(p)
+    // Produk bervarian wajib dipilih variannya dulu (harga + stok per varian).
+    const pVariants = p.isBundle ? [] : variantsOf(p)
+    if (pVariants.length && !variant) { setVariantPicker(p); return }
+    const chosen = variant ? pVariants.find(v => v.id === variant.id) || variant : null
+    notifyStock(p, chosen)
     // Jual tidak boleh melebihi stok (2026-11-29): qty di keranjang + 1
-    // harus muat di stok yang tersedia.
-    const inCart = cart.find(l => l.p.id === p.id)?.qty || 0
-    const avail = availableQty(p, db.products)
+    // harus muat di stok yang tersedia (stok varian terpilih bila ada).
+    const key = cartLineKey(p.id, chosen?.id)
+    const inCart = cart.find(l => cartLineKey(l.p.id, l.variant?.id) === key)?.qty || 0
+    const avail = availableQty(p, db.products, chosen?.id || null)
     if (inCart + 1 > avail) {
-      toast({ title: `Stok ${p.name} tidak cukup`, description: `Tersisa ${avail} — tidak bisa tambah lagi.`, variant: 'destructive' })
+      toast({ title: `Stok ${lineName(p.name, chosen?.name)} tidak cukup`, description: `Tersisa ${avail} — tidak bisa tambah lagi.`, variant: 'destructive' })
       return
     }
     setCart(c => {
-      const f = c.find(l => l.p.id === p.id)
+      const f = c.find(l => cartLineKey(l.p.id, l.variant?.id) === key)
       // Produk berdimensi (percetakan): baris membawa ukuran default produk
       // (bisa diubah per baris di keranjang) — harga per m² dihitung darinya.
       const dims = isPrint && isDimensional(p) ? { lengthM: p.lengthM, widthM: p.widthM } : {}
-      return f ? c?.map(l => l.p.id === p.id ? { ...l, qty: l.qty + 1 } : l) : [...c, { p, qty: 1, rack: '', ...dims }]
+      return f ? c?.map(l => cartLineKey(l.p.id, l.variant?.id) === key ? { ...l, qty: l.qty + 1 } : l) : [...c, { p, ...(chosen ? { variant: chosen } : {}), qty: 1, rack: '', ...dims }]
     })
   }
 
@@ -345,19 +368,20 @@ export default function POS({ mode } = {}) {
     if (p) addP(p)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
-  const setQty = (id, qty) => {
-    if (qty <= 0) return setCart(c => c.filter(l => l.p.id !== id))
-    const line = cart.find(l => l.p.id === id)
+  const setQty = (key, qty) => {
+    if (qty <= 0) return setCart(c => c.filter(l => cartLineKey(l.p.id, l.variant?.id) !== key))
+    const line = cart.find(l => cartLineKey(l.p.id, l.variant?.id) === key)
     if (line) {
-      // Jual tidak boleh melebihi stok: tolak qty di atas stok tersedia.
-      const avail = availableQty(line.p, db.products)
+      // Jual tidak boleh melebihi stok: tolak qty di atas stok tersedia
+      // (stok varian baris ini bila bervarian).
+      const avail = availableQty(line.p, db.products, line.variant?.id || null)
       if (qty > avail) {
-        toast({ title: `Stok ${line.p.name} tidak cukup`, description: `Maksimal ${avail} (tersisa ${avail}).`, variant: 'destructive' })
+        toast({ title: `Stok ${lineName(line.p.name, line.variant?.name)} tidak cukup`, description: `Maksimal ${avail} (tersisa ${avail}).`, variant: 'destructive' })
         return
       }
-      if (qty > line.qty && !line.p.isBundle) notifyStock(line.p)
+      if (qty > line.qty && !line.p.isBundle) notifyStock(line.p, line.variant || null)
     }
-    setCart(c => c?.map(l => l.p.id === id ? { ...l, qty } : l))
+    setCart(c => c?.map(l => cartLineKey(l.p.id, l.variant?.id) === key ? { ...l, qty } : l))
   }
 
   const applyCoupon = () => {
@@ -431,7 +455,11 @@ export default function POS({ mode } = {}) {
     for (const it of h.items) {
       const p = all.find(x => x.id === it.productId)
       if (!p) { toast({ title: `Produk ${it.productId} tidak ditemukan lagi`, description: 'Baris itu dilewati.', variant: 'destructive' }); continue }
-      lines.push({ p, qty: it.qty, rack: it.rack || '' })
+      const variant = it.variantId ? variantById(p, it.variantId) : null
+      if ((it.variantId && !variant) || (!it.variantId && variantsOf(p).length)) {
+        toast({ title: `Varian ${p.name} berubah`, description: 'Baris itu dilewati — tambahkan lagi dan pilih variannya.', variant: 'destructive' }); continue
+      }
+      lines.push({ p, ...(variant ? { variant } : {}), qty: it.qty, rack: it.rack || '' })
     }
     if (!lines.length) { toast({ title: 'Order tertahan kosong', description: 'Semua produknya sudah tidak ada.', variant: 'destructive' }); return }
     setCart(lines)
@@ -468,8 +496,8 @@ export default function POS({ mode } = {}) {
       const fp = l.p.isBundle
         ? (freshForCheck.bundles || []).find(b => b.id === l.p.id)
         : (freshForCheck.products || []).find(p => p.id === l.p.id)
-      const avail = fp ? availableQty({ ...fp, isBundle: !!l.p.isBundle }, freshForCheck.products) : 0
-      if (l.qty > avail) over.push(`${l.p.name} (minta ${l.qty}, tersisa ${avail})`)
+      const avail = fp ? availableQty({ ...fp, isBundle: !!l.p.isBundle }, freshForCheck.products, l.variant?.id || null) : 0
+      if (l.qty > avail) over.push(`${lineName(l.p.name, l.variant?.name)} (minta ${l.qty}, tersisa ${avail})`)
     }
     if (over.length) {
       toast({ title: 'Stok tidak cukup — checkout dibatalkan', description: over.join('; '), variant: 'destructive' })
@@ -484,13 +512,20 @@ export default function POS({ mode } = {}) {
     // dengan > 1 rak yang dicatat alokasinya — produk satu rak tetap
     // seperti sebelumnya (tanpa jejak rak). Paket: komponen tetap FIFO
     // (tidak ada pilihan rak per komponen).
-    const allocByProduct = {}
+    const allocByLine = {}
+    const remainingRacks = {}
     for (const l of cart) {
       if (l.p.isBundle) continue
       const fp = (freshForCheck.products || []).find(p => p.id === l.p.id)
       if (!fp || normalizeRacks(fp).length <= 1) continue
-      const alloc = allocateRacks(fp.racks, l.qty, l.rack || '')
-      if (alloc.length) allocByProduct[l.p.id] = alloc
+      // Dua baris varian produk yang sama tidak boleh mengambil rak yang
+      // sama dua kali: alokasi dihitung dari sisa rak baris sebelumnya.
+      if (!remainingRacks[l.p.id]) remainingRacks[l.p.id] = normalizeRacks(fp).map(r => ({ ...r }))
+      const alloc = allocateRacks(remainingRacks[l.p.id], l.qty, l.rack || '')
+      if (alloc.length) {
+        allocByLine[cartLineKey(l.p.id, l.variant?.id)] = alloc
+        remainingRacks[l.p.id] = applyRackAlloc(remainingRacks[l.p.id], alloc.map(a => ({ name: a.name, qty: -a.qty })))
+      }
     }
     const txId = uid('t')
     // Kurangi stok lewat applyStockChanges (pekerja Inventori) agar setiap
@@ -502,9 +537,9 @@ export default function POS({ mode } = {}) {
       if (l.p.isBundle) {
         ;(l.p.items || []).forEach(comp => stockChanges.push({ productId: comp.productId, qty: -(comp.qty || 0) * l.qty, type: isRental ? 'delivery' : 'sale', ref: isRental ? rentalId : txId, auditEntity: isRental ? 'penyewaan' : 'penjualan', auditEntityId: isRental ? rentalId : txId, ...(isRental ? { auditAction: 'sewa' } : {}) }))
       } else {
-        const alloc = allocByProduct[l.p.id]
+        const alloc = allocByLine[cartLineKey(l.p.id, l.variant?.id)]
         stockChanges.push({
-          productId: l.p.id, qty: -l.qty, type: isRental ? 'delivery' : 'sale',
+          productId: l.p.id, ...(l.variant ? { variantId: l.variant.id, variantName: l.variant.name } : {}), qty: -l.qty, type: isRental ? 'delivery' : 'sale',
           ref: isRental ? rentalId : txId, auditEntity: isRental ? 'penyewaan' : 'penjualan',
           auditEntityId: isRental ? rentalId : txId, ...(isRental ? { auditAction: 'sewa' } : {}),
           // Alokasi rak (bila ada): rak yang dipilih dikurangi dulu,
@@ -530,30 +565,30 @@ export default function POS({ mode } = {}) {
       dbAfterStock = applyStockChanges(freshDb, stockChanges, { audit: false })
     } catch (e) {
       console.warn('applyStockChanges gagal, pakai pengurangan stok manual:', e)
-      const products = freshDb.products?.map(p => {
-        const line = cart.find(l => l.p.id === p.id)
-        if (!line) return p
-        // Jalur darurat pun menjepit stok di 0 (TK1-C1-F4): tanpa clamp,
-        // stok bisa negatif dan invarian sum(racks) == stock pecah.
-        const ns = Math.max(0, p.stock - line.qty)
-        // Stok per rak: jalur darurat ini pun menjaga sum(racks) == stock
-        // dan menghormati pilihan rak kasir bila ada.
-        const alloc = allocByProduct[p.id]
-        return {
-          ...p, stock: ns,
-          racks: alloc
-            ? reconcileRacksToStock(applyRackAlloc(p.racks, alloc.map(a => ({ name: a.name, qty: -a.qty }))), ns)
-            : adjustRacksForDelta(p.racks, ns - p.stock),
-        }
-      })
-      let prods = products
-      cart.filter(l => l.p.isBundle).forEach(l => {
+      // Berurutan per baris (dua varian produk yang sama tetap benar):
+      // stok varian berkurang lewat applyVariantDelta, rak mengikuti
+      // delta efektif total dan pilihan rak kasir bila ada.
+      let prods = freshDb.products
+      const kurangi = (productId, qty, variantId, alloc) => {
         prods = prods?.map(p => {
-          const comp = l.p.items?.find(i => i.productId === p.id)
-          if (!comp) return p
-          const ns = Math.max(0, p.stock - comp.qty * l.qty) // jepit di 0 (TK1-C1-F4)
-          return { ...p, stock: ns, racks: adjustRacksForDelta(p.racks, ns - p.stock) }
+          if (p.id !== productId) return p
+          const before = productStock(p)
+          let next = { ...p }
+          if (variantsOf(p).length) {
+            const r = applyVariantDelta(p, variantId || null, -qty)
+            next = { ...next, variants: r.variants, stock: r.stock }
+          } else {
+            next = { ...next, stock: Math.max(0, before - qty) }
+          }
+          next.racks = alloc
+            ? reconcileRacksToStock(applyRackAlloc(p.racks, alloc.map(a => ({ name: a.name, qty: -a.qty }))), next.stock)
+            : adjustRacksForDelta(p.racks, next.stock - before)
+          return next
         })
+      }
+      cart.forEach(l => {
+        if (l.p.isBundle) (l.p.items || []).forEach(comp => kurangi(comp.productId, (comp.qty || 0) * l.qty, null, null))
+        else kurangi(l.p.id, l.qty, l.variant?.id || null, allocByLine[cartLineKey(l.p.id, l.variant?.id)] || null)
       })
       dbAfterStock = { ...freshDb, products: prods }
       // Jalur darurat ini tetap harus berjejak, tapi TANPA entri audit
@@ -563,28 +598,26 @@ export default function POS({ mode } = {}) {
       cart.forEach(l => {
         const targets = l.p.isBundle
           ? (l.p.items || []).map(comp => ({ productId: comp.productId, qty: (comp.qty || 0) * l.qty }))
-          : [{ productId: l.p.id, qty: l.qty }]
+          : [{ productId: l.p.id, qty: l.qty, variantId: l.variant?.id || null, variantName: l.variant?.name || '' }]
         targets.forEach(t => {
           const bp = freshDb.products.find(p => p.id === t.productId)
           const ap = prods.find(p => p.id === t.productId)
           if (!bp || !ap) return
-          // Jejak rak hanya untuk baris langsung (bukan komponen paket).
-          const direct = cart.find(l => !l.p.isBundle && l.p.id === t.productId)
-          const alloc = direct ? allocByProduct[t.productId] : null
-          emergencyMoves.push({ productId: t.productId, productName: ap.name, qty: -t.qty, type: 'sale', ref: txId, oldStock: bp.stock, newStock: ap.stock, ...(alloc ? { note: racksToText(alloc) } : {}) })
+          const alloc = t.variantId !== undefined && !l.p.isBundle ? allocByLine[cartLineKey(t.productId, t.variantId)] : null
+          emergencyMoves.push({ productId: t.productId, ...(t.variantId ? { variantId: t.variantId, variantName: t.variantName } : {}), productName: ap.name, qty: -t.qty, type: 'sale', ref: txId, oldStock: productStock(bp), newStock: productStock(ap), ...(alloc ? { note: racksToText(alloc) } : {}) })
         })
       })
       try { recordStockMoves(emergencyMoves) } catch { /* abaikan: ringkasan tetap tercatat */ }
     }
     const prods = dbAfterStock.products
-    prods.filter(p => p.stock === 0 && db.products.find(x => x.id === p.id)?.stock > 0).forEach(p => {
+    prods.filter(p => productStock(p) === 0 && productStock(db.products.find(x => x.id === p.id)) > 0).forEach(p => {
       toast({ title: `Stok ${p.name} habis`, variant: 'destructive' })
     })
 
     const cashier = session.cashier
     const tx = {
       id: txId, date: new Date().toISOString(),
-      items: cart?.map(l => ({ productId: l.p.id, name: l.p.name, qty: l.qty, price: unitOf(l), disc: l.p.discount || 0, isBundle: !!l.p.isBundle, cost: hpp.perItem[l.p.id] || 0, dimDetail: dimOf(l) || undefined, rentalRate: isRental ? rentalRateOf(l.p) : undefined, deposit: isRental ? rentalDepositOf(l.p) : undefined, racks: allocByProduct[l.p.id] || undefined })),
+      items: cart?.map(l => ({ productId: l.p.id, ...(l.variant ? { variantId: l.variant.id, variantName: l.variant.name, ...(l.variant.sku ? { variantSku: l.variant.sku } : {}) } : {}), name: l.p.name, qty: l.qty, price: unitOf(l), disc: l.p.discount || 0, isBundle: !!l.p.isBundle, cost: hpp.perItem[cartLineKey(l.p.id, l.variant?.id)] || 0, dimDetail: dimOf(l) || undefined, rentalRate: isRental ? rentalRateOf(l.p) : undefined, deposit: isRental ? rentalDepositOf(l.p) : undefined, racks: allocByLine[cartLineKey(l.p.id, l.variant?.id)] || undefined })),
       sub, disc, tax, ppnRate, total: isRental ? total : totalAfterDisc,
       couponCode: appliedCoupon?.coupon.code || null, couponDiscount: couponDisc,
       loyaltyDiscount: loyaltyDisc, loyaltyPointsUsed: redeemPts,
@@ -642,7 +675,7 @@ export default function POS({ mode } = {}) {
     const rentalRec = isRental ? {
       id: rentalId, txId: tx.id,
       customerId: customerId || null, customerName: customer?.name || 'Umum',
-      items: cart.map(l => ({ productId: l.p.id, name: l.p.name, qty: l.qty, rate: rentalRateOf(l.p), deposit: rentalDepositOf(l.p) })),
+      items: cart.map(l => ({ productId: l.p.id, ...(l.variant ? { variantId: l.variant.id, variantName: l.variant.name } : {}), name: l.p.name, qty: l.qty, rate: rentalRateOf(l.p), deposit: rentalDepositOf(l.p) })),
       days: rentalDaysOf(rentalDays), dueDate: rentalDue,
       rentedAt: new Date().toISOString(), status: 'active',
       fee: sub, tax, deposit: rentalDepositTotal,
@@ -658,7 +691,7 @@ export default function POS({ mode } = {}) {
         detail: `Sewa ${tx.items.length} item · ${rentalDaysOf(rentalDays)} hari · kembali ${rentalDue} · biaya ${rp(sub)} + deposit ${rp(rentalDepositTotal)} · total ${rp(total)} · pelanggan ${tx.customerName}`,
         before: null,
         after: {
-          items: tx.items.map(i => `${i.qty}× ${i.name}`),
+          items: tx.items.map(i => `${i.qty}× ${lineName(i.name, i.variantName)}`),
           hari: rentalDaysOf(rentalDays), kembali: rentalDue,
           biayaSewa: sub, deposit: rentalDepositTotal, pajak: tax, total,
           metode: tx.method, pelanggan: tx.customerName, kasir: cashier,
@@ -670,7 +703,7 @@ export default function POS({ mode } = {}) {
       detail: `Penjualan ${tx.items.length} item · total ${rp(totalAfterDisc)} · ${tx.payLater ? 'bayar nanti (hutang)' : METHOD_LABEL[method] || method} · pelanggan ${tx.customerName}`,
       before: null,
       after: {
-        items: tx.items.map(i => `${i.qty}× ${i.name}`),
+        items: tx.items.map(i => `${i.qty}× ${lineName(i.name, i.variantName)}`),
         subtotal: sub, diskon: disc + couponDisc + loyaltyDisc, pajak: tax, total: totalAfterDisc,
         metode: tx.method, pelanggan: tx.customerName, kasir: cashier,
       },
@@ -723,18 +756,19 @@ export default function POS({ mode } = {}) {
     let hppRet = 0
     for (const it of returnTx.items || []) {
       if (it.isBundle) continue // paket tidak bisa diretur per item di sini
-      const qty = Math.floor(Number(returnQty[it.productId]) || 0)
-      const max = (it.qty || 0) - (alreadyReturned[it.productId] || 0)
+      const rKey = it.variantId ? `${it.productId}::${it.variantId}` : it.productId
+      const qty = Math.floor(Number(returnQty[rKey]) || 0)
+      const max = (it.qty || 0) - (alreadyReturned[rKey] || 0)
       if (qty <= 0) continue
-      if (qty > max) { toast({ title: `Jumlah retur ${it.name} melebihi sisa`, description: `Maksimal ${max}.`, variant: 'destructive' }); return }
+      if (qty > max) { toast({ title: `Jumlah retur ${lineName(it.name, it.variantName)} melebihi sisa`, description: `Maksimal ${max}.`, variant: 'destructive' }); return }
       // Retur kembali ke rak ASAL (2026-11-30): alokasi diambil dari
       // `it.racks` yang dicatat saat penjualan (urutan yang sama).
       // Transaksi lama tanpa `racks` kembali FIFO ke rak pertama (perilaku
       // lama) — alokasi kosong berarti tanpa rackAlloc di bawah.
       // Unit yang sudah diretur sebelumnya dilewati dulu (TK1-C1-F1),
       // supaya retur bertahap kembali ke rak yang benar.
-      const retAlloc = allocateReturn(it.racks, qty, alreadyReturned[it.productId] || 0)
-      items.push({ productId: it.productId, name: it.name, qty, price: it.price, racks: retAlloc.length ? retAlloc : undefined })
+      const retAlloc = allocateReturn(it.racks, qty, alreadyReturned[rKey] || 0)
+      items.push({ productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), name: it.name, qty, price: it.price, racks: retAlloc.length ? retAlloc : undefined })
       hppRet += (it.cost || 0) * qty
     }
     if (!items.length) { toast({ title: 'Pilih item dan jumlah yang diretur', variant: 'destructive' }); return }
@@ -757,24 +791,29 @@ export default function POS({ mode } = {}) {
       retProducts = applyStockChanges(freshRet, items.map(it => {
         const alloc = it.racks
         return {
-          productId: it.productId, qty: it.qty, type: 'return', ref: ret.id,
+          productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), qty: it.qty, type: 'return', ref: ret.id,
           auditEntity: 'penjualan', auditEntityId: ret.id,
           ...(alloc?.length ? { rackAlloc: alloc.map(a => ({ name: a.name, qty: a.qty })), note: racksToText(alloc), rackNote: racksToText(alloc) } : {}),
         }
       }), { audit: false }).products
     } catch (e) {
       console.warn('applyStockChanges retur gagal, pakai penambahan stok manual:', e)
-      retProducts = freshRet.products?.map(p => {
-        const it = items.find(i => i.productId === p.id)
-        if (!it) return p
-        const ns = p.stock + it.qty
-        // Jalur darurat ini pun mengembalikan ke rak asal bila tercatat.
-        return {
-          ...p, stock: ns,
-          racks: it.racks?.length
-            ? reconcileRacksToStock(applyRackAlloc(p.racks, it.racks.map(a => ({ name: a.name, qty: a.qty }))), ns)
-            : adjustRacksForDelta(p.racks, ns - p.stock),
-        }
+      retProducts = freshRet.products
+      items.forEach(it => {
+        retProducts = retProducts?.map(p => {
+          if (p.id !== it.productId) return p
+          const before = productStock(p)
+          let next = { ...p }
+          if (variantsOf(p).length) {
+            const r = applyVariantDelta(p, it.variantId || null, it.qty)
+            next = { ...next, variants: r.variants, stock: r.stock }
+          } else next = { ...next, stock: before + it.qty }
+          // Jalur darurat ini pun mengembalikan ke rak asal bila tercatat.
+          next.racks = it.racks?.length
+            ? reconcileRacksToStock(applyRackAlloc(p.racks, it.racks.map(a => ({ name: a.name, qty: a.qty }))), next.stock)
+            : adjustRacksForDelta(p.racks, next.stock - before)
+          return next
+        })
       })
       // Jalur darurat ini tetap harus berjejak di Log Barang — tapi TANPA
       // entri audit 'retur' per produk (TK1-C2-F2): satu-satunya entri
@@ -784,7 +823,7 @@ export default function POS({ mode } = {}) {
           const bp = freshRet.products.find(p => p.id === it.productId)
           const ap = retProducts.find(p => p.id === it.productId)
           if (!bp || !ap) return null
-          return { productId: it.productId, productName: ap.name, qty: it.qty, type: 'return', ref: ret.id, oldStock: bp.stock, newStock: ap.stock, ...(it.racks?.length ? { note: racksToText(it.racks) } : {}) }
+          return { productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), productName: ap.name, qty: it.qty, type: 'return', ref: ret.id, oldStock: productStock(bp), newStock: productStock(ap), ...(it.racks?.length ? { note: racksToText(it.racks) } : {}) }
         }).filter(Boolean))
       } catch { /* abaikan: ringkasan tetap tercatat */ }
     }
@@ -794,7 +833,7 @@ export default function POS({ mode } = {}) {
       action: 'retur', entity: 'penjualan', entityId: returnTx.id,
       detail: `Retur ${items.length} item dari transaksi ${returnTx.id} · total ${rp(retTotal)}${returnReason ? ` · alasan: ${returnReason}` : ''}`,
       before: { transaksi: returnTx.id, pelanggan: returnTx.customerName, totalTransaksi: returnTx.total },
-      after: { items: items.map(i => `${i.qty}× ${i.name}`), totalRetur: retTotal, alasan: returnReason || '—' },
+      after: { items: items.map(i => `${i.qty}× ${lineName(i.name, i.variantName)}`), totalRetur: retTotal, alasan: returnReason || '—' },
     })
     try {
       appendJournal(buildReturnJournal({ ret, hpp: hppRet }))
@@ -854,7 +893,11 @@ export default function POS({ mode } = {}) {
     for (const it of o.items || []) {
       const p = all.find(x => x.id === it.id || x.id === it.productId)
       if (!p) { toast({ title: `Produk ${it.name || it.id} tidak ditemukan lagi`, description: 'Baris itu dilewati.', variant: 'destructive' }); continue }
-      lines.push({ p, qty: it.qty })
+      const variant = it.variantId ? variantById(p, it.variantId) : null
+      if ((it.variantId && !variant) || (!it.variantId && variantsOf(p).length)) {
+        toast({ title: `Varian ${p.name} berubah`, description: 'Baris itu dilewati — tambahkan lagi dan pilih variannya.', variant: 'destructive' }); continue
+      }
+      lines.push({ p, ...(variant ? { variant } : {}), qty: it.qty })
     }
     if (!lines.length) { toast({ title: 'Pesanan kosong', description: 'Semua produknya sudah tidak ada.', variant: 'destructive' }); return }
     setCart(lines)
@@ -877,7 +920,7 @@ export default function POS({ mode } = {}) {
         <div className="card2 p-4 text-left text-[13px] space-y-1.5 mb-5">
           {done.tx.items?.map((i, idx) => (
             <div key={idx}>
-              <div className="flex justify-between"><span>{i.qty}× {i.name}{i.disc ? ` (-${i.disc}%)` : ''}</span><b>{rp(i.price * i.qty)}</b></div>
+              <div className="flex justify-between"><span>{i.qty}× {lineName(i.name, i.variantName)}{i.disc ? ` (-${i.disc}%)` : ''}</span><b>{rp(i.price * i.qty)}</b></div>
               {i.dimDetail && <div className="text-[11px] text-muted-foreground pl-1">{i.dimDetail} · {rp(i.price)}/lembar</div>}
               {i.rentalRate != null && <div className="text-[11px] text-muted-foreground pl-1">{rp(i.rentalRate)}/hari{` · deposit ${rp(i.deposit || 0)}`}</div>}
               {i.racks?.length > 0 && <div className="text-[11px] text-muted-foreground pl-1">Dari rak: {i.racks.map(r => `${r.name}: ${r.qty}`).join(' · ')}</div>}
@@ -917,7 +960,7 @@ export default function POS({ mode } = {}) {
             <Button variant="outline" className="px-5 h-12 text-[14px] gap-2" onClick={() => window.open(waLink(customer.phone,
               `Struk ${db.settings?.shopName || 'Toko Kita'}${done.tx.tableName ? ` — ${done.tx.tableName}` : ''}\n` +
               (done.tx.rental ? `Sewa ${done.tx.rentalDays} hari — kembali ${done.tx.rentalDueDate} · Deposit ${rp(done.tx.rentalDeposit || 0)} (dikembalikan saat barang kembali)\n` : '') +
-              (done.tx.items || []).map(i => `${i.qty}x ${i.name}${i.dimDetail ? ` (${i.dimDetail})` : ''}${i.rentalRate != null ? ` (${rp(i.rentalRate)}/hari)` : ''}${i.racks?.length ? ` [${i.racks.map(r => `${r.name}: ${r.qty}`).join(', ')}]` : ''} — ${rp(i.price * i.qty)}`).join('\n') +
+              (done.tx.items || []).map(i => `${i.qty}x ${lineName(i.name, i.variantName)}${i.dimDetail ? ` (${i.dimDetail})` : ''}${i.rentalRate != null ? ` (${rp(i.rentalRate)}/hari)` : ''}${i.racks?.length ? ` [${i.racks.map(r => `${r.name}: ${r.qty}`).join(', ')}]` : ''} — ${rp(i.price * i.qty)}`).join('\n') +
               `\nTotal: ${rp(done.tx.total)}` +
               (done.change > 0 ? `\nDibayar: ${rp(done.paid)} · Kembalian: ${rp(done.change)}` : '') +
               `\nTerima kasih sudah berbelanja!`
@@ -996,19 +1039,42 @@ export default function POS({ mode } = {}) {
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-4">
         {/* katalog */}
         <div>
-          <div className="relative mb-3">
+          <div className="relative mb-4">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"><Icon as={Search} size="sm" strokeWidth={1.5} /></span>
-            <Input className="mb-0 h-10 pl-9" placeholder="Cari produk… atau scan" value={q} onChange={e => setQ(e.target.value)} />
-            <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-3 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode">
+            <Input className="mb-0 h-11 pl-10 pr-12 rounded-xl text-sm" placeholder="Cari produk… atau scan" value={q} onChange={e => setQ(e.target.value)} />
+            <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-slate-500 hover:text-blue-600" title="Scan Barcode">
               <Icon as={ScanBarcode} size="sm" />
             </Button>
           </div>
           {scanning && (
             <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />
           )}
+          <Dialog open={!!variantPicker} onOpenChange={open => { if (!open) setVariantPicker(null) }}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>Pilih varian — {variantPicker?.name}</DialogTitle>
+                <DialogDescription>Harga dan stok tiap varian berbeda. Varian habis tidak bisa dipilih.</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2">
+                {variantPicker && variantsOf(variantPicker).map(v => (
+                  <button key={v.id} type="button" disabled={v.stock <= 0}
+                    onClick={() => { const p = variantPicker; setVariantPicker(null); addP(p, v) }}
+                    className={'flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-3 text-left ' + (v.stock <= 0 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-card2')}>
+                    <span className="min-w-0">
+                      <b className="block text-[13px]">{v.name}</b>
+                      <span className="block text-[11px] text-muted-foreground">{v.sku ? `SKU ${v.sku} · ` : ''}{v.stock > 0 ? `stok ${v.stock}` : 'habis'}</span>
+                    </span>
+                    <b className="text-hero text-[13px] whitespace-nowrap">{isRental ? `${rp(rentalRateOf(variantPicker))}/hari` : rp(effPrice(variantPicker, v))}</b>
+                  </button>
+                ))}
+              </div>
+            </DialogContent>
+          </Dialog>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {list?.map(p => {
-              const habis = !p.isBundle && p.stock === 0
+              const pVars = p.isBundle ? [] : variantsOf(p)
+              const pStock = productStock(p)
+              const habis = !p.isBundle && pStock === 0
               return (
                 <button key={p.id} onClick={() => addP(p)} disabled={habis || !session}
                   className={'card p-3.5 text-left hover:shadow-pop transition-shadow relative ' + (habis || !session ? 'opacity-60 cursor-not-allowed' : '')}>
@@ -1020,14 +1086,14 @@ export default function POS({ mode } = {}) {
                     fallbackClassName="mb-2 flex h-12 w-12 items-center justify-center rounded-lg border border-line bg-slate-50 text-2xl" />
                   <b className="text-[12px] block leading-tight truncate">{p.name}</b>
                   <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 mt-0.5">
-                    <span className="text-hero font-semibold text-[13px] whitespace-nowrap">{isRental && rentalRateOf(p) <= 0 ? '—' : rp(isRental ? rentalRateOf(p) : isPrint && isDimensional(p) ? calcPrintPricing(p, db.settings).unitPrice : effPrice(p))}</span>
+                    <span className="text-hero font-semibold text-[13px] whitespace-nowrap">{isRental && rentalRateOf(p) <= 0 ? '—' : pVars.length && !isRental ? `${rp(Math.min(...pVars.map(v => effPrice(p, v))))}${Math.min(...pVars.map(v => effPrice(p, v))) !== Math.max(...pVars.map(v => effPrice(p, v))) ? ` – ${rp(Math.max(...pVars.map(v => effPrice(p, v))))}` : ''}` : rp(isRental ? rentalRateOf(p) : isPrint && isDimensional(p) ? calcPrintPricing(p, db.settings).unitPrice : effPrice(p))}</span>
                     {p.discount > 0 && !isRental && <s className="text-muted-foreground text-[11px] whitespace-nowrap">{rp(p.price)}</s>}
                     {isPrint && isDimensional(p) && <span className="text-muted-foreground text-[11px]">/lembar · {calcPrintPricing(p, db.settings).detail}</span>}
                     {isRental && rentalRateOf(p) > 0 && <span className="text-muted-foreground text-[11px]">/hari · dep {rp(rentalDepositOf(p))}</span>}
                     {isRental && rentalRateOf(p) <= 0 && <span className="text-coral text-[11px]">Tidak disewakan — isi tarif di Inventaris</span>}
                   </div>
-                  {!p.isBundle && <div className={'text-[11px] flex items-center gap-1 ' + (p.stock <= p.minStock ? 'text-coral font-semibold' : 'text-muted-foreground')}>
-                    {habis && <Icon as={Ban} size="sm" strokeWidth={1.5} />} {habis ? 'Habis' : `stok ${p.stock}${p.unit ? ` ${p.unit}` : ''}`}
+                  {!p.isBundle && <div className={'text-[11px] flex items-center gap-1 ' + (pStock <= p.minStock ? 'text-coral font-semibold' : 'text-muted-foreground')}>
+                    {habis && <Icon as={Ban} size="sm" strokeWidth={1.5} />} {habis ? 'Habis' : `stok ${pStock}${p.unit ? ` ${p.unit}` : ''}`}{pVars.length > 0 && <span className="font-semibold text-hero">· {pVars.length} varian</span>}
                   </div>}
                 </button>
               )
@@ -1039,9 +1105,9 @@ export default function POS({ mode } = {}) {
           <h3 className="font-disp font-semibold text-[14px] mb-3">Keranjang ({cart.length})</h3>
           {isCafe && (
             <div className="mb-3">
-              <label className="text-[11px] text-muted-foreground font-semibold block mb-1">Meja (dine-in)</label>
+              <label className="form-label block mb-1.5">Meja (dine-in)</label>
               <Select value={tableId || '__none__'} onValueChange={v => setTableId(v === '__none__' ? '' : v)}>
-                <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12px] bg-white"><SelectValue placeholder="Tanpa meja (takeaway)" /></SelectTrigger>
+                <SelectTrigger className="w-full text-[12px]"><SelectValue placeholder="Tanpa meja (takeaway)" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__none__">Tanpa meja (takeaway)</SelectItem>
                   {tables.map(t => <SelectItem key={t.id} value={t.id}>{t.name}{t.seats ? ` · ${t.seats} kursi` : ''}</SelectItem>)}
@@ -1052,7 +1118,7 @@ export default function POS({ mode } = {}) {
           {isRental && (
             <div className="mb-3 p-3 card2 rounded-xl space-y-1.5">
               <div className="flex items-center gap-2">
-                <label className="text-[12px] font-semibold text-muted-foreground flex-1 flex items-center gap-2">Durasi sewa (hari)
+                <label className="form-label flex-1 flex items-center gap-2">Durasi sewa (hari)
                   <Input type="number" min="1" value={rentalDays} onChange={e => setRentalDays(rentalDaysOf(e.target.value))} className="w-20 h-8 text-[13px] text-right" />
                 </label>
               </div>
@@ -1062,7 +1128,7 @@ export default function POS({ mode } = {}) {
           {/* pelanggan & loyalitas */}
           <div className="mb-3 space-y-2">
             <Select value={(customerId) || '__all__'} onValueChange={v => { setCustomerId((v === '__all__' ? '' : v)); setRedeemInput(''); setPayLater(false) }}>
-              <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12px] bg-white"><SelectValue placeholder="Pelanggan: Umum (tanpa nama)" /></SelectTrigger>
+              <SelectTrigger className="w-full text-[12px]"><SelectValue placeholder="Pelanggan: Umum (tanpa nama)" /></SelectTrigger>
               <SelectContent>
               <SelectItem value="__all__">Pelanggan: Umum (tanpa nama)</SelectItem>
                 {db.customers?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</SelectItem>)}
@@ -1083,15 +1149,15 @@ export default function POS({ mode } = {}) {
             {loyaltyDisc > 0 && <p className="text-[12px] text-coral">Diskon tukar poin: −{rp(loyaltyDisc)} ({redeemPts} poin)</p>}
           </div>
           {!cart.length && <p className="text-muted-foreground text-[13px]">Klik produk untuk menambah.</p>}
-          {cart?.map(l => (
-            <div key={l.p.id} className="py-2 border-b border-line last:border-0">
+          {cart?.map(l => { const lineKey = cartLineKey(l.p.id, l.variant?.id); return (
+            <div key={lineKey} className="py-2 border-b border-line last:border-0">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-lg bg-card2 grid place-items-center text-muted-foreground"><Icon as={Package} size="md" /></span>
-                <div className="min-w-0 flex-1"><b className="text-[12px] block truncate">{l.p.name}</b><span className="text-[11px] text-muted-foreground">{rp(unitOf(l))}{isPrint && isDimensional(l.p) ? ' /lembar' : ''}{isRental ? ` · ${rp(rentalRateOf(l.p))}/hari × ${rentalDaysOf(rentalDays)} hari` : ''}</span></div>
+                <div className="min-w-0 flex-1"><b className="text-[12px] block truncate">{lineName(l.p.name, l.variant?.name)}</b><span className="text-[11px] text-muted-foreground">{l.variant?.sku ? `SKU ${l.variant.sku} · ` : ''}{rp(unitOf(l))}{isPrint && isDimensional(l.p) ? ' /lembar' : ''}{isRental ? ` · ${rp(rentalRateOf(l.p))}/hari × ${rentalDaysOf(rentalDays)} hari` : ''}</span></div>
                 <div className="flex items-center gap-1.5">
-                  <Button variant="secondary" size="icon" onClick={() => setQty(l.p.id, l.qty - 1)} aria-label="Kurangi" className="h-7 w-7 rounded-lg"><Icon as={Minus} size="sm" strokeWidth={1.5} /></Button>
+                  <Button variant="secondary" size="icon" onClick={() => setQty(lineKey, l.qty - 1)} aria-label="Kurangi" className="h-7 w-7 rounded-lg"><Icon as={Minus} size="sm" strokeWidth={1.5} /></Button>
                   <span className="w-6 text-center text-[13px] font-semibold">{l.qty}</span>
-                  <Button size="icon" onClick={() => setQty(l.p.id, l.qty + 1)} aria-label="Tambah" className="h-7 w-7 rounded-lg bg-hero text-white"><Icon as={Plus} size="sm" strokeWidth={1.5} /></Button>
+                  <Button size="icon" onClick={() => setQty(lineKey, l.qty + 1)} aria-label="Tambah" className="h-7 w-7 rounded-lg bg-hero text-white"><Icon as={Plus} size="sm" strokeWidth={1.5} /></Button>
                 </div>
               </div>
               {/* Pilih rak asal barang (2026-11-30): hanya bila produk punya
@@ -1103,8 +1169,8 @@ export default function POS({ mode } = {}) {
                 <div className="mt-1.5 pl-10 space-y-1">
                   <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     Rak:
-                    <Select value={l.rack || '__auto__'} onValueChange={v => setCart(c => c.map(x => x.p.id === l.p.id ? { ...x, rack: v === '__auto__' ? '' : v } : x))}>
-                      <SelectTrigger className="h-7 w-44 px-2 text-[12px] bg-white"><SelectValue placeholder="Otomatis (FIFO)" /></SelectTrigger>
+                    <Select value={l.rack || '__auto__'} onValueChange={v => setCart(c => c.map(x => cartLineKey(x.p.id, x.variant?.id) === lineKey ? { ...x, rack: v === '__auto__' ? '' : v } : x))}>
+                      <SelectTrigger className="h-7 w-44 text-[12px]"><SelectValue placeholder="Otomatis (FIFO)" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__auto__">Otomatis (FIFO)</SelectItem>
                         {normalizeRacks(l.p).map(r => (
@@ -1119,16 +1185,16 @@ export default function POS({ mode } = {}) {
               {isPrint && isDimensional(l.p) && (
                 <div className="flex items-center gap-2 mt-1.5 pl-10">
                   <label className="text-[11px] text-muted-foreground flex items-center gap-1">Pjg (m)
-                    <Input type="text" inputMode="decimal" value={l.lengthM ?? ''} onChange={e => setCart(c => c.map(x => x.p.id === l.p.id ? { ...x, lengthM: e.target.value } : x))} className="w-16 h-7 text-[12px] px-2" />
+                    <Input type="text" inputMode="decimal" value={l.lengthM ?? ''} onChange={e => setCart(c => c.map(x => cartLineKey(x.p.id, x.variant?.id) === lineKey ? { ...x, lengthM: e.target.value } : x))} className="w-16 h-7 text-[12px]" />
                   </label>
                   <label className="text-[11px] text-muted-foreground flex items-center gap-1">Lbr (m)
-                    <Input type="text" inputMode="decimal" value={l.widthM ?? ''} onChange={e => setCart(c => c.map(x => x.p.id === l.p.id ? { ...x, widthM: e.target.value } : x))} className="w-16 h-7 text-[12px] px-2" />
+                    <Input type="text" inputMode="decimal" value={l.widthM ?? ''} onChange={e => setCart(c => c.map(x => cartLineKey(x.p.id, x.variant?.id) === lineKey ? { ...x, widthM: e.target.value } : x))} className="w-16 h-7 text-[12px]" />
                   </label>
                   <span className="text-[11px] font-semibold text-hero">{dimOf(l)}</span>
                 </div>
               )}
             </div>
-          ))}
+          ) })}
           {cart.length > 0 && <>
             <div className="mt-3 space-y-1 text-[13px]">
               <div className="flex justify-between text-muted-foreground"><span>{isRental ? 'Biaya sewa' : 'Subtotal'}</span><span>{rp(sub)}</span></div>
@@ -1171,7 +1237,7 @@ export default function POS({ mode } = {}) {
             {/* Split payment fleksibel: N metode, nominal bebas */}
             <div className="mt-2.5 p-3 card2 rounded-xl space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[12px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                <label className="form-label flex items-center gap-1.5">
                   <input type="checkbox" checked={splitOn} onChange={e => toggleSplit(e.target.checked)} className="accent-[#2563EB] w-4 h-4" disabled={payLater} />
                   Split pembayaran{splitOn ? ` (${splitRows.length} metode)` : ''}
                 </label>
@@ -1181,7 +1247,7 @@ export default function POS({ mode } = {}) {
                 {splitRows.map((row, idx) => (
                   <div key={row.key} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
                     <Select value={row.method} onValueChange={v => setSplitRows(rows => rows.map(r => r.key === row.key ? { ...r, method: v } : r))}>
-                      <SelectTrigger className="w-full p-2 border border-line rounded-lg text-[12px] bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                      <SelectTrigger className="w-full text-[12px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
                         {METHODS.filter(([k]) => k === row.method || !splitRows.some(r => r.key !== row.key && r.method === k))?.map(([k, label]) =>
                           <SelectItem key={k} value={k}>{label}</SelectItem>)}
@@ -1253,7 +1319,7 @@ export default function POS({ mode } = {}) {
                 <div className="flex-1 min-w-[200px]">
                   <b className="text-[13px]">{o.tableName || o.tableId}</b>
                   <span className="pill bg-amber-100 text-amber-700 ml-2">{o.status}</span>
-                  <div className="text-[12px] text-muted-foreground">{o.number || o.id} · {o.customerName || '—'} · {(o.items || []).map(i => `${i.qty}× ${i.name}`).join(', ')}</div>
+                  <div className="text-[12px] text-muted-foreground">{o.number || o.id} · {o.customerName || '—'} · {(o.items || []).map(i => `${i.qty}× ${lineName(i.name, i.variantName)}`).join(', ')}</div>
                 </div>
                 <b className="text-[13px]">{rp(o.total || 0)}</b>
                 <Button size="sm" onClick={() => loadOrderToCart(o)}>Muat ke keranjang</Button>
@@ -1326,7 +1392,7 @@ export default function POS({ mode } = {}) {
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               <Select value={(returnTxId) || '__all__'} onValueChange={v => { setReturnTxId((v === '__all__' ? '' : v)); setReturnQty({}) }}>
-                <SelectTrigger className="flex-1 min-w-[220px] p-2 border border-line rounded-lg text-[13px] bg-white"><SelectValue placeholder="Pilih transaksi yang mau diretur…" /></SelectTrigger>
+                <SelectTrigger className="flex-1 min-w-[220px] text-[13px]"><SelectValue placeholder="Pilih transaksi yang mau diretur…" /></SelectTrigger>
                 <SelectContent>
                 <SelectItem value="__all__">Pilih transaksi yang mau diretur…</SelectItem>
                   {db.txs.slice().reverse().slice(0, 30).map(t => (
@@ -1339,22 +1405,23 @@ export default function POS({ mode } = {}) {
             {returnTx && (
               <div className="space-y-2">
                 {returnTx.items?.map(it => {
-                  const max = (it.qty || 0) - (alreadyReturned[it.productId] || 0)
-                  if (it.isBundle) return <p key={it.productId} className="text-[12px] text-muted-foreground">{it.name}: paket tidak bisa diretur per item di sini.</p>
+                  const rKey = it.variantId ? `${it.productId}::${it.variantId}` : it.productId
+                  const max = (it.qty || 0) - (alreadyReturned[rKey] || 0)
+                  if (it.isBundle) return <p key={rKey} className="text-[12px] text-muted-foreground">{it.name}: paket tidak bisa diretur per item di sini.</p>
                   return (
-                    <div key={it.productId}>
+                    <div key={rKey}>
                       <div className="flex items-center gap-3 text-[13px]">
-                        <span className="flex-1">{it.name} <span className="text-muted-foreground">(dibeli {it.qty}, sudah diretur {alreadyReturned[it.productId] || 0})</span></span>
+                        <span className="flex-1">{lineName(it.name, it.variantName)} <span className="text-muted-foreground">(dibeli {it.qty}, sudah diretur {alreadyReturned[rKey] || 0})</span></span>
                         <span className="text-muted-foreground">{rp(it.price)}</span>
                         <Input type="number" min="0" max={max} placeholder="0" disabled={max <= 0}
-                          value={returnQty[it.productId] ?? ''} onChange={e => setReturnQty(q => ({ ...q, [it.productId]: e.target.value }))}
+                          value={returnQty[rKey] ?? ''} onChange={e => setReturnQty(q => ({ ...q, [rKey]: e.target.value }))}
                           className="w-20 text-[13px]" />
                         <span className="text-muted-foreground w-14 text-right">maks {max}</span>
                       </div>
                       {it.racks?.length > 0 && (
                         <p className="text-[11px] text-muted-foreground pl-1 mt-0.5">
-                          {Number(returnQty[it.productId]) > 0
-                            ? `Kembali ke: ${racksToText(allocateReturn(it.racks, Math.floor(Number(returnQty[it.productId]) || 0), alreadyReturned[it.productId] || 0))}`
+                          {Number(returnQty[rKey]) > 0
+                            ? `Kembali ke: ${racksToText(allocateReturn(it.racks, Math.floor(Number(returnQty[rKey]) || 0), alreadyReturned[rKey] || 0))}`
                             : `Diambil dari: ${racksToText(it.racks)}`}
                         </p>
                       )}
@@ -1371,7 +1438,7 @@ export default function POS({ mode } = {}) {
                 <span className="font-mono text-muted-foreground">{r.id}</span>
                 <span>{new Date(r.date).toLocaleString('id-ID')}</span>
                 <span>{r.customerName || 'Umum'}</span>
-                <span>{r.items?.map(i => `${i.qty}× ${i.name}`).join(', ')}</span>
+                <span>{r.items?.map(i => `${i.qty}× ${lineName(i.name, i.variantName)}`).join(', ')}</span>
                 {r.reason && <span className="text-muted-foreground">“{r.reason}”</span>}
                 <b className="text-coral">{rp(r.total)}</b>
               </div>
@@ -1390,7 +1457,7 @@ export default function POS({ mode } = {}) {
                   <div className="grid grid-cols-2 gap-2">
                     <Input placeholder="Kode kupon (mis. HEMAT10)" value={cpn.code} onChange={e => setCpn(c => ({ ...c, code: e.target.value.toUpperCase() }))} className="text-[13px]" />
                     <Select value={cpn.type} onValueChange={v => setCpn(c => ({ ...c, type: v }))}>
-                      <SelectTrigger className="p-2 border border-line rounded-lg text-[13px] bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
+                      <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
                       <SelectItem value="percent">Persen (%)</SelectItem>
                         <SelectItem value="fixed">Nominal (Rp)</SelectItem>
@@ -1477,11 +1544,11 @@ export default function POS({ mode } = {}) {
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <label className="text-[12px] font-semibold">Nama kasir</label>
+              <label className="form-label block mb-1.5">Nama kasir</label>
               <Input value={cashierName} onChange={e => setCashierName(e.target.value)} placeholder="Nama kasir" />
             </div>
             <div>
-              <label className="text-[12px] font-semibold">Kas awal (Rp)</label>
+              <label className="form-label block mb-1.5">Kas awal (Rp)</label>
               <Input type="number" value={openingCash} onChange={e => setOpeningCash(e.target.value)} placeholder="0" />
             </div>
             <Button onClick={doOpenSession} className="w-full h-11">Buka Sesi</Button>
@@ -1508,7 +1575,7 @@ export default function POS({ mode } = {}) {
                 <div className="flex justify-between border-t border-line pt-1"><span>Kas seharusnya ada</span><b>{rp(expectedCash)}</b></div>
               </div>
               <div>
-                <label className="text-[12px] font-semibold">Kas akhir dihitung (Rp)</label>
+                <label className="form-label block mb-1.5">Kas akhir dihitung (Rp)</label>
                 <Input type="number" value={closingCash} onChange={e => setClosingCash(e.target.value)} placeholder="0" />
                 {closingCash !== '' && (
                   <p className={'text-[13px] mt-1 font-semibold ' + (closingDiff === 0 ? 'text-lime' : 'text-coral')}>

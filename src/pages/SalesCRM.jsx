@@ -34,7 +34,7 @@ export default function SalesCRM() {
   ]
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h1 className="font-disp text-lg md:text-xl font-semibold mb-1">Penjualan & CRM (Sales)</h1>
       <p className="text-muted-foreground text-[13px] mb-6">Dasbor penjualan. Semua angka dibaca dari data nyata: lead, quotation, SO, delivery, invoice.</p>
 

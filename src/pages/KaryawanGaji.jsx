@@ -147,19 +147,19 @@ export default function SlipGaji() {
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Jam normal / hari</Label>
+              <Label>Jam normal / hari</Label>
               <Input type="number" min="1" max="24" value={rules.normalHoursPerDay} onChange={e => setRule({ normalHoursPerDay: Number(e.target.value || 0) })} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Pengali tarif lembur</Label>
+              <Label>Pengali tarif lembur</Label>
               <Input type="number" min="1" step="0.25" value={rules.multiplier} onChange={e => setRule({ multiplier: Number(e.target.value || 0) })} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Tarif lembur tetap (Rp/jam, opsional)</Label>
+              <Label>Tarif lembur tetap (Rp/jam, opsional)</Label>
               <Input type="number" min="0" value={rules.ratePerHour ?? ''} placeholder="otomatis dari gaji" onChange={e => setRule({ ratePerHour: e.target.value === '' ? null : Number(e.target.value) })} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-700">Denda telat (Rp/kali)</Label>
+              <Label>Denda telat (Rp/kali)</Label>
               <Input type="number" min="0" value={rules.lateFine} onChange={e => setRule({ lateFine: Number(e.target.value || 0) })} />
             </div>
           </div>
@@ -174,7 +174,7 @@ export default function SlipGaji() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[...new Set([...db.employees.map(e => e.role), ...Object.keys(DEFAULT_RATE)])].filter(Boolean).map(role => (
               <div key={role} className="space-y-1.5">
-                <label className="text-[12px] font-semibold text-slate-600">{role}</label>
+                <label className="form-label block mb-1.5">{role}</label>
                 <Input type="number" value={rates[role] ?? DEFAULT_RATE[role] ?? 100000} onChange={e => setRate(role, e.target.value)} />
               </div>
             ))}
@@ -259,11 +259,11 @@ export default function SlipGaji() {
             {admin && (
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-slate-600">Bonus (Rp)</label>
+                  <label className="form-label block mb-1.5">Bonus (Rp)</label>
                   <Input type="number" placeholder="0" value={edits[emp.id]?.bonus ?? ''} onChange={e => setEdits({ ...edits, [emp.id]: { ...edits[emp.id], bonus: e.target.value } })} />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-slate-600">Potongan lain (Rp)</label>
+                  <label className="form-label block mb-1.5">Potongan lain (Rp)</label>
                   <Input type="number" placeholder="0" value={edits[emp.id]?.potongan ?? ''} onChange={e => setEdits({ ...edits, [emp.id]: { ...edits[emp.id], potongan: e.target.value } })} />
                 </div>
               </div>

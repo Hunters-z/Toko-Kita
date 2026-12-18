@@ -135,7 +135,7 @@ export default function Campaigns() {
           <CardHeader><CardTitle className="text-base">Template pesan</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <p className="text-xs text-muted-foreground">Gunakan {'{nama}'} untuk nama penerima dan {'{toko}'} untuk nama toko.</p>
-            <Input placeholder="Nama template (cth: Promo Akhir Pekan)" value={tplName} onChange={e => setTplName(e.target.value)} className="inp" />
+            <Input placeholder="Nama template (cth: Promo Akhir Pekan)" value={tplName} onChange={e => setTplName(e.target.value)} />
             <Select value={tplChannel} onValueChange={v => setTplChannel(v)}>
               <SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>
@@ -164,7 +164,7 @@ export default function Campaigns() {
           <CardHeader><CardTitle className="text-base flex items-center gap-2"><Send className="w-4 h-4" /> Buat antrean kirim</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div>
-              <label className="text-xs font-semibold text-muted-foreground ">Kampanye</label>
+              <label className="form-label block">Kampanye</label>
               <Select value={(campaignId) || '__all__'} onValueChange={v => setCampaignId((v === '__all__' ? '' : v))}>
                 <SelectTrigger className="mt-1"><SelectValue placeholder="(tanpa kampanye)" /></SelectTrigger>
                 <SelectContent>
@@ -175,7 +175,7 @@ export default function Campaigns() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-xs font-semibold text-muted-foreground ">Saluran</label>
+                <label className="form-label block">Saluran</label>
                 <Select value={channel} onValueChange={v => setChannel(v)}>
                   <SelectTrigger className="mt-1"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
@@ -184,7 +184,7 @@ export default function Campaigns() {
                 </Select>
               </div>
               <div>
-                <label className="text-xs font-semibold text-muted-foreground ">Segmen penerima</label>
+                <label className="form-label block">Segmen penerima</label>
                 <Select value={segment} onValueChange={v => setSegment(v)}>
                   <SelectTrigger className="mt-1"><SelectValue placeholder="Pilih" /></SelectTrigger>
                   <SelectContent>
@@ -194,7 +194,7 @@ export default function Campaigns() {
               </div>
             </div>
             <div>
-              <label className="text-xs font-semibold text-muted-foreground ">Template (opsional)</label>
+              <label className="form-label block">Template (opsional)</label>
               <Select value={(templateId) || '__all__'} onValueChange={v => { setTemplateId((v === '__all__' ? '' : v)); setCustomMsg(''); }}>
                 <SelectTrigger className="mt-1"><SelectValue placeholder="— tulis pesan sendiri —" /></SelectTrigger>
                 <SelectContent>

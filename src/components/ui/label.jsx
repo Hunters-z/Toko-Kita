@@ -4,8 +4,10 @@ import { cva } from "class-variance-authority";
 
 import { cn } from "@/lib/utils"
 
+// Label form: 13px medium warna foreground penuh (bukan muted 11px)
+// supaya terbaca jelas di terang/gelap, sejajar ukuran teks field 14px.
 const labelVariants = cva(
-  "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+  "text-[13px] font-medium leading-none text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
 )
 
 const Label = React.forwardRef(({ className, ...props }, ref) => (
