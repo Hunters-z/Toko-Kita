@@ -1,4 +1,4 @@
-# Spesifikasi UI shadcn/ui — Toko Kita (Nusa ERP)
+# Spesifikasi UI shadcn/ui — Toko-Kita
 
 > Spec desain untuk migrasi UI ke shadcn/ui + Tailwind. Selera user: dark premium "FinPoint" — hitam #111, kartu radius 20px, accent oranye, badge hijau, nav pill aktif putih.
 

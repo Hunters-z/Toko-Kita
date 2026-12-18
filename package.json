@@ -1,5 +1,6 @@
 {
-  "name": "nusa-erp",
+  "name": "toko-kita",
+  "description": "Toko-Kita — ERP + kasir lengkap untuk UMKM Indonesia (React + Vite, local-first, Supabase/MySQL/GAS opsional).",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -22,6 +23,7 @@
     "@radix-ui/react-toast": "^1.3.1",
     "@supabase/supabase-js": "^2.119.2",
     "@vladmandic/face-api": "^1.7.15",
+    "animejs": "^5.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "html5-qrcode": "^2.3.8",

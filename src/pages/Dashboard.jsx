@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Card as ShadCard, CardHeader, CardTitle, CardContent } from '@/components/ui/card.jsx'
+import CountUp from '../components/CountUp.jsx'
 
 export default function Dashboard() {
   const [periodeHari, setPeriodeHari] = useState(7) // periode grafik: 7 / 30 hari
@@ -67,7 +68,7 @@ export default function Dashboard() {
           <div>
             <div className="text-[11px] font-semibold text-muted-foreground ">Total Laba Bersih</div>
             <div className="flex items-center gap-3 mt-1.5">
-              <span className="font-display text-3xl md:text-4xl font-semibold text-foreground">{rp(labaBersihAll)}</span>
+              <span className="font-display text-3xl md:text-4xl font-semibold text-foreground"><CountUp value={labaBersihAll} format="rp" /></span>
               {growth === null
                 ? <Badge variant="outline" title="Belum ada penjualan minggu lalu sebagai pembanding">—</Badge>
                 : <Badge variant="success" title={`Omzet minggu ini ${rp(omzetMingguIni)} vs minggu lalu ${rp(omzetMingguLalu)}`}><Icon as={growth >= 0 ? ArrowUp : ArrowDown} size="sm" /> {growth >= 0 ? '+' : ''}{growth}%</Badge>}
@@ -79,10 +80,10 @@ export default function Dashboard() {
           </Button>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {canViewLaporan && <Mini label="Penjualan" value={rp(sales)} note={`${db.txs.length} transaksi`} spark={sparkOmzet} />}
-          {canViewLaporan && <Mini label="Belum dibayar" value={rp(unpaid)} note={`${db.invoices.filter(i=>i.status!=='Dibayar').length} invoice`} />}
-          <Mini label="Stok menipis" value={`${lowAll.length} produk`} note={lowAll[0]?.name||'Aman semua'} />
-          <Mini label="Pelanggan" value={`${db.customers.length}`} note="terdaftar" />
+          {canViewLaporan && <Mini label="Penjualan" numeric={sales} format="rp" note={`${db.txs.length} transaksi`} spark={sparkOmzet} />}
+          {canViewLaporan && <Mini label="Belum dibayar" numeric={unpaid} format="rp" note={`${db.invoices.filter(i=>i.status!=='Dibayar').length} invoice`} />}
+          <Mini label="Stok menipis" numeric={lowAll.length} suffix=" produk" note={lowAll[0]?.name||'Aman semua'} />
+          <Mini label="Pelanggan" numeric={db.customers.length} note="terdaftar" />
         </div>
       </div>
 
@@ -94,13 +95,13 @@ export default function Dashboard() {
           {canViewLaporan && <span className="ml-auto text-[12px] text-muted-foreground">Minggu ini: <b className="text-foreground">{rp(thisWeek.omzet)}</b></span>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {canViewLaporan && <Stat label="Pendapatan hari ini" value={rp(today.omzet)} title={rp(today.omzet)} spark={sparkOmzet}
+          {canViewLaporan && <Stat label="Pendapatan hari ini" numeric={today.omzet} format="rp" title={rp(today.omzet)} spark={sparkOmzet}
             note={growthDelta === null ? `${today.jumlahTransaksi} transaksi`
               : <span className={'inline-flex items-center gap-1 font-semibold ' + (growthDelta >= 0 ? 'text-lime' : 'text-coral')}>
                   <Icon as={growthDelta >= 0 ? ArrowUp : ArrowDown} size="sm" /> {Math.abs(growthDelta)}% vs kemarin
                 </span>} />}
-          {canViewLaporan && <Stat label="Laba kotor hari ini" value={rp(today.labaKotor)} title={rp(today.labaKotor)} note={`${rp(thisWeek.labaKotor)} minggu ini`} spark={sparkLaba} />}
-          <Stat label="Transaksi hari ini" value={String(today.jumlahTransaksi)} title={`${today.itemTerjual} item terjual`} note={`${today.itemTerjual} item terjual`} spark={sparkTransaksi} />
+          {canViewLaporan && <Stat label="Laba kotor hari ini" numeric={today.labaKotor} format="rp" title={rp(today.labaKotor)} note={`${rp(thisWeek.labaKotor)} minggu ini`} spark={sparkLaba} />}
+          <Stat label="Transaksi hari ini" numeric={today.jumlahTransaksi} title={`${today.itemTerjual} item terjual`} note={`${today.itemTerjual} item terjual`} spark={sparkTransaksi} />
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
           {canViewLaporan && <span className="inline-flex items-center gap-1.5"><Icon as={Wallet} size="sm" /> Pengeluaran hari ini: {rp(today.pengeluaran)}</span>}
@@ -230,18 +231,20 @@ function weeklyOmzet(txs, now = new Date()) {
   }
   return { omzetMingguIni, omzetMingguLalu }
 }
-function Mini({label, value, note, spark}) {
+// numeric terisi = angka statistik nyata yang menghitung naik (CountUp);
+// value teks tetap didukung untuk nilai non-angka.
+function Mini({label, value, numeric, format, suffix, note, spark}) {
   return <div className="rounded-lg border border-border bg-slate-50 p-4 dark:bg-slate-900">
     <div className="text-[12px] font-medium text-muted-foreground">{label}</div>
-    <div className="mt-1 text-[16px] font-semibold leading-tight text-foreground">{value}</div>
+    <div className="mt-1 text-[16px] font-semibold leading-tight text-foreground">{numeric !== undefined ? <CountUp value={numeric} format={format} suffix={suffix} /> : value}</div>
     <div className="text-[11px] text-muted-foreground truncate mt-0.5">{note}</div>
     {spark && <Sparkline values={spark} />}
   </div>
 }
-function Stat({label, value, note, title, spark}) {
+function Stat({label, value, numeric, format, suffix, note, title, spark}) {
   return <div className="rounded-lg border border-border bg-slate-50 p-4 dark:bg-slate-900">
     <div className="text-[12px] font-medium text-muted-foreground">{label}</div>
-    <div className="mt-1 text-[16px] font-semibold leading-tight text-foreground md:text-[20px]" title={title}>{value}</div>
+    <div className="mt-1 text-[16px] font-semibold leading-tight text-foreground md:text-[20px]" title={title}>{numeric !== undefined ? <CountUp value={numeric} format={format} suffix={suffix} /> : value}</div>
     <div className="text-[11px] text-muted-foreground truncate mt-0.5">{note}</div>
     {spark && <Sparkline values={spark} />}
   </div>

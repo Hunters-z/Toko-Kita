@@ -166,7 +166,7 @@ export default function Finance() {
           <p className="text-xs text-muted-foreground">Setiap entri di sini langsung menulis jurnal double-entry (debit/kredit seimbang).</p>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-6 gap-3">
+          <form onSubmit={handleAdd} className="form-grid">
             <Select value={type} onValueChange={v => { setType(v); setCounterAccount(v === 'Pemasukan' ? '4100' : '5200'); }}>
               <SelectTrigger className="text-sm"><SelectValue placeholder="Pilih" /></SelectTrigger>
               <SelectContent>

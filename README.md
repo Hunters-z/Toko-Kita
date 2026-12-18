@@ -1,4 +1,4 @@
-# Toko Kita 🏪
+# Toko-Kita 🏪
 
 > English version: [README.en.md](README.en.md)
 
@@ -6,7 +6,7 @@ ERP + kasir lengkap untuk UMKM Indonesia — **ringan, tanpa server, gratis**. A
 
 ![license](https://img.shields.io/badge/license-MIT-black)
 
-> 🎨 **Desain**: tema biru-terang (`nusa-erp-blue`) — netral slate, satu biru primer `#2563EB`, font Sora + Plus Jakarta Sans (bobot 400–600), angka tabular, ikon Lucide satu ukuran utama; mode gelap tersedia sebagai varian. Status tampil sebagai cap mono kecil berbingkai tipis. Emoji hanya fallback produk tanpa foto atau yang fotonya gagal dimuat.
+> 🎨 **Desain**: tema biru-terang (`toko-kita-blue`) — netral slate, satu biru primer `#2563EB`, font Sora + Plus Jakarta Sans (bobot 400–600), angka tabular, ikon Lucide satu ukuran utama; mode gelap tersedia sebagai varian. Status tampil sebagai cap mono kecil berbingkai tipis. Emoji hanya fallback produk tanpa foto atau yang fotonya gagal dimuat.
 
 ## ✨ Fitur
 
@@ -144,7 +144,7 @@ Kamu bisa **menambah/mengedit baris langsung di Google Sheets** — API akan mem
 
 ### Cara pakai bersama aplikasi React
 
-Di aplikasi Toko Kita (mode Vercel), buka **Pengaturan → Sinkron Google Sheets** dan tempel URL `/exec` tadi.
+Di aplikasi Toko-Kita (mode Vercel), buka **Pengaturan → Sinkron Google Sheets** dan tempel URL `/exec` tadi.
 Lalu **hubungkan dengan PIN admin Web App GAS** (kolom PIN di kartu yang sama, tombol "Hubungkan") — sinkron **wajib login**: tanpa token sesi admin, server menolak tarik/dorong data.
 Sesi berlaku 12 jam; bila kedaluwarsa, hubungkan ulang (data lokal tidak berubah saat sinkron ditolak).
 **PENTING — deploy bersamaan:** setelah memperbarui kode `gas/`, deploy ulang Web App-nya (Deploy → Kelola
@@ -362,6 +362,7 @@ termasuk `/api/health` wajib `X-Api-Key` (lihat bagian Keamanan saat ini).
 - **Recharts** (grafik)
 - **face-api.js** (pengenal wajah — model diunduh saat install)
 - **html5-qrcode** (scan barcode kamera)
+- **Anime.js** (halaman admin/karyawan masuk bergeser dari kanan sambil memudar; angka statistik dashboard menghitung naik ke nilai nyata; tombol memantul halus saat ditekan; semua diam bila `prefers-reduced-motion`; modal memakai animasi bawaan komponen UI)
 
 ---
 

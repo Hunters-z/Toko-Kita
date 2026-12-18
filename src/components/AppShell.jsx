@@ -10,6 +10,7 @@ import { logout } from '../lib/session.js'
 import { getTheme, applyTheme } from '../lib/theme.js'
 import { logAction } from '../lib/audit.js'
 import CommandPalette from './CommandPalette.jsx'
+import PageTransition from './PageTransition.jsx'
 
 // Shell bersama admin & karyawan (2026-11-29): sidebar putih, topbar
 // (pil cari Ctrl+K + toggle mode gelap), floating dock mobile expanding
@@ -398,7 +399,7 @@ export default function AppShell({
 
         <main className="flex-1 px-3 sm:px-6 pt-3 sm:pt-6 pb-24 md:pb-6">
           <div className="max-w-6xl mx-auto">
-            <Outlet />
+            <PageTransition><Outlet /></PageTransition>
           </div>
         </main>
       </div>

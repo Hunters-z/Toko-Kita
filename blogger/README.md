@@ -155,7 +155,7 @@ gambar/banner/link hanya diterima bila `http(s)://`, `data:image/...`
 skema lain (mis. `javascript:`) diabaikan.
 
 Catatan kategori: skema sheet `produk` GAS (`id,name,emoji,price,stock,
-minStock,discount,barcode,code,sku,buyPrice,cost,photoUrl,racks`) tidak
+minStock,discount,barcode,code,sku,buyPrice,cost,photoUrl,racks,variants`) tidak
 punya kolom `category`; kategori hanya muncul bila baris produk memuatnya
 (mis. hasil sinkron dari React yang datanya memang berkategori). Tanpa
 kategori, baris ikon memakai fallback Semua/Diskon/Terlaris dari data

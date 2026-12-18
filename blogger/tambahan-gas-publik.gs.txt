@@ -64,7 +64,7 @@
 //    Bila versi lama tambahan ini sudah terpasang, GANTI seluruh
 //    blok lama dengan isi file ini (jangan ditempel dobel).
 // 2. Di fungsi doGet(e), tepat SESUDAH baris:
-//        if (action === 'ping') return json_({ ok: true, app: 'Toko Kita', time: new Date().toISOString() });
+//        if (action === 'ping') return json_({ ok: true, app: 'Toko-Kita', time: new Date().toISOString() });
 //    tambahkan dua baris ini (lewati bila sudah ada dari pasang lama):
 //        const pub = handlePublicStoreAction_(params);
 //        if (pub) return pub;

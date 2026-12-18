@@ -583,7 +583,7 @@ function addToCart(id){
   openDrawer('cart');
 }
 function setStoreName(name){
-  var clean = String(name||'').trim() || 'Toko Kita';
+  var clean = String(name||'').trim() || 'Toko-Kita';
   var words = clean.split(/\s+/);
   var tile = $('tk-logo-tile');
   if(tile) tile.textContent = words.slice(0,2).map(function(w){return w.charAt(0);}).join('').toLowerCase() || 'tk';

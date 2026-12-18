@@ -28,7 +28,7 @@ efektif.
 3. Masih di `Code.gs`, cari fungsi `doGet`. Temukan baris ini:
 
    ```js
-   if (action === 'ping') return json_({ ok: true, app: 'Toko Kita', time: new Date().toISOString() });
+   if (action === 'ping') return json_({ ok: true, app: 'Toko-Kita', time: new Date().toISOString() });
    ```
 
    Tepat **di bawahnya** tambahkan dua baris ini (lewati bila sudah ada

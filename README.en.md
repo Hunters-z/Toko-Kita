@@ -1,4 +1,4 @@
-# Toko Kita 🏪
+# Toko-Kita 🏪
 
 > Versi Bahasa Indonesia: [README.md](README.md)
 
@@ -6,7 +6,7 @@ A complete ERP + cashier app for Indonesian small businesses — **lightweight, 
 
 ![license](https://img.shields.io/badge/license-MIT-black)
 
-> 🎨 **Design**: light blue theme (`nusa-erp-blue`) — slate neutrals, one primary blue `#2563EB`, Sora + Plus Jakarta Sans fonts (weights 400–600), tabular figures, Lucide icons at one main size; dark mode is available as a variant. Statuses render as small thin-framed mono stamps. Emoji are only a fallback for products without a photo or whose photo fails to load.
+> 🎨 **Design**: light blue theme (`toko-kita-blue`) — slate neutrals, one primary blue `#2563EB`, Sora + Plus Jakarta Sans fonts (weights 400–600), tabular figures, Lucide icons at one main size; dark mode is available as a variant. Statuses render as small thin-framed mono stamps. Emoji are only a fallback for products without a photo or whose photo fails to load.
 
 ## ✨ Features
 
@@ -144,7 +144,7 @@ You can **add/edit rows directly in Google Sheets** — the API will read the la
 
 ### Using it together with the React app
 
-In the Toko Kita app (Vercel mode), open **Settings → Google Sheets Sync** and paste the `/exec` URL above.
+In the Toko-Kita app (Vercel mode), open **Settings → Google Sheets Sync** and paste the `/exec` URL above.
 Then **connect with the GAS Web App admin PIN** (PIN field on the same card, "Connect" button) — sync **requires login**: without an admin session token, the server refuses to pull/push data.
 Sessions last 12 hours; when expired, connect again (local data is unchanged when sync is refused).
 **IMPORTANT — deploy together:** after updating the `gas/` code, redeploy the Web App (Deploy → Manage
@@ -359,6 +359,7 @@ including `/api/health` require `X-Api-Key` (see the Current security section).
 - **Recharts** (charts)
 - **face-api.js** (face recognition — models downloaded at install)
 - **html5-qrcode** (camera barcode scan)
+- **Anime.js** (admin/employee pages slide in from the right while fading; dashboard statistics count up to their real values; buttons bounce gently when pressed; all still under `prefers-reduced-motion`; modals use the UI components' built-in animation)
 
 ---
 

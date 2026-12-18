@@ -90,7 +90,7 @@ export default function Marketing() {
       <Card className="card">
         <CardHeader><CardTitle className="text-base">Luncurkan Kampanye Baru</CardTitle></CardHeader>
         <CardContent>
-          <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <form onSubmit={handleAdd} className="form-grid">
             <Input placeholder="Nama Kampanye" value={name} onChange={e => setName(e.target.value)} className="text-sm" />
             <Select value={channel} onValueChange={v => setChannel(v)}>
               <SelectTrigger className="text-sm"><SelectValue placeholder="Pilih" /></SelectTrigger>

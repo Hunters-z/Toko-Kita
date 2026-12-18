@@ -235,7 +235,7 @@ export default function IzinCuti() {
       {!admin && me && (
         <form onSubmit={submit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
           <h3 className="font-disp font-semibold text-[14px] text-slate-900">Ajukan Izin / Cuti</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="form-grid">
             <div className="space-y-1.5">
               <Label>Jenis</Label>
               <Select value={form.type} onValueChange={v => setForm({ ...form, type: v })}>
