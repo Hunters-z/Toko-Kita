@@ -5,7 +5,7 @@ import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Input } from './Inventory.jsx'
-import { changePegawaiPin, isRevokedSeedPin, migrateLegacyPins } from '../lib/session.js'
+import { changePegawaiPin, changeAdminPin, adminUsername, adminName, isRevokedSeedPin, migrateLegacyPins } from '../lib/session.js'
 import { isAdminSession } from '../lib/permissions.js'
 import { logAction } from '../lib/audit.js'
 import { descriptorFromImage } from '../lib/face.js'
@@ -40,6 +40,7 @@ export default function Employees() {
   const [loginId, setLoginId] = useState(null)
   const [enrollEmp, setEnrollEmp] = useState(null) // pegawai yang sedang didaftarkan wajahnya
   const [login, setLogin] = useState({ username: '', oldPin: '', newPin: '' })
+  const [editAdmin, setEditAdmin] = useState(null) // {name, username, oldPin, newPin}
 
   const flash = t => { setMsg(t); setTimeout(() => setMsg(''), 5000) }
   // Simpan dengan re-base ke DB segar (pola POS/Invoices): perubahan
@@ -59,7 +60,7 @@ export default function Employees() {
   const usernameTaken = (username, exceptId) => {
     const u = String(username || '').trim().toLowerCase()
     // Cek di DB segar, bukan state mount-time.
-    return !!u && loadDB().employees.some(x => x.id !== exceptId && x.username && x.username.toLowerCase() === u)
+    return !!u && (u === adminUsername(loadDB()) && exceptId !== 'admin' ? true : loadDB().employees.some(x => x.id !== exceptId && x.username && x.username.toLowerCase() === u))
   }
 
   const add = async e => {
@@ -221,6 +222,23 @@ export default function Employees() {
     setEnrollEmp(null)
   }
 
+  const simpanAdmin = async e => {
+    e.preventDefault()
+    if (!isAdminSession(loadDB())) { flash('Hanya admin yang boleh mengubah akun admin.'); return }
+    const username = editAdmin.username.trim().toLowerCase()
+    if (!/^[a-zA-Z0-9._-]{3,}$/.test(username)) { flash('Username admin minimal 3 karakter, boleh huruf, angka, titik, garis bawah.'); return }
+    if (loadDB().employees.some(x => x.username && x.username.toLowerCase() === username)) { flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return }
+    if (editAdmin.newPin) {
+      const hasil = await changeAdminPin(loadDB(), editAdmin.oldPin, editAdmin.newPin)
+      if (!hasil.ok) { flash(hasil.error); return }
+    }
+    const fresh = loadDB()
+    persist({ ...fresh, settings: { ...fresh.settings, adminName: editAdmin.name.trim() || 'Admin', adminUsername: username } })
+    setEditAdmin(null)
+    logAction({ action:'ubah', entity:'pegawai', entityId:'admin', detail:`Akun admin diubah (username ${username})`, before:null, after:{ username } })
+    flash('Akun admin tersimpan. Login portal berikutnya pakai username ini; ikut tersinkron ke Supabase.')
+  }
+
   // rekap hari ini
   const today = new Date().toDateString()
   const todayAtt = db.attendance.filter(a => new Date(a.in).toDateString() === today)
@@ -259,6 +277,30 @@ export default function Employees() {
       )}
 
       <Card title="Daftar pegawai">
+        <div className="py-3 border-b border-line">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-slate-900 text-white grid place-items-center font-semibold text-xs">{adminName(db).slice(0,2).toUpperCase()}</div>
+            <div>
+              <b className="text-[14px]">{adminName(db)}</b> <Badge>Admin</Badge>
+              <div className="text-[12px] text-muted-foreground">Kategori Admin · username: <b>{adminUsername(db)}</b> · login portal membuka menu admin</div>
+            </div>
+            <div className="ml-auto">
+              <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1" onClick={() => setEditAdmin({ name: adminName(db), username: adminUsername(db), oldPin:'', newPin:'' })}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah admin</Button>
+            </div>
+          </div>
+          {editAdmin && (
+            <form onSubmit={simpanAdmin} className="mt-3 space-y-3">
+              <div className="form-grid">
+                <Input label="Nama admin" value={editAdmin.name} onChange={e=>setEditAdmin({...editAdmin,name:e.target.value})} required />
+                <Input label="Username admin" value={editAdmin.username} onChange={e=>setEditAdmin({...editAdmin,username:e.target.value})} required />
+                <Input label="PIN lama (isi bila ganti PIN)" type="password" inputMode="numeric" value={editAdmin.oldPin} onChange={e=>setEditAdmin({...editAdmin,oldPin:e.target.value})} placeholder="PIN saat ini" />
+                <Input label="PIN baru (kosongkan bila tetap)" type="password" inputMode="numeric" value={editAdmin.newPin} onChange={e=>setEditAdmin({...editAdmin,newPin:e.target.value})} placeholder="PIN baru 4–6 angka" />
+                <Button size="sm" type="submit">Simpan admin</Button>
+                <Button size="sm" variant="outline" type="button" onClick={()=>setEditAdmin(null)}>Batal</Button>
+              </div>
+            </form>
+          )}
+        </div>
         {db.employees?.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pegawai. Tambahkan pegawai pertama lewat formulir di bawah.</p>}
         {db.employees?.map(emp => {
           const att = todayAtt.find(a => a.empId === emp.id)

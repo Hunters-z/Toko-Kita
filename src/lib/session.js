@@ -278,6 +278,8 @@ export async function migrateLegacyPins(db) {
 // membuat PIN lewat pengaturan awal. Dipakai Login.jsx (banner lama) dan
 // Settings.jsx; getAdminSession() di bawah juga memakai ini untuk
 // membatalkan sesi lama bila PIN belum diatur pengguna sendiri.
+export function adminUsername(db) { return (db?.settings?.adminUsername || 'admin').trim().toLowerCase() }
+export function adminName(db) { return db?.settings?.adminName || 'Admin' }
 export function adminMustChangePin(db) {
   const s = db?.settings || {}
   if (s.adminMustChangePin) return true
@@ -341,12 +343,14 @@ export function getSession(db) {
 // layar pengaturan awal. PIN yang sudah diatur pengguna selalu berhasil
 // dengan sesi langsung (mustChangePin:false); form ganti PIN wajib admin
 // tidak lagi terjangkau dari login.
-export async function loginAdmin(pin, db) {
+export async function loginAdmin(pin, db, username) {
   const clean = String(pin ?? '').trim()
   if (!clean) return { ok: false, mustChangePin: false }
   const lockedUntil = loginLockedUntil('admin')
   if (lockedUntil) return { ok: false, mustChangePin: false, locked: true, lockedUntil }
   await migrateLegacyPins(db)
+  if (username !== undefined && String(username).trim() !== '' && String(username).trim().toLowerCase() !== adminUsername(db))
+    return { ok: false, mustChangePin: false, usernameSalah: true }
   if (!adminPinIsSet(db)) return { ok: false, mustChangePin: false, notSet: true }
   const s = db.settings || {}
   const ok = (await hashPin(clean, s.pinSalt)) === s.adminPinHash
@@ -384,7 +388,7 @@ export async function loginPegawai(username, pin, db) {
   const clean = String(pin ?? '').trim()
   const scope = 'pegawai:' + String(username || '').trim().toLowerCase()
   const emp = db.employees.find(
-    e => e.username && e.username.toLowerCase() === String(username).trim().toLowerCase()
+    e => e.id !== 'admin' && e.kategori !== 'Admin' && e.username && e.username.toLowerCase() === String(username).trim().toLowerCase()
   )
   if (!emp || !clean) return { ok: false, locked: false }
   const lockedUntil = loginLockedUntil(scope)

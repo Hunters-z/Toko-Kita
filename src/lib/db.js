@@ -54,6 +54,7 @@
 import { loadDB, saveDB } from './store.js'
 
 export const BACKEND_CONFIG_KEY = 'tk_db_backend'
+export const DATA_MODE_KEY = 'tk_data_mode' // 'cloud' | 'local' (pilihan eksplisit)
 export const SYNC_STATUS_KEY = 'tk_db_sync_status'
 
 const ADAPTER_IDS = ['local', 'supabase', 'mysql']
@@ -130,6 +131,22 @@ export function setBackendConfig(cfg) {
     // untuk sesi ini, tapi tidak tersimpan. Jangan throw ke pemanggil UI.
   }
   return normalized
+}
+
+// Mode data (2026-12-18, cloud-first): 'cloud' = Supabase sumber utama,
+// lokal hanya cache offline; 'local' = pilihan sadar pemakai sendiri.
+// Belum memilih -> null. Menghubungkan Supabase hanya di Pengaturan
+// admin -> Backend Data (bukan layar awal portal, koreksi 2026-12-18).
+export function getDataMode() {
+  try {
+    const m = localStorage.getItem(DATA_MODE_KEY)
+    if (m === 'cloud' || m === 'local') return m
+  } catch {}
+  return getBackendConfig().adapter !== 'local' ? 'cloud' : null
+}
+export function setDataMode(mode) {
+  try { localStorage.setItem(DATA_MODE_KEY, mode) } catch {}
+  return mode
 }
 
 export function getActiveAdapter() {
@@ -352,7 +369,7 @@ export function countRows(db) {
 // apa adanya ke backend yang dikonfigurasi — backend itu diasumsikan
 // tepercaya (lihat peringatan di Settings.jsx). Yang diperbaiki di sini
 // adalah arah sebaliknya: remote tidak boleh menimpa kredensial lokal.
-const SETTINGS_CREDENTIAL_KEYS = new Set(['adminPinHash', 'pinSalt', 'adminPin'])
+const SETTINGS_CREDENTIAL_KEYS = new Set(['adminPinHash', 'pinSalt', 'adminPin', 'adminUsername', 'adminName', 'adminMustChangePin'])
 const EMPLOYEE_CREDENTIAL_KEYS = ['pin', 'credId']
 
 function mergeSettingsKeepingLocalCredentials(localSettings, remoteSettings) {
@@ -397,7 +414,7 @@ export function stripCredentialsForExport(db) {
   if (!isPlainObject(db)) return db
   const out = clone(db)
   if (isPlainObject(out.settings)) {
-    for (const k of SETTINGS_CREDENTIAL_KEYS) delete out.settings[k]
+    for (const k of ['adminPinHash','pinSalt','adminPin']) delete out.settings[k]
   }
   if (Array.isArray(out.employees)) {
     out.employees = out.employees.map((e) => {
@@ -448,7 +465,7 @@ export function preserveLocalCredentials(restoredDb, localDb) {
   return out
 }
 
-export function mergeDatabases(localDb, remoteDb) {
+export function mergeDatabases(localDb, remoteDb, opts = {}) {
   const local = isPlainObject(localDb) ? localDb : {}
   const remote = isPlainObject(remoteDb) ? remoteDb : {}
   const out = {}
@@ -459,10 +476,32 @@ export function mergeDatabases(localDb, remoteDb) {
     // Kredensial: tidak pernah diambil dari remote (lihat atas).
     if (key === 'settings' && (isPlainObject(l) || isPlainObject(r))) {
       out[key] = mergeSettingsKeepingLocalCredentials(l, r)
+      // Mode cloud (pemilik menghubungkan Supabase-nya sendiri): PIN
+      // admin + identitas admin dari cloud diadopsi — domain/perangkat
+      // baru tidak lagi diminta membuat PIN baru.
+      if (isPlainObject(r) && (opts.kredensialRemote || opts.isiKredensialKosong)) {
+        for (const k of ['adminPinHash','pinSalt','adminPin','adminMustChangePin','adminUsername','adminName']) {
+          if (r[k] === undefined) continue
+          // Sinkron berkala tidak menimpa perubahan lokal yang belum
+          // terdorong; hanya mengisi yang kosong. Adopsi penuh hanya
+          // saat hubungkan eksplisit dari Pengaturan admin.
+          if (opts.kredensialRemote || out[key][k] === undefined || out[key][k] === '')
+            out[key][k] = clone(r[k])
+        }
+      }
       continue
     }
     if (key === 'employees' && (Array.isArray(l) || Array.isArray(r))) {
       out[key] = mergeEmployeesKeepingLocalCredentials(l, r)
+      if (opts.kredensialRemote && Array.isArray(r)) {
+        const remoteById = new Map(r.filter(e=>e?.id!=null).map(e=>[String(e.id),e]))
+        out[key] = out[key].map(row => {
+          const rr = remoteById.get(String(row.id)); if (!rr) return row
+          const c = {...row}
+          for (const k of EMPLOYEE_CREDENTIAL_KEYS) if (rr[k]!==undefined) c[k]=clone(rr[k])
+          return c
+        })
+      }
       continue
     }
     if (l === undefined) {
@@ -596,7 +635,7 @@ export async function syncNow() {
     // 2. GABUNG — WAJIB re-base dari loadDB() segar di titik ini, jangan
     //    pakai snapshot DB yang dipegang dari sebelum pull (snapshot basi
     //    akan menimpa perubahan yang terjadi selama pull berjalan).
-    const merged = mergeDatabases(loadDB(), remote)
+    const merged = mergeDatabases(loadDB(), remote, { isiKredensialKosong: getDataMode() === 'cloud' })
     abaikanSchedulePushBerikutnya = true
     try {
       saveDB(merged)
@@ -763,6 +802,30 @@ export function initSync() {
   if (typeof syncIntervalId === 'object' && syncIntervalId !== null && typeof syncIntervalId.unref === 'function') {
     syncIntervalId.unref()
   }
+}
+
+// Hubungkan Supabase dari Pengaturan admin -> Backend Data: tarik data
+// cloud termasuk admin/PIN hash/pegawai, jadikan cache lokal; cloud
+// kosong -> data lokal saat ini didorong sebagai awal (migrasi origin
+// lama). Gagal -> throw pesan Indonesia, mode tidak berubah.
+export async function hubungkanSupabase(url, anonKey) {
+  const cfg = setBackendConfig({ adapter: 'supabase', supabase: { url: String(url||'').trim(), anonKey: String(anonKey||'').trim() } })
+  const adapter = await resolveAdapter('supabase')
+  const remote = await adapter.pull(cfg)
+  setDataMode('cloud')
+  if (remote == null) {
+    const db = loadDB()
+    await adapter.push(cfg, db)
+    writeSyncStatus({ adapter:'supabase', lastSyncAt: nowISO(), lastPullAt: nowISO(), lastPushAt: nowISO(), pulledRows:0, pushedRows: countRows(db), error:null })
+    return { db, adaDataCloud: false }
+  }
+  const merged = mergeDatabases(loadDB(), remote, { kredensialRemote: true })
+  abaikanSchedulePushBerikutnya = true
+  try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
+  let error = null
+  try { await adapter.push(cfg, merged) } catch (e) { error = denganKonteks('Data cloud ditarik, tapi mendorong balik gagal', e.message) }
+  writeSyncStatus({ adapter:'supabase', lastSyncAt: nowISO(), lastPullAt: nowISO(), lastPushAt: error?null:nowISO(), pulledRows: countRows(merged), pushedRows: error?0:countRows(merged), error })
+  return { db: merged, adaDataCloud: true, error }
 }
 
 // Uji koneksi backend sesuai konfigurasi yang diberikan (bila cfg kosong,

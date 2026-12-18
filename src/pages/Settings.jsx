@@ -3,7 +3,7 @@ import { loadDB, saveDB, resetDB, ppnRateOf, formatPpnRate } from '../lib/store.
 import { logAction } from '../lib/audit.js'
 import { changeAdminPin, adminMustChangePin } from '../lib/session.js'
 import { getSyncStatus, syncGas, testGasConnection, loginGas, getGasSessionInfo, clearGasToken } from '../lib/gas-adapter.js'
-import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials, ringkasStatusSinkron, pesanGagalHasilSinkron } from '../lib/db.js'
+import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials, ringkasStatusSinkron, pesanGagalHasilSinkron, hubungkanSupabase, setDataMode } from '../lib/db.js'
 import { getPricelists, saveList, KEYS as CRM_KEYS } from '../lib/crm.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
@@ -101,6 +101,9 @@ export default function Settings() {
   const gantiBackend = adapter => {
     const cfg = { ...backendCfg, adapter }
     setBackendCfg(cfg); setBackendConfig(cfg)
+    // Mode lokal sendiri adalah pilihan sadar di Pengaturan ini; mode
+    // cloud baru aktif sesudah tombol Hubungkan berhasil menarik data.
+    if (adapter === 'local') setDataMode('local')
     setDbTestMsg(''); setDbSyncMsg('')
     if (backendCfg.adapter !== adapter) {
       logAction({
@@ -589,8 +592,8 @@ export default function Settings() {
           <p className="text-[12px] text-muted-foreground">Pilih tempat data toko disimpan dan disinkronkan. Pengaturan ini tersimpan di browser ini saja dan tetap berlaku walau backend diganti.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {[
-              { id: 'local', nama: 'Lokal', ket: 'Data hanya di browser ini (bawaan).' },
-              { id: 'supabase', nama: 'Supabase', ket: 'Sinkron ke database cloud Supabase.' },
+              { id: 'local', nama: 'Lokal sendiri', ket: 'Data hanya di browser ini — untuk pemakaian sendiri.' },
+              { id: 'supabase', nama: 'Supabase (cloud)', ket: 'Sumber utama di cloud; lokal hanya cache offline.' },
               { id: 'mysql', nama: 'MySQL (server sendiri)', ket: 'Sinkron ke server MySQL sendiri via API tipis.' },
             ].map(p => (
               <button key={p.id} type="button" onClick={() => gantiBackend(p.id)}
@@ -621,7 +624,7 @@ export default function Settings() {
                   <li>Tekan <b className="text-foreground">Uji Koneksi</b> di bawah — pastikan langkah 2 sudah dijalankan, karena tanpa tabel <code>toko_kita_kv</code> tes pasti gagal. Bila gagal, pesannya berisi langkah perbaikannya.</li>
                 </ol>
                 <p className="text-muted-foreground">Fitur/koleksi baru (mis. Reservasi Marketplace) <b className="text-foreground">otomatis ikut tersinkron</b> — tidak perlu tambah tabel atau SQL lagi: seluruh database toko tersimpan sebagai satu baris di tabel <code>toko_kita_kv</code>.</p>
-                <p className="text-muted-foreground"><b className="text-foreground">Di perangkat lain</b> (HP/komputer kedua): pilih backend Supabase lalu isi <b className="text-foreground">URL Proyek + Anon Key yang sama</b> — pengaturan backend tersimpan per perangkat/browser dan tidak ikut tersinkron, jadi perangkat yang belum diisi akan tetap memakai data lokalnya sendiri. URL yang ditempel dengan garis miring di akhir atau akhiran <code>/rest/v1</code> dibersihkan otomatis.</p>
+                <p className="text-muted-foreground"><b className="text-foreground">Di perangkat lain</b> (HP/komputer kedua): masuk sebagai admin, buka Pengaturan → Backend Data, pilih Supabase, isi <b className="text-foreground">URL Proyek + Anon Key yang sama</b>, lalu tekan <b className="text-foreground">Hubungkan &amp; tarik data cloud</b> — pengaturan backend tersimpan per perangkat/browser dan tidak ikut tersinkron, jadi perangkat yang belum dihubungkan akan tetap memakai data lokalnya sendiri. URL yang ditempel dengan garis miring di akhir atau akhiran <code>/rest/v1</code> dibersihkan otomatis.</p>
               </div>
               <div>
                 <label className="form-label block mb-1.5">URL Proyek Supabase</label>
@@ -646,6 +649,27 @@ export default function Settings() {
             </div>
           )}
           <div className="flex flex-wrap gap-2">
+            {backendCfg.adapter === 'supabase' && (
+              <Button className="gap-2" data-testid="db-connect-btn" disabled={dbSyncBusy} onClick={async () => {
+                setDbSyncBusy(true); setDbSyncMsg('')
+                try {
+                  const hasil = await hubungkanSupabase(backendCfg.supabase?.url, backendCfg.supabase?.anonKey)
+                  setBackendCfg(getBackendConfig())
+                  setDbSyncStatus(getDbSyncStatus())
+                  setDb(loadDB())
+                  const pesan = hasil.adaDataCloud
+                    ? 'Terhubung ke Supabase. Data toko, admin, dan pegawai ditarik dari cloud — lokal sekarang hanya cache offline.'
+                    : 'Terhubung ke Supabase, cloud masih kosong. Data di perangkat ini didorong sebagai data awal ke cloud.'
+                  setDbSyncMsg(hasil.error ? pesan + ' ' + hasil.error : pesan)
+                  toast({ title: hasil.error ? 'Terhubung, tapi dorong balik bermasalah.' : 'Terhubung ke Supabase.', description: hasil.error || pesan, variant: hasil.error ? 'destructive' : undefined })
+                } catch (e) {
+                  const jelas = jelaskanGagalUji(e)
+                  setDbSyncMsg('Gagal menghubungkan Supabase: ' + jelas)
+                  setDbSyncStatus(getDbSyncStatus())
+                  toast({ title: 'Gagal menghubungkan Supabase.', description: jelas, variant: 'destructive' })
+                } finally { setDbSyncBusy(false) }
+              }}><Icon as={Database} size="sm" /> {dbSyncBusy ? 'Menghubungkan…' : 'Hubungkan & tarik data cloud'}</Button>
+            )}
             <Button variant="outline" data-testid="db-test-btn" disabled={backendCfg.adapter === 'local' || dbTestBusy} onClick={async () => {
               setDbTestBusy(true); setDbTestMsg(''); setDbTestOk(false)
               try {

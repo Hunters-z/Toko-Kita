@@ -14,7 +14,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { loadDB } from '../lib/store.js'
-import { loginAdmin, loginPegawai, getSession, migrateLegacyPins, adminPinIsSet, setupAdminPin, changeAdminPin, changePegawaiPin } from '../lib/session.js'
+import { loginAdmin, loginPegawai, getSession, migrateLegacyPins, adminPinIsSet, setupAdminPin, changeAdminPin, changePegawaiPin, adminUsername } from '../lib/session.js'
+import { getDataMode, getBackendConfig, syncNow } from '../lib/db.js'
 import { logAction } from '../lib/audit.js'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -42,11 +43,17 @@ export default function Login() {
   // mengubah status: PIN plaintext lama -> hash seed -> tetap butuh setup;
   // PIN plaintext pilihan pengguna -> hash -> login biasa).
   const [needsSetup, setNeedsSetup] = useState(() => !adminPinIsSet(db))
+  const mode = getBackendConfig().adapter !== 'local' ? 'cloud' : 'local'
 
   // Migrasi sekali jalan: PIN plaintext lama diubah jadi hash (tanpa login).
   useEffect(() => {
     migrateLegacyPins(db)
-      .then(() => setNeedsSetup(!adminPinIsSet(loadDB())))
+      .then(async () => {
+        if (!adminPinIsSet(loadDB()) && getDataMode() === 'cloud') {
+          try { await syncNow() } catch {}
+        }
+        setNeedsSetup(!adminPinIsSet(loadDB()))
+      })
       .catch(() => {})
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -60,7 +67,7 @@ export default function Login() {
   const doAdmin = async pin => {
     setBusy(true)
     try {
-      const hasil = await loginAdmin(pin, db)
+      const hasil = await loginAdmin(pin, db, form.username)
       if (!hasil.ok) {
         // PIN belum diatur (instalasi baru / PIN seed lama): alihkan ke
         // layar pengaturan awal, bukan menampilkan "PIN salah".
@@ -113,7 +120,7 @@ export default function Login() {
     e.preventDefault()
     const username = form.username.trim().toLowerCase()
     if (!form.pin.trim()) { setErr('PIN masih kosong. Isi PIN Anda terlebih dahulu.'); return }
-    if (username === '' || username === 'admin') return doAdmin(form.pin)
+    if (username === '' || username === adminUsername(db)) return doAdmin(form.pin)
     return doPegawai(form.username, form.pin)
   }
 
@@ -175,11 +182,11 @@ export default function Login() {
       </div>
 
       <div className="w-full max-w-md">
-      {needsSetup ? (
+{needsSetup ? (
         <form onSubmit={doSetupPin} className="bg-white rounded-2xl border border-blue-300 p-6 shadow-sm">
           <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-blue-600" /> Pengaturan awal — buat PIN admin</h2>
           <p className="text-[12px] text-slate-500 mb-4">
-            Belum ada PIN admin di perangkat ini. Buat PIN admin Anda sendiri (4–6 angka) — PIN ini hanya tersimpan di perangkat ini sebagai hash, dan hanya Anda yang tahu. Tidak ada PIN bawaan yang bisa dipakai orang lain.
+            {mode === 'cloud' ? 'Cloud belum punya PIN admin. Buat PIN admin (4–6 angka) — hash-nya tersimpan di Supabase dan berlaku di semua perangkat yang terhubung.' : 'Belum ada PIN admin di perangkat ini. Buat PIN admin Anda sendiri (4–6 angka). Menghubungkan Supabase dilakukan sesudah masuk, di Pengaturan admin → Backend Data.'}
           </p>
           {pinErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
           {err && <p className="text-[12px] text-amber-700 font-semibold mb-3">{err}</p>}
@@ -226,7 +233,7 @@ export default function Login() {
           <div className="space-y-1.5">
             <Label>Username</Label>
             <Input value={form.username} onChange={e => { setForm({ ...form, username: e.target.value }); setErr('') }} placeholder="admin atau username karyawan" autoFocus autoComplete="username"/>
-            <p className="text-[11px] text-slate-400">Admin: isi <b>admin</b> (atau kosongkan). Karyawan: isi username dari admin.</p>
+            <p className="text-[11px] text-slate-400">Admin: isi username admin (bawaan <b>admin</b>, bisa diganti di menu Pegawai). Karyawan: isi username dari admin.</p>
           </div>
           <div className="space-y-1.5">
             <Label>PIN</Label>
@@ -235,6 +242,7 @@ export default function Login() {
           <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Masuk</Button>
         </div>
         <p className="text-[11px] text-slate-400 mt-3">Belum punya akses login karyawan? Minta admin mengaturnya di menu Pegawai.</p>
+        <p className="text-[11px] mt-2 font-semibold " >{mode === 'cloud' ? <span className="text-emerald-700">Mode cloud Supabase — lokal hanya cache offline.</span> : <span className="text-amber-700">Mode lokal — data hanya di perangkat ini. Supabase dihubungkan di Pengaturan admin → Backend Data.</span>}</p>
       </form>
       <p className="text-center mt-4"><a href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 hover:underline"><Icon as={Store} size="sm"/> Kembali ke toko online</a></p>
       </>

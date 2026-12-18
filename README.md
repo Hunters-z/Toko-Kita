@@ -183,14 +183,22 @@ Bila mau parity, perlu dibangun terpisah lalu deploy ulang Web App.
 
 ## 💾 Backend data
 
-Aplikasi ini **local-first**: data tinggal di perangkat (`localStorage`) dan
-aplikasi tetap jalan penuh tanpa internet. Backend jarak jauh hanya tempat
-sinkron di latar belakang antar perangkat — bukan database utama.
+Aplikasi ini **cloud-first bila Supabase dihubungkan**: Supabase sumber
+utama, perangkat hanya cache offline. Menghubungkan Supabase dilakukan
+**di Pengaturan admin → Backend Data** (bukan layar awal): portal dibuka
+seperti biasa, admin masuk, lalu pilih Supabase, isi URL + anon key, dan
+tekan **Hubungkan & tarik data cloud** — data toko, admin
+(username/nama/hash PIN), dan pegawai ditarik dari cloud. Mode **Lokal
+sendiri** tetap ada sebagai pilihan di Pengaturan yang sama, untuk orang
+yang memakai project ini sendiri di satu perangkat. Migrasi alamat lama
+→ domain baru: di alamat lama Pengaturan → Backend Data → Supabase →
+Sinkron Sekarang, lalu di domain baru masuk sebagai admin dan hubungkan
+URL + anon key yang sama di Pengaturan admin.
 
 | Backend | Cocok untuk | Cara pilih |
 |---|---|---|
-| **Lokal** (bawaan) | Satu perangkat, tanpa setup | Tidak perlu apa-apa |
-| **Supabase** | Multi-perangkat, tanpa kelola server | Pengaturan → Backend data, isi URL + anon key project Supabase. Panduannya ada di dalam aplikasi: buat project → jalankan `supabase/schema.sql` di SQL Editor (tombol Salin SQL) → jalankan blok kebijakan A → tempel URL + anon key → Uji Koneksi. Pesan gagal Uji Koneksi sudah diterjemahkan ke bahasa Indonesia beserta langkah perbaikannya. Uji Koneksi memeriksa baca + tulis (baris uji sementara yang langsung dihapus) supaya penolakan RLS yang diam-diam ikut ketahuan. Fitur/koleksi baru otomatis ikut tersinkron (satu baris `toko_kita_kv` — satu tabel untuk jalur blok A; blok B menambah tabel allowlist `toko_kita_admins`) — tidak perlu tambah tabel/SQL lagi. |
+| **Lokal sendiri** | Satu perangkat, pemakaian sendiri | Pengaturan admin → Backend Data |
+| **Supabase (cloud, utama)** | Multi-perangkat/domain, tanpa kelola server | Pengaturan admin → Backend Data, isi URL + anon key project Supabase, tekan Hubungkan & tarik data cloud. Panduannya ada di dalam aplikasi: buat project → jalankan `supabase/schema.sql` di SQL Editor (tombol Salin SQL) → jalankan blok kebijakan A → tempel URL + anon key → Uji Koneksi. Pesan gagal Uji Koneksi sudah diterjemahkan ke bahasa Indonesia beserta langkah perbaikannya. Uji Koneksi memeriksa baca + tulis (baris uji sementara yang langsung dihapus) supaya penolakan RLS yang diam-diam ikut ketahuan. Fitur/koleksi baru otomatis ikut tersinkron (satu baris `toko_kita_kv` — satu tabel untuk jalur blok A; blok B menambah tabel allowlist `toko_kita_admins`) — tidak perlu tambah tabel/SQL lagi. |
 | **MySQL** | Data di server/MySQL sendiri | Pengaturan → Backend data, isi URL API + API key server tipis `server/` |
 
 **Supabase jujur:** pilihan backend + URL proyek + anon key tersimpan
