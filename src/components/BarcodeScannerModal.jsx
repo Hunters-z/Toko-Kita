@@ -71,6 +71,9 @@ export function BarcodeScannerModal({ onScan, onClose }) {
   }
 
   useEffect(() => {
+    // Jangan langsung buka keyboard di HP: lepas fokus kolom pencarian di
+    // belakang modal; keyboard baru muncul bila kolom manual diketuk.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     doneRef.current = false
     startCamera()
     return () => { stopCamera() }
@@ -162,7 +165,6 @@ export function BarcodeScannerModal({ onScan, onClose }) {
               value={manual}
               onChange={e => setManual(e.target.value)}
               className="flex-1 text-xs bg-card2"
-              autoFocus
             />
             <Button type="submit" size="sm" className="rounded-xl text-xs px-3">OK</Button>
           </div>

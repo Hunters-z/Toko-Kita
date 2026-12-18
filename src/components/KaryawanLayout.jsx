@@ -42,8 +42,14 @@ export default function KaryawanLayout() {
 
   // Dock bawah mobile: 4 item pribadi pertama + tombol Menu (drawer).
   const SHORT = { 'Kasir / POS': 'Kasir', 'Riwayat Absensi': 'Riwayat', 'Izin / Cuti': 'Izin', 'Slip Gaji': 'Gaji', 'Klaim Pengeluaran': 'Klaim', 'Profil Saya': 'Profil' }
+  // Navbar bawah: Riwayat Absensi diganti Slip Gaji (permintaan 2026-12-18);
+  // Riwayat tetap ada di drawer Menu.
+  const bottomNames = bolehPos
+    ? ['Kasir / POS', 'Absen', 'Slip Gaji', 'Izin / Cuti']
+    : ['Absen', 'Slip Gaji', 'Izin / Cuti', 'Klaim Pengeluaran']
   const bottomNav = [
-    ...personal.slice(0, 4).map(p => ({ label: SHORT[p.name] || p.name, path: p.to, icon: p.icon })),
+    ...bottomNames.map(n => personal.find(p => p.name === n)).filter(Boolean)
+      .map(p => ({ label: SHORT[p.name] || p.name, path: p.to, icon: p.icon })),
     { label: 'Menu', path: null, icon: Menu },
   ]
 

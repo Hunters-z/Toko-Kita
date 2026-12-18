@@ -14,7 +14,8 @@ import { Label } from '@/components/ui/label.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
 import { toast } from '@/components/ui/use-toast.jsx'
-import { Receipt, CheckCircle2, XCircle, Clock, Banknote, Send } from 'lucide-react'
+import { Receipt, CheckCircle2, XCircle, Clock, Banknote, Send, Paperclip, X, FileText } from 'lucide-react'
+import { processAttachmentFile, ATTACH_MAX_FILES } from '../lib/claimAttachment.js'
 
 function StatusBadge({ status }) {
   if (status === 'Disetujui') return <Badge variant="success" className="gap-1"><Icon as={CheckCircle2} size="sm" /> Disetujui</Badge>
@@ -32,6 +33,7 @@ export default function ExpenseClaims() {
 
   const [claims, setClaims] = useState(loadClaims)
   const [form, setForm] = useState({ date: todayStr(), desc: '', amount: '', note: '' })
+  const [attachments, setAttachments] = useState([])
 
   useEffect(() => { saveClaims(claims) }, [claims])
 
@@ -50,12 +52,28 @@ export default function ExpenseClaims() {
     if (!(Number(form.amount) > 0)) { toast({ title: 'Nominal harus lebih dari 0', variant: 'destructive' }); return }
     const rec = {
       id: newId('clm_'), employeeId: me.id, date: form.date, desc: form.desc.trim(),
-      amount: Number(form.amount), note: form.note.trim(), status: 'Diajukan',
+      amount: Number(form.amount), note: form.note.trim(), attachments, status: 'Diajukan',
       createdAt: new Date().toISOString(),
     }
     setClaims(prev => [rec, ...prev])
-    setForm({ date: todayStr(), desc: '', amount: '', note: '' })
+    setForm({ date: todayStr(), desc: '', amount: '', note: '' }); setAttachments([])
     toast({ title: 'Klaim diajukan', description: 'Menunggu persetujuan admin.' })
+  }
+
+
+  const addFiles = async e => {
+    const files = [...(e.target.files || [])]
+    e.target.value = ''
+    if (attachments.length + files.length > ATTACH_MAX_FILES) {
+      toast({ title: `Maks ${ATTACH_MAX_FILES} lampiran per klaim`, variant: 'destructive' }); return
+    }
+    try {
+      const processed = []
+      for (const f of files) processed.push(await processAttachmentFile(f))
+      setAttachments(prev => [...prev, ...processed])
+    } catch (err) {
+      toast({ title: err.message, variant: 'destructive' })
+    }
   }
 
   const decide = (id, status) => {
@@ -133,8 +151,32 @@ export default function ExpenseClaims() {
             <Input value={form.desc} onChange={e => setForm({ ...form, desc: e.target.value })} placeholder="cth. Bensin antar barang ke pelanggan" />
           </div>
           <div className="space-y-1.5">
-            <Label>Catatan / lampiran</Label>
+            <Label>Catatan</Label>
             <Textarea value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="cth. Kwitansi SPBU no. 123, foto kwitansi tersimpan di arsip toko" />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Foto / dokumen lampiran (opsional, maks {ATTACH_MAX_FILES})</Label>
+            <label className="flex items-center gap-2 border border-dashed border-slate-300 rounded-lg px-3 py-2.5 text-[13px] text-slate-600 cursor-pointer hover:bg-slate-50">
+              <Icon as={Paperclip} size="sm" className="text-blue-600" />
+              Tambah foto kwitansi atau PDF (foto maks 5 MB, PDF maks 700 KB)
+              <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" multiple className="hidden" onChange={addFiles} />
+            </label>
+            {attachments.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {attachments.map((a, i) => (
+                  <span key={i} className="relative inline-flex items-center gap-2 border border-slate-200 rounded-lg p-1.5 pr-2 text-[12px] text-slate-700">
+                    {a.kind === 'foto'
+                      ? <img src={a.dataUrl} alt={a.name} className="w-10 h-10 object-cover rounded" />
+                      : <span className="w-10 h-10 grid place-items-center bg-red-50 text-red-600 rounded"><Icon as={FileText} size="sm" /></span>}
+                    <span className="max-w-[140px] truncate">{a.name}</span>
+                    <button type="button" aria-label={`Hapus ${a.name}`} className="text-slate-400 hover:text-red-600"
+                      onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))}>
+                      <Icon as={X} size="sm" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           <Button type="submit" className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={Send} size="sm" /> Kirim klaim</Button>
         </form>
@@ -168,6 +210,19 @@ export default function ExpenseClaims() {
                 )}
               </div>
             </div>
+            {Array.isArray(c.attachments) && c.attachments.length > 0 && (
+              <div className="flex flex-wrap gap-2 pl-[48px] mt-2">
+                {c.attachments.map((a, i) => (
+                  <a key={i} href={a.dataUrl} target="_blank" rel="noreferrer" download={a.kind === 'pdf' ? a.name : undefined}
+                    className="inline-flex items-center gap-2 border border-slate-200 rounded-lg p-1.5 pr-2 text-[12px] text-blue-700 hover:bg-blue-50">
+                    {a.kind === 'foto'
+                      ? <img src={a.dataUrl} alt={a.name} className="w-9 h-9 object-cover rounded" />
+                      : <span className="w-9 h-9 grid place-items-center bg-red-50 text-red-600 rounded"><Icon as={FileText} size="sm" /></span>}
+                    <span className="max-w-[140px] truncate">{a.name}</span>
+                  </a>
+                ))}
+              </div>
+            )}
             {c.status === 'Dibayar' && <p className="text-[11px] text-slate-500 pl-[48px] mt-1">Dibayar {c.paidAt ? fmtDate(c.paidAt.slice(0, 10)) : ''}. Tercatat di Pengeluaran toko + jurnal 5200/1100.</p>}
           </div>
         ))}
