@@ -1,5 +1,5 @@
 // Dialog ambil foto: kamera getUserMedia + fallback upload file.
-// Dipakai untuk pendaftaran wajah pegawai (menu Pegawai) dan selfie absen.
+// Dipakai untuk pendaftaran wajah karyawan (menu Karyawan) dan selfie absen.
 // Bila prop cekWajah diberikan, foto dicek dulu sebelum disimpan:
 //   - cocok  -> onSubmit(foto, hasil) lalu dialog menutup.
 //   - gagal  -> dialog tetap terbuka, tampilkan pesan; bila prop

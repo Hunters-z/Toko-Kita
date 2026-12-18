@@ -116,7 +116,7 @@ export default function AppShell({
   })()
 
   // Foto Profil Admin (2026-12-10): dari db.settings.adminPhoto; hanya
-  // untuk peran Admin — pegawai tetap memakai huruf awal namanya.
+  // untuk peran Admin — karyawan tetap memakai huruf awal namanya.
   const adminPhoto = (() => {
     try { return loadDB().settings?.adminPhoto || '' } catch { return '' }
   })()

@@ -1,7 +1,7 @@
 // Verifikasi wajah di browser — @vladmandic/face-api.
 // Model (tinyFaceDetector + faceLandmark68Net + faceRecognitionNet) di-bundle
 // di public/models/ supaya jalan offline; tidak ada foto yang dikirim ke server.
-// Yang disimpan per pegawai hanya deskriptor 128 angka (employees[].faceDescriptor),
+// Yang disimpan per karyawan hanya deskriptor 128 angka (employees[].faceDescriptor),
 // BUKAN foto mentah. Cocok bila jarak Euclidean < FACE_MATCH_THRESHOLD.
 //
 // Ambang 0,25 (dulu 0,6) — diukur 2026-11-29 di browser dgn foto tes ini:
@@ -97,7 +97,7 @@ function bulat2(n) { return n == null || !Number.isFinite(n) ? null : Math.round
 // { cocok, distance, pesan } — pesan berbahasa Indonesia, siap ditampilkan.
 export async function verifikasiWajah(src, terdaftar) {
   if (!terdaftar || !terdaftar.length) {
-    return { cocok: false, distance: null, pesan: 'Wajah pegawai ini belum didaftarkan. Minta admin mendaftarkan wajah di menu Pegawai.' }
+    return { cocok: false, distance: null, pesan: 'Wajah karyawan ini belum didaftarkan. Minta admin mendaftarkan wajah di menu Karyawan.' }
   }
   let desc
   try {
@@ -113,6 +113,6 @@ export async function verifikasiWajah(src, terdaftar) {
   return {
     cocok: false,
     distance: bulat2(distance),
-    pesan: `Wajah tidak cocok dengan yang terdaftar (jarak ${distance.toFixed(2)}, batas ${FACE_MATCH_THRESHOLD.toFixed(2)}). Absen ditolak — pastikan yang absen adalah pegawai yang bersangkutan.`,
+    pesan: `Wajah tidak cocok dengan yang terdaftar (jarak ${distance.toFixed(2)}, batas ${FACE_MATCH_THRESHOLD.toFixed(2)}). Absen ditolak — pastikan yang absen adalah karyawan yang bersangkutan.`,
   }
 }

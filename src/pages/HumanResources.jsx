@@ -4,14 +4,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Badge } from '../components/ui/badge';
 import { loadDB } from '../lib/store';
 
-// Halaman RINGKASAN (baca-saja): semua data dari pegawai nyata di DB utama
+// Halaman RINGKASAN (baca-saja): semua data dari karyawan nyata di DB utama
 // (db.employees). Bukan dari seed terpisah, bukan angka hardcode.
-// Fitur HR lanjutan (tambah/edit pegawai, kontrak, rekrutmen) milik halaman Pegawai.
+// Fitur HR lanjutan (tambah/edit pegawai, kontrak, rekrutmen) milik halaman Karyawan.
 //
-// Data pegawai TIDAK punya kolom departemen & gaji pokok sendiri:
+// Data karyawan TIDAK punya kolom departemen & gaji pokok sendiri:
 // - Departemen diturunkan dari jabatan (peta di bawah) — jabatan yang tidak
 //   dikenal memakai nama jabatannya sendiri sebagai departemen.
-// - Gaji pokok tidak ada di data pegawai (tarif gaji dihitung dari absensi di
+// - Gaji pokok tidak ada di data karyawan (tarif gaji dihitung dari absensi di
 //   menu Slip Gaji) — kolomnya menampilkan "—", bukan angka karangan.
 const DEPARTEMEN_PER_JABATAN = {
   kasir: 'Operasional',
@@ -43,14 +43,14 @@ export default function HumanResources() {
         <Card className="card"><CardHeader className="pb-2"><CardTitle>Karyawan Aktif</CardTitle></CardHeader><CardContent className="text-2xl font-semibold text-emerald-600">{employees.length}</CardContent></Card>
       </div>
       <p className="text-xs text-muted-foreground -mt-2">
-        {jabatan.size} jabatan berbeda · Status "Aktif" berarti pegawai masih terdaftar di database. Pegawai yang dihapus admin tidak tampil di sini.
+        {jabatan.size} jabatan berbeda · Status "Aktif" berarti karyawan masih terdaftar di database. Karyawan yang dihapus admin tidak tampil di sini.
       </p>
 
       <Card className="card">
         <CardHeader><CardTitle className="text-base">Struktur &amp; Data SDM</CardTitle></CardHeader>
         <CardContent>
           {employees.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada data pegawai. Tambah pegawai di menu Pegawai.</p>
+            <p className="text-sm text-muted-foreground">Belum ada data karyawan. Tambah karyawan di menu Karyawan.</p>
           ) : (
             <Table>
               <TableHeader>
@@ -70,7 +70,7 @@ export default function HumanResources() {
                     <TableCell className="font-medium">{e.name}</TableCell>
                     <TableCell>{e.role || 'Staff'}</TableCell>
                     <TableCell className="text-muted-foreground">{departemenOf(e.role)}</TableCell>
-                    <TableCell className="text-right font-semibold text-muted-foreground" title="Tarif gaji diatur di menu Slip Gaji (berbasis absensi), bukan di data pegawai">—</TableCell>
+                    <TableCell className="text-right font-semibold text-muted-foreground" title="Tarif gaji diatur di menu Slip Gaji (berbasis absensi), bukan di data karyawan">—</TableCell>
                     <TableCell><Badge variant="outline">Aktif</Badge></TableCell>
                   </TableRow>
                 ))}

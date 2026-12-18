@@ -96,9 +96,9 @@ export function currentUserName(db) {
     if (admin?.role === 'admin') return 'Admin'
     const s = JSON.parse(localStorage.getItem('tk_session') || 'null')
     if (s?.employeeId && db?.employees) {
-      return db.employees.find(e => e.id === s.employeeId)?.name || 'Pegawai'
+      return db.employees.find(e => e.id === s.employeeId)?.name || 'Karyawan'
     }
-    if (s) return 'Pegawai'
+    if (s) return 'Karyawan'
   } catch { /* abaikan */ }
   return 'Admin'
 }

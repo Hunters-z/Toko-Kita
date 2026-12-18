@@ -1,7 +1,7 @@
 // Jadwal / Shift — beberapa shift (nama, jam mulai/selesai, hari kerja),
-// penugasan shift per pegawai per minggu, dan kalender jadwal mingguan.
+// penugasan shift per karyawan per minggu, dan kalender jadwal mingguan.
 // Data: localStorage tk_schedules {shifts, assignments} (src/lib/hr.js).
-// Absensi membandingkan keterlambatan terhadap shift pegawai ini
+// Absensi membandingkan keterlambatan terhadap shift karyawan ini
 // (lihat AbsensiPanel: shiftForEmployeeOn), bukan jam global.
 import { useState } from 'react'
 import { loadDB } from '../lib/store.js'
@@ -30,7 +30,7 @@ export default function WorkSchedules() {
 
   const persist = next => { saveSchedules(next); setData(next) }
   const flash = t => { setMsg(t); setTimeout(() => setMsg(''), 5000) }
-  const empName = id => db.employees.find(e => e.id === id)?.name || '?'
+  const empName = id => db.employees.find(e => e.id === id)?.name || db.deletedEmployees?.find(e => String(e.id) === String(id))?.name || '?'
   const shiftOf = id => data.shifts.find(s => s.id === id)
   const activeEmps = db.employees.filter(e => e.active !== false)
   const weekDays = Array.from({ length: 7 }, (_, i) => addDaysStr(weekStart, i))
@@ -56,7 +56,7 @@ export default function WorkSchedules() {
 
   const assign = e => {
     e.preventDefault()
-    if (!asg.employeeId || !asg.shiftId || !asg.weekStart) { flash('Pilih pegawai, shift, dan minggu penugasan.'); return }
+    if (!asg.employeeId || !asg.shiftId || !asg.weekStart) { flash('Pilih karyawan, shift, dan minggu penugasan.'); return }
     const week = mondayOf(asg.weekStart)
     const rec = { id: newId('asg_'), employeeId: asg.employeeId, shiftId: asg.shiftId, weekStart: week }
     const next = {
@@ -123,12 +123,12 @@ export default function WorkSchedules() {
         ))}
       </div>
 
-      <Card title="Tetapkan shift per pegawai (per minggu)">
+      <Card title="Tetapkan shift per karyawan (per minggu)">
         <form onSubmit={assign} className="form-grid">
           <div className="space-y-1.5">
-            <Label>Pegawai</Label>
+            <Label>Karyawan</Label>
             <Select value={asg.employeeId} onValueChange={v => setAsg({ ...asg, employeeId: v })}>
-              <SelectTrigger className="w-44"><SelectValue placeholder="Pilih pegawai" /></SelectTrigger>
+              <SelectTrigger className="w-44"><SelectValue placeholder="Pilih karyawan" /></SelectTrigger>
               <SelectContent>{activeEmps.map(e => <SelectItem key={e.id} value={e.id}>{e.name} ({e.role})</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -142,7 +142,7 @@ export default function WorkSchedules() {
           <Input label="Minggu (tanggal apa pun di minggu itu)" type="date" value={asg.weekStart} onChange={e => setAsg({ ...asg, weekStart: e.target.value })} />
           <Button size="sm" type="submit">Tetapkan</Button>
         </form>
-        <p className="text-[11px] text-muted-foreground mt-2">Satu pegawai satu shift per minggu. Menetapkan lagi untuk minggu yang sama mengganti shift sebelumnya.</p>
+        <p className="text-[11px] text-muted-foreground mt-2">Satu karyawan satu shift per minggu. Menetapkan lagi untuk minggu yang sama mengganti shift sebelumnya.</p>
       </Card>
 
       <div className="card p-5 mt-4">
@@ -155,13 +155,13 @@ export default function WorkSchedules() {
             <Button size="sm" variant="outline" className="h-8" onClick={() => setWeekStart(mondayOf(todayStr()))}>Minggu ini</Button>
           </div>
         </div>
-        {activeEmps.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pegawai aktif.</p>}
+        {activeEmps.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada karyawan aktif.</p>}
         {activeEmps.length > 0 && (
           <div className="overflow-x-auto">
             <Table className="w-full text-[12px] min-w-[640px]">
               <TableHeader>
                 <TableRow className="text-left text-muted-foreground border-b border-line">
-                  <TableHead className="py-2 pr-2 font-semibold">Pegawai</TableHead>
+                  <TableHead className="py-2 pr-2 font-semibold">Karyawan</TableHead>
                   {weekDays.map((d, i) => (
                     <TableHead key={d} className="py-2 px-1.5 font-semibold text-center">
                       {DAYS_OF_WEEK[i].slice(0, 3)}<br /><span className="font-normal">{new Date(d + 'T00:00:00').getDate()}</span>

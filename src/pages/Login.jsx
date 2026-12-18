@@ -1,6 +1,6 @@
 // Portal login satu pintu (/portal, 2026-12-18): satu form username + PIN.
 // Username 'admin' (atau kosong) terdeteksi admin -> /admin; username
-// karyawan terdeteksi pegawai -> /karyawan/absen. /login lama dialihkan
+// karyawan terdeteksi karyawan -> /karyawan/absen. /login lama dialihkan
 // ke /portal di App.jsx.
 // Gaya Penna: sapaan 'Anda', pesan spesifik, error bahasa awam + saran.
 //
@@ -8,7 +8,7 @@
 // Instalasi baru belum punya PIN admin — halaman ini menampilkan layar
 // pengaturan awal untuk membuat PIN admin sendiri (setupAdminPin), bukan
 // login dengan PIN yang sudah diketahui publik. Form ganti PIN wajib hanya
-// muncul bila PIN sudah diatur pengguna sendiri sebelumnya (pegawai yang
+// muncul bila PIN sudah diatur pengguna sendiri sebelumnya (karyawan yang
 // PIN awalnya dari admin). Nilai PIN apa pun TIDAK PERNAH ditampilkan di
 // halaman ini — hanya disebut "PIN awal".
 import { useState, useEffect } from 'react'
@@ -28,7 +28,7 @@ export default function Login() {
   const [form, setForm] = useState({ username: '', pin: '' })
   const [err, setErr] = useState('')
   // Form ganti PIN wajib (dipakai bila login berhasil tapi PIN masih wajib
-  // diganti — kini hanya pegawai dengan PIN awal dari admin).
+  // diganti — kini hanya karyawan dengan PIN awal dari admin).
   // { role:'admin', oldPin } atau { role:'pegawai', emp, oldPin }.
   const [forceChange, setForceChange] = useState(null)
   const [pinBaru, setPinBaru] = useState('')
@@ -104,7 +104,7 @@ export default function Login() {
       if (!hasil || !hasil.ok) {
         setErr(hasil?.locked
           ? 'Terlalu banyak PIN salah untuk username ini. Coba lagi dalam 5 menit.'
-          : 'Username atau PIN tidak cocok. Periksa kembali, atau minta admin mengatur akses login di menu Pegawai.')
+          : 'Username atau PIN tidak cocok. Periksa kembali, atau minta admin mengatur akses login di menu Karyawan.')
         return
       }
       setErr('')
@@ -112,7 +112,7 @@ export default function Login() {
         setForceChange({ role: 'pegawai', emp: hasil.emp, oldPin: pin })
         return
       }
-      toast({ title: `Berhasil masuk sebagai ${(hasil.emp.name || 'Pegawai').split(' ')[0]}` })
+      toast({ title: `Berhasil masuk sebagai ${(hasil.emp.name || 'Karyawan').split(' ')[0]}` })
       logAction({ action: 'login', entity: 'sesi', entityId: hasil.emp.id, detail: `${hasil.emp.name} (${hasil.emp.role || 'pegawai'}) masuk ke aplikasi`, before: null, after: { pegawai: hasil.emp.name, peran: hasil.emp.role || 'pegawai' } })
       arahkan('pegawai')
     } catch (e) {
@@ -177,7 +177,7 @@ export default function Login() {
       } else {
         const masuk = await loginPegawai(forceChange.emp.username, pinBaru, db)
         logAction({ action: 'login', entity: 'sesi', entityId: forceChange.emp.id, detail: `${forceChange.emp.name} masuk ke aplikasi (setelah ganti PIN awal)`, before: { pin: 'awal' }, after: { pin: 'diganti' } })
-        toast({ title: `PIN berhasil diganti. Berhasil masuk sebagai ${(masuk.emp.name || 'Pegawai').split(' ')[0]}!` })
+        toast({ title: `PIN berhasil diganti. Berhasil masuk sebagai ${(masuk.emp.name || 'Karyawan').split(' ')[0]}!` })
         arahkan('pegawai')
       }
     } catch (err) {
@@ -245,7 +245,7 @@ export default function Login() {
           <div className="space-y-1.5">
             <Label>Username</Label>
             <Input value={form.username} onChange={e => { setForm({ ...form, username: e.target.value }); setErr('') }} placeholder="admin atau username karyawan" autoFocus autoComplete="username"/>
-            <p className="text-[11px] text-slate-400">Admin: isi username admin (bawaan <b>admin</b>, bisa diganti di menu Pegawai). Karyawan: isi username dari admin.</p>
+            <p className="text-[11px] text-slate-400">Admin: isi username admin (bawaan <b>admin</b>, bisa diganti di menu Karyawan). Karyawan: isi username dari admin.</p>
           </div>
           <div className="space-y-1.5">
             <Label>PIN</Label>
@@ -253,7 +253,7 @@ export default function Login() {
           </div>
           <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Masuk</Button>
         </div>
-        <p className="text-[11px] text-slate-400 mt-3">Belum punya akses login karyawan? Minta admin mengaturnya di menu Pegawai.</p>
+        <p className="text-[11px] text-slate-400 mt-3">Belum punya akses login karyawan? Minta admin mengaturnya di menu Karyawan.</p>
         <p className="text-[11px] mt-2 font-semibold " >{mode === 'cloud' ? <span className="text-emerald-700">Mode cloud Supabase — lokal hanya cache offline.</span> : <span className="text-amber-700">Mode lokal — data hanya di perangkat ini. Supabase dihubungkan di Pengaturan admin → Backend Data.</span>}</p>
       </form>
       <p className="text-center mt-4"><a href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 hover:underline"><Icon as={Store} size="sm"/> Kembali ke toko online</a></p>

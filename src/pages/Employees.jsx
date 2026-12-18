@@ -11,7 +11,8 @@ import { logAction } from '../lib/audit.js'
 import { descriptorFromImage } from '../lib/face.js'
 import FaceCaptureDialog from '../components/FaceCaptureDialog.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
-import { Briefcase, Hash, ScanFace, UserRound, Pencil, Ban, CheckCircle2 } from 'lucide-react'
+import { Briefcase, Hash, ScanFace, UserRound, Pencil, Ban, CheckCircle2, Trash2 } from 'lucide-react'
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog.jsx'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Label } from '@/components/ui/label.jsx'
 
@@ -28,7 +29,7 @@ const toForm = emp => ({
   username: emp.username || '',
   // PIN sengaja TIDAK dimuat ke form: PIN tersimpan sebagai hash SHA-256
   // (lihat session.js) — tidak boleh ditampilkan, dan memvalidasinya sebagai
-  // PIN 4–6 angka akan membuat edit pegawai gagal total.
+  // PIN 4–6 angka akan membuat edit karyawan gagal total.
 })
 
 export default function Employees() {
@@ -38,9 +39,10 @@ export default function Employees() {
   const [editId, setEditId] = useState(null)
   const [edit, setEdit] = useState(EMPTY_FORM)
   const [loginId, setLoginId] = useState(null)
-  const [enrollEmp, setEnrollEmp] = useState(null) // pegawai yang sedang didaftarkan wajahnya
+  const [enrollEmp, setEnrollEmp] = useState(null) // karyawan yang sedang didaftarkan wajahnya
   const [login, setLogin] = useState({ username: '', oldPin: '', newPin: '' })
   const [editAdmin, setEditAdmin] = useState(null) // {name, username, oldPin, newPin}
+  const [hapusEmp, setHapusEmp] = useState(null) // karyawan yang menunggu konfirmasi hapus
 
   const flash = t => { setMsg(t); setTimeout(() => setMsg(''), 5000) }
   // Simpan dengan re-base ke DB segar (pola POS/Invoices): perubahan
@@ -65,12 +67,12 @@ export default function Employees() {
 
   const add = async e => {
     e.preventDefault()
-    if (!form.name.trim()) { flash('Nama pegawai wajib diisi.'); return }
-    if (usernameTaken(form.username)) { flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return }
+    if (!form.name.trim()) { flash('Nama karyawan wajib diisi.'); return }
+    if (usernameTaken(form.username)) { flash('Username sudah dipakai karyawan lain. Pilih nama pengguna berbeda.'); return }
     if (!validPin(form.pin)) { flash('PIN harus 4–6 angka.'); return }
     if (isRevokedSeedPin(form.pin)) { flash('PIN ini sudah pernah tersebar sebagai PIN awal. Pakai PIN lain.'); return }
-    // TK1-A2-F1: jabatan hanya boleh diisi sesi admin — pegawai yang
-    // menambah pegawai lain tidak bisa menyelipkan jabatan lewat form.
+    // TK1-A2-F1: jabatan hanya boleh diisi sesi admin — karyawan yang
+    // menambah karyawan lain tidak bisa menyelipkan jabatan lewat form.
     const bolehAturJabatan = isAdminSession(loadDB())
     const rec = {
       ...form, role: bolehAturJabatan ? form.role : '',
@@ -85,19 +87,19 @@ export default function Employees() {
     // gagalnya diam-diam: form tetap terisi tanpa pesan apa pun sehingga
     // terlihat seperti "tidak bisa tambah" (ditemukan 2026-12-10).
     try { persist(nextDb) } catch (err) {
-      flash('Gagal menyimpan pegawai: ' + (err?.message || 'penyimpanan perangkat bermasalah.'))
+      flash('Gagal menyimpan karyawan: ' + (err?.message || 'penyimpanan perangkat bermasalah.'))
       return
     }
     logAction({
       action: 'buat', entity: 'pegawai', entityId: rec.id,
-      detail: `Pegawai "${rec.name}" (${rec.role || 'tanpa peran'}) ditambahkan`,
+      detail: `Karyawan "${rec.name}" (${rec.role || 'tanpa peran'}) ditambahkan`,
       before: null,
       after: { name: rec.name, role: rec.role, department: rec.department, baseSalary: rec.baseSalary, allowance: rec.allowance, username: rec.username },
     })
     // PIN awal langsung di-hash (SHA-256) — tidak tersimpan plaintext.
     // Migrasi jalan di atas DB segar (bukan nextDb) supaya saveDB di
     // dalamnya tidak menulis kembali snapshot lama. Gagal hash tidak
-    // boleh membatalkan pegawai yang sudah tersimpan — dicoba lagi saat
+    // boleh membatalkan karyawan yang sudah tersimpan — dicoba lagi saat
     // login/muat berikutnya.
     try { await migrateLegacyPins(loadDB()) } catch { /* abaikan: PIN tetap tersimpan, migrasi dicoba lagi nanti */ }
     setDb(loadDB())
@@ -108,8 +110,8 @@ export default function Employees() {
   const mulaiEdit = emp => { setEditId(emp.id); setEdit(toForm(emp)); setLoginId(null) }
   const simpanEdit = e => {
     e.preventDefault()
-    if (!edit.name.trim()) { flash('Nama pegawai wajib diisi.'); return }
-    if (usernameTaken(edit.username, editId)) { flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return }
+    if (!edit.name.trim()) { flash('Nama karyawan wajib diisi.'); return }
+    if (usernameTaken(edit.username, editId)) { flash('Username sudah dipakai karyawan lain. Pilih nama pengguna berbeda.'); return }
     // PIN tidak disentuh di sini (tidak ada di state edit) — ganti PIN lewat
     // tombol "Akses login" yang memakai changePegawaiPin. Buang kunci pin
     // dari state form (EMPTY_FORM memilikinya untuk form tambah) supaya
@@ -136,11 +138,11 @@ export default function Employees() {
     const baru = next.employees.find(x => x.id === editId)
     logAction({
       action: 'ubah', entity: 'pegawai', entityId: editId,
-      detail: `Data pegawai "${baru?.name || editId}" diubah`,
+      detail: `Data karyawan "${baru?.name || editId}" diubah`,
       before: lama ? { name: lama.name, role: lama.role, department: lama.department, baseSalary: lama.baseSalary, allowance: lama.allowance, username: lama.username, phone: lama.phone } : null,
       after: baru ? { name: baru.name, role: baru.role, department: baru.department, baseSalary: baru.baseSalary, allowance: baru.allowance, username: baru.username, phone: baru.phone } : null,
     })
-    flash('Data pegawai tersimpan.')
+    flash('Data karyawan tersimpan.')
   }
 
   const toggleActive = emp => {
@@ -151,7 +153,7 @@ export default function Employees() {
     const aktifLagi = emp.active === false
     logAction({
       action: 'ubah', entity: 'pegawai', entityId: emp.id,
-      detail: `Pegawai "${emp.name}" ${aktifLagi ? 'diaktifkan kembali' : 'dinonaktifkan'}`,
+      detail: `Karyawan "${emp.name}" ${aktifLagi ? 'diaktifkan kembali' : 'dinonaktifkan'}`,
       before: { name: emp.name, active: emp.active !== false },
       after: { name: emp.name, active: aktifLagi },
     })
@@ -159,18 +161,18 @@ export default function Employees() {
   }
 
   // PIN tidak pernah ditampilkan atau diisi ulang dari data tersimpan
-  // (nilainya hash SHA-256). Pegawai yang sudah punya PIN diganti lewat
+  // (nilainya hash SHA-256). Karyawan yang sudah punya PIN diganti lewat
   // changePegawaiPin (butuh PIN lama); yang belum punya PIN diberi PIN awal
   // yang langsung di-hash.
   const mulaiLogin = emp => { setLoginId(emp.id); setLogin({ username: emp.username || '', oldPin: '', newPin: '' }); setEditId(null) }
   const simpanLogin = async () => {
-    // Pegawai dibaca dari DB segar (bukan state mount-time): PIN yang
+    // Karyawan dibaca dari DB segar (bukan state mount-time): PIN yang
     // dicek/diubah harus yang terbaru.
     const emp = loadDB().employees.find(x => x.id === loginId)
     if (!emp) return
     const bersih = login.username.trim()
     if (!bersih) { flash('Username wajib diisi untuk akses login.'); return }
-    if (usernameTaken(bersih, loginId)) { flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return }
+    if (usernameTaken(bersih, loginId)) { flash('Username sudah dipakai karyawan lain. Pilih nama pengguna berbeda.'); return }
     if (!/^[a-zA-Z0-9._-]{3,}$/.test(bersih)) { flash('Username minimal 3 karakter, boleh huruf, angka, titik, garis bawah.'); return }
     if (emp.pin) {
       if (!login.oldPin || !login.newPin) { flash('Isi PIN lama dan PIN baru untuk mengganti PIN.'); return }
@@ -179,17 +181,17 @@ export default function Employees() {
       const hasil = await changePegawaiPin(loadDB(), loginId, login.oldPin, login.newPin)
       if (!hasil.ok) { flash(hasil.error || 'Ganti PIN gagal.'); return }
       // Username diubah di atas DB segar sesudah PIN baru tersimpan,
-      // supaya hash PIN baru tidak tertimpa data pegawai lama.
+      // supaya hash PIN baru tidak tertimpa data karyawan lama.
       const fresh = loadDB()
       persist({ ...fresh, employees: fresh.employees.map(x => x.id === loginId ? { ...x, username: bersih } : x) })
       setLoginId(null)
-      flash('Username dan PIN pegawai tersimpan.')
+      flash('Username dan PIN karyawan tersimpan.')
     } else {
       if (!validPin(login.newPin)) { flash('PIN awal harus 4–6 angka.'); return }
       if (isRevokedSeedPin(login.newPin)) { flash('PIN ini sudah pernah tersebar sebagai PIN awal. Pakai PIN lain.'); return }
       // PIN awal dari admin langsung berlaku: samakan dengan setPegawaiPin
       // di GAS — flag paksa-ganti-PIN lama (mis. dari data lama/restore)
-      // dibersihkan supaya pegawai tidak dipaksa mengganti PIN yang baru
+      // dibersihkan supaya karyawan tidak dipaksa mengganti PIN yang baru
       // saja diterimanya.
       // Re-base ke DB segar (pola POS/Invoices).
       const fresh = loadDB()
@@ -200,13 +202,13 @@ export default function Employees() {
       await migrateLegacyPins(loadDB())
       setDb(loadDB())
       setLoginId(null)
-      flash('Akses login pegawai tersimpan. Sampaikan PIN awal ini ke pegawai dan minta ia segera menggantinya.')
+      flash('Akses login karyawan tersimpan. Sampaikan PIN awal ini ke karyawan dan minta ia segera menggantinya.')
     }
   }
 
   // Pendaftaran wajah: foto dicek harus mengandung satu wajah terdeteksi,
   // lalu hanya deskriptor 128 angkanya yang disimpan (BUKAN foto mentah).
-  // Pegawai tanpa deskriptor tidak bisa absen wajah.
+  // Karyawan tanpa deskriptor tidak bisa absen wajah.
   const cekWajahDaftar = async photo => {
     let desc = null
     try { desc = await descriptorFromImage(photo) } catch (err) { return { cocok: false, pesan: 'Pengenalan wajah gagal dimuat. Periksa koneksi lalu coba lagi.' } }
@@ -222,12 +224,49 @@ export default function Employees() {
     setEnrollEmp(null)
   }
 
+  // Hapus karyawan: hanya sesi admin. Baris karyawan (termasuk akses
+  // login + deskriptor wajah) dibuang, tetapi data terkait lama
+  // (absensi, kontrak, izin, klaim, gaji) TIDAK ikut dihapus.
+  // Penanda deletedEmployees ikut tersinkron ke cloud/Sheets supaya
+  // karyawan tidak hidup lagi saat perangkat lain menarik data lama;
+  // namanya tetap terbaca di riwayat. Akun admin bukan baris karyawan
+  // dan tidak punya tombol hapus.
+  const hapusKaryawan = () => {
+    if (!hapusEmp) return
+    if (!isAdminSession(loadDB())) { flash('Hanya admin yang boleh menghapus karyawan.'); setHapusEmp(null); return }
+    if (hapusEmp.id === 'admin') { flash('Akun admin tidak bisa dihapus dari daftar karyawan.'); setHapusEmp(null); return }
+    const fresh = loadDB()
+    const emp = fresh.employees.find(x => x.id === hapusEmp.id)
+    if (!emp) { setHapusEmp(null); setDb(fresh); flash('Karyawan itu sudah tidak ada di daftar.'); return }
+    const penanda = { id: emp.id, name: emp.name || 'Tanpa nama', deletedAt: new Date().toISOString() }
+    const next = {
+      ...fresh,
+      employees: fresh.employees.filter(x => x.id !== emp.id),
+      deletedEmployees: [...(fresh.deletedEmployees || []).filter(x => String(x.id) !== String(emp.id)), penanda],
+    }
+    try { persist(next) } catch (err) {
+      flash('Gagal menghapus karyawan: ' + (err?.message || 'penyimpanan perangkat bermasalah.'))
+      return
+    }
+    if (editId === emp.id) setEditId(null)
+    if (loginId === emp.id) setLoginId(null)
+    if (enrollEmp?.id === emp.id) setEnrollEmp(null)
+    setHapusEmp(null)
+    logAction({
+      action: 'hapus', entity: 'pegawai', entityId: emp.id,
+      detail: `Karyawan "${emp.name || 'Tanpa nama'}" dihapus; riwayat absensi/kontrak/izin/klaim tetap tersimpan`,
+      before: { name: emp.name, role: emp.role, department: emp.department, username: emp.username },
+      after: null,
+    })
+    flash(`${emp.name || 'Karyawan'} dihapus. Akses loginnya tidak berlaku lagi; riwayat lama tetap tersimpan dan ikut tersinkron.`)
+  }
+
   const simpanAdmin = async e => {
     e.preventDefault()
     if (!isAdminSession(loadDB())) { flash('Hanya admin yang boleh mengubah akun admin.'); return }
     const username = editAdmin.username.trim().toLowerCase()
     if (!/^[a-zA-Z0-9._-]{3,}$/.test(username)) { flash('Username admin minimal 3 karakter, boleh huruf, angka, titik, garis bawah.'); return }
-    if (loadDB().employees.some(x => x.username && x.username.toLowerCase() === username)) { flash('Username sudah dipakai pegawai lain. Pilih nama pengguna berbeda.'); return }
+    if (loadDB().employees.some(x => x.username && x.username.toLowerCase() === username)) { flash('Username sudah dipakai karyawan lain. Pilih nama pengguna berbeda.'); return }
     if (editAdmin.newPin) {
       const hasil = await changeAdminPin(loadDB(), editAdmin.oldPin, editAdmin.newPin)
       if (!hasil.ok) { flash(hasil.error); return }
@@ -247,7 +286,7 @@ export default function Employees() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-5">
         <Icon as={Briefcase} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-semibold">Pegawai</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Karyawan</h1>
       </div>
       {msg && <div className="card p-3.5 mb-4 text-[13px] font-semibold">{msg}</div>}
       {/* TK1-A2-F1: kartu ini hanya untuk sesi admin. Sebelumnya manajer
@@ -276,7 +315,7 @@ export default function Employees() {
       </Card>
       )}
 
-      <Card title="Daftar pegawai">
+      <Card title="Daftar karyawan">
         <div className="py-3 border-b border-line">
           <div className="flex flex-wrap items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-slate-900 text-white grid place-items-center font-semibold text-xs">{adminName(db).slice(0,2).toUpperCase()}</div>
@@ -301,7 +340,7 @@ export default function Employees() {
             </form>
           )}
         </div>
-        {db.employees?.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pegawai. Tambahkan pegawai pertama lewat formulir di bawah.</p>}
+        {db.employees?.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada karyawan. Tambahkan karyawan pertama lewat formulir di bawah.</p>}
         {db.employees?.map(emp => {
           const att = todayAtt.find(a => a.empId === emp.id)
           const inactive = emp.active === false
@@ -334,6 +373,11 @@ export default function Employees() {
                   <Button size="sm" variant={inactive ? 'default' : 'destructive'} className="rounded-full text-[11px] h-7 gap-1" onClick={() => toggleActive(emp)}>
                     <Icon as={inactive ? CheckCircle2 : Ban} size="sm" strokeWidth={1.5} /> {inactive ? 'Aktifkan' : 'Nonaktifkan'}
                   </Button>
+                  {isAdmin && (
+                    <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1 text-red-600 border-red-200 hover:bg-red-50" onClick={() => setHapusEmp(emp)}>
+                      <Icon as={Trash2} size="sm" strokeWidth={1.5} /> Hapus
+                    </Button>
+                  )}
                 </div>
               </div>
               <div className="text-[11px] text-muted-foreground mt-1 pl-[52px]">
@@ -345,14 +389,14 @@ export default function Employees() {
         })}
       </Card>
 
-      {/* Ubah data pegawai */}
+      {/* Ubah data karyawan */}
       {editId && (() => {
         const emp = db.employees.find(x => x.id === editId)
         const pay = effectivePay(emp)
         return (
           <form onSubmit={simpanEdit} className="mt-4 card p-5 space-y-3">
             <h3 className="font-disp font-semibold text-[14px]">Ubah data — {emp.name || 'Tanpa nama'}</h3>
-            {activeContract(emp.id) && <p className="text-[12px] text-amber-700 bg-amber-soft rounded-lg px-3 py-2">Pegawai ini punya kontrak aktif. Gaji yang dipakai di Slip Gaji mengikuti kontrak ({rp(pay.baseSalary)} + tunjangan {rp(pay.allowance)}). Ubah gaji lewat menu Kontrak.</p>}
+            {activeContract(emp.id) && <p className="text-[12px] text-amber-700 bg-amber-soft rounded-lg px-3 py-2">Karyawan ini punya kontrak aktif. Gaji yang dipakai di Slip Gaji mengikuti kontrak ({rp(pay.baseSalary)} + tunjangan {rp(pay.allowance)}). Ubah gaji lewat menu Kontrak.</p>}
             <div className="form-grid">
               <Input label="Nama" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} required />
               {/* TK1-A2-F1: editor jabatan hanya untuk sesi admin. Bukan
@@ -395,7 +439,7 @@ export default function Employees() {
         )
       })()}
 
-      {/* Atur username + PIN pegawai */}
+      {/* Atur username + PIN karyawan */}
       {loginId && (() => {
         const emp = db.employees.find(x => x.id === loginId)
         return (
@@ -414,18 +458,18 @@ export default function Employees() {
               <Button size="sm" type="submit">Simpan akses</Button>
               <Button size="sm" variant="outline" type="button" onClick={() => setLoginId(null)}>Batal</Button>
             </div>
-            <p className="text-[11px] text-muted-foreground">PIN tidak pernah ditampilkan, hanya bisa diganti. {emp.pin ? 'Masukkan PIN lama pegawai untuk menggantinya dengan PIN baru.' : 'Pegawai memakai username dan PIN awal ini untuk login di halaman Absen.'}</p>
+            <p className="text-[11px] text-muted-foreground">PIN tidak pernah ditampilkan, hanya bisa diganti. {emp.pin ? 'Masukkan PIN lama karyawan untuk menggantinya dengan PIN baru.' : 'Karyawan memakai username dan PIN awal ini untuk login di halaman Absen.'}</p>
           </form>
         )
       })()}
 
-      {/* Tambah pegawai */}
+      {/* Tambah karyawan */}
       <form onSubmit={add} className="mt-4 card p-5 space-y-3">
-        <h3 className="font-disp font-semibold text-[14px]">Tambah pegawai</h3>
+        <h3 className="font-disp font-semibold text-[14px]">Tambah karyawan</h3>
         <div className="form-grid">
           <Input label="Nama" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
           {/* TK1-A2-F1: editor jabatan hanya untuk sesi admin. Bukan admin:
-              pegawai baru tersimpan tanpa jabatan; admin yang menetapkannya. */}
+              karyawan baru tersimpan tanpa jabatan; admin yang menetapkannya. */}
           {isAdmin ? (
           <div className="space-y-1.5">
             <Label>Jabatan</Label>
@@ -458,30 +502,48 @@ export default function Employees() {
           <Input label="Alamat" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="Alamat tinggal" />
           <Input label="Username" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} placeholder="cth. doni" />
           <Input label="PIN login (4–6 angka)" type="password" inputMode="numeric" value={form.pin} onChange={e => setForm({ ...form, pin: e.target.value })} placeholder="cth. 5678" required />
-          <Button size="sm" type="submit">Tambah pegawai</Button>
+          <Button size="sm" type="submit">Tambah karyawan</Button>
         </div>
       </form>
-      <p className="text-[11px] text-muted-foreground mt-2">Isi username dan PIN agar pegawai bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap pegawai lewat tombol "Daftar wajah" — absen memakai verifikasi wajah + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Pegawai nonaktif tidak muncul di daftar absen dan gaji.</p>
+      <p className="text-[11px] text-muted-foreground mt-2">Isi username dan PIN agar karyawan bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap karyawan lewat tombol "Daftar wajah" — absen memakai verifikasi wajah + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Karyawan nonaktif tidak muncul di daftar absen dan gaji.</p>
 
       <div className="mt-4 card p-5">
         <h3 className="font-disp font-semibold text-[14px] mb-3">Riwayat absensi terbaru</h3>
-        {db.attendance.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada absensi. Pegawai absen lewat menu Absen.</p>}
+        {db.attendance.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada absensi. Karyawan absen lewat menu Absen.</p>}
         {[...db.attendance].reverse().slice(0, 15)?.map((a, i) => (
           <div key={i} className="flex gap-3 py-2 text-[13px] border-b border-line last:border-0">
-            <b>{db.employees.find(e => e.id === a.empId)?.name || '?'}</b>
+            <b>{db.employees.find(e => e.id === a.empId)?.name || db.deletedEmployees?.find(e => String(e.id) === String(a.empId))?.name || '?'}</b>
             <span className="text-muted-foreground">masuk {new Date(a.in).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
             {a.out && <span className="text-muted-foreground">· pulang {new Date(a.out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>}
             <span className="ml-auto text-[11px] pill bg-ocean-soft text-ocean-ink flex items-center gap-1">{a.method === 'wajah' ? <><Icon as={ScanFace} size="sm" strokeWidth={1.5} /> Wajah</> : <><Icon as={Hash} size="sm" strokeWidth={1.5} /> PIN</>}</span>
           </div>
         ))}
       </div>
-      {/* Dialog pendaftaran wajah pegawai */}
+      {/* Konfirmasi hapus karyawan */}
+      <AlertDialog open={!!hapusEmp} onOpenChange={o => { if (!o) setHapusEmp(null) }}>
+        <AlertDialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus karyawan {hapusEmp?.name || ''}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Karyawan ini dibuang dari daftar dan akses loginnya tidak berlaku lagi.
+              Riwayat absensi, kontrak, izin/cuti, klaim, dan gaji lama tetap tersimpan.
+              Akun admin tidak ikut terhapus. Tindakan ini tidak bisa dibatalkan dari aplikasi,
+              dan penghapusan ikut tersinkron ke cloud.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction className="bg-red-600 text-white hover:bg-red-700" onClick={hapusKaryawan}>Ya, hapus karyawan</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {/* Dialog pendaftaran wajah karyawan */}
       {enrollEmp && (
         <FaceCaptureDialog
           open
           onOpenChange={o => { if (!o) setEnrollEmp(null) }}
           title={`Daftar wajah — ${enrollEmp.name}`}
-          description="Ambil foto wajah pegawai dari depan, seluruh wajah terlihat jelas dan cukup cahaya. Hanya deskriptor wajah yang disimpan, bukan fotonya."
+          description="Ambil foto wajah karyawan dari depan, seluruh wajah terlihat jelas dan cukup cahaya. Hanya deskriptor wajah yang disimpan, bukan fotonya."
           cekWajah={cekWajahDaftar}
           onSubmit={simpanWajah}
         />

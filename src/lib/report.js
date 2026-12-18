@@ -155,7 +155,7 @@ export function receivablesReport(invoices = [], startDate = '', endDate = '') {
   }
 }
 
-// Kehadiran per pegawai pada rentang tanggal: [{ empId, name, hadir }].
+// Kehadiran per karyawan pada rentang tanggal: [{ empId, name, hadir }].
 // attendance memakai field `in` (ISO) seperti di DB utama.
 export function attendanceInRange(attendance = [], employees = [], startDate = '', endDate = '') {
   const from = parseDateInput(startDate)

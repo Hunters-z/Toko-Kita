@@ -47,7 +47,7 @@ export default function Reports() {
       best: salesByProduct(txs, startDate, endDate).slice(0, 6),
       txsFiltered: filterByDateRange(txs, startDate, endDate, 'date'),
       piutang: receivablesReport(invoices, startDate, endDate),
-      hadir: attendanceInRange(attendance, employees, startDate, endDate),
+      hadir: attendanceInRange(attendance, [...employees, ...(db?.deletedEmployees || []).filter(d => !employees.some(e => String(e.id) === String(d.id)))], startDate, endDate),
       employeeCount: employees.length,
     }
   }, [db, startDate, endDate])
@@ -121,7 +121,7 @@ export default function Reports() {
   ))
   const exportKehadiran = () => downloadCSV(csvFilename('kehadiran'), toCSV(
     hadir,
-    [{ key: 'name', header: 'Pegawai' }, { key: 'hadir', header: 'Hari hadir' }],
+    [{ key: 'name', header: 'Karyawan' }, { key: 'hadir', header: 'Hari hadir' }],
   ))
 
   return (
@@ -185,7 +185,7 @@ export default function Reports() {
             <h3 className="font-display font-semibold text-[14px]">Kehadiran ({rangeLabel})</h3>
             <Button size="sm" variant="outline" onClick={exportKehadiran}>Ekspor CSV</Button>
           </div>
-          {hadir.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada data pegawai.</p> :
+          {hadir.length === 0 ? <p className="text-muted-foreground text-[13px]">Belum ada data karyawan.</p> :
           <div>
             {hadir.map(e => (
               <div key={e.empId} className="flex items-center gap-2.5 py-1.5 text-[13px]">

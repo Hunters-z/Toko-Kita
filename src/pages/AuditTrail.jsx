@@ -106,7 +106,7 @@ export default function AuditTrail() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap gap-2 items-center">
                 <Badge>{e.action}</Badge>
-                <b className="text-[13px]">{e.entity}</b>
+                <b className="text-[13px]">{e.entity === 'pegawai' ? 'karyawan' : e.entity}</b>
                 {e.entityId && <span className="text-muted-foreground text-[12px] font-mono">{e.entityId}</span>}
               </div>
               <div className="text-[13px] mt-1">{e.detail || '—'}</div>

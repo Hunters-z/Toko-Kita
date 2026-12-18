@@ -68,7 +68,7 @@ export default function Recruitment() {
     const job = jobOf(app.jobId)
     if (!job) { flash('Lowongan pelamar ini sudah tidak ada.'); return }
     // Re-base ke DB segar (pola POS/Invoices): cek username + simpan
-    // pegawai di atas DB terbaru, bukan state mount-time.
+    // karyawan di atas DB terbaru, bukan state mount-time.
     const fresh = loadDB()
     const base = String(app.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '') || 'pegawai')
     let username = base, n = 2
@@ -88,7 +88,7 @@ export default function Recruitment() {
     await migrateLegacyPins(loadDB())
     setDb(loadDB())
     persist({ ...data, applicants: data.applicants.map(a => a.id === app.id ? { ...a, stage: 'Diterima', employeeId: emp.id } : a) })
-    flash(`${app.name} diterima sebagai ${job.title}. Akun login dibuat. Username "${username}", PIN "${pin}". Sampaikan PIN ini ke pegawai, lalu minta ia ganti di menu Pegawai.`)
+    flash(`${app.name} diterima sebagai ${job.title}. Akun login dibuat. Username "${username}", PIN "${pin}". Sampaikan PIN ini ke karyawan, lalu minta ia ganti di menu Karyawan.`)
   }
 
   return (
@@ -177,10 +177,10 @@ export default function Recruitment() {
                   </div>
                   {a.stage === 'Diterima' && !a.employeeId && (
                     <Button size="sm" className="gap-1.5 mt-4" onClick={() => hire(a)}>
-                      <Icon as={UserPlus} size="sm" /> Jadikan pegawai
+                      <Icon as={UserPlus} size="sm" /> Jadikan karyawan
                     </Button>
                   )}
-                  {a.employeeId && <Badge variant="success">Sudah jadi pegawai</Badge>}
+                  {a.employeeId && <Badge variant="success">Sudah jadi karyawan</Badge>}
                 </div>
               </div>
             </div>

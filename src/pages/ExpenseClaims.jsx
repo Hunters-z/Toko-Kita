@@ -1,4 +1,4 @@
-// Klaim Pengeluaran Pegawai — ajukan klaim, admin setujui/tolak, tandai dibayar.
+// Klaim Pengeluaran Karyawan — ajukan klaim, admin setujui/tolak, tandai dibayar.
 // Saat dibayar: tercatat sebagai pengeluaran di database utama (koleksi expenses)
 // + jurnal double-entry ke tk_journal (debit Beban Operasional 5200,
 // kredit Kas 1100). Data klaim: localStorage tk_expense_claims (src/lib/hr.js).
@@ -102,7 +102,7 @@ export default function ExpenseClaims() {
     toast({ title: 'Klaim dibayar', description: `${rp(claim.amount)} tercatat di Pengeluaran + jurnal (5200/1100).` })
   }
 
-  const empName = id => db.employees.find(e => e.id === id)?.name || '?'
+  const empName = id => db.employees.find(e => e.id === id)?.name || db.deletedEmployees?.find(e => String(e.id) === String(id))?.name || '?'
 
   return (
     <div className="p-4 md:p-7 max-w-4xl mx-auto space-y-5">

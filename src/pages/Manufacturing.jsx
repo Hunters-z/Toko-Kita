@@ -304,9 +304,9 @@ export default function Manufacturing() {
                   <div>
                     <label className="form-label block mb-1.5">Penanggung jawab</label>
                     <Select value={(woForm.assignee) || '__all__'} onValueChange={v => setWoForm({ ...woForm, assignee: (v === '__all__' ? '' : v) })}>
-                      <SelectTrigger className="w-40"><SelectValue placeholder="— Pilih pegawai —" /></SelectTrigger>
+                      <SelectTrigger className="w-40"><SelectValue placeholder="— Pilih karyawan —" /></SelectTrigger>
                       <SelectContent>
-                      <SelectItem value="__all__">— Pilih pegawai —</SelectItem>
+                      <SelectItem value="__all__">— Pilih karyawan —</SelectItem>
                         {db.employees.map(p => <SelectItem key={p.id} value={p.name}>{p.name} ({p.role})</SelectItem>)}
                       </SelectContent>
                     </Select>

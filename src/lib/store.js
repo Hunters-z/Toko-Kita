@@ -85,11 +85,11 @@ const seed = {
     { id:'c3', name:'Toko Sinar', phone:'0813-3333-4444', note:'' },
   ],
   invoices: [], txs: [], employees: [
-    // TK2-A1-F1 (2026-12-03): pegawai seed TANPA PIN. PIN awal mereka dulu
+    // TK2-A1-F1 (2026-12-03): karyawan seed TANPA PIN. PIN awal mereka dulu
     // tertulis di repo ini (publik), jadi siapa pun bisa login lalu memutar
     // PIN — celah first-come takeover. Kini Rina/Doni tidak bisa login
-    // sampai admin mengatur PIN lewat menu Pegawai (Employees.jsx
-    // simpanLogin: pegawai tanpa PIN diberi PIN awal yang langsung di-hash).
+    // sampai admin mengatur PIN lewat menu Karyawan (Employees.jsx
+    // simpanLogin: karyawan tanpa PIN diberi PIN awal yang langsung di-hash).
     { id:'e1', name:'Rina Kasir', role:'Kasir', pin:'', faceDescriptor: null },
     { id:'e2', name:'Doni Gudang', role:'Gudang', pin:'', faceDescriptor: null },
   ],
@@ -172,8 +172,8 @@ function migrate(db) {
   // TIDAK PERNAH di-stamp — itu bukan pelanggan, walau ada pelanggan yang
   // kebetulan bernama sama.
   backfillCustomerIds(db)
-  // Pegawai/pelanggan tanpa nama (mis. baris hasil sinkron/restore yang
-  // kehilangan field name) membuat halaman Pegawai/Gaji/Pelanggan blank
+  // Karyawan/pelanggan tanpa nama (mis. baris hasil sinkron/restore yang
+  // kehilangan field name) membuat halaman Karyawan/Gaji/Pelanggan blank
   // total karena avatar memanggil .slice pada undefined (ditemukan
   // 2026-12-10). Beri nama pengganti supaya halaman tetap jalan dan
   // admin bisa memperbaikinya lewat Ubah.

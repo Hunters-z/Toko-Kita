@@ -76,7 +76,7 @@ export const MENU_GROUPS = [
   {
     label: 'HR',
     items: [
-      { label: 'Pegawai', path: '/admin/pegawai', icon: Users },
+      { label: 'Karyawan', path: '/admin/pegawai', icon: Users },
       { label: 'HR & Absensi', path: '/admin/absen', icon: ClipboardCheck },
       { label: 'HR Modul', path: '/admin/hr', icon: UserCog },
       { label: 'Kontrak', path: '/admin/kontrak', icon: ScrollText },

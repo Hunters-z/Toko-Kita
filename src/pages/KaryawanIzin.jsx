@@ -55,8 +55,8 @@ export default function IzinCuti() {
   // simpan ke storage bila berubah
   useEffect(() => { persist(leaves) }, [leaves])
 
-  // Hitung ulang saldo cuti tahun berjalan untuk semua pegawai aktif setiap kali
-  // ajuan atau data pegawai berubah (accrual dari tanggal masuk + pemakaian nyata).
+  // Hitung ulang saldo cuti tahun berjalan untuk semua karyawan aktif setiap kali
+  // ajuan atau data karyawan berubah (accrual dari tanggal masuk + pemakaian nyata).
   const year = new Date().getFullYear()
   const activeEmps = db.employees.filter(e => e.active !== false)
   useEffect(() => {
@@ -155,10 +155,10 @@ export default function IzinCuti() {
     const d2 = loadLeaveData()
     const balances = activeEmps.map(emp => leaveBalanceFor(emp.id, year, db.employees, leaves, d2))
     setLeaveData({ rules: d2.rules, balances })
-    toast({ title: 'Aturan cuti tersimpan', description: 'Saldo semua pegawai dihitung ulang.' })
+    toast({ title: 'Aturan cuti tersimpan', description: 'Saldo semua karyawan dihitung ulang.' })
   }
 
-  const empName = id => db.employees.find(e => e.id === id)?.name || '?'
+  const empName = id => db.employees.find(e => e.id === id)?.name || db.deletedEmployees?.find(e => String(e.id) === String(id))?.name || '?'
   const typeLabel = t => TYPES.find(([k]) => k === t)?.[1] || t
 
   return (
@@ -198,7 +198,7 @@ export default function IzinCuti() {
         </div>
       )}
 
-      {/* SALDO SEMUA PEGAWAI + ATURAN — admin */}
+      {/* SALDO SEMUA KARYAWAN + ATURAN — admin */}
       {admin && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <h3 className="font-disp font-semibold text-[14px] text-slate-900">Saldo Cuti Tahunan {year}</h3>
@@ -215,7 +215,7 @@ export default function IzinCuti() {
             </div>
             <p className="text-[11px] text-slate-500">Saldo = bulan masa kerja × accrual, dibatasi batas tahunan. Terpakai dihitung dari cuti yang disetujui.</p>
           </div>
-          {activeEmps.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada pegawai aktif.</p>}
+          {activeEmps.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada karyawan aktif.</p>}
           {activeEmps.map(emp => {
             const b = balanceOf(emp.id)
             return (

@@ -4,10 +4,10 @@
 //
 // Peran yang dikenal:
 //   admin    — sesi admin (PIN admin)
-//   manajer  — pegawai dengan jabatan Manager
-//   kasir    — pegawai dengan jabatan Kasir
-//   gudang   — pegawai dengan jabatan Gudang
-//   karyawan — pegawai lain (tanpa jabatan di atas)
+//   manajer  — karyawan dengan jabatan Manager
+//   kasir    — karyawan dengan jabatan Kasir
+//   gudang   — karyawan dengan jabatan Gudang
+//   karyawan — karyawan lain (tanpa jabatan di atas)
 //
 // Aksi: lihat, tambah, ubah, hapus. 'lihat' = boleh membuka halaman
 // modul; tambah/ubah/hapus = boleh melakukan aksi tersebut di dalamnya.
@@ -31,7 +31,7 @@ export const MODULES = [
   { id: 'penjualan', label: 'Penjualan & CRM' },
   { id: 'keuangan', label: 'Keuangan' },
   { id: 'akuntansi', label: 'Akuntansi' },
-  { id: 'hr', label: 'Kepegawaian (HR)' },
+  { id: 'hr', label: 'Karyawan (HR)' },
   { id: 'laporan', label: 'Laporan' },
   { id: 'pengaturan', label: 'Pengaturan' },
   { id: 'proyek', label: 'Proyek' },
@@ -196,9 +196,9 @@ export function canAccess(role, module, action) {
  * PERBAIKAN TK1-A2-F1 (High): versi lama memakai substring
  * (`j.includes('admin')`) sehingga jabatan teks bebas apa pun yang
  * mengandung kata "admin" — mis. "Super Admin" yang ditambahkan manajer
- * sendiri di halaman Pegawai — dipromosikan menjadi admin penuh.
+ * sendiri di halaman Karyawan — dipromosikan menjadi admin penuh.
  * Peran admin TIDAK PERNAH diturunkan dari jabatan pegawai: admin hanya
- * berasal dari sesi admin (getAdminSession), jadi jabatan pegawai apa
+ * berasal dari sesi admin (getAdminSession), jadi jabatan karyawan apa
  * pun — termasuk yang persis bernama "Admin" — tidak pernah menjadi
  * 'admin' di sini. Nama tak dikenal -> 'karyawan' (fail-closed).
  */
@@ -222,7 +222,7 @@ export function visibleModules(role) {
 
 /**
  * Petakan sesi login aktif ke salah satu dari ROLES.
- * Admin -> 'admin'; pegawai dipetakan dari jabatan di database
+ * Admin -> 'admin'; karyawan dipetakan dari jabatan di database
  * (Manager -> manajer, Kasir -> kasir, Gudang -> gudang, lainnya
  * -> karyawan). Tanpa sesi -> null.
  * @param {object} db - database dari loadDB()
@@ -333,14 +333,14 @@ export function roleCanAccessPath(role, path) {
   return canAccess(role, moduleForPath(path), 'lihat')
 }
 
-// Karyawan murni (2026-12-10): /admin HANYA untuk admin. Pegawai yang
+// Karyawan murni (2026-12-10): /admin HANYA untuk admin. Karyawan yang
 // ditolak di mana pun TIDAK PERNAH diarahkan ke '/admin' lagi — tujuan
 // pengalihan mereka selalu '/karyawan/absen'. (Dulu daftar ini berisi
 // '/admin' karena modul 'dashboard' mengizinkan semua peran, sehingga
-// pegawai yang ditolak selalu berakhir di Dasbor admin.)
+// karyawan yang ditolak selalu berakhir di Dasbor admin.)
 /**
  * Path pertama yang boleh dibuka peran ini. Admin -> '/admin'.
- * Pegawai (manajer/kasir/gudang/karyawan) -> '/karyawan/absen'.
+ * Karyawan (manajer/kasir/gudang/karyawan) -> '/karyawan/absen'.
  */
 export function firstAllowedPath(role) {
   const r = String(role || '').toLowerCase()

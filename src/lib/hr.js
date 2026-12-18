@@ -3,7 +3,7 @@
 // Penyimpanan: getStore/setStore (src/lib/erpModulesStore.js).
 //   tk_contracts, tk_recruitment, tk_leave_balances, tk_overtime_rules,
 //   tk_schedules, tk_expense_claims, tk_journal
-// Data pegawai tetap di koleksi employees database utama (loadDB/saveDB).
+// Data karyawan tetap di koleksi employees database utama (loadDB/saveDB).
 
 import { getStore, setStore } from './erpModulesStore.js'
 import { uid } from './store.js'
@@ -49,7 +49,7 @@ export const daysBetween = (a, b) => {
 }
 // Jumlah bulan kalender penuh masa kerja dalam satu tahun (untuk accrual cuti).
 export const monthsWorkedInYear = (hireDate, year) => {
-  if (!hireDate) return 12 // pegawai lama tanpa tanggal masuk: hak penuh tahun berjalan
+  if (!hireDate) return 12 // karyawan lama tanpa tanggal masuk: hak penuh tahun berjalan
   const start = new Date(hireDate + 'T00:00:00')
   if (isNaN(start) || start.getFullYear() > year) return 0
   const yearStart = new Date(year, 0, 1)
@@ -84,7 +84,7 @@ export const contractDaysLeft = c => {
 export const expiringContracts = (contracts = loadContracts(), withinDays = EXPIRING_SOON_DAYS) =>
   contracts.filter(c => !isContractEnded(c) && c.endDate && contractDaysLeft(c) >= 0 && contractDaysLeft(c) <= withinDays)
 
-// Gaji efektif pegawai: kontrak aktif menang, fallback ke data pegawai (gaji harian lama).
+// Gaji efektif pegawai: kontrak aktif menang, fallback ke data karyawan (gaji harian lama).
 export const effectivePay = (emp, contracts = loadContracts()) => {
   const c = activeContract(emp.id, contracts)
   if (c) return { source: 'kontrak', contractId: c.id, type: c.type, baseSalary: Number(c.baseSalary || 0), allowance: Number(c.allowance || 0) }
@@ -149,7 +149,7 @@ export const overtimeHourlyRate = (monthlySalary, rules) =>
   Math.round(hourlyBaseRate(monthlySalary, rules) * Number(rules.multiplier || 1))
 
 // Jam lembur dari satu rekaman absensi: durasi kerja (checkIn->checkOut) dikurangi
-// jam normal. Jam normal = durasi shift pegawai hari itu bila ada, jika tidak
+// jam normal. Jam normal = durasi shift karyawan hari itu bila ada, jika tidak
 // mengikuti aturan lembur (normalHoursPerDay). Hasil dibulatkan ke 0,5 jam.
 export const overtimeHoursForRecord = (rec, shift, rules = loadOvertimeRules()) => {
   if (!rec?.checkIn || !rec?.checkOut || rec.status === 'izin') return 0
@@ -181,7 +181,7 @@ export const addDaysStr = (dateStr, n) => {
   d.setDate(d.getDate() + n)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-// Shift pegawai pada tanggal tertentu (dari penugasan minggu itu); null bila tidak ada.
+// Shift karyawan pada tanggal tertentu (dari penugasan minggu itu); null bila tidak ada.
 export const shiftForEmployeeOn = (employeeId, dateStr, data = loadSchedules()) => {
   const weekStart = mondayOf(dateStr)
   const asg = data.assignments.find(a => a.employeeId === employeeId && a.weekStart === weekStart)

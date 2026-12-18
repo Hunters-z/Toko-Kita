@@ -23,7 +23,7 @@ export default function WebsiteBuilder() {
 
   // Hanya admin yang boleh mengubah pengaturan website (termasuk banner
   // promo): matriks hak akses memberi manajer hak "lihat" modul outlet,
-  // bukan "ubah" — tanpa gerbang ini sesi pegawai yang lolos rute bisa
+  // bukan "ubah" — tanpa gerbang ini sesi karyawan yang lolos rute bisa
   // ikut menyimpan (temuan audit toko-banner-1).
   if (!getAdminSession(loadDB())) {
     return (

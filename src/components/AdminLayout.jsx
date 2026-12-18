@@ -34,7 +34,7 @@ export default function AdminLayout() {
   const businessMode = getBusinessMode(loadDB().settings)
   const userName = role === 'admin'
     ? 'Admin'
-    : (db.employees.find(e => e.id === pegawai?.employeeId)?.name || 'Pegawai')
+    : (db.employees.find(e => e.id === pegawai?.employeeId)?.name || 'Karyawan')
   const roleLabel = ROLE_LABELS[role] || 'Admin'
 
   // Filter menu: item hanya tampil bila peran boleh 'lihat' modulnya DAN

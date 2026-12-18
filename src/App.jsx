@@ -83,7 +83,7 @@ const Protected = ({ role, children }) => {
   const pegawai = getPegawaiSession(db)
   const loc = useLocation()
   // Karyawan murni (2026-12-10): area admin ("/admin") HANYA untuk sesi
-  // admin. Pegawai (manajer/kasir/gudang/karyawan) yang membuka /admin
+  // admin. Karyawan (manajer/kasir/gudang/karyawan) yang membuka /admin
   // dialihkan ke /karyawan/absen — bukan ke login (mereka sudah login).
   // Modul per rute dijaga ModuleGuard di bawah; tanpa sesi apa pun -> login.
   if (role === 'admin' && !admin) return <Navigate to={pegawai ? '/karyawan/absen' : '/portal'} state={{ dari: loc.pathname }} replace />
@@ -108,7 +108,7 @@ const ModuleGuard = ({ children }) => {
   return children
 }
 
-// Penjaga peran: halaman Kasir karyawan hanya boleh dibuka pegawai
+// Penjaga peran: halaman Kasir karyawan hanya boleh dibuka karyawan
 // ber-role Kasir. Sebelumnya filter hanya ada di menu (tampilan) —
 // route /karyawan/pos bisa dibuka langsung lewat URL oleh peran lain.
 const RequireKasir = ({ children }) => {

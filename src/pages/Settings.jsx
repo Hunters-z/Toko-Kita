@@ -294,8 +294,8 @@ export default function Settings() {
   // PIN — PIN yang berlaku tetap PIN perangkat itu. Bila perangkat itu
   // belum punya PIN yang diatur pemiliknya (mis. baru dipulihkan dari
   // backup tanpa kredensial), pemilik wajib membuatnya lewat layar
-  // pengaturan awal di halaman login — tidak ada PIN bawaan. PIN pegawai
-  // diatur ulang lewat menu Pegawai setelah pulihkan.
+  // pengaturan awal di halaman login — tidak ada PIN bawaan. PIN karyawan
+  // diatur ulang lewat menu Karyawan setelah pulihkan.
   const exportJson = () => {
     const bersih = stripCredentialsForExport(db)
     const a = document.createElement('a')
@@ -337,10 +337,10 @@ export default function Settings() {
       const err = validateBackup(d)
       if (err) { flash(err); e.target.value = ''; return }
       // Restore TIDAK PERNAH menimpa kredensial perangkat ini (TK1-D1-F2,
-      // 2026-12-03): PIN admin (adminPinHash/pinSalt) dan PIN tiap pegawai
+      // 2026-12-03): PIN admin (adminPinHash/pinSalt) dan PIN tiap karyawan
       // selalu dipertahankan dari data lokal, apa pun isi file backup.
-      // Pegawai yang hanya ada di file backup ikut dipulihkan TANPA PIN
-      // (tidak bisa login sampai admin mengatur PIN lewat menu Pegawai).
+      // Karyawan yang hanya ada di file backup ikut dipulihkan TANPA PIN
+      // (tidak bisa login sampai admin mengatur PIN lewat menu Karyawan).
       const beforeDb = db
       const dipulihkan = preserveLocalCredentials(d, beforeDb)
       saveDB(dipulihkan); setDb(dipulihkan); flash('Data dipulihkan (PIN perangkat ini tetap berlaku)')
@@ -502,7 +502,7 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Download} size="md" className="text-hero" /> Backup Data</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
-            <p className="text-[12px] text-muted-foreground">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh. File backup <b>tidak berisi kredensial PIN</b> (hash PIN admin &amp; PIN pegawai tidak ikut diunduh) — saat dipulihkan, PIN yang berlaku tetap PIN perangkat ini.</p>
+            <p className="text-[12px] text-muted-foreground">Unduh seluruh data toko sebagai file JSON, atau pulihkan dari file backup. File yang bukan backup Toko Kita ditolak dan data yang ada tetap utuh. File backup <b>tidak berisi kredensial PIN</b> (hash PIN admin &amp; PIN karyawan tidak ikut diunduh) — saat dipulihkan, PIN yang berlaku tetap PIN perangkat ini.</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" className="gap-2" onClick={exportJson}><Icon as={Download} size="md" strokeWidth={1.5} /> Unduh Backup (JSON)</Button>
               <Button variant="outline" className="gap-2" onClick={() => fileRef.current?.click()}><Icon as={Upload} size="md" strokeWidth={1.5} /> Pulihkan dari File</Button>
@@ -515,7 +515,7 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={MapPin} size="md" className="text-hero" /> Lokasi absensi</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
-            <p className="text-[12px] text-muted-foreground">Pegawai hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
+            <p className="text-[12px] text-muted-foreground">Karyawan hanya bisa absen jika berada di sekitar lokasi toko. Berdiri di dalam toko, lalu tekan tombol di bawah untuk mencatat posisi toko.</p>
             <div className="flex flex-wrap items-end gap-2.5">
               <div>
                 <label className="form-label block mb-1.5">Radius boleh absen (meter)</label>
@@ -704,7 +704,7 @@ export default function Settings() {
                   setDbSyncStatus(getDbSyncStatus())
                   setDb(loadDB())
                   const pesan = hasil.adaDataCloud
-                    ? 'Terhubung ke Supabase. Data toko, admin, dan pegawai ditarik dari cloud — lokal sekarang hanya cache offline.'
+                    ? 'Terhubung ke Supabase. Data toko, admin, dan karyawan ditarik dari cloud — lokal sekarang hanya cache offline.'
                     : 'Terhubung ke Supabase, cloud masih kosong. Data di perangkat ini didorong sebagai data awal ke cloud.'
                   setDbSyncMsg(hasil.error ? pesan + ' ' + hasil.error : pesan)
                   toast({ title: hasil.error ? 'Terhubung, tapi dorong balik bermasalah.' : 'Terhubung ke Supabase.', description: hasil.error || pesan, variant: hasil.error ? 'destructive' : undefined })
@@ -790,7 +790,7 @@ export default function Settings() {
           </div>
           <p className="text-[12px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
             <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/>
-            <span>Perhatian: data yang tersinkron mencakup SELURUH data toko, termasuk hash PIN pegawai. Hanya pakai backend yang kamu percaya. Kredensial tersimpan di browser ini saja dan terlihat oleh siapa pun yang bisa membuka DevTools di perangkat ini.</span>
+            <span>Perhatian: data yang tersinkron mencakup SELURUH data toko, termasuk hash PIN karyawan. Hanya pakai backend yang kamu percaya. Kredensial tersimpan di browser ini saja dan terlihat oleh siapa pun yang bisa membuka DevTools di perangkat ini.</span>
           </p>
         </CardContent>
       </Card>

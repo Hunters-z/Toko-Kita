@@ -200,11 +200,11 @@ export default function POS({ mode } = {}) {
   const [panel, setPanel] = useState('sesi')
   const [openSesiModal, setOpenSesiModal] = useState(false)
   const [closeSesiModal, setCloseSesiModal] = useState(false)
-  // Nama kasir terisi otomatis dari akun login (2026-12-10): pegawai ->
+  // Nama kasir terisi otomatis dari akun login (2026-12-10): karyawan ->
   // nama pegawai, admin -> 'Admin'. Tetap bisa diubah manual (prefill,
   // bukan kunci mati) — sesi hanya menyimpan string nama ini.
   const [cashierName, setCashierName] = useState(() => currentUserName(db) || (mode === 'kasir' ? 'Kasir' : 'Admin'))
-  // Pembuat kupon hanya untuk admin (2026-12-10): mode 'kasir' (pegawai di
+  // Pembuat kupon hanya untuk admin (2026-12-10): mode 'kasir' (karyawan di
   // /karyawan/pos) tidak boleh membuat atau mengaktifkan kupon & gift card.
   // Kasir tetap bisa MEMAKAI kode kupon di keranjang saat berjualan.
   const isKasirMode = mode === 'kasir'

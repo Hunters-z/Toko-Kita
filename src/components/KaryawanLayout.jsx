@@ -2,10 +2,10 @@
 // admin: sidebar putih, topbar pil cari Ctrl+K + toggle mode gelap,
 // floating dock mobile expanding pill, mode gelap).
 //
-// Karyawan murni (2026-12-10): menu pegawai HANYA menu pribadi (Absen,
+// Karyawan murni (2026-12-10): menu karyawan HANYA menu pribadi (Absen,
 // Riwayat, Izin, Gaji, Klaim, Profil, Pengaturan) + Kasir/POS bila matriks
 // mengizinkan. Modul area admin TIDAK LAGI tampil di sini — /admin hanya
-// untuk sesi admin (Protected di App.jsx mengalihkan pegawai ke
+// untuk sesi admin (Protected di App.jsx mengalihkan karyawan ke
 // /karyawan/absen), jadi manajer/kasir/gudang pun tidak lagi melihat
 // Inventori, Penjualan, Toko Online, dsb. di menu pegawai.
 import { CalendarCheck, History, UserRound, ShoppingCart, ShieldAlert, Banknote, Menu, Settings } from 'lucide-react'

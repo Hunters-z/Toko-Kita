@@ -362,10 +362,10 @@ export function countRows(db) {
 //     menetapkan PIN toko ini. Bila lokal belum punya kredensial, PIN
 //     tetap kosong sampai pemilik membuatnya lewat pengaturan awal
 //     (tidak ada PIN bawaan).
-//   - employees: pegawai yang sudah ada lokal memakai pin/credId lokal
-//     apa pun isi remote; pegawai yang hanya ada di remote ikut digabung
+//   - employees: karyawan yang sudah ada lokal memakai pin/credId lokal
+//     apa pun isi remote; karyawan yang hanya ada di remote ikut digabung
 //     TANPA pin/credId (tidak bisa login sampai admin mengatur PIN lewat
-//     menu Pegawai) — aturan yang sama dengan tarikan GAS
+//     menu Karyawan) — aturan yang sama dengan tarikan GAS
 //     (gas-adapter.js, sheet 'pegawai').
 // Push ke remote (schedulePush / syncNow seed) tetap mengirim DB lokal
 // apa adanya ke backend yang dikonfigurasi — backend itu diasumsikan
@@ -396,13 +396,13 @@ function mergeEmployeesKeepingLocalCredentials(localRows, remoteRows) {
     const c = { ...row }
     const lama = localById.get(String(row?.id))
     if (lama) {
-      // Pegawai sudah ada lokal: kredensial SELALU dari lokal.
+      // Karyawan sudah ada lokal: kredensial SELALU dari lokal.
       for (const k of EMPLOYEE_CREDENTIAL_KEYS) {
         if (lama[k] !== undefined) c[k] = clone(lama[k])
         else delete c[k]
       }
     } else {
-      // Pegawai baru dari remote: kredensial dibuang.
+      // Karyawan baru dari remote: kredensial dibuang.
       for (const k of EMPLOYEE_CREDENTIAL_KEYS) delete c[k]
     }
     return c
@@ -430,9 +430,9 @@ export function stripCredentialsForExport(db) {
 }
 
 // Pulihkan kredensial lokal ke DB hasil restore (Settings.jsx): file
-// backup tidak boleh menimpa PIN admin / PIN pegawai perangkat ini.
-// Pegawai yang hanya ada di file backup ikut dipulihkan TANPA kredensial
-// (tidak bisa login sampai admin mengatur PIN lewat menu Pegawai).
+// backup tidak boleh menimpa PIN admin / PIN karyawan perangkat ini.
+// Karyawan yang hanya ada di file backup ikut dipulihkan TANPA kredensial
+// (tidak bisa login sampai admin mengatur PIN lewat menu Karyawan).
 export function preserveLocalCredentials(restoredDb, localDb) {
   if (!isPlainObject(restoredDb)) return restoredDb
   const out = clone(restoredDb)
@@ -448,7 +448,17 @@ export function preserveLocalCredentials(restoredDb, localDb) {
       .filter((e) => e?.id != null)
       .map((e) => [String(e.id), e]),
   )
+  // Penanda hapus karyawan perangkat ini tetap berlaku sesudah restore:
+  // backup lama tidak menghidupkan karyawan yang sudah dihapus.
+  const penandaLokal = Array.isArray(localDb?.deletedEmployees) ? localDb.deletedEmployees : []
+  if (penandaLokal.length) {
+    const gabung = new Map((Array.isArray(out.deletedEmployees) ? out.deletedEmployees : []).filter(e => e?.id != null).map(e => [String(e.id), e]))
+    for (const e of penandaLokal) if (e?.id != null) gabung.set(String(e.id), clone(e))
+    out.deletedEmployees = [...gabung.values()]
+  }
   if (Array.isArray(out.employees)) {
+    const terhapus = new Set((out.deletedEmployees || []).filter(e => e?.id != null).map(e => String(e.id)))
+    if (terhapus.size) out.employees = out.employees.filter(row => !terhapus.has(String(row?.id)))
     out.employees = out.employees.map((row) => {
       if (!isPlainObject(row)) return row
       const c = { ...row }
@@ -470,6 +480,14 @@ export function preserveLocalCredentials(restoredDb, localDb) {
 export function mergeDatabases(localDb, remoteDb, opts = {}) {
   const local = isPlainObject(localDb) ? localDb : {}
   const remote = isPlainObject(remoteDb) ? remoteDb : {}
+  // Penanda karyawan terhapus dari kedua sisi: karyawan yang sudah
+  // dihapus tidak boleh hidup lagi hanya karena perangkat/cloud lain
+  // masih menyimpan baris lamanya (mergeById bersifat gabungan).
+  const karyawanTerhapus = new Set(
+    [...(Array.isArray(local.deletedEmployees) ? local.deletedEmployees : []),
+     ...(Array.isArray(remote.deletedEmployees) ? remote.deletedEmployees : [])]
+      .filter(e => e?.id != null).map(e => String(e.id)),
+  )
   const out = {}
   const keys = new Set([...Object.keys(local), ...Object.keys(remote)])
   for (const key of keys) {
@@ -504,6 +522,7 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
           return c
         })
       }
+      if (karyawanTerhapus.size) out[key] = out[key].filter(row => !karyawanTerhapus.has(String(row?.id)))
       continue
     }
     if (l === undefined) {

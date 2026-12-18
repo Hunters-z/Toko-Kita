@@ -1,7 +1,7 @@
-// Sesi login per peran: admin (PIN admin) & pegawai (username + PIN).
+// Sesi login per peran: admin (PIN admin) & karyawan (username + PIN).
 // localStorage: tk_admin_session = {role:'admin', loginAt}
 //               tk_session       = {role:'pegawai', employeeId, loginAt}
-// Sesi lama tanpa role dianggap pegawai (kompatibel data lama).
+// Sesi lama tanpa role dianggap karyawan (kompatibel data lama).
 //
 // KEAMANAN PIN (diperbaiki 2026-11-28, ditegaskan TK2-A1-F1 2026-12-03):
 // - PIN TIDAK PERNAH disimpan plaintext. Yang disimpan adalah hash SHA-256
@@ -19,7 +19,7 @@
 //   login/ganti PIN tidak pernah memakai PIN default sebagai pengganti.
 //   PIN seed lama yang masih tersimpan di DB lama dinetralkan
 //   migrateLegacyPins() di bawah (PIN admin seed -> wajib setup ulang;
-//   PIN pegawai seed -> dihapus, admin mengatur ulang lewat menu Pegawai).
+//   PIN karyawan seed -> dihapus, admin mengatur ulang lewat menu Karyawan).
 import { saveDB } from './store.js'
 
 const ADMIN_KEY = 'tk_admin_session'
@@ -184,22 +184,22 @@ async function verifyStoredPin(stored, pin, salt) {
 }
 
 // Migrasi sekali jalan: ubah semua PIN plaintext yang masih tersimpan
-// (PIN admin di settings.adminPin, PIN pegawai di employees[].pin) menjadi hash.
+// (PIN admin di settings.adminPin, PIN karyawan di employees[].pin) menjadi hash.
 // TK1-A1-F3: PIN plaintext adalah PIN yang ditetapkan seed/admin, bukan
-// dipilih pegawai sendiri — SEMUA PIN plaintext ditandai wajib diganti
+// dipilih karyawan sendiri — SEMUA PIN plaintext ditandai wajib diganti
 // (mustChangePin), bukan hanya yang sama dengan PIN default admin. PIN yang
-// sengaja ditetapkan admin lewat menu Pegawai (mustChangePin:false)
+// sengaja ditetapkan admin lewat menu Karyawan (mustChangePin:false)
 // dihormati. PIN yang sudah ter-hash SEBELUM perbaikan ini tanpa pernah
 // ditandai/diganti (mis. PIN seed yang sudah terlanjur tersebar) juga wajib
-// diganti: hanya PIN yang sudah diganti pegawai sendiri (mustChangePin
-// diisi false oleh changePegawaiPin / menu Pegawai) yang dikecualikan.
+// diganti: hanya PIN yang sudah diganti karyawan sendiri (mustChangePin
+// diisi false oleh changePegawaiPin / menu Karyawan) yang dikecualikan.
 // TK2-A1-F1 (2026-12-03): PIN seed yang SUDAH DICABUT (REVOKED_SEED_PINS)
 // tidak lagi di-hash/dipertahankan — baik plaintext maupun hash-nya DIHAPUS,
 // karena nilainya sudah tersebar di repo publik. PIN admin plaintext
 // di-hash TAPI ditandai bukan PIN pilihan pengguna (adminMustChangePin),
 // jadi pemilik wajib membuat PIN lewat pengaturan awal dan PIN lama itu
-// tidak bisa dipakai login lagi. PIN pegawai seed dihapus — admin mengatur
-// PIN baru lewat menu Pegawai.
+// tidak bisa dipakai login lagi. PIN karyawan seed dihapus — admin mengatur
+// PIN baru lewat menu Karyawan.
 // Aman dipanggil berulang — nilai yang sudah hash dilewati (kecuali hash
 // PIN seed yang dicabut), dan flag yang sudah terisi tidak ditulis ulang.
 export async function migrateLegacyPins(db) {
@@ -225,13 +225,13 @@ export async function migrateLegacyPins(db) {
         emp.pin = ''
         delete emp.mustChangePin
       } else if (emp.mustChangePin === true) {
-        // PIN awal yang belum pernah diganti pegawai sendiri dan bukan
-        // dari form tambah pegawai (yang flag-nya kosong, lihat di bawah)
+        // PIN awal yang belum pernah diganti karyawan sendiri dan bukan
+        // dari form tambah karyawan (yang flag-nya kosong, lihat di bawah)
         // — hanya bisa berasal dari seed lama: hapus.
         emp.pin = ''
         delete emp.mustChangePin
       } else {
-        // PIN plaintext yang ditetapkan admin (menu Pegawai / form tambah:
+        // PIN plaintext yang ditetapkan admin (menu Karyawan / form tambah:
         // mustChangePin false, atau belum terisi) — hash, dan tandai wajib
         // diganti kecuali admin sudah menandainya selesai (false).
         if (emp.mustChangePin !== false) emp.mustChangePin = true
@@ -249,13 +249,13 @@ export async function migrateLegacyPins(db) {
         changed = true
       } else if (emp.mustChangePin == null) {
         // Sudah ter-hash sebelum perbaikan ini dan belum pernah diganti
-        // pegawai sendiri — paksa ganti saat login berikutnya.
+        // karyawan sendiri — paksa ganti saat login berikutnya.
         emp.mustChangePin = true
         changed = true
       }
     }
-    // Pegawai seed (Rina, Doni) tidak punya username, padahal login pegawai
-    // mencocokkan e.username — tanpa ini tidak ada pegawai seed yang bisa
+    // Karyawan seed (Rina, Doni) tidak punya username, padahal login karyawan
+    // mencocokkan e.username — tanpa ini tidak ada karyawan seed yang bisa
     // login. Turunkan dari nama depan (sesuai contoh placeholder "cth. rina").
     if (!emp.username && typeof emp.name === 'string' && emp.name.trim()) {
       const base = emp.name.trim().split(/\s+/)[0].toLowerCase()
@@ -297,8 +297,8 @@ export function adminPinIsSet(db) {
   return isHashedPin(s.adminPinHash) && s.adminMustChangePin !== true
 }
 
-// true bila pegawai ini masih memakai PIN yang wajib diganti (PIN seed /
-// PIN awal dari admin yang belum pernah diganti pegawai sendiri).
+// true bila karyawan ini masih memakai PIN yang wajib diganti (PIN seed /
+// PIN awal dari admin yang belum pernah diganti karyawan sendiri).
 export function pegawaiMustChangePin(emp) {
   return emp?.mustChangePin === true
 }
@@ -315,7 +315,7 @@ export function getAdminSession(db) {
   return s
 }
 
-// Sesi pegawai valid hanya jika pegawainya masih ada di database.
+// Sesi karyawan valid hanya jika pegawainya masih ada di database.
 // Sesi korup/kedaluwarsa dihapus otomatis (dianggap habis).
 export function getPegawaiSession(db) {
   const s = readKey(EMP_KEY)
@@ -326,7 +326,7 @@ export function getPegawaiSession(db) {
   if (role !== 'pegawai') return null
   const emp = db?.employees?.find(e => e.id === s.employeeId)
   if (!emp) { localStorage.removeItem(EMP_KEY); return null }
-  // Pegawai yang PIN-nya masih wajib diganti tidak boleh lanjut dengan sesi lama.
+  // Karyawan yang PIN-nya masih wajib diganti tidak boleh lanjut dengan sesi lama.
   if (pegawaiMustChangePin(emp)) { localStorage.removeItem(EMP_KEY); return null }
   return { ...s, role: 'pegawai', employeeId: emp.id }
 }
@@ -381,7 +381,7 @@ export async function setupAdminPin(db, newPin) {
   return { ok: true }
 }
 
-// Login pegawai (async karena hash SHA-256).
+// Login karyawan (async karena hash SHA-256).
 // Berhasil -> { emp, mustChangePin }; gagal -> null.
 // PIN plaintext lama tetap diterima sekali, lalu dimigrasi ke hash.
 export async function loginPegawai(username, pin, db) {
@@ -428,9 +428,9 @@ export async function changeAdminPin(db, oldPin, newPin) {
 }
 
 // Ganti PIN pegawai. Aturan sama seperti changeAdminPin: PIN baru tidak
-// boleh PIN seed yang dicabut, dan pegawai tanpa PIN (mis. pegawai seed
+// boleh PIN seed yang dicabut, dan karyawan tanpa PIN (mis. karyawan seed
 // yang PIN-nya sudah dihapus migrasi TK2-A1-F1) tidak bisa "mengganti" PIN
-// — admin mengatur PIN-nya lewat menu Pegawai.
+// — admin mengatur PIN-nya lewat menu Karyawan.
 export async function changePegawaiPin(db, employeeId, oldPin, newPin) {
   const baru = String(newPin ?? '').trim()
   if (!/^\d{4,6}$/.test(baru)) return { ok: false, error: 'PIN baru harus 4–6 angka.' }
@@ -438,8 +438,8 @@ export async function changePegawaiPin(db, employeeId, oldPin, newPin) {
   if (baru === String(oldPin ?? '').trim()) return { ok: false, error: 'PIN baru sama dengan PIN lama.' }
   await migrateLegacyPins(db)
   const emp = db.employees.find(e => e.id === employeeId)
-  if (!emp) return { ok: false, error: 'Pegawai tidak ditemukan.' }
-  if (!emp.pin) return { ok: false, error: 'Pegawai ini belum punya PIN. Minta admin mengatur PIN lewat menu Pegawai.' }
+  if (!emp) return { ok: false, error: 'Karyawan tidak ditemukan.' }
+  if (!emp.pin) return { ok: false, error: 'Karyawan ini belum punya PIN. Minta admin mengatur PIN lewat menu Karyawan.' }
   const cocok = await verifyStoredPin(emp.pin, String(oldPin ?? '').trim(), db.settings.pinSalt)
   if (!cocok) return { ok: false, error: 'PIN lama salah.' }
   emp.pin = await hashPin(baru, db.settings.pinSalt)

@@ -1,10 +1,10 @@
-// Slip Gaji — dihitung dari absensi + kontrak aktif pegawai + aturan lembur.
+// Slip Gaji — dihitung dari absensi + kontrak aktif karyawan + aturan lembur.
 // SUMBER GAJI (satu kebenaran): kontrak aktif di tk_contracts (gaji pokok +
 // tunjangan bulanan) bila ada; bila tidak ada kontrak, fallback ke tarif harian
 // per jabatan (tk_salaries, bisa diubah admin) seperti sebelumnya.
 //   total = gaji pokok + tunjangan + upah lembur + bonus − potongan − denda telat
 // Lembur: jam kerja (check-in → check-out) di atas jam normal — durasi shift
-// pegawai hari itu bila ada, jika tidak aturan tk_overtime_rules.
+// karyawan hari itu bila ada, jika tidak aturan tk_overtime_rules.
 // Denda telat dan tarif lembur mengikuti tk_overtime_rules (bukan hardcode).
 import { useState, useMemo } from 'react'
 import { loadDB, rp } from '../lib/store.js'
@@ -28,7 +28,7 @@ const loadRates = () => {
 }
 const saveRates = r => localStorage.setItem(KEY, JSON.stringify(r))
 
-// gaji harian default per jabatan (rupiah) — hanya dipakai bila pegawai TANPA kontrak
+// gaji harian default per jabatan (rupiah) — hanya dipakai bila karyawan TANPA kontrak
 const DEFAULT_RATE = { Kasir: 120000, Gudang: 110000, Manager: 220000 }
 const rateOf = (emp, rates) => Number(rates[emp.role] ?? DEFAULT_RATE[emp.role] ?? 100000)
 
@@ -132,7 +132,7 @@ export default function SlipGaji() {
         </div>
       </div>
       <p className="text-[12px] text-slate-500 -mt-3">
-        Gaji bulan <b className="text-slate-700">{monthLabel}</b> · gaji pokok + tunjangan mengikuti <b className="text-slate-700">kontrak aktif</b> pegawai (menu Kontrak); tanpa kontrak memakai tarif harian per jabatan · denda keterlambatan {rp(rules.lateFine)}/kali · izin tidak dibayar.
+        Gaji bulan <b className="text-slate-700">{monthLabel}</b> · gaji pokok + tunjangan mengikuti <b className="text-slate-700">kontrak aktif</b> karyawan (menu Kontrak); tanpa kontrak memakai tarif harian per jabatan · denda keterlambatan {rp(rules.lateFine)}/kali · izin tidak dibayar.
       </p>
 
       {/* Aturan lembur — admin saja */}
@@ -142,7 +142,7 @@ export default function SlipGaji() {
             <Icon as={Timer} size="md" className="text-blue-600" /> Aturan Lembur
           </h3>
           <p className="text-[11px] text-slate-500 mb-3">
-            Jam lembur = durasi kerja (check-in → check-out) di atas jam normal. Durasi shift pegawai hari itu bila ada, jika tidak jam normal di bawah ini.
+            Jam lembur = durasi kerja (check-in → check-out) di atas jam normal. Durasi shift karyawan hari itu bila ada, jika tidak jam normal di bawah ini.
             Tarif lembur per jam = pengali × (gaji pokok bulanan / {HOURS_PER_MONTH}). Atau isi tarif tetap di bawah.
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -166,11 +166,11 @@ export default function SlipGaji() {
         </div>
       )}
 
-      {/* Rate per jabatan — admin saja, hanya untuk pegawai tanpa kontrak */}
+      {/* Rate per jabatan — admin saja, hanya untuk karyawan tanpa kontrak */}
       {admin && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
           <h3 className="font-disp font-semibold text-[14px] mb-1 text-slate-900">Gaji Harian per Jabatan</h3>
-          <p className="text-[11px] text-slate-500 mb-3">Hanya dipakai untuk pegawai yang <b>belum punya kontrak aktif</b>. Pegawai berkontrak memakai gaji pokok + tunjangan dari kontraknya.</p>
+          <p className="text-[11px] text-slate-500 mb-3">Hanya dipakai untuk karyawan yang <b>belum punya kontrak aktif</b>. Karyawan berkontrak memakai gaji pokok + tunjangan dari kontraknya.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[...new Set([...db.employees.map(e => e.role), ...Object.keys(DEFAULT_RATE)])].filter(Boolean).map(role => (
               <div key={role} className="space-y-1.5">
@@ -183,7 +183,7 @@ export default function SlipGaji() {
       )}
 
       {/* Slip per karyawan */}
-      {employees.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada data pegawai.</p>}
+      {employees.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada data karyawan.</p>}
       {employees.map(emp => {
         const c = calc(emp)
         return (

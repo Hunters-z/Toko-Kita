@@ -45,7 +45,7 @@ const JENIS = {
 }
 
 // Peran pelaku: dari move.role (baru); move lama tanpa role dicari dari
-// nama pegawai di database ('Admin' = admin).
+// nama karyawan di database ('Admin' = admin).
 export function roleOf(m, db) {
   if (m.role) return m.role
   if (!m.user || m.user === 'Admin') return 'admin'

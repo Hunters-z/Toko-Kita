@@ -56,7 +56,7 @@
 //     pelanggan, invoice, pegawai, absen, pemasok, pengeluaran, pembelian,
 //     opname). Izin/cuti & gaji (key localStorage terpisah tk_leaves /
 //     tk_salaries) dan konfigurasi website tidak ikut.
-//   - PIN pegawai yang terdorong ke Sheets adalah HASH SHA-256, bukan plaintext.
+//   - PIN karyawan yang terdorong ke Sheets adalah HASH SHA-256, bukan plaintext.
 //   - URL Web App dengan akses "Anyone" bisa dibaca siapa pun yang punya URL
 //     (peringatan lama di README tetap berlaku).
 //   - Sejak N1 (2026-11-29) URL saja TIDAK CUKUP: baca/tulis butuh token sesi
@@ -340,15 +340,23 @@ export async function syncGas(url) {
     // BOLEH menimpa kredensial login. Sebelumnya mergeById memakai baris
     // remote apa adanya — editor sheet (yang bukan admin aplikasi, sheet
     // bisa dibagikan / tautan "Anyone") bisa menulis pin (plaintext,
-    // diterima verifyPin) untuk pegawai mana pun, atau menambah pegawai
-    // baru dengan PIN yang ia ketahui, lalu login sebagai pegawai itu. Aturannya:
-    //   - pegawai yang sudah ada lokal: pin & credId SELALU dipertahankan
+    // diterima verifyPin) untuk karyawan mana pun, atau menambah karyawan
+    // baru dengan PIN yang ia ketahui, lalu login sebagai karyawan itu. Aturannya:
+    //   - karyawan yang sudah ada lokal: pin & credId SELALU dipertahankan
     //     dari lokal, apa pun isi Sheets;
-    //   - pegawai baru dari Sheets: pin & credId DIBUANG — akun itu tidak
-    //     bisa login sampai admin mengatur PIN lewat menu Pegawai.
+    //   - karyawan baru dari Sheets: pin & credId DIBUANG — akun itu tidak
+    //     bisa login sampai admin mengatur PIN lewat menu Karyawan.
     // Perubahan PIN tetap mengalir satu arah: lokal -> Sheets (push di
     // bawah mengirim hasil gabungan), tidak pernah Sheets -> lokal.
     if (sheet === 'pegawai') {
+      // Karyawan yang sudah dihapus (penanda deletedEmployees) tidak
+      // boleh hidup lagi dari baris lama di Sheets; hasil gabungan yang
+      // didorong balik sesudah ini ikut membersihkan sheet-nya.
+      const terhapus = new Set((db.deletedEmployees || []).filter(e => e?.id != null).map(e => String(e.id)))
+      if (terhapus.size) {
+        db[dbKey] = (db[dbKey] || []).filter(e => !terhapus.has(String(e?.id)))
+        for (let i = rows.length - 1; i >= 0; i--) if (terhapus.has(String(rows[i]?.id))) rows.splice(i, 1)
+      }
       const lokal = new Map((db[dbKey] || []).filter(e => e?.id != null).map(e => [String(e.id), e]))
       for (const r of rows) {
         const lama = lokal.get(String(r?.id))
@@ -374,12 +382,12 @@ export async function syncGas(url) {
     // Sheets — satu sel Sheets maks 50.000 karakter. Yang didorong hanya
     // p.photoUrl (URL Drive, teks pendek). Baris disalin dulu supaya DB
     // lokal (yang tetap menyimpan data URL sebagai fallback) tidak berubah.
-    // PIN PEGAWAI (TK1-D1-F5, 2026-12-03): hash PIN (pin) & credId pegawai
+    // PIN KARYAWAN (TK1-D1-F5, 2026-12-03): hash PIN (pin) & credId karyawan
     // TIDAK PERNAH didorong ke Sheet bersama — Sheet bisa dibagikan dan
     // hash PIN 4 digit mudah ditebak ulang (brute force) walau salt tidak
-    // ikut terkirim. Pegawai yang ditarik dari Sheets memang sudah tanpa
+    // ikut terkirim. Karyawan yang ditarik dari Sheets memang sudah tanpa
     // PIN sejak perbaikan 2026-11-28 (tidak bisa login sampai admin
-    // mengatur PIN lewat menu Pegawai); push ini menutup arah sebaliknya.
+    // mengatur PIN lewat menu Karyawan); push ini menutup arah sebaliknya.
     const pushRows = sheet === 'produk'
       ? rows.map(r => { const c = { ...r }; delete c.photo; return c })
       : sheet === 'pegawai'

@@ -1,4 +1,4 @@
-// Kontrak Pegawai — jenis Tetap/Kontrak/Magang, masa berlaku, gaji pokok +
+// Kontrak Karyawan — jenis Tetap/Kontrak/Magang, masa berlaku, gaji pokok +
 // tunjangan, status aktif/berakhir, dan peringatan kontrak hampir berakhir.
 // Data: localStorage tk_contracts (src/lib/hr.js).
 // Kontrak aktif adalah sumber kebenaran gaji di Slip Gaji (lihat hr.js effectivePay).
@@ -28,13 +28,13 @@ export default function Contracts() {
 
   const persist = next => { saveContracts(next); setContracts(next) }
   const flash = t => { setMsg(t); setTimeout(() => setMsg(''), 5000) }
-  const empName = id => db.employees.find(e => e.id === id)?.name || '?'
+  const empName = id => db.employees.find(e => e.id === id)?.name || db.deletedEmployees?.find(e => String(e.id) === String(id))?.name || '?'
   const activeEmps = db.employees.filter(e => e.active !== false)
   const expiring = expiringContracts(contracts)
 
   const submit = e => {
     e.preventDefault()
-    if (!form.employeeId) { flash('Pilih pegawai dulu.'); return }
+    if (!form.employeeId) { flash('Pilih karyawan dulu.'); return }
     if (!form.startDate) { flash('Tanggal mulai wajib diisi.'); return }
     if (form.endDate && form.endDate < form.startDate) { flash('Tanggal selesai tidak boleh sebelum tanggal mulai.'); return }
     if (Number(form.baseSalary || 0) < 0 || Number(form.allowance || 0) < 0) { flash('Gaji dan tunjangan tidak boleh negatif.'); return }
@@ -44,7 +44,7 @@ export default function Contracts() {
       baseSalary: Number(form.baseSalary || 0), allowance: Number(form.allowance || 0),
       status: 'aktif', createdAt: new Date().toISOString(),
     }
-    // Satu pegawai hanya punya satu kontrak aktif: kontrak aktif lama diakhiri.
+    // Satu karyawan hanya punya satu kontrak aktif: kontrak aktif lama diakhiri.
     let next = contracts.map(c =>
       (c.employeeId === rec.employeeId && c.id !== rec.id && !isContractEnded(c))
         ? { ...c, status: 'berakhir' } : c)
@@ -76,7 +76,7 @@ export default function Contracts() {
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
       <div className="flex items-center gap-2.5 mb-5">
         <Icon as={FileSignature} size="lg" className="text-hero" />
-        <h1 className="font-disp text-lg md:text-xl font-semibold">Kontrak Pegawai</h1>
+        <h1 className="font-disp text-lg md:text-xl font-semibold">Kontrak Karyawan</h1>
       </div>
       {msg && <div className="card p-3.5 mb-4 text-[13px] font-semibold">{msg}</div>}
 
@@ -97,9 +97,9 @@ export default function Contracts() {
       <Card title={editId ? 'Ubah kontrak' : 'Buat kontrak baru'}>
         <form onSubmit={submit} className="form-grid">
           <div className="space-y-1.5">
-            <Label>Pegawai</Label>
+            <Label>Karyawan</Label>
             <Select value={form.employeeId} onValueChange={v => setForm({ ...form, employeeId: v })}>
-              <SelectTrigger className="w-44"><SelectValue placeholder="Pilih pegawai" /></SelectTrigger>
+              <SelectTrigger className="w-44"><SelectValue placeholder="Pilih karyawan" /></SelectTrigger>
               <SelectContent>{activeEmps.map(e => <SelectItem key={e.id} value={e.id}>{e.name} ({e.role})</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -117,7 +117,7 @@ export default function Contracts() {
           <Button size="sm" type="submit">{editId ? 'Simpan perubahan' : 'Simpan kontrak'}</Button>
           {editId && <Button size="sm" variant="outline" type="button" onClick={() => { setEditId(null); setForm(EMPTY) }}>Batal</Button>}
         </form>
-        <p className="text-[11px] text-muted-foreground mt-2">Kosongkan tanggal selesai untuk kontrak Tetap tanpa batas waktu. Kontrak baru otomatis mengakhiri kontrak aktif lama pegawai yang sama. Gaji di Slip Gaji mengikuti kontrak aktif ini.</p>
+        <p className="text-[11px] text-muted-foreground mt-2">Kosongkan tanggal selesai untuk kontrak Tetap tanpa batas waktu. Kontrak baru otomatis mengakhiri kontrak aktif lama karyawan yang sama. Gaji di Slip Gaji mengikuti kontrak aktif ini.</p>
       </Card>
 
       <div className="card p-5 mt-4">

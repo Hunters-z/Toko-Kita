@@ -1,5 +1,5 @@
 // Halaman Pengaturan Saya (Karyawan) — karyawan murni (2026-12-10).
-// Isinya hanya yang menyangkut pegawai itu sendiri: ganti PIN akses dan
+// Isinya hanya yang menyangkut karyawan itu sendiri: ganti PIN akses dan
 // tampilan (mode gelap/terang). Tidak ada pengaturan toko di sini —
 // pengaturan toko tetap hanya untuk admin di /admin/pengaturan.
 //
@@ -66,7 +66,7 @@ export default function KaryawanPengaturan() {
         <CardHeader><CardTitle className="text-base">Ganti PIN Akses</CardTitle></CardHeader>
         <CardContent>
           {!emp.pin ? (
-            <p className="text-[13px] text-muted-foreground">Anda belum punya PIN. Minta admin mengaturnya di menu Pegawai.</p>
+            <p className="text-[13px] text-muted-foreground">Anda belum punya PIN. Minta admin mengaturnya di menu Karyawan.</p>
           ) : (
             <form onSubmit={gantiPin} className="space-y-4">
               <div>
@@ -96,7 +96,7 @@ export default function KaryawanPengaturan() {
       </Card>
 
       <p className="text-[12px] text-muted-foreground">
-        Identitas akun (nama, username, jabatan) hanya bisa diubah admin di menu Pegawai.{' '}
+        Identitas akun (nama, username, jabatan) hanya bisa diubah admin di menu Karyawan.{' '}
         <Link to="/karyawan/profil" className="font-semibold text-primary underline underline-offset-2">Lihat Profil Saya →</Link>
       </p>
     </div>
