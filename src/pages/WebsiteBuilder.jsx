@@ -5,8 +5,8 @@ import { Input } from '../components/ui/input';
 import { getWebsiteSettings, saveWebsiteSettings, safeBannerUrl, MAX_PROMO_BANNERS } from '../lib/websiteSettings';
 import { loadDB } from '../lib/store.js';
 import { getAdminSession } from '../lib/session.js';
-import { Globe, Settings, Save, Truck, Star, Search, Megaphone, Plus, Trash2, ArrowUp, ArrowDown, Images, Upload, Palette } from 'lucide-react';
-import { processProductPhotoFile } from '../lib/productPhoto.js';
+import { Globe, Settings, Save, Truck, Star, Search, Megaphone, Plus, Trash2, ArrowUp, ArrowDown, Images, Upload, Palette, ArrowRight, Phone } from 'lucide-react';
+import { processProductPhotoFile, productPhotoSrc } from '../lib/productPhoto.js';
 
 export default function WebsiteBuilder() {
   const [data, setData] = useState(null);
@@ -93,7 +93,7 @@ export default function WebsiteBuilder() {
 
       {savedMsg && <div className="card p-3 text-sm text-emerald-700 bg-emerald-50 border-emerald-200">{savedMsg}</div>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 items-start lg:grid-cols-2 gap-6">
         {/* Hero */}
         <Card className="card">
           <CardHeader>
@@ -171,7 +171,12 @@ export default function WebsiteBuilder() {
               <span className="text-sm font-medium">Tampilkan banner promo di toko</span>
               <input type="checkbox" checked={!!data.promoBannerActive} onChange={e => set({ promoBannerActive: e.target.checked })} className="w-5 h-5" />
             </label>
-            <p className="text-xs text-muted-foreground">Banner hanya tampil bila teks terisi dan toggle ini aktif. Ini badge promo kecil di hero; banner geser besar diatur di kartu “Banner promo geser” di bawah.</p>
+            <div className="rounded-xl border bg-slate-50 p-4 dark:bg-slate-900">
+              <p className="mb-2 text-xs font-semibold text-muted-foreground">Tampil di hero seperti ini</p>
+              {data.promoBannerActive && data.promoBanner ? <span className="pill">{data.promoBanner}</span> : <span className="pill opacity-60">{data.promoBanner || 'Teks promo kamu'}</span>}
+              <p className="mt-3 text-xs text-muted-foreground">{data.promoBannerActive && data.promoBanner ? 'Aktif — badge ini tampil di hero toko online.' : 'Belum tampil — isi teks lalu aktifkan toggle di atas.'}</p>
+            </div>
+            <p className="text-xs text-muted-foreground">Ini badge promo kecil di hero; banner geser besar diatur di kartu “Banner promo geser” di bawah.</p>
           </CardContent>
         </Card>
 
@@ -183,12 +188,12 @@ export default function WebsiteBuilder() {
           <CardContent>
             <p className="text-xs text-muted-foreground mb-3">Pilih produk dari katalog nyata. Produk yang dipilih tampil di bagian “Produk Unggulan” di toko online.</p>
             {products.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada produk di katalog.</p> : (
-              <div className="space-y-1 max-h-64 overflow-y-auto">
+              <div className="grid grid-cols-1 gap-1">
                 {products.map(p => (
-                  <label key={p.id} className="flex items-center gap-2 py-1.5 text-sm cursor-pointer">
+                  <label key={p.id} className="flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900">
                     <input type="checkbox" checked={(data.featuredProductIds || []).includes(p.id)} onChange={() => toggleFeatured(p.id)} className="w-4 h-4" />
-                    <span className="flex-1">{p.name}</span>
-                    <span className="text-muted-foreground text-xs">Rp{(p.price || 0).toLocaleString('id-ID')} · stok {p.stock}</span>
+                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    <span className="shrink-0 text-muted-foreground text-xs">Rp{(p.price || 0).toLocaleString('id-ID')} · stok {p.stock}</span>
                   </label>
                 ))}
               </div>
@@ -348,32 +353,48 @@ export default function WebsiteBuilder() {
         {savedMsg && <span className="text-sm text-emerald-700">{savedMsg}</span>}
       </div>
 
-      {/* Preview */}
+      {/* Preview: replika hero etalase nyata (markup + kelas sama
+          dengan PublicStore), mengikuti isian formulir saat ini. */}
       <Card className="card border-dashed">
-        <CardHeader><CardTitle className="text-base">Preview singkat</CardTitle></CardHeader>
-        <CardContent className="p-8 text-center border rounded-xl" style={{backgroundColor:data.heroBgColor,color:data.heroTextColor}}>
-          {(data.heroImageData||data.heroImageUrl) && <img src={data.heroImageData||data.heroImageUrl} alt="" className="max-h-40 mx-auto mb-4 rounded-lg object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
-          <h1 className="text-3xl font-semibold">{data.heroTitle || data.storeName || 'Toko Kita'}</h1>
-          <p className="text-muted-foreground mt-2">{data.heroSubtitle}</p>
-          {data.promoBannerActive && data.promoBanner && <p className="mt-4 inline-block bg-amber-100 text-amber-800 text-sm font-semibold px-3 py-1 rounded-md">{data.promoBanner}</p>}
+        <CardHeader><CardTitle className="text-base">Preview hero toko online</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          {(() => {
+            const heroProduct = products.find(p => (data.featuredProductIds || []).includes(p.id)) || products[0] || null;
+            const heroPhoto = data.heroImageData || data.heroImageUrl || (heroProduct ? productPhotoSrc(heroProduct) : '');
+            const discountCount = products.filter(p => (p.discount || 0) > 0).length;
+            return (
+              <section className="store-hero relative overflow-hidden rounded-[20px]" style={{ backgroundColor: data.heroBgColor, color: data.heroTextColor, '--hero-bg': data.heroBgColor }}>
+                {data.heroImageMode === 'background' && heroPhoto && (<><img src={heroPhoto} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e=>{e.currentTarget.style.display='none'}} /><div className="absolute inset-0" style={{ backgroundColor: data.heroBgColor, opacity: 0.72 }} /></>)}
+                {data.heroImageMode !== 'background' && data.heroImageMode !== 'hidden' && heroPhoto && (
+                  <span className="absolute inset-y-0 right-0 block h-full w-[56%] sm:w-[50%]" aria-hidden="true"><img src={heroPhoto} alt="" className="store-hero-fade absolute inset-0 h-full w-full object-cover" onError={e=>{e.currentTarget.style.display='none'}} /></span>
+                )}
+                <div className="relative p-5 sm:px-10 sm:py-[52px]">
+                  <div className={`relative z-10 min-w-0 space-y-3 ${data.heroImageMode==='right' || !data.heroImageMode ? 'w-[54%] sm:w-[56%]' : ''} ${data.heroAlign==='center' ? 'mx-auto max-w-2xl text-center' : ''}`}>
+                    <p className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium"><span className="h-1.5 w-1.5 rounded-full" style={{backgroundColor:data.heroAccentColor}} />{data.heroBadge || 'TOKO ONLINE'}{data.openingHours ? ` — ${data.openingHours}` : ''}</p>
+                    {data.promoBannerActive && data.promoBanner && <span className="pill">{data.promoBanner}</span>}
+                    <h1 className="store-hero-title text-[27px] font-bold leading-[1.05] tracking-tight sm:text-[56px]">{data.heroTitle || data.storeName || 'Toko Kita'}</h1>
+                    <div className="h-1.5 w-12 rounded-full sm:w-16" style={{backgroundColor:data.heroAccentColor}} aria-hidden="true" />
+                    <p className="max-w-md text-[13px] leading-relaxed opacity-80 sm:text-base">{data.heroSubtitle}</p>
+                    <div className={`flex flex-wrap items-center gap-2 pt-1 ${data.heroAlign==='center'?'justify-center':''}`}>
+                      <span className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-4 text-[13px] font-semibold text-white sm:h-10 sm:px-5 sm:text-sm" style={{backgroundColor:data.heroAccentColor}}>{data.heroButtonText || 'Lihat Produk'} <ArrowRight className="h-4 w-4" /></span>
+                      {data.contactPhone && <span className="pill"><Phone className="h-3 w-3" /> WhatsApp: {data.contactPhone}</span>}
+                      {data.showDiscountChip !== false && discountCount > 0 && <span className="pill">{discountCount} produk diskon</span>}
+                    </div>
+                    {data.showPaymentInfo !== false && <p className="pt-1 text-[11px] uppercase tracking-wider opacity-60">Pembayaran: COD, Transfer Bank, QRIS. Ambil di toko gratis</p>}
+                  </div>
+                </div>
+              </section>
+            );
+          })()}
           {banners.filter(b => b.active !== false && (b.title || b.imageUrl)).length > 0 && (
-            <div className="mx-auto mt-6 max-w-xl space-y-2 text-left">
+            <div className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground">Banner geser di atas katalog (urutan tampil)</p>
               {banners.filter(b => b.active !== false && (b.title || b.imageUrl)).map((b, i) => (
-                <div key={b.id} className="flex items-center gap-3 rounded-lg bg-blue-600 px-4 py-3 text-white">
-                  <span className="text-xs font-semibold">{i + 1}</span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{b.title || '(tanpa judul — gambar saja)'}</span>
-                    {b.subtitle && <span className="block truncate text-xs text-blue-100">{b.subtitle}</span>}
-                  </span>
-                </div>
+                <div key={b.id} className="flex items-center gap-3 rounded-lg bg-blue-600 px-4 py-3 text-white"><span className="text-xs font-semibold">{i + 1}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{b.title || '(tanpa judul — gambar saja)'}</span>{b.subtitle && <span className="block truncate text-xs text-blue-100">{b.subtitle}</span>}</span></div>
               ))}
             </div>
           )}
-          <div className="mt-6 text-sm text-muted-foreground">
-            {data.contactPhone ? `WhatsApp: ${data.contactPhone}` : 'Nomor WhatsApp belum diisi'}
-            {data.openingHours ? ` · ${data.openingHours}` : ''}
-          </div>
+          <p className="text-xs text-muted-foreground">Preview mengikuti isian formulir di atas{data.contactPhone ? '' : ' · Nomor WhatsApp belum diisi'}. Klik Simpan Perubahan Website untuk menerapkannya di toko online.</p>
         </CardContent>
       </Card>
     </div>
