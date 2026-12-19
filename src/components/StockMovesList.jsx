@@ -155,15 +155,15 @@ export default function StockMovesList({ compact = false }) {
     <div>
       {!compact && (
         <div className="grid grid-cols-3 gap-3 mb-4">
-          <div className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-4">
+          <div className="bg-white dark:bg-slate-900 border border-line rounded-xl p-4">
             <div className="text-[11px] text-muted-foreground font-semibold">Total Pergerakan</div>
             <div className="text-lg font-semibold">{filtered.length}</div>
           </div>
-          <div className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-4">
+          <div className="bg-white dark:bg-slate-900 border border-line rounded-xl p-4">
             <div className="text-[11px] text-muted-foreground font-semibold">Stok Masuk</div>
             <div className="text-lg font-semibold text-emerald-700">+{totalIn}</div>
           </div>
-          <div className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-4">
+          <div className="bg-white dark:bg-slate-900 border border-line rounded-xl p-4">
             <div className="text-[11px] text-muted-foreground font-semibold">Stok Keluar</div>
             <div className="text-lg font-semibold text-red-600">−{totalOut}</div>
           </div>

@@ -5,7 +5,7 @@ import { Construction } from 'lucide-react'
 export default function ComingSoon({ title }) {
   return (
     <div className="p-4 md:p-7 max-w-xl mx-auto text-center space-y-6">
-      <div className="w-20 h-20 bg-primary/10 text-primary rounded-3xl grid place-items-center mx-auto shadow-sm">
+      <div className="w-20 h-20 bg-primary/10 text-primary rounded-xl grid place-items-center mx-auto shadow-sm">
         <Icon as={Construction} size="xl" />
       </div>
       <div>

@@ -20,7 +20,7 @@ export default function Dashboard() {
   let db = null;
   try { db = loadDB(); } catch(e) { return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-muted-foreground">{e.message}</div>
+      <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-muted-foreground">{e.message}</div>
     </div>
   ); }
 
@@ -144,7 +144,7 @@ export default function Dashboard() {
 
       {/* TK1-A2-F2: grafik omzet digerbang canViewLaporan yang sama —
           serinya adalah omzet harian (pendapatan), bukan data operasional. */}
-      <div className={canViewLaporan ? 'grid lg:grid-cols-[1.6fr_1fr] gap-4' : 'grid gap-4'}>
+      <div className={canViewLaporan ? 'grid items-start lg:grid-cols-[1.6fr_1fr] gap-4' : 'grid gap-4'}>
         {/* Grafik area */}
         {canViewLaporan && (
         <div className="bg-card border border-border rounded-xl p-5 md:p-6">

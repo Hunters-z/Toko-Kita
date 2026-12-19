@@ -356,15 +356,15 @@ export default function Inventory() {
         <TabsContent value="produk" className="mt-0">
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
-        <div className="bg-white border border-line rounded-2xl p-4">
+        <div className="bg-white border border-line rounded-xl p-4">
           <div className="text-[11px] text-muted-foreground font-semibold">Total Nilai Persediaan (AVCO)</div>
           <div className="text-lg font-semibold">{rp(totalValue)}</div>
         </div>
-        <div className="bg-white border border-line rounded-2xl p-4">
+        <div className="bg-white border border-line rounded-xl p-4">
           <div className="text-[11px] text-muted-foreground font-semibold">Perlu Reorder (aturan reorder)</div>
           <div className="text-lg font-semibold">{suggestions.length} produk</div>
         </div>
-        <div className="bg-white border border-line rounded-2xl p-4">
+        <div className="bg-white border border-line rounded-xl p-4">
           <div className="text-[11px] text-muted-foreground font-semibold">Lot Mendekati Kedaluwarsa</div>
           <div className="text-lg font-semibold">{expiring.length} lot</div>
         </div>
@@ -470,7 +470,7 @@ export default function Inventory() {
           </TableBody>
         </Table>
       </Card>
-      <form onSubmit={save} className="mt-4 bg-white border border-line rounded-2xl p-5">
+      <form onSubmit={save} className="mt-4 bg-white border border-line rounded-xl p-5">
         <div className="text-[13px] font-semibold mb-3">{editingId ? `Ubah produk: ${form.name || ''}` : 'Tambah produk'}</div>
         <div className="form-grid">
         <div className="field-row">

@@ -66,7 +66,7 @@ export default function SalesOrders() {
 
       <div className="flex flex-wrap gap-2 mb-4">
         {['Semua', 'quotation', 'pos', 'online', 'manual'].map(f => (
-          <Button key={f} variant={filter === f ? 'default' : 'outline'} size="sm" className={'h-8 rounded-full px-3 text-xs ' + (filter === f ? 'bg-ocean text-white' : 'bg-white border border-line')} onClick={() => setFilter(f)}>
+          <Button key={f} variant={filter === f ? 'default' : 'outline'} size="sm" className={'h-8 rounded-lg px-3 text-xs ' + (filter === f ? 'bg-ocean text-white' : 'bg-white border border-line')} onClick={() => setFilter(f)}>
             {f === 'Semua' ? 'Semua sumber' : SOURCE_LABEL[f]}
           </Button>
         ))}
@@ -80,7 +80,7 @@ export default function SalesOrders() {
       </div>
       {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
 
-      <div className="bg-white border border-line rounded-2xl p-5">
+      <div className="bg-white border border-line rounded-xl p-5">
         {filtered.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada Sales Order yang cocok dengan pencarian.' : 'Belum ada Sales Order. Buat dari Quotation, atau dari POS (otomatis tercatat saat checkout).'}</p>}
         {filtered.map(so => {
           const remaining = so.lines.map(l => ({ ...l, remaining: l.qty - (so.deliveredQty?.[l.productId] || 0) }))

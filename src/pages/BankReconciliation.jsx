@@ -170,7 +170,7 @@ export default function BankReconciliation() {
         </div>
       </Card>
 
-      <div className="mt-4 bg-white border border-line rounded-2xl p-5">
+      <div className="mt-4 bg-white border border-line rounded-xl p-5">
         <h2 className="font-disp font-semibold mb-3">Mutasi bank yang belum cocok ({unmatchedStmts.length})</h2>
         {unmatchedStmts.length === 0 && <p className="text-muted-foreground text-[13px]">Semua mutasi sudah dicocokkan, atau belum ada impor CSV.</p>}
         {unmatchedStmts.map((s) => {
@@ -216,7 +216,7 @@ export default function BankReconciliation() {
         })}
       </div>
 
-      <div className="mt-4 bg-white border border-line rounded-2xl p-5">
+      <div className="mt-4 bg-white border border-line rounded-xl p-5">
         <h2 className="font-disp font-semibold mb-3">Sudah dicocokkan ({recon.length})</h2>
         {recon.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pencocokan.</p>}
         {recon.map((r) => {

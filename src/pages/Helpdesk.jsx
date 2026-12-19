@@ -54,7 +54,7 @@ export default function Helpdesk() {
       <h1 className="font-disp text-lg md:text-xl font-semibold">Helpdesk</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Tiket bantuan pelanggan: laporan masalah, prioritas, status, dan balasan. Data tersimpan lokal di browser ini.</p>
 
-      <div className="bg-white border border-line rounded-2xl p-4 mb-4">
+      <div className="bg-white border border-line rounded-xl p-4 mb-4">
         <div className="text-[11px] text-muted-foreground font-semibold">Tiket terbuka</div>
         <div className="text-[20px] font-semibold mt-1">{terbuka} tiket</div>
         <div className="text-[11px] text-muted-foreground">{tickets.length} tiket total</div>
@@ -80,12 +80,12 @@ export default function Helpdesk() {
 
       <div className="space-y-3.5 mt-4">
         {tickets.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
+          <div className="bg-white border border-line rounded-xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada tiket. Buat tiket pertama di atas.
           </div>
         )}
         {tickets.map(t => (
-          <div key={t.id} className="bg-white border border-line rounded-2xl p-5">
+          <div key={t.id} className="bg-white border border-line rounded-xl p-5">
             <div className="flex flex-wrap gap-2 items-center justify-between">
               <div>
                 <b className="text-[14px]">{t.title}</b>

@@ -121,7 +121,7 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
     <>
     <div className="fixed inset-0 z-[60] flex items-start justify-center pt-14 sm:pt-20 px-3 sm:px-4" role="dialog" aria-label="Pencarian global">
       <div className="fixed inset-0 bg-slate-900/25 backdrop-blur-[1px]" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden text-xs">
+      <div className="relative z-10 w-full max-w-xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden text-xs">
         <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
           <Search className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
           <input

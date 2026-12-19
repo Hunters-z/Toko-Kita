@@ -94,7 +94,7 @@ export default function AuditTrail() {
 
       <div className="mt-4 space-y-2">
         {filtered.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
+          <div className="bg-white border border-line rounded-xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada jejak audit yang cocok dengan filter. Setiap perubahan data yang disimpan akan tercatat di sini.
           </div>
         )}
@@ -102,7 +102,7 @@ export default function AuditTrail() {
           const changes = summarizeChanges(e.before, e.after)
           const hasAfter = e.after && typeof e.after === 'object' && Object.keys(e.after).length > 0
           return (
-          <div key={e.id} className="bg-white border border-line rounded-2xl p-4 flex flex-wrap gap-3 items-start">
+          <div key={e.id} className="bg-white border border-line rounded-xl p-4 flex flex-wrap gap-3 items-start">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap gap-2 items-center">
                 <Badge>{e.action}</Badge>

@@ -104,7 +104,7 @@ export default function Customers() {
         {shownCustomers.map(c => {
           const pl = pricelists.find(p => p.id === c.pricelistId)
           return (
-            <div key={c.id} className="bg-white border border-line rounded-2xl p-5 cursor-pointer hover:border-ocean" onClick={() => setSelected(c.id)}>
+            <div key={c.id} className="bg-white border border-line rounded-xl p-5 cursor-pointer hover:border-ocean" onClick={() => setSelected(c.id)}>
               <div className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-semibold text-xs shadow-soft">{(c.name || '?').slice(0, 2).toUpperCase()}</div>
               <b className="block mt-2.5 text-[14px]">{c.name || 'Tanpa nama'}</b>
               <div className="text-muted-foreground text-[12px]">{c.phone || '—'}</div>

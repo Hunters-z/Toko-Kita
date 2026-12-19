@@ -77,7 +77,7 @@ export default function Warehouses() {
       </div>
 
       {mismatches.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-4">
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">
           <b className="text-[13px] text-amber-800 flex items-center gap-1.5"><Icon as={TriangleAlert} size="sm"/> Selisih stok lot vs stok produk</b>
           <div className="text-[12px] text-amber-800 mt-1 space-y-0.5">
             {mismatches.map(m => (

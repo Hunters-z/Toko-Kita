@@ -324,7 +324,7 @@ export default function Employees() {
               <div className="text-[12px] text-muted-foreground">Kategori Admin · username: <b>{adminUsername(db)}</b> · login portal membuka menu admin</div>
             </div>
             <div className="ml-auto">
-              <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1" onClick={() => setEditAdmin({ name: adminName(db), username: adminUsername(db), oldPin:'', newPin:'' })}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah admin</Button>
+              <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => setEditAdmin({ name: adminName(db), username: adminUsername(db), oldPin:'', newPin:'' })}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah admin</Button>
             </div>
           </div>
           {editAdmin && (
@@ -367,14 +367,14 @@ export default function Employees() {
                   {emp.faceDescriptor?.length
                     ? <span className="pill bg-mint-soft text-emerald-700 flex items-center gap-1"><Icon as={ScanFace} size="sm" strokeWidth={1.5} /> Wajah terdaftar</span>
                     : <span className="pill bg-amber-soft text-amber-700">Wajah belum terdaftar</span>}
-                  <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7" onClick={() => setEnrollEmp(emp)}>{emp.faceDescriptor?.length ? 'Ubah wajah' : 'Daftar wajah'}</Button>
-                  <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1" onClick={() => mulaiEdit(emp)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button>
-                  <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1" onClick={() => mulaiLogin(emp)}><Icon as={UserRound} size="sm" strokeWidth={1.5} /> Akses login</Button>
-                  <Button size="sm" variant={inactive ? 'default' : 'destructive'} className="rounded-full text-[11px] h-7 gap-1" onClick={() => toggleActive(emp)}>
+                  <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => setEnrollEmp(emp)}>{emp.faceDescriptor?.length ? 'Ubah wajah' : 'Daftar wajah'}</Button>
+                  <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => mulaiEdit(emp)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button>
+                  <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => mulaiLogin(emp)}><Icon as={UserRound} size="sm" strokeWidth={1.5} /> Akses login</Button>
+                  <Button size="sm" variant={inactive ? 'default' : 'destructive'} className="rounded-lg text-[11px] h-7 gap-1" onClick={() => toggleActive(emp)}>
                     <Icon as={inactive ? CheckCircle2 : Ban} size="sm" strokeWidth={1.5} /> {inactive ? 'Aktifkan' : 'Nonaktifkan'}
                   </Button>
                   {isAdmin && (
-                    <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1 text-red-600 border-red-200 hover:bg-red-50" onClick={() => setHapusEmp(emp)}>
+                    <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1 text-red-600 border-red-200 hover:bg-red-50" onClick={() => setHapusEmp(emp)}>
                       <Icon as={Trash2} size="sm" strokeWidth={1.5} /> Hapus
                     </Button>
                   )}

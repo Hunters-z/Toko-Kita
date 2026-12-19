@@ -30,7 +30,7 @@ export default function Deliveries() {
 
       <div className="flex flex-wrap gap-2 mb-4">
         {['Semua', ...DELIVERY_STATUSES].map(f => (
-          <Button key={f} variant={filter === f ? 'default' : 'outline'} size="sm" onClick={() => setFilter(f)} className={'h-8 rounded-full px-3 text-xs ' + (filter === f ? 'bg-ocean text-white' : 'bg-white border border-line')}>{f}</Button>
+          <Button key={f} variant={filter === f ? 'default' : 'outline'} size="sm" onClick={() => setFilter(f)} className={'h-8 rounded-lg px-3 text-xs ' + (filter === f ? 'bg-ocean text-white' : 'bg-white border border-line')}>{f}</Button>
         ))}
       </div>
 
@@ -42,7 +42,7 @@ export default function Deliveries() {
       </div>
       {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
 
-      <div className="bg-white border border-line rounded-2xl p-5">
+      <div className="bg-white border border-line rounded-xl p-5">
         {filtered.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada delivery yang cocok dengan pencarian.' : 'Belum ada delivery. Buat dari halaman Sales Order setelah SO dikonfirmasi.'}</p>}
         {filtered.map(d => (
           <div key={d.id} className="py-3 border-b border-[#E2E8F0] last:border-0 text-[13px]">

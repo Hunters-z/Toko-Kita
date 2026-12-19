@@ -43,7 +43,7 @@ export default function Outlets(){
    </form></Card>
   <div className="grid md:grid-cols-2 gap-3.5 mt-4">
    {branches.map(b=>{const emp=db.employees.filter(e=>e.branchId===b.id).length;const stok=db.products.reduce((s,p)=>s+productBranchStock(p,b.id),0)
-    return <div key={b.id} className="bg-white dark:bg-slate-900 border border-line rounded-2xl p-5">
+    return <div key={b.id} className="bg-white dark:bg-slate-900 border border-line rounded-xl p-5">
      <div className="flex justify-between gap-2"><b className="text-[14px]">{b.name}</b>{b.id===activeId&&<Badge>Aktif admin</Badge>}</div>
      <div className="text-muted-foreground text-[12px] mt-1">{b.address||'—'} · {b.phone||'—'}</div>
      <div className="text-[12px] mt-1">GPS: {b.lat!=null?`${b.lat}, ${b.lng}`:'belum diatur'} · radius {b.radius} m</div>

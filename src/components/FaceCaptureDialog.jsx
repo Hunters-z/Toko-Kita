@@ -135,7 +135,7 @@ export default function FaceCaptureDialog({ open, onOpenChange, title, descripti
             </div>
             <div className="flex flex-wrap gap-2">
               <Button className="flex-1 gap-2" onClick={startCam}><Icon as={Camera} size="md" /> Nyalakan kamera</Button>
-              <label className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-[13px] font-semibold cursor-pointer hover:bg-card2">
+              <label className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-[13px] font-semibold cursor-pointer hover:bg-card2">
                 <Icon as={Upload} size="md" strokeWidth={1.5} /> Unggah foto
                 <input type="file" accept="image/*" capture="user" className="hidden" onChange={pilihFile} />
               </label>

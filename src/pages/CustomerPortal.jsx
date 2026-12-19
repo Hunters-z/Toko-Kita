@@ -523,7 +523,7 @@ export default function CustomerPortal() {
             <Input label="Nama" value={profile.name} onChange={e => setProfile({ ...profile, name: e.target.value })} required />
             <Input label="Nomor HP" value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} placeholder="08xx-xxxx-xxxx" required />
             {phoneWillChange && (
-              <p className="text-[12px] text-amber-700 bg-amber-50 border border-amber-200 rounded-[9px] px-3 py-2">
+              <p className="text-[12px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                 Perhatian: nomor HP adalah kunci login portal. Bila nomor diubah, PIN login Anda ikut berubah mengikuti 4 digit terakhir nomor HP baru — Anda harus masuk lagi dengan nomor dan PIN baru.
               </p>
             )}

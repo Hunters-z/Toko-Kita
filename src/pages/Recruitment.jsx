@@ -123,7 +123,7 @@ export default function Recruitment() {
               </div>
               <div className="ml-auto flex items-center gap-2">
                 {j.status === 'Buka' ? <Badge variant="success">Buka</Badge> : <Badge variant="outline">Tutup</Badge>}
-                <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7" onClick={() => toggleJob(j)}>
+                <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => toggleJob(j)}>
                   {j.status === 'Buka' ? 'Tutup lowongan' : 'Buka lagi'}
                 </Button>
               </div>

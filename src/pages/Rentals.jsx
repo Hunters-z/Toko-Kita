@@ -153,7 +153,7 @@ export default function Rentals() {
       <Card>
         <div className="flex gap-2 flex-wrap mb-3">
           {filters.map(([k, label]) => (
-            <Button key={k} variant={filter === k ? 'default' : 'secondary'} size="sm" onClick={() => setFilter(k)} className="h-8 rounded-full">{label}</Button>
+            <Button key={k} variant={filter === k ? 'default' : 'secondary'} size="sm" onClick={() => setFilter(k)} className="h-8 rounded-lg">{label}</Button>
           ))}
         </div>
         {shown.length === 0 ? (

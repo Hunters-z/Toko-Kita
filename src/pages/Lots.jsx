@@ -68,7 +68,7 @@ export default function Lots() {
       </div>
 
       {expiring.length > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 mb-4">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4">
           <b className="text-[13px] text-red-800 flex items-center gap-1.5"><Icon as={TriangleAlert} size="sm" /> {expiring.filter(l => l.expired).length} lot kedaluwarsa, {expiring.filter(l => l.nearExpiry).length} lot mendekati kedaluwarsa (≤ {EXPIRY_WARNING_DAYS} hari)</b>
           <div className="text-[12px] text-red-800 mt-1 space-y-0.5">
             {expiring.slice(0, 5).map(l => (

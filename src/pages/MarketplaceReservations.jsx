@@ -397,7 +397,7 @@ export default function MarketplaceReservations() {
         <div className="flex gap-2 flex-wrap mb-3">
           <Button onClick={() => { setForm(emptyForm()); setCreateOpen(true) }} className="gap-1 h-9"><Icon as={Plus} size="sm" /> Buat reservasi</Button>
           {filters.map(([k, label]) => (
-            <Button key={k} variant={filter === k ? 'default' : 'secondary'} size="sm" onClick={() => setFilter(k)} className="h-8 rounded-full">{label}</Button>
+            <Button key={k} variant={filter === k ? 'default' : 'secondary'} size="sm" onClick={() => setFilter(k)} className="h-8 rounded-lg">{label}</Button>
           ))}
         </div>
         {shown.length === 0 ? (

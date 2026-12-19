@@ -11,13 +11,24 @@ import { processProductPhotoFile, productPhotoSrc } from '../lib/productPhoto.js
 export default function WebsiteBuilder() {
   const [data, setData] = useState(null);
   const [products, setProducts] = useState([]);
+  const [soldById, setSoldById] = useState({});
+  const [featuredSearch, setFeaturedSearch] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
   const [courierName, setCourierName] = useState('');
   const [courierCost, setCourierCost] = useState('');
 
   useEffect(() => {
     setData(getWebsiteSettings());
-    setProducts(loadDB().products || []);
+    const db = loadDB();
+    setProducts(db.products || []);
+    // Qty terjual nyata per produk dari transaksi (pola PublicStore):
+    // item POS memakai productId, pesanan online memakai id.
+    const sold = {};
+    (db.txs || []).forEach(t => (t.items || []).forEach(i => {
+      const id = i.productId ?? i.id; const q = Number(i.qty) || 0;
+      if (id && q > 0) sold[id] = (sold[id] || 0) + q;
+    }));
+    setSoldById(sold);
   }, []);
 
   if (!data) return <div className="p-6 text-muted-foreground text-sm">Memuat pengaturan website…</div>;
@@ -62,6 +73,15 @@ export default function WebsiteBuilder() {
   const uploadHero = async e => { const f=e.target.files?.[0]; e.target.value=''; if(!f) return; try{ set({heroImageData: await processProductPhotoFile(f)}); }catch(err){ alert(err.message); } };
   const uploadBanner = async (id,e) => { const f=e.target.files?.[0]; e.target.value=''; if(!f) return; try{ updateBanner(id,{imageUrl: await processProductPhotoFile(f)}); }catch(err){ alert(err.message); } };
   const featuredCount = (data.featuredProductIds || []).length;
+  // Daftar unggulan tidak memenuhi tempat (2026-12-19): bawaan hanya
+  // produk terpilih + 6 paling sering laku (qty terjual nyata). Produk
+  // lain ditambah lewat pencarian nama/SKU/barcode, hasil maks 8.
+  const featuredQuery = featuredSearch.trim().toLowerCase();
+  const topSellers = products.filter(p => (soldById[p.id] || 0) > 0)
+    .sort((a, b) => (soldById[b.id] || 0) - (soldById[a.id] || 0)).slice(0, 6);
+  const featuredVisible = featuredQuery
+    ? products.filter(p => [p.name, p.sku, p.barcode, p.code].some(v => (v || '').toLowerCase().includes(featuredQuery))).slice(0, 8)
+    : [...new Map([...products.filter(p => (data.featuredProductIds || []).includes(p.id)), ...topSellers].map(p => [p.id, p])).values()];
 
   // Banner promo carousel (2026-12-13): daftar banner geser di atas katalog
   // toko online. Urutan daftar = urutan tampil (sortOrder ditulis ulang
@@ -93,9 +113,9 @@ export default function WebsiteBuilder() {
 
       {savedMsg && <div className="card p-3 text-sm text-emerald-700 bg-emerald-50 border-emerald-200">{savedMsg}</div>}
 
-      <div className="grid grid-cols-1 items-start lg:grid-cols-2 gap-6">
+      <div className="columns-1 gap-6 lg:columns-2">
         {/* Hero */}
-        <Card className="card">
+        <Card className="card mb-6 break-inside-avoid">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2"><Globe className="w-4 h-4" /> Hero (bagian atas toko)</CardTitle>
           </CardHeader>
@@ -129,11 +149,11 @@ export default function WebsiteBuilder() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1"><label className="form-label block">Posisi gambar</label>
-                <select className="h-10 w-full rounded-md border bg-transparent px-2 text-sm" value={data.heroImageMode||'right'} onChange={e=>set({heroImageMode:e.target.value})}>
+                <select className="h-10 w-full rounded-lg border bg-transparent px-2 text-sm" value={data.heroImageMode||'right'} onChange={e=>set({heroImageMode:e.target.value})}>
                   <option value="right">Di kanan teks</option><option value="background">Latar belakang hero</option><option value="hidden">Sembunyikan gambar</option>
                 </select></div>
               <div className="space-y-1"><label className="form-label block">Rata teks</label>
-                <select className="h-10 w-full rounded-md border bg-transparent px-2 text-sm" value={data.heroAlign||'left'} onChange={e=>set({heroAlign:e.target.value})}>
+                <select className="h-10 w-full rounded-lg border bg-transparent px-2 text-sm" value={data.heroAlign||'left'} onChange={e=>set({heroAlign:e.target.value})}>
                   <option value="left">Kiri</option><option value="center">Tengah</option>
                 </select></div>
             </div>
@@ -148,7 +168,7 @@ export default function WebsiteBuilder() {
               ))}
               <div className="flex flex-wrap gap-2 pt-1">
                 {[['Abu muda biru','#f4f6f8','#2563eb','#1e293b'],['Putih bersih','#ffffff','#2563eb','#1e293b'],['Abu biru muda','#eef2f7','#2563eb','#172554'],['Hijau muda','#ecfdf5','#16a34a','#14532d'],['Biru muda','#eff6ff','#2563eb','#172554']].map(([n,bg,ac,tx])=>(
-                  <button key={n} type="button" onClick={()=>set({heroBgColor:bg,heroAccentColor:ac,heroTextColor:tx})} className="rounded-full border px-3 py-1.5 text-xs font-medium" style={{backgroundColor:bg,color:tx}}>{n}</button>
+                  <button key={n} type="button" onClick={()=>set({heroBgColor:bg,heroAccentColor:ac,heroTextColor:tx})} className="rounded-lg border px-3 py-1.5 text-xs font-medium" style={{backgroundColor:bg,color:tx}}>{n}</button>
                 ))}
               </div>
             </div>
@@ -158,7 +178,7 @@ export default function WebsiteBuilder() {
         </Card>
 
         {/* Banner promo */}
-        <Card className="card">
+        <Card className="card mb-6 break-inside-avoid">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2"><Megaphone className="w-4 h-4" /> Banner promo</CardTitle>
           </CardHeader>
@@ -180,19 +200,68 @@ export default function WebsiteBuilder() {
           </CardContent>
         </Card>
 
+        {/* Kurir & ongkir */}
+        <Card className="card mb-6 break-inside-avoid">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2"><Truck className="w-4 h-4" /> Kurir & tarif ongkir</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-muted-foreground">Tarif diisi manual per kurir. Bukan tarif dari API kurir. Pembeli memilih kurir saat checkout dan ongkirnya ditambahkan ke total.</p>
+            {(data.couriers || []).length === 0
+              ? <p className="text-sm text-muted-foreground">Belum ada kurir. Tambahkan kurir di bawah ini, atau pembeli hanya bisa memilih “Ambil di toko (gratis)”.</p>
+              : (data.couriers || []).map(c => (
+                <div key={c.id} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg border text-sm">
+                  <span className="font-medium">{c.name}</span>
+                  <span className="flex items-center gap-3">
+                    <span>Rp{(c.cost || 0).toLocaleString('id-ID')}</span>
+                    <Button variant="ghost" size="icon" onClick={() => removeCourier(c.id)} className="h-7 w-7 text-red-500" title="Hapus kurir"><Trash2 className="w-4 h-4" /></Button>
+                  </span>
+                </div>
+              ))}
+            <div className="flex gap-2 pt-1">
+              <Input placeholder="Nama kurir (cth: JNE Reguler)" value={courierName} onChange={e => setCourierName(e.target.value)} />
+              <Input type="number" min="0" placeholder="Tarif (Rp)" value={courierCost} onChange={e => setCourierCost(e.target.value)} className="w-32" />
+              <Button variant="outline" onClick={addCourier}><Plus className="w-4 h-4 mr-1" /> Tambah</Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* SEO */}
+        <Card className="card mb-6 break-inside-avoid">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2"><Search className="w-4 h-4" /> SEO dasar</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-1">
+              <label className="form-label block">Judul halaman</label>
+              <Input value={data.seoTitle} onChange={e => set({ seoTitle: e.target.value })} placeholder="cth: Toko Kita — Belanja Kebutuhan Harian" />
+            </div>
+            <div className="space-y-1">
+              <label className="form-label block">Deskripsi halaman</label>
+              <Input value={data.seoDescription} onChange={e => set({ seoDescription: e.target.value })} placeholder="cth: Toko kelontong online: sembako, kopi, dan kebutuhan harian." />
+            </div>
+            <p className="text-xs text-muted-foreground">Judul halaman dipakai sebagai judul tab browser toko online. Deskripsi disimpan untuk dipakai saat toko dibagikan / diindeks.</p>
+          </CardContent>
+        </Card>
         {/* Produk unggulan */}
-        <Card className="card">
+        <Card className="card mb-6 break-inside-avoid">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2"><Star className="w-4 h-4" /> Produk unggulan ({featuredCount} dipilih)</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-muted-foreground mb-3">Pilih produk dari katalog nyata. Produk yang dipilih tampil di bagian “Produk Unggulan” di toko online.</p>
-            {products.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada produk di katalog.</p> : (
+            <p className="text-xs text-muted-foreground mb-3">Yang tampil hanya produk terpilih dan yang paling sering laku. Produk lain tambahkan lewat pencarian.</p>
+            <div className="relative mb-3">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={featuredSearch} onChange={e => setFeaturedSearch(e.target.value)} placeholder="Cari produk untuk ditambah…" className="pl-9" />
+            </div>
+            {products.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada produk di katalog.</p>
+            : featuredVisible.length === 0 ? <p className="text-sm text-muted-foreground">{featuredQuery ? 'Tidak ada produk yang cocok dengan pencarian.' : 'Belum ada penjualan dan belum ada produk terpilih — cari produk di atas untuk menambahkannya.'}</p> : (
               <div className="grid grid-cols-1 gap-1">
-                {products.map(p => (
+                {featuredVisible.map(p => (
                   <label key={p.id} className="flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900">
                     <input type="checkbox" checked={(data.featuredProductIds || []).includes(p.id)} onChange={() => toggleFeatured(p.id)} className="w-4 h-4" />
                     <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    {(soldById[p.id] || 0) > 0 && <span className="shrink-0 rounded-lg bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">terjual {soldById[p.id]}</span>}
                     <span className="shrink-0 text-muted-foreground text-xs">Rp{(p.price || 0).toLocaleString('id-ID')} · stok {p.stock}</span>
                   </label>
                 ))}
@@ -202,7 +271,7 @@ export default function WebsiteBuilder() {
         </Card>
 
         {/* Pengaturan toko */}
-        <Card className="card">
+        <Card className="card mb-6 break-inside-avoid">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2"><Settings className="w-4 h-4" /> Pengaturan toko</CardTitle>
           </CardHeader>
@@ -231,49 +300,6 @@ export default function WebsiteBuilder() {
           </CardContent>
         </Card>
 
-        {/* Kurir & ongkir */}
-        <Card className="card">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2"><Truck className="w-4 h-4" /> Kurir & tarif ongkir</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-xs text-muted-foreground">Tarif diisi manual per kurir. Bukan tarif dari API kurir. Pembeli memilih kurir saat checkout dan ongkirnya ditambahkan ke total.</p>
-            {(data.couriers || []).length === 0
-              ? <p className="text-sm text-muted-foreground">Belum ada kurir. Tambahkan kurir di bawah ini, atau pembeli hanya bisa memilih “Ambil di toko (gratis)”.</p>
-              : (data.couriers || []).map(c => (
-                <div key={c.id} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg border text-sm">
-                  <span className="font-medium">{c.name}</span>
-                  <span className="flex items-center gap-3">
-                    <span>Rp{(c.cost || 0).toLocaleString('id-ID')}</span>
-                    <Button variant="ghost" size="icon" onClick={() => removeCourier(c.id)} className="h-7 w-7 text-red-500" title="Hapus kurir"><Trash2 className="w-4 h-4" /></Button>
-                  </span>
-                </div>
-              ))}
-            <div className="flex gap-2 pt-1">
-              <Input placeholder="Nama kurir (cth: JNE Reguler)" value={courierName} onChange={e => setCourierName(e.target.value)} />
-              <Input type="number" min="0" placeholder="Tarif (Rp)" value={courierCost} onChange={e => setCourierCost(e.target.value)} className="w-32" />
-              <Button variant="outline" onClick={addCourier}><Plus className="w-4 h-4 mr-1" /> Tambah</Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* SEO */}
-        <Card className="card">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2"><Search className="w-4 h-4" /> SEO dasar</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1">
-              <label className="form-label block">Judul halaman</label>
-              <Input value={data.seoTitle} onChange={e => set({ seoTitle: e.target.value })} placeholder="cth: Toko Kita — Belanja Kebutuhan Harian" />
-            </div>
-            <div className="space-y-1">
-              <label className="form-label block">Deskripsi halaman</label>
-              <Input value={data.seoDescription} onChange={e => set({ seoDescription: e.target.value })} placeholder="cth: Toko kelontong online: sembako, kopi, dan kebutuhan harian." />
-            </div>
-            <p className="text-xs text-muted-foreground">Judul halaman dipakai sebagai judul tab browser toko online. Deskripsi disimpan untuk dipakai saat toko dibagikan / diindeks.</p>
-          </CardContent>
-        </Card>
       </div>
 
       {/* Banner promo geser (carousel) */}
@@ -363,7 +389,7 @@ export default function WebsiteBuilder() {
             const heroPhoto = data.heroImageData || data.heroImageUrl || (heroProduct ? productPhotoSrc(heroProduct) : '');
             const discountCount = products.filter(p => (p.discount || 0) > 0).length;
             return (
-              <section className="store-hero relative overflow-hidden rounded-[20px]" style={{ backgroundColor: data.heroBgColor, color: data.heroTextColor, '--hero-bg': data.heroBgColor }}>
+              <section className="store-hero relative overflow-hidden rounded-xl" style={{ backgroundColor: data.heroBgColor, color: data.heroTextColor, '--hero-bg': data.heroBgColor }}>
                 {data.heroImageMode === 'background' && heroPhoto && (<><img src={heroPhoto} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e=>{e.currentTarget.style.display='none'}} /><div className="absolute inset-0" style={{ backgroundColor: data.heroBgColor, opacity: 0.72 }} /></>)}
                 {data.heroImageMode !== 'background' && data.heroImageMode !== 'hidden' && heroPhoto && (
                   <span className="absolute inset-y-0 right-0 block h-full w-[56%] sm:w-[50%]" aria-hidden="true"><img src={heroPhoto} alt="" className="store-hero-fade absolute inset-0 h-full w-full object-cover" onError={e=>{e.currentTarget.style.display='none'}} /></span>

@@ -40,7 +40,7 @@ export default function SalesCRM() {
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {stats.map(s => (
-          <div key={s.label} className="bg-white border border-line rounded-2xl p-4">
+          <div key={s.label} className="bg-white border border-line rounded-xl p-4">
             <div className="text-muted-foreground text-[12px]">{s.label}</div>
             <b className="text-[16px]">{s.value}</b>
           </div>
@@ -89,7 +89,7 @@ export default function SalesCRM() {
       </div>
 
       {overdue.length > 0 && (
-        <div className="mt-4 bg-coral-soft border border-coral/30 rounded-2xl p-4 text-[13px]">
+        <div className="mt-4 bg-coral-soft border border-coral/30 rounded-xl p-4 text-[13px]">
           <b>{overdue.length} aktivitas CRM terlambat</b>. Lihat detailnya di halaman Leads.
         </div>
       )}

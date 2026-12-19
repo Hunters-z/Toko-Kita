@@ -441,7 +441,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       {/* ---- Header ---- */}
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-hero text-white grid place-items-center shadow-pop shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-hero text-white grid place-items-center shadow-pop shrink-0">
             <Icon as={CalendarCheck} size="lg" />
           </div>
           <div>
@@ -494,19 +494,19 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       {admin && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
           <div className="card p-4 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-mint-soft text-emerald-600 grid place-items-center shrink-0"><Icon as={CheckCircle2} size="lg" /></div>
+            <div className="w-11 h-11 rounded-xl bg-mint-soft text-emerald-600 grid place-items-center shrink-0"><Icon as={CheckCircle2} size="lg" /></div>
             <div className="min-w-0"><div className="font-disp text-2xl font-semibold leading-none">{statHadir}</div><div className="text-[12px] text-muted-foreground mt-1">Hadir hari ini</div></div>
           </div>
           <div className="card p-4 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gold-soft text-gold grid place-items-center shrink-0"><Icon as={Clock} size="lg" /></div>
+            <div className="w-11 h-11 rounded-xl bg-gold-soft text-gold grid place-items-center shrink-0"><Icon as={Clock} size="lg" /></div>
             <div className="min-w-0"><div className="font-disp text-2xl font-semibold leading-none">{statTerlambat}</div><div className="text-[12px] text-muted-foreground mt-1">Terlambat</div></div>
           </div>
           <div className="card p-4 flex items-center gap-3 border-2 border-amber-300">
-            <div className="w-11 h-11 rounded-2xl bg-amber-soft text-amber-700 grid place-items-center shrink-0"><Icon as={CircleAlert} size="lg" /></div>
+            <div className="w-11 h-11 rounded-xl bg-amber-soft text-amber-700 grid place-items-center shrink-0"><Icon as={CircleAlert} size="lg" /></div>
             <div className="min-w-0"><div className="font-disp text-2xl font-semibold leading-none">{statVerifikasi}</div><div className="text-[12px] text-muted-foreground mt-1">Perlu verifikasi</div></div>
           </div>
           <div className="card p-4 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-hero-soft text-hero grid place-items-center shrink-0"><Icon as={Users} size="lg" /></div>
+            <div className="w-11 h-11 rounded-xl bg-hero-soft text-hero grid place-items-center shrink-0"><Icon as={Users} size="lg" /></div>
             <div className="min-w-0"><div className="font-disp text-2xl font-semibold leading-none">{statBelum}</div><div className="text-[12px] text-muted-foreground mt-1">Belum absen</div></div>
           </div>
         </div>
@@ -514,7 +514,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
 
       {/* ---- Antrean "Perlu Verifikasi" (admin, menonjol) ---- */}
       {admin && antreVerifikasi.length > 0 && (
-        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/60 dark:bg-amber-950/30 p-4 md:p-5 mb-5">
+        <div className="rounded-xl border-2 border-amber-300 bg-amber-50/60 dark:bg-amber-950/30 p-4 md:p-5 mb-5">
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <div className="w-9 h-9 rounded-xl bg-amber-500 text-white grid place-items-center shrink-0"><Icon as={ShieldCheck} size="md" /></div>
             <h2 className="font-disp font-semibold text-[14px]">Perlu Verifikasi</h2>
@@ -606,8 +606,8 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                   </div>
                 </div>
                 {recSaya?.photoIn
-                  ? <div className="rounded-2xl overflow-hidden border border-line shadow-soft"><img src={recSaya.photoIn} alt="Selfie absen masuk hari ini" className="w-full max-h-64 object-cover" /></div>
-                  : <div className="rounded-2xl border-2 border-dashed border-line bg-slate-50 dark:bg-slate-900/60 grid place-items-center py-10 px-4 text-center">
+                  ? <div className="rounded-xl overflow-hidden border border-line shadow-soft"><img src={recSaya.photoIn} alt="Selfie absen masuk hari ini" className="w-full max-h-64 object-cover" /></div>
+                  : <div className="rounded-xl border-2 border-dashed border-line bg-slate-50 dark:bg-slate-900/60 grid place-items-center py-10 px-4 text-center">
                       <div>
                         <div className="w-14 h-14 rounded-full bg-hero-soft text-hero grid place-items-center mx-auto mb-3"><Icon as={Camera} size="lg" /></div>
                         <p className="text-[13px] font-semibold">Belum ada foto verifikasi hari ini</p>
@@ -652,7 +652,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
           {admin && (
             <div className="grid sm:grid-cols-2 gap-3 mt-1">
               {recordsToday?.map(({ emp, rec }) => (
-                <div key={emp.id} className={'card p-5 rounded-2xl ' + (rec && !rec.checkOut && rec.status !== 'izin' ? ' border-hero border-2 shadow-soft' : '')}>
+                <div key={emp.id} className={'card p-5 rounded-xl ' + (rec && !rec.checkOut && rec.status !== 'izin' ? ' border-hero border-2 shadow-soft' : '')}>
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-full bg-hero text-white grid place-items-center font-semibold text-[13px] ring-4 ring-hero-soft shrink-0">{inisial(emp.name)}</div>
                     <div className="min-w-0">

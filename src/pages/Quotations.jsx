@@ -134,7 +134,7 @@ export default function Quotations() {
           </div>
 
           {lines.length > 0 && (
-            <div className="border border-line rounded-2xl p-3 space-y-2 text-[13px]">
+            <div className="border border-line rounded-xl p-3 space-y-2 text-[13px]">
               {lines.map((l, i) => (
                 <div key={l.productId} className="flex flex-wrap items-center gap-2">
                   <b className="flex-1">{l.name}</b>
@@ -143,7 +143,7 @@ export default function Quotations() {
                   <span>diskon</span>
                   <ShadInput type="number" min="0" className="w-24 h-8 text-[13px]" placeholder="Rp" value={l.discount || ''} onChange={e => setLines(lines.map((x, j) => j === i ? { ...x, discount: Number(e.target.value) || 0 } : x))} />
                   <b>{rp(l.price * l.qty - (l.discount || 0))}</b>
-                  <Button type="button" variant="secondary" size="sm" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="h-7 rounded-full bg-coral-soft text-coral">Hapus</Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="h-7 rounded-lg bg-coral-soft text-coral">Hapus</Button>
                 </div>
               ))}
               <div className="flex justify-end gap-4 pt-2 border-t border-line">
@@ -169,7 +169,7 @@ export default function Quotations() {
       </label>
       {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}
 
-      <div className="mt-4 bg-white border border-line rounded-2xl p-5">
+      <div className="mt-4 bg-white border border-line rounded-xl p-5">
         {shownQuotes.length === 0 && <p className="text-muted-foreground text-[13px]">{q ? 'Tidak ada quotation yang cocok dengan pencarian.' : onlyNoOwner ? 'Tidak ada quotation yang belum punya pemilik.' : 'Belum ada quotation. Buat yang pertama di atas.'}</p>}
         {shownQuotes.map(q => (
           <div key={q.id} className="py-3 border-b border-[#E2E8F0] last:border-0 text-[13px]">

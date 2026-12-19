@@ -173,7 +173,7 @@ export default function IzinCuti() {
 
       {/* SALDO CUTI SAYA — karyawan */}
       {!admin && me && myBalance && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <h3 className="font-disp font-semibold text-[14px] mb-3 text-slate-900 flex items-center gap-2">
             <Icon as={CalendarClock} size="md" className="text-blue-600" /> Saldo Cuti Tahunan {year}
           </h3>
@@ -200,7 +200,7 @@ export default function IzinCuti() {
 
       {/* SALDO SEMUA KARYAWAN + ATURAN — admin */}
       {admin && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
           <h3 className="font-disp font-semibold text-[14px] text-slate-900">Saldo Cuti Tahunan {year}</h3>
           <div className="form-grid">
             <div className="space-y-1">
@@ -233,7 +233,7 @@ export default function IzinCuti() {
 
       {/* FORM — hanya karyawan */}
       {!admin && me && (
-        <form onSubmit={submit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
+        <form onSubmit={submit} className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 shadow-sm">
           <h3 className="font-disp font-semibold text-[14px] text-slate-900">Ajukan Izin / Cuti</h3>
           <div className="form-grid">
             <div className="space-y-1.5">
@@ -275,7 +275,7 @@ export default function IzinCuti() {
 
       {/* RIWAYAT PEMAKAIAN CUTI */}
       {cutiUsage.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <h3 className="font-disp font-semibold text-[14px] mb-3 text-slate-900">Riwayat Pemakaian Cuti Tahunan {year}</h3>
           {cutiUsage.map(l => (
             <div key={l.id} className="flex flex-wrap items-center gap-2.5 py-2 border-b border-slate-100 last:border-0 text-[13px]">
@@ -288,7 +288,7 @@ export default function IzinCuti() {
       )}
 
       {/* RIWAYAT */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
         <h3 className="font-disp font-semibold text-[14px] mb-3 text-slate-900">{admin ? 'Semua Ajuan Karyawan' : 'Riwayat Ajuan Saya'}</h3>
         {myLeaves.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada ajuan.</p>}
         {myLeaves.map(l => (
@@ -303,8 +303,8 @@ export default function IzinCuti() {
                 <StatusBadge status={l.status} />
                 {admin && l.status === 'menunggu' && (
                   <span className="flex gap-1.5">
-                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-emerald-700 hover:bg-emerald-50" onClick={() => decide(l.id, 'disetujui')}><Icon as={CheckCircle2} size="sm" /> Setujui</Button>
-                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-red-600 hover:bg-red-50" onClick={() => decide(l.id, 'ditolak')}><Icon as={XCircle} size="sm" /> Tolak</Button>
+                    <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px] gap-1 text-emerald-700 hover:bg-emerald-50" onClick={() => decide(l.id, 'disetujui')}><Icon as={CheckCircle2} size="sm" /> Setujui</Button>
+                    <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px] gap-1 text-red-600 hover:bg-red-50" onClick={() => decide(l.id, 'ditolak')}><Icon as={XCircle} size="sm" /> Tolak</Button>
                   </span>
                 )}
               </div>

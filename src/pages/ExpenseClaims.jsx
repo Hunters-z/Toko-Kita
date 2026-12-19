@@ -134,7 +134,7 @@ export default function ExpenseClaims() {
       </div>
 
       {!admin && me && (
-        <form onSubmit={submit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
+        <form onSubmit={submit} className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 shadow-sm">
           <h3 className="font-disp font-semibold text-[14px] text-slate-900">Ajukan Klaim</h3>
           <div className="form-grid">
             <div className="space-y-1.5">
@@ -182,7 +182,7 @@ export default function ExpenseClaims() {
         </form>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
         <h3 className="font-disp font-semibold text-[14px] mb-3 text-slate-900">{admin ? 'Semua Klaim Karyawan' : 'Riwayat Klaim Saya'}</h3>
         {visible.length === 0 && <p className="text-slate-500 text-[13px]">Belum ada klaim.</p>}
         {visible.map(c => (
@@ -199,12 +199,12 @@ export default function ExpenseClaims() {
                 <StatusBadge status={c.status} />
                 {admin && c.status === 'Diajukan' && (
                   <span className="flex gap-1.5">
-                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-emerald-700 hover:bg-emerald-50" onClick={() => decide(c.id, 'Disetujui')}><Icon as={CheckCircle2} size="sm" /> Setujui</Button>
-                    <Button size="sm" variant="outline" className="h-7 rounded-full text-[11px] gap-1 text-red-600 hover:bg-red-50" onClick={() => decide(c.id, 'Ditolak')}><Icon as={XCircle} size="sm" /> Tolak</Button>
+                    <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px] gap-1 text-emerald-700 hover:bg-emerald-50" onClick={() => decide(c.id, 'Disetujui')}><Icon as={CheckCircle2} size="sm" /> Setujui</Button>
+                    <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px] gap-1 text-red-600 hover:bg-red-50" onClick={() => decide(c.id, 'Ditolak')}><Icon as={XCircle} size="sm" /> Tolak</Button>
                   </span>
                 )}
                 {admin && c.status === 'Disetujui' && (
-                  <Button size="sm" className="h-7 rounded-full text-[11px] gap-1 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => pay(c)}>
+                  <Button size="sm" className="h-7 rounded-lg text-[11px] gap-1 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => pay(c)}>
                     <Icon as={Banknote} size="sm" /> Tandai dibayar
                   </Button>
                 )}

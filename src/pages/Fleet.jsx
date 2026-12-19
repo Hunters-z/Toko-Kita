@@ -45,7 +45,7 @@ export default function Fleet() {
       <h1 className="font-disp text-lg md:text-xl font-semibold">Armada (Fleet)</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Daftar kendaraan operasional: plat, jenis, jadwal servis, dan biaya operasional. Data tersimpan lokal di browser ini.</p>
 
-      <div className="bg-white border border-line rounded-2xl p-4 mb-4">
+      <div className="bg-white border border-line rounded-xl p-4 mb-4">
         <div className="text-[11px] text-muted-foreground font-semibold">Total biaya operasional / bulan</div>
         <div className="text-[20px] font-semibold mt-1">{rp(totalBiaya)}</div>
         <div className="text-[11px] text-muted-foreground">{vehicles.length} kendaraan terdaftar</div>
@@ -65,12 +65,12 @@ export default function Fleet() {
 
       <div className="grid md:grid-cols-2 gap-3.5 mt-4">
         {vehicles.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px] md:col-span-2">
+          <div className="bg-white border border-line rounded-xl p-6 text-center text-muted-foreground text-[13px] md:col-span-2">
             Belum ada kendaraan. Tambah kendaraan pertama di atas.
           </div>
         )}
         {vehicles.map(v => (
-          <div key={v.id} className="bg-white border border-line rounded-2xl p-5">
+          <div key={v.id} className="bg-white border border-line rounded-xl p-5">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <b className="text-[14px] font-mono">{v.plate}</b>

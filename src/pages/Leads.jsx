@@ -65,7 +65,7 @@ export default function Leads() {
       <p className="text-muted-foreground text-[13px] mb-6">Pipeline lead dan opportunity ala kanban, dengan skor dan aktivitas terjadwal.</p>
 
       {overdue.length > 0 && (
-        <div className="mb-4 bg-coral-soft border border-coral/30 rounded-2xl p-4 text-[13px]">
+        <div className="mb-4 bg-coral-soft border border-coral/30 rounded-xl p-4 text-[13px]">
           <b>{overdue.length} aktivitas terlambat</b>. Segera tindak lanjuti:{' '}
           {overdue.slice(0, 3).map(a => a.title).join(', ')}
           {overdue.length > 3 && ` +${overdue.length - 3} lagi`}
@@ -92,7 +92,7 @@ export default function Leads() {
 
       <div className="grid md:grid-cols-5 gap-3 mt-4">
         {LEAD_STAGES.map(stage => (
-          <div key={stage} className="bg-white border border-line rounded-2xl p-3">
+          <div key={stage} className="bg-white border border-line rounded-xl p-3">
             <div className="flex items-center justify-between mb-2">
               <b className="text-[13px]">{stage}</b>
               <span className="pill bg-ocean-soft text-ocean-ink">{leads.filter(l => l.stage === stage).length}</span>
@@ -108,18 +108,18 @@ export default function Leads() {
                   {l.budget > 0 && <div className="text-muted-foreground">{rp(l.budget)}</div>}
                   <div className="flex flex-wrap gap-1 mt-2">
                     {stage !== 'Menang' && stage !== 'Kalah' && (
-                      <Button variant="secondary" size="sm" className="h-7 rounded-full px-3 text-xs bg-ocean-soft text-ocean-ink hover:opacity-80" onClick={e => { e.stopPropagation(); moveLead(l.id, LEAD_STAGES[LEAD_STAGES.indexOf(stage) + 1]); refresh() }}>
+                      <Button variant="secondary" size="sm" className="h-7 rounded-lg px-3 text-xs bg-ocean-soft text-ocean-ink hover:opacity-80" onClick={e => { e.stopPropagation(); moveLead(l.id, LEAD_STAGES[LEAD_STAGES.indexOf(stage) + 1]); refresh() }}>
                         {LEAD_STAGES[LEAD_STAGES.indexOf(stage) + 1] === 'Menang' ? 'Menang' : 'Lanjut →'}
                       </Button>
                     )}
                     {stage === 'Negosiasi' && (
-                      <Button variant="secondary" size="sm" className="h-7 rounded-full px-3 text-xs bg-mint-soft text-emerald-700 hover:opacity-80" onClick={e => { e.stopPropagation(); toOpp(l) }}>Jadi Opportunity</Button>
+                      <Button variant="secondary" size="sm" className="h-7 rounded-lg px-3 text-xs bg-mint-soft text-emerald-700 hover:opacity-80" onClick={e => { e.stopPropagation(); toOpp(l) }}>Jadi Opportunity</Button>
                     )}
                     {stage === 'Menang' && (
-                      <Button variant="secondary" size="sm" className="h-7 rounded-full px-3 text-xs bg-mint-soft text-emerald-700 hover:opacity-80" onClick={e => { e.stopPropagation(); convert(l) }}>Jadi Pelanggan</Button>
+                      <Button variant="secondary" size="sm" className="h-7 rounded-lg px-3 text-xs bg-mint-soft text-emerald-700 hover:opacity-80" onClick={e => { e.stopPropagation(); convert(l) }}>Jadi Pelanggan</Button>
                     )}
                     {stage !== 'Kalah' && stage !== 'Menang' && (
-                      <Button variant="secondary" size="sm" className="h-7 rounded-full px-3 text-xs bg-coral-soft text-coral hover:opacity-80" onClick={e => { e.stopPropagation(); moveLead(l.id, 'Kalah'); refresh() }}>Kalah</Button>
+                      <Button variant="secondary" size="sm" className="h-7 rounded-lg px-3 text-xs bg-coral-soft text-coral hover:opacity-80" onClick={e => { e.stopPropagation(); moveLead(l.id, 'Kalah'); refresh() }}>Kalah</Button>
                     )}
                   </div>
                 </div>

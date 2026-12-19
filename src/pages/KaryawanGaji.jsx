@@ -137,7 +137,7 @@ export default function SlipGaji() {
 
       {/* Aturan lembur — admin saja */}
       {admin && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <h3 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2">
             <Icon as={Timer} size="md" className="text-blue-600" /> Aturan Lembur
           </h3>
@@ -168,7 +168,7 @@ export default function SlipGaji() {
 
       {/* Rate per jabatan — admin saja, hanya untuk karyawan tanpa kontrak */}
       {admin && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <h3 className="font-disp font-semibold text-[14px] mb-1 text-slate-900">Gaji Harian per Jabatan</h3>
           <p className="text-[11px] text-slate-500 mb-3">Hanya dipakai untuk karyawan yang <b>belum punya kontrak aktif</b>. Karyawan berkontrak memakai gaji pokok + tunjangan dari kontraknya.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -187,7 +187,7 @@ export default function SlipGaji() {
       {employees.map(emp => {
         const c = calc(emp)
         return (
-          <div key={emp.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div key={emp.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
             <div className="flex flex-wrap items-center gap-2.5 mb-4">
               <span className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-semibold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</span>
               <div>
@@ -199,7 +199,7 @@ export default function SlipGaji() {
               </div>
               <div className="ml-auto flex items-center gap-2">
                 <span className="font-disp font-semibold text-lg text-blue-600">{rp(c.total)}</span>
-                <Button size="sm" variant="outline" className="h-8 rounded-full gap-1.5" onClick={() => downloadSlip(emp)}>
+                <Button size="sm" variant="outline" className="h-8 rounded-lg gap-1.5" onClick={() => downloadSlip(emp)}>
                   <Icon as={Download} size="sm" /> Unduh
                 </Button>
               </div>

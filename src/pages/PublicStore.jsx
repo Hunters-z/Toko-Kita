@@ -708,7 +708,7 @@ export default function PublicStore() {
             menempel tepi atas/bawah/kanan dengan tepi kiri memudar;
             mobile gambar lebih kecil di kanan, teks tetap di kiri.
             Tanpa grid/struk/hitam. */}
-        <section className="store-hero relative overflow-hidden rounded-[20px]" style={{ backgroundColor: website.heroBgColor, color: website.heroTextColor, '--hero-bg': website.heroBgColor }}>
+        <section className="store-hero relative overflow-hidden rounded-xl" style={{ backgroundColor: website.heroBgColor, color: website.heroTextColor, '--hero-bg': website.heroBgColor }}>
           {website.heroImageMode === 'background' && (website.heroImageData || website.heroImageUrl) && (
             <>
               <img src={website.heroImageData || website.heroImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e=>{e.currentTarget.style.display='none'}} />

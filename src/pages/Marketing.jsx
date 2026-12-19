@@ -64,7 +64,7 @@ export default function Marketing() {
         <p className="text-sm text-muted-foreground">Lacak kampanye promo dan seberapa efektif salurannya.</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 items-start sm:grid-cols-3 gap-3">
         <Card className="card p-4">
           <div className="flex items-center gap-2 text-muted-foreground text-[11px] font-semibold "><Target className="w-4 h-4" /> Total lead (CRM)</div>
           <div className="font-display font-semibold text-2xl mt-1">{leads.length}</div>

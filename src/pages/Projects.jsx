@@ -83,14 +83,14 @@ export default function Projects() {
 
       <div className="space-y-3.5 mt-4">
         {projects.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
+          <div className="bg-white border border-line rounded-xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada proyek. Tambah proyek pertama di atas.
           </div>
         )}
         {projects.map(p => {
           const done = (p.tasks || []).filter(t => t.status === 'Selesai').length
           return (
-            <div key={p.id} className="bg-white border border-line rounded-2xl p-5">
+            <div key={p.id} className="bg-white border border-line rounded-xl p-5">
               <div className="flex flex-wrap gap-2 items-center justify-between">
                 <div>
                   <b className="text-[14px]">{p.name}</b>

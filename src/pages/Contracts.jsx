@@ -147,10 +147,10 @@ export default function Contracts() {
                   )}
                   {!ended && (
                     <>
-                      <Button size="sm" variant="outline" className="rounded-full text-[11px] h-7 gap-1" onClick={() => mulaiEdit(c)}>
+                      <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => mulaiEdit(c)}>
                         <Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah
                       </Button>
-                      <Button size="sm" variant="destructive" className="rounded-full text-[11px] h-7 gap-1" onClick={() => akhiri(c)}>
+                      <Button size="sm" variant="destructive" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => akhiri(c)}>
                         <Icon as={Ban} size="sm" strokeWidth={1.5} /> Akhiri
                       </Button>
                     </>

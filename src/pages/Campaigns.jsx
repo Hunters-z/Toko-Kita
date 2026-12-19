@@ -129,7 +129,7 @@ export default function Campaigns() {
         <div className="card p-4"><div className="text-muted-foreground text-[11px] font-semibold ">Gagal</div><div className="font-display font-semibold text-lg mt-1">{queueCounts.gagal}</div></div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 items-start lg:grid-cols-2 gap-6">
         {/* Template */}
         <Card className="card">
           <CardHeader><CardTitle className="text-base">Template pesan</CardTitle></CardHeader>

@@ -49,13 +49,13 @@ export default function Timesheets() {
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Catat jam kerja per proyek dan tugas. Data tersimpan lokal di browser ini.</p>
 
       <div className="grid md:grid-cols-3 gap-3.5 mb-4">
-        <div className="bg-white border border-line rounded-2xl p-4">
+        <div className="bg-white border border-line rounded-xl p-4">
           <div className="text-[11px] text-muted-foreground font-semibold">Total jam tercatat</div>
           <div className="text-[20px] font-semibold mt-1">{totalJam.toLocaleString('id-ID')} jam</div>
           <div className="text-[11px] text-muted-foreground">{entries.length} catatan</div>
         </div>
         {Object.entries(perProyek).slice(0, 2).map(([nama, jam]) => (
-          <div key={nama} className="bg-white border border-line rounded-2xl p-4">
+          <div key={nama} className="bg-white border border-line rounded-xl p-4">
             <div className="text-[11px] text-muted-foreground font-semibold truncate">{nama}</div>
             <div className="text-[20px] font-semibold mt-1">{jam.toLocaleString('id-ID')} jam</div>
             <div className="text-[11px] text-muted-foreground">akumulasi jam proyek</div>
@@ -88,12 +88,12 @@ export default function Timesheets() {
 
       <div className="mt-4 space-y-2">
         {entries.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
+          <div className="bg-white border border-line rounded-xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada catatan jam kerja. Catat jam pertama di atas.
           </div>
         )}
         {entries.map(en => (
-          <div key={en.id} className="bg-white border border-line rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
+          <div key={en.id} className="bg-white border border-line rounded-xl p-4 flex flex-wrap gap-3 items-center justify-between">
             <div>
               <b className="text-[13px]">{en.projectName}</b>
               <span className="text-muted-foreground text-[12px] block">{en.task || '—'} · {en.date} · {en.note || ''}</span>

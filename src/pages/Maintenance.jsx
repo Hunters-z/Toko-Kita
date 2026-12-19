@@ -64,12 +64,12 @@ export default function Maintenance() {
 
       <div className="space-y-3.5 mt-4">
         {items.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
+          <div className="bg-white border border-line rounded-xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada peralatan. Tambah peralatan pertama di atas.
           </div>
         )}
         {items.map(it => (
-          <div key={it.id} className="bg-white border border-line rounded-2xl p-5">
+          <div key={it.id} className="bg-white border border-line rounded-xl p-5">
             <div className="flex flex-wrap gap-2 items-center justify-between">
               <div>
                 <b className="text-[14px]">{it.name}</b>

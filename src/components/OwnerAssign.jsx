@@ -30,7 +30,7 @@ export default function OwnerAssign({ customers, currentOwnerId, onAssign }) {
   const [selected, setSelected] = useState(currentOwnerId || '')
   const owner = (customers || []).find(c => c.id === currentOwnerId)
   return (
-    <div className="border border-amber-200 bg-amber-50 rounded-[9px] px-3 py-2 space-y-2">
+    <div className="border border-amber-200 bg-amber-50 rounded-lg px-3 py-2 space-y-2">
       <p className="text-[12px] font-semibold text-amber-800">
         {owner
           ? `Pemilik saat ini: ${owner.name} (${owner.phone || 'tanpa HP'})`

@@ -246,7 +246,7 @@ export default function Invoices() {
         </div>
       )}
 
-      <div className="mt-4 bg-white border border-line rounded-2xl p-5">
+      <div className="mt-4 bg-white border border-line rounded-xl p-5">
         <div className="flex flex-wrap items-center gap-3 pb-2">
           <label className="flex items-center gap-1.5 text-[12px]">
             <input type="checkbox" checked={onlyNoOwner} onChange={e => setOnlyNoOwner(e.target.checked)} />
@@ -298,7 +298,7 @@ export default function Invoices() {
                         const key = `${i.id}:${idx}`
                         const pending = c.status === 'Menunggu verifikasi'
                         return (
-                          <div key={idx} className="border border-line rounded-[9px] px-3 py-2 space-y-2">
+                          <div key={idx} className="border border-line rounded-lg px-3 py-2 space-y-2">
                             <p className="text-muted-foreground">{c.date} · {c.method} · <b className="text-foreground">{rp(c.amount)}</b>{c.note ? ` · ${c.note}` : ''} · <b className={pending ? 'text-amber-700' : c.status === 'Diterima' ? 'text-emerald-700' : 'text-red-600'}>{c.status}</b>{c.adminNote ? ` · Catatan admin: ${c.adminNote}` : ''}</p>
                             {pending && (
                               <div className="form-grid">

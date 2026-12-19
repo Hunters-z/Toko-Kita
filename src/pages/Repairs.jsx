@@ -43,7 +43,7 @@ export default function Repairs() {
       <h1 className="font-disp text-lg md:text-xl font-semibold">Perbaikan (Repairs)</h1>
       <p className="text-muted-foreground text-[13px] mt-1 mb-6">Catat barang masuk perbaikan: keluhan, status pengerjaan, dan biaya. Data tersimpan lokal di browser ini.</p>
 
-      <div className="bg-white border border-line rounded-2xl p-4 mb-4">
+      <div className="bg-white border border-line rounded-xl p-4 mb-4">
         <div className="text-[11px] text-muted-foreground font-semibold">Total biaya perbaikan selesai</div>
         <div className="text-[20px] font-semibold mt-1">{rp(totalBiaya)}</div>
         <div className="text-[11px] text-muted-foreground">{items.filter(i => i.status === 'Selesai').length} perbaikan selesai dari {items.length} catatan</div>
@@ -61,12 +61,12 @@ export default function Repairs() {
 
       <div className="space-y-2 mt-4">
         {items.length === 0 && (
-          <div className="bg-white border border-line rounded-2xl p-6 text-center text-muted-foreground text-[13px]">
+          <div className="bg-white border border-line rounded-xl p-6 text-center text-muted-foreground text-[13px]">
             Belum ada catatan perbaikan. Terima perbaikan pertama di atas.
           </div>
         )}
         {items.map(it => (
-          <div key={it.id} className="bg-white border border-line rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
+          <div key={it.id} className="bg-white border border-line rounded-xl p-4 flex flex-wrap gap-3 items-center justify-between">
             <div className="min-w-0">
               <b className="text-[13px]">{it.item}</b>
               <span className="text-muted-foreground text-[12px] block">{it.complaint} · {it.customer || '—'} · {it.date}</span>

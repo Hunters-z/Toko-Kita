@@ -116,7 +116,7 @@ export default function WorkSchedules() {
                 <Icon as={Clock} size="sm" /> {s.start} – {s.end} · {s.days.map(d => DAYS_OF_WEEK[d].slice(0, 3)).join(', ')}
               </div>
             </div>
-            <Button size="sm" variant="outline" className="ml-auto rounded-full text-[11px] h-7 gap-1 text-red-600" onClick={() => delShift(s)}>
+            <Button size="sm" variant="outline" className="ml-auto rounded-lg text-[11px] h-7 gap-1 text-red-600" onClick={() => delShift(s)}>
               <Icon as={Trash2} size="sm" /> Hapus
             </Button>
           </div>
@@ -198,7 +198,7 @@ export default function WorkSchedules() {
               <div key={a.id} className="flex items-center gap-2 py-1 text-[12px]">
                 <Badge variant="outline">{empName(a.employeeId)} · {shiftOf(a.shiftId)?.name || '?'}</Badge>
                 <span className="text-muted-foreground">minggu {fmtDate(a.weekStart)}</span>
-                <Button size="sm" variant="outline" className="ml-auto rounded-full text-[11px] h-7" onClick={() => unassign(a)}>Hapus penugasan</Button>
+                <Button size="sm" variant="outline" className="ml-auto rounded-lg text-[11px] h-7" onClick={() => unassign(a)}>Hapus penugasan</Button>
               </div>
             ))}
           </div>
