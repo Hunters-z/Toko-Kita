@@ -156,7 +156,7 @@ export function backfillCustomerIds(db) {
 
 function migrate(db) {
   // Pastikan semua field wajib hadir
-  for (const k of ['purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname','rentals','reservations','employees','customers']) {
+  for (const k of ['products','purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname','rentals','reservations','employees','customers']) {
     if (!Array.isArray(db[k])) db[k] = []
   }
   // BACKFILL customerId (2026-12-10, audit toko-7 TK7-C7-F1): record lawas

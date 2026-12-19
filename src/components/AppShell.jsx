@@ -365,18 +365,18 @@ export default function AppShell({
       <div className={`flex flex-col min-h-screen transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 ${collapsed ? 'md:ml-[76px]' : 'md:ml-64'}`}>
         <header className="h-[52px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 flex items-center justify-between z-30 sticky top-0 shadow-sm">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="min-w-0 truncate pl-1 text-sm font-semibold text-slate-900 dark:text-white">
+            <span className="sr-only">
               {(() => {
                 for (const g of groups) {
                   const m = g.items.find(i => i.path === location.pathname)
                   if (m) return m.label
                 }
-                const p = location.pathname.replace(/^\/admin/, '') || '/'; return p === '/' ? 'Grafik' : p.slice(1).replace(/-/g, ' ')
+                const p = location.pathname.replace(/^\/admin/, '') || '/'; return p === '/' ? 'Dashboard' : p.slice(1).replace(/-/g, ' ')
               })()}
             </span>
           </div>
           <button onClick={() => setPaletteOpen(true)} type="button"
-            className="shrink-0 w-[180px] min-[480px]:w-[220px] md:w-[260px] mx-2 sm:mx-3 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50/60 dark:hover:bg-blue-600/10 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600/50 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 transition">
+            className="flex-1 max-w-[420px] md:flex-none md:w-[260px] mx-2 sm:mx-3 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50/60 dark:hover:bg-blue-600/10 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600/50 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 transition">
             <span className="flex items-center gap-2 min-w-0">
               <Search className="w-4 h-4 text-slate-400 shrink-0" />
               <span className="truncate text-left">Cari modul, produk, SKU, karyawan...</span>

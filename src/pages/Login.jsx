@@ -189,7 +189,7 @@ export default function Login() {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md text-center mb-6">
         <div className="w-14 h-14 rounded-2xl bg-blue-600 grid place-items-center text-xl text-white font-semibold mx-auto mb-3 shadow-lg">T</div>
-        <h1 className="font-disp text-2xl font-semibold text-slate-900">Toko<span className="text-blue-600">Kita</span></h1>
+        <h1 className="font-disp text-2xl font-semibold text-slate-900">Toko-<span className="text-blue-600">Kita</span></h1>
         <p className="text-[13px] text-slate-500 mt-1">Masuk lewat satu pintu — admin dan karyawan terdeteksi otomatis.</p>
       </div>
 
@@ -238,7 +238,7 @@ export default function Login() {
       ) : (
       <>
       <form onSubmit={doPortal} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={ShieldCheck} size="md" className="text-blue-600" /> Masuk ke TokoKita</h2>
+        <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={ShieldCheck} size="md" className="text-blue-600" /> Masuk ke Toko-Kita</h2>
         <p className="text-[12px] text-slate-500 mb-4">Admin membuka menu admin, karyawan membuka menu karyawan — terdeteksi otomatis dari akun Anda.</p>
         {err && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{err}</p>}
         <div className="space-y-3">

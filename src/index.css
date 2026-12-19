@@ -228,3 +228,19 @@ td { padding:12px; font-size:13px; border-bottom:1px solid hsl(var(--border)); }
 /* Field kompak gaya referensi: tinggi 36, radius 6, tanpa bayangan */
 .inp { height:2.5rem; border-radius:8px; box-shadow:none; padding:8px 12px; }
 textarea.inp { height:auto; }
+
+/* ---- Signature etalase "struk kasir" (awwwards 2026-12-19) ----
+   Hero poster tinta slate + grid biru tipis, kartu struk produk asli
+   bergerigi bawah (perforasi), barcode garis CSS. Warna tetap tema
+   Toko-Kita biru/slate, mode gelap biru/slate (bukan ungu). */
+.store-hero { box-shadow: 0 18px 40px -18px rgb(2 6 23 / 0.45); }
+.store-hero-grid { background-image: linear-gradient(rgb(37 99 235 / 0.14) 1px, transparent 1px), linear-gradient(90deg, rgb(37 99 235 / 0.14) 1px, transparent 1px); background-size: 34px 34px; mask-image: radial-gradient(120% 120% at 85% 0%, black 30%, transparent 75%); }
+.store-receipt { border-radius: 4px 4px 0 0; }
+.store-receipt::after { content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 10px; background: radial-gradient(circle at 8px -2px, transparent 7px, #fff 7.5px); background-size: 16px 10px; }
+.store-barcode { background: repeating-linear-gradient(90deg, #0f172a 0 2px, transparent 2px 5px, #0f172a 5px 6px, transparent 6px 10px, #0f172a 10px 13px, transparent 13px 16px); opacity: .85; }
+@media (prefers-reduced-motion: no-preference) {
+  .store-hero-in { animation: store-hero-in .55s cubic-bezier(.2,0,0,1) both; }
+  .store-receipt { animation: store-receipt-in .65s cubic-bezier(.2,0,0,1) .08s both; }
+  @keyframes store-hero-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes store-receipt-in { from { opacity: 0; transform: translateY(18px) rotate(2deg); } to { opacity: 1; transform: translateY(0) rotate(-2deg); } }
+}

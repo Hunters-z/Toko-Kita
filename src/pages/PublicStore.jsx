@@ -564,6 +564,10 @@ export default function PublicStore() {
   // Banner promo carousel (2026-12-13): hanya banner aktif + valid dari
   // pengaturan website. Kosong = tidak dirender, toko seperti sebelumnya.
   const promoBanners = activePromoBanners(website);
+  // Signature etalase (awwwards 2026-12-19): satu produk asli tampil di
+  // kartu struk hero — unggulan, lalu terlaris nyata, lalu katalog.
+  const heroProduct = featured[0] || bestSellers[0]?.p || regularProducts[0] || null;
+  const heroPrice = heroProduct ? (variantPriceRange(heroProduct)?.min ?? effPrice(heroProduct)) : 0;
 
   if (!website.isOnlineStoreActive) {
     return (
@@ -701,70 +705,67 @@ export default function PublicStore() {
           />
         )}
 
-        {/* Hero banner minimalis & ringkas (referensi): latar slate-50,
-            badge promo kecil, headline simpel, tombol "Lihat Produk" gelap.
-            Isi badge: banner promo ASLI dari pengaturan toko bila aktif;
-            bila tidak ada, badge "Toko Online". */}
-        <section className="flex flex-col items-start justify-between gap-4 rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50 sm:flex-row sm:items-center sm:gap-5 sm:p-8">
-          <div className="max-w-2xl space-y-2">
-            {website.heroImageUrl && (
-              <img src={website.heroImageUrl} alt="" className="mb-4 max-h-56 w-full rounded-xl object-cover shadow-sm" onError={e => { e.currentTarget.style.display = 'none'; }} />
-            )}
-            {website.promoBannerActive && website.promoBanner && (
-              <span className="pill border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-400">{website.promoBanner}</span>
-            )}
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
-              {website.heroTitle || storeName}
-            </h1>
-            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 sm:text-sm">
-              {website.heroSubtitle || t(lang, 'defaultSubtitle')}
-            </p>
-            <dl className="flex flex-wrap gap-x-6 gap-y-2 pt-2">
-              <div>
-                <dt className="sr-only">{t(lang, 'heroAvailable')}</dt>
-                <dd className="text-base font-semibold text-slate-900 dark:text-white">{chipCounts.semua} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t(lang, 'heroAvailable')}</span></dd>
+        {/* Hero poster "struk kasir" (awwwards 2026-12-19): satu ide khas
+            dari dunia toko sendiri — papan tinta slate, display type besar,
+            kartu struk produk ASLI bergerigi. Angka produk tidak diulang:
+            jumlah hanya di chip filter. Logika/data tidak berubah. */}
+        <section className="store-hero relative overflow-hidden rounded-2xl bg-slate-950 text-white">
+          <div className="store-hero-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="relative grid grid-cols-[minmax(0,1fr)_minmax(132px,42%)] items-center gap-3 p-4 pb-7 pr-5 sm:gap-5 sm:p-8 lg:grid-cols-[1.25fr_.75fr]">
+            <div className="store-hero-in min-w-0 space-y-2.5 sm:space-y-3">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-300">
+                {t(lang, 'storeOnline')}{website.openingHours ? ` · ${website.openingHours}` : ''}
+              </p>
+              {website.heroImageUrl && (
+                <img src={website.heroImageUrl} alt="" className="max-h-40 w-full rounded-xl object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />
+              )}
+              {website.promoBannerActive && website.promoBanner && (
+                <span className="pill border-blue-400/40 bg-blue-600/20 text-blue-200">{website.promoBanner}</span>
+              )}
+              <h1 className="max-w-xl text-[27px] font-semibold leading-[1.04] tracking-tight sm:text-6xl">
+                {website.heroTitle || storeName}
+              </h1>
+              <p className="max-w-md text-xs leading-relaxed text-slate-300 sm:text-base">
+                {website.heroSubtitle || t(lang, 'defaultSubtitle')}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <a href="#katalog" className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white transition hover:bg-blue-500 sm:h-10 sm:gap-2 sm:px-5 sm:text-sm">
+                  {t(lang, 'viewProducts')} <ArrowRight className="h-4 w-4" />
+                </a>
+                {website.contactPhone && <span className="pill border-white/20 bg-white/5 text-slate-200"><Phone className="h-3 w-3" /> WhatsApp: {website.contactPhone}</span>}
+                {chipCounts.diskon > 0 && <span className="pill border-white/20 bg-white/5 text-slate-200">{chipCounts.diskon} {t(lang, 'heroDiscounted')}</span>}
               </div>
-              {new Set(products.map(p => p.category).filter(Boolean)).size > 0 && (
-                <div>
-                  <dt className="sr-only">{t(lang, 'heroCategories')}</dt>
-                  <dd className="text-base font-semibold text-slate-900 dark:text-white">{new Set(products.map(p => p.category).filter(Boolean)).size} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t(lang, 'heroCategories')}</span></dd>
+              <p className="pt-1 font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                {t(lang, 'paymentLabel')}: {[t(lang, 'payCOD'), t(lang, 'payTransfer'), t(lang, 'payQRIS')].join(' · ')} — {t(lang, 'pickupFree')}
+              </p>
+              {table && (
+                <div className="rounded-lg border border-blue-400/40 bg-blue-600/15 p-3.5">
+                  <p className="text-sm font-semibold text-blue-100">{t(lang, 'orderForTable', { table: table.name })}</p>
+                  <p className="text-xs text-blue-200">{t(lang, 'tableOrderDesc')}</p>
                 </div>
               )}
-              {chipCounts.diskon > 0 && (
-                <div>
-                  <dt className="sr-only">{t(lang, 'heroDiscounted')}</dt>
-                  <dd className="text-base font-semibold text-slate-900 dark:text-white">{chipCounts.diskon} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{t(lang, 'heroDiscounted')}</span></dd>
-                </div>
-              )}
-            </dl>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {website.contactPhone && <Badge variant="outline"><Phone className="mr-1 h-3 w-3" /> WhatsApp: {website.contactPhone}</Badge>}
-              {website.openingHours && <Badge variant="outline"><Clock className="mr-1 h-3 w-3" /> {t(lang, 'openingHours')}: {website.openingHours}</Badge>}
             </div>
-            {/* Baris info pembayaran disembunyikan di HP (temuan uji #16):
-                info yang sama tampil di sheet checkout; di HP baris ini
-                mendorong tombol Keranjang baris pertama ke bawah lipatan. */}
-            <p className="hidden pt-1 text-xs font-medium text-slate-500 dark:text-slate-400 sm:block">
-              {t(lang, 'paymentLabel')}: {[t(lang, 'payCOD'), t(lang, 'payTransfer'), t(lang, 'payQRIS')].join(' · ')} — {t(lang, 'pickupFree')}
-            </p>
-            {table && (
-              <div className="rounded-lg border border-blue-200 bg-blue-50 p-3.5 dark:border-blue-900/60 dark:bg-blue-950/50">
-                <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">{t(lang, 'orderForTable', { table: table.name })}</p>
-                <p className="text-xs text-blue-700 dark:text-blue-300">{t(lang, 'tableOrderDesc')}</p>
-              </div>
+            {heroProduct && (
+              <button type="button" onClick={() => openQuickView(heroProduct)} className="store-receipt group relative ml-auto w-full max-w-[158px] rotate-[-2deg] justify-self-end bg-white p-3 pb-5 text-left text-slate-950 shadow-2xl transition-transform duration-300 hover:rotate-0 sm:max-w-xs sm:p-4 sm:pb-6" aria-label={`${t(lang, 'quickView')}: ${heroProduct.name}`}>
+                <p className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.28em] text-slate-500">{storeName}</p>
+                <p className="mt-1 border-y border-dashed border-slate-300 py-1.5 text-center font-mono text-[10px] uppercase tracking-widest text-slate-500">{t(lang, 'heroReceipt')}</p>
+                <div className="mt-2.5 flex items-center gap-2 sm:mt-3 sm:gap-3">
+                  <div className={`flex h-10 w-10 shrink-0 sm:h-16 sm:w-16 items-center justify-center overflow-hidden rounded-lg ${toneFor(heroProduct)}`}>
+                    <ProductPhoto product={heroProduct} imgClassName="h-full w-full object-cover" fallbackClassName="text-4xl leading-none" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="line-clamp-2 text-[11px] font-semibold leading-snug sm:text-sm">{heroProduct.name}</p>
+                    <p className="font-mono text-[11px] text-slate-500">{t(lang, 'remaining', { n: productStock(heroProduct) })}{heroProduct.unit ? ` ${heroProduct.unit}` : ''}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-baseline justify-between border-t border-dashed border-slate-300 pt-2.5 font-mono">
+                  <span className="text-[11px] uppercase tracking-widest text-slate-500">{t(lang, 'heroReceiptTotal')}</span>
+                  <span className="text-sm font-semibold tracking-tight sm:text-lg">Rp{heroPrice.toLocaleString('id-ID')}</span>
+                </div>
+                <div className="store-barcode mt-2.5 h-6 sm:mt-3 sm:h-8" aria-hidden="true" />
+              </button>
             )}
           </div>
-          {/* Tombol "Lihat Produk" hanya dari sm ke atas (temuan uji #16):
-              di HP tombol ini cuma scroll ke katalog yang sudah tepat di
-              bawah hero — menyembunyikannya menaikkan tombol Keranjang
-              baris pertama ke atas lipatan. */}
-          <a
-            href="#katalog"
-            className="hidden h-10 shrink-0 items-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-medium text-white transition-colors hover:bg-blue-700 sm:inline-flex"
-          >
-            <span>{t(lang, 'viewProducts')}</span>
-            <ArrowRight className="h-4 w-4" />
-          </a>
         </section>
 
         {/* Bar filter horizontal (referensi): pill filter + jumlah produk +
@@ -793,8 +794,7 @@ export default function PublicStore() {
                 </Button>
               ))}
             </div>
-            <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-              <span className="text-xs text-slate-500 dark:text-slate-400">{t(lang, 'productsCount', { n: sortedProducts.length })}</span>
+            <div className="flex shrink-0 items-center justify-end gap-3">
               <Select value={sortBy} onValueChange={v => setSortBy(v)} open={sortOpen} onOpenChange={setSortOpen}>
                 <SelectTrigger className="h-9 w-[180px] text-xs font-medium sm:text-sm" aria-label={t(lang, 'sortAria')}>
                   <SelectValue placeholder={t(lang, 'sortLabel')} />
@@ -843,7 +843,6 @@ export default function PublicStore() {
                 <div>
                   <div className="mb-4 flex items-center gap-2">
                     <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'bestSellersTitle')}</h2>
-                    <Badge variant="secondary">{t(lang, 'productsCount', { n: bestSellers.length })}</Badge>
                   </div>
                   <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">{t(lang, 'bestSellersDesc')}</p>
                   <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
@@ -857,7 +856,6 @@ export default function PublicStore() {
                 <div>
                   <div className="mb-4 flex items-center gap-2">
                     <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'featuredTitle')}</h2>
-                    <Badge variant="secondary">{t(lang, 'productsCount', { n: featured.length })}</Badge>
                   </div>
                   <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">{t(lang, 'featuredDesc')}</p>
                   <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
@@ -870,7 +868,6 @@ export default function PublicStore() {
               <div>
                 <div className="mb-4 flex items-center gap-2">
                   <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'catalogTitle')}</h2>
-                  <Badge variant="secondary">{t(lang, 'productsCount', { n: regularProducts.length })}</Badge>
                 </div>
                 {regularProducts.length === 0 && featured.length === 0 ? (
                   <Card><CardContent className="p-5 text-sm text-muted-foreground">{t(lang, 'catalogEmpty')}</CardContent></Card>
@@ -890,7 +887,6 @@ export default function PublicStore() {
             <div>
               <div className="mb-1 flex items-center gap-2">
                 <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'crossSellTitle')}</h2>
-                <Badge variant="secondary">{t(lang, 'productsCount', { n: crossSell.length })}</Badge>
               </div>
               <p className="mb-4 text-xs text-muted-foreground sm:text-sm">{t(lang, 'crossSellDesc')}</p>
               <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">

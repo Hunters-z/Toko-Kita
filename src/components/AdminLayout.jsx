@@ -12,7 +12,7 @@ import { getBusinessMode } from '../lib/businessMode.js'
 
 // Bottom nav mobile — 5 item. 'Menu' membuka drawer (bukan rute).
 const BOTTOM_NAV = [
-  { label: 'Grafik', path: '/admin', icon: BarChart2 },
+  { label: 'Dashboard', path: '/admin', icon: BarChart2 },
   { label: 'Kasir', path: '/admin/pos', icon: Monitor },
   { label: 'Inventori', path: '/admin/inventori', icon: Boxes },
   { label: 'Pesanan', path: '/admin/pesanan-online', icon: ShoppingBag },
