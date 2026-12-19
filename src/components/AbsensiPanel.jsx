@@ -32,6 +32,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs.j
 import { toast } from '@/components/ui/use-toast.jsx'
 import { logAction } from '../lib/audit.js'
 import { getAdminSession, getPegawaiSession } from '../lib/session.js'
+import { employeeBranch } from '../lib/branches.js'
 import {
   CalendarCheck, Plus, CheckCircle2, Clock, CalendarOff, LogIn, LogOut,
   MapPin, CircleAlert, Camera, ShieldCheck, Timer, UserCheck, Users, History,
@@ -93,9 +94,10 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   }
   const shiftStart = db.settings?.shiftStart || DEFAULT_SHIFT
   const today = todayKey()
-  const radius = db.settings?.officeRadius ?? 100
-  const office = db.settings?.officeLat != null
-    ? { lat: db.settings.officeLat, lng: db.settings.officeLng } : null
+  const sessionEmpId = (()=>{try{return (session?.employeeId||JSON.parse(localStorage.getItem('tk_session')||'{}').employeeId)}catch{return null}})()
+  const myBranch = employeeBranch(db, db.employees?.find(e=>e.id===sessionEmpId))
+  const radius = myBranch?.radius ?? db.settings?.officeRadius ?? 100
+  const office = myBranch?.lat != null ? { lat: myBranch.lat, lng: myBranch.lng } : (db.settings?.officeLat != null ? { lat: db.settings.officeLat, lng: db.settings.officeLng } : null)
 
   // Cek jarak saat halaman dibuka (info, validasi ulang saat absen).
   // PERBAIKAN 2026-11-29 (N9): dulu ini useMemo berisi side-effect
@@ -109,8 +111,8 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       .then(({ lat, lng }) => {
         const d = jarakMeter(lat, lng, office.lat, office.lng)
         setGeoStatus(d <= radius
-          ? `Lokasi OK. ${fmtJarak(d)} dari toko (radius ${fmtJarak(radius)})`
-          : `Anda ${fmtJarak(d)} dari toko. Absen akan ditolak (radius ${fmtJarak(radius)})`)
+          ? `Lokasi OK. ${fmtJarak(d)} dari cabang (radius ${fmtJarak(radius)})`
+          : `Anda ${fmtJarak(d)} dari cabang. Absen akan ditolak (radius ${fmtJarak(radius)})`)
       })
       .catch(() => setGeoStatus('Lokasi belum terdeteksi. Pastikan GPS aktif.'))
   }, [office?.lat, office?.lng, radius])
@@ -140,14 +142,15 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   }
 
   // Validasi lokasi; kembalikan {lat,lng,dist} atau lempar Error dengan pesan jelas.
-  const cekLokasi = async () => {
-    if (!office) return { lat: null, lng: null, dist: null }
+  const cekLokasi = async (emp) => {
+    const br = employeeBranch(db, emp)
+    const off = br?.lat != null ? { lat: br.lat, lng: br.lng } : office
+    const rad = br?.radius ?? radius
+    if (!off) return { lat: null, lng: null, dist: null, branchId: br?.id||null, branchName: br?.name||'' }
     const { lat, lng } = await ambilLokasi()
-    const dist = jarakMeter(lat, lng, office.lat, office.lng)
-    if (dist > radius) {
-      throw new Error(`Di luar radius kantor — ${fmtJarak(dist)} dari toko, absen ditolak. Radius maksimal ${fmtJarak(radius)}.`)
-    }
-    return { lat, lng, dist }
+    const dist = jarakMeter(lat, lng, off.lat, off.lng)
+    if (dist > rad) throw new Error(`Di luar radius ${br?.name||'cabang'} — ${fmtJarak(dist)} dari cabang, absen ditolak. Radius maksimal ${fmtJarak(rad)}.`)
+    return { lat, lng, dist, branchId: br?.id||null, branchName: br?.name||'' }
   }
 
   // Simpan absen yang SUDAH lolos verifikasi wajah (foto dicek di dialog
@@ -155,7 +158,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   // dipertahankan; ditambah method:'wajah', faceDistance, faceMatch.
   const simpanAbsen = async (jenis, emp, photo, faceDistance) => {
     try {
-      const loc = await cekLokasi()
+      const loc = await cekLokasi(emp)
       const nowISO = new Date().toISOString()
       if (jenis === 'in') {
         // Rekaman 'verifikasi' (percobaan gagal) bukan absen sah — boleh
@@ -168,7 +171,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
           checkIn: nowISO, checkOut: null,
           status: late > 0 ? 'terlambat' : 'hadir',
           note: '', lateMinutes: late,
-          photoIn: photo, latIn: loc.lat, lngIn: loc.lng, distIn: loc.dist,
+          photoIn: photo, latIn: loc.lat, lngIn: loc.lng, distIn: loc.dist, branchId: loc.branchId, branchName: loc.branchName,
           method: 'wajah', faceDistance: faceDistance ?? null, faceMatch: true,
         }
         persist([...att.filter(a => !(a.employeeId === emp.id && a.date === today && a.status === 'verifikasi')), rec])

@@ -39,6 +39,7 @@ export function normalizeVariants(raw, fallbackPrice = 0) {
       price,
       ...(buyPrice > 0 ? { buyPrice } : {}),
       stock: Math.max(0, Math.floor(num(v.stock))),
+      ...(v.branchStock && typeof v.branchStock==='object' ? { branchStock: v.branchStock } : {}),
     })
   })
   return out

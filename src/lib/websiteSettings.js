@@ -37,6 +37,19 @@ export const DEFAULT_WEBSITE_SETTINGS = {
   isOnlineStoreActive: true,
   seoTitle: '',
   seoDescription: '',
+  // Hero lengkap (2026-12-19): warna, badge, tombol, posisi gambar.
+  heroBadge: '',
+  heroButtonText: '',
+  heroButtonLink: '#katalog',
+  heroBgColor: '#f4f6f8',
+  heroAccentColor: '#2563eb',
+  heroTextColor: '#1e293b',
+  heroAlign: 'left', // left | center
+  heroImageMode: 'right', // right | background | hidden
+  heroImageData: '', // unggahan gambar hero (data URL terkompres)
+  footerText: '',
+  showPaymentInfo: true,
+  showDiscountChip: true,
 }
 
 // URL aman untuk banner: hanya http/https, atau relatif internal
@@ -86,7 +99,7 @@ export function normalizePromoBanners(list) {
     .map((b, i) => {
       if (!b || typeof b !== 'object') return null
       const title = cleanText(b.title, 120)
-      const imageUrl = safeBannerUrl(b.imageUrl)
+      const imageUrl = (typeof b.imageUrl==='string' && b.imageUrl.startsWith('data:image/') && b.imageUrl.length<400000) ? b.imageUrl : safeBannerUrl(b.imageUrl)
       if (!title && !imageUrl) return null
       let id = cleanText(b.id, 64)
       if (!id || seen.has(id)) {
@@ -121,8 +134,25 @@ export function activePromoBanners(settings) {
   return normalizePromoBanners(settings?.promoBanners).filter(b => b.active)
 }
 
+const HEX = /^#[0-9a-fA-F]{6}$/
 function withDefaults(current) {
   const merged = { ...DEFAULT_WEBSITE_SETTINGS, ...(current || {}) }
+  for (const k of ['heroBgColor','heroAccentColor','heroTextColor']) if (!HEX.test(merged[k]||'')) merged[k]=DEFAULT_WEBSITE_SETTINGS[k]
+  // Trio bawaan lama diganti abu muda hampir putih + aksen biru
+  // paduka (2026-12-19, bukan krem): hitam slate, krem+biru, kopi
+  // krem, putih hangat cokelat, putih hangat biru. Pilihan lain aman.
+  const trio = [merged.heroBgColor,merged.heroAccentColor,merged.heroTextColor].map(c=>c.toLowerCase()).join('/')
+  if (['#020617/#2563eb/#ffffff','#fff6e9/#2563eb/#292524','#f8f3ea/#8a5a33/#3a2a1e','#faf8f4/#7c4a2d/#33241a','#faf8f4/#2563eb/#1e293b'].includes(trio)) {
+    merged.heroBgColor=DEFAULT_WEBSITE_SETTINGS.heroBgColor
+    merged.heroAccentColor=DEFAULT_WEBSITE_SETTINGS.heroAccentColor
+    merged.heroTextColor=DEFAULT_WEBSITE_SETTINGS.heroTextColor
+  }
+  if (!['left','center'].includes(merged.heroAlign)) merged.heroAlign='left'
+  if (!['right','background','hidden'].includes(merged.heroImageMode)) merged.heroImageMode='right'
+  merged.heroButtonLink = safeBannerUrl(merged.heroButtonLink,{allowHash:true}) || '#katalog'
+  if (typeof merged.heroImageData!=='string' || !merged.heroImageData.startsWith('data:image/')) merged.heroImageData=''
+  merged.showPaymentInfo = merged.showPaymentInfo !== false
+  merged.showDiscountChip = merged.showDiscountChip !== false
   merged.promoBanners = normalizePromoBanners(merged.promoBanners)
   if (!Array.isArray(merged.featuredProductIds)) merged.featuredProductIds = []
   if (!Array.isArray(merged.couriers)) merged.couriers = []

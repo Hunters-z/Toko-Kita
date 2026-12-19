@@ -111,6 +111,12 @@ const ModuleGuard = ({ children }) => {
 // Penjaga peran: halaman Kasir karyawan hanya boleh dibuka karyawan
 // ber-role Kasir. Sebelumnya filter hanya ada di menu (tampilan) —
 // route /karyawan/pos bisa dibuka langsung lewat URL oleh peran lain.
+const RequireOpname = ({ children }) => {
+  const db = loadDB()
+  const role = getCurrentRole(db)
+  if (!canAccess(role, 'inventori', 'lihat')) return <Navigate to="/karyawan/absen" replace />
+  return children
+}
 const RequireKasir = ({ children }) => {
   const db = loadDB()
   const role = getCurrentRole(db)
@@ -256,6 +262,7 @@ export default function App() {
            <Route path="izin" element={<KaryawanIzin/>}/>
            <Route path="gaji" element={<KaryawanGaji/>}/>
            <Route path="klaim" element={<ExpenseClaims/>}/>
+           <Route path="opname" element={<RequireOpname><StockOpname/></RequireOpname>}/>
         </Route>
 
         <Route path="*" element={<CatchAllRoute />} />

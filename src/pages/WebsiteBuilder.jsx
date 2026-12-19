@@ -5,7 +5,8 @@ import { Input } from '../components/ui/input';
 import { getWebsiteSettings, saveWebsiteSettings, safeBannerUrl, MAX_PROMO_BANNERS } from '../lib/websiteSettings';
 import { loadDB } from '../lib/store.js';
 import { getAdminSession } from '../lib/session.js';
-import { Globe, Settings, Save, Truck, Star, Search, Megaphone, Plus, Trash2, ArrowUp, ArrowDown, Images } from 'lucide-react';
+import { Globe, Settings, Save, Truck, Star, Search, Megaphone, Plus, Trash2, ArrowUp, ArrowDown, Images, Upload, Palette } from 'lucide-react';
+import { processProductPhotoFile } from '../lib/productPhoto.js';
 
 export default function WebsiteBuilder() {
   const [data, setData] = useState(null);
@@ -58,6 +59,8 @@ export default function WebsiteBuilder() {
     set({ featuredProductIds: list.includes(id) ? list.filter(x => x !== id) : [...list, id] });
   };
 
+  const uploadHero = async e => { const f=e.target.files?.[0]; e.target.value=''; if(!f) return; try{ set({heroImageData: await processProductPhotoFile(f)}); }catch(err){ alert(err.message); } };
+  const uploadBanner = async (id,e) => { const f=e.target.files?.[0]; e.target.value=''; if(!f) return; try{ updateBanner(id,{imageUrl: await processProductPhotoFile(f)}); }catch(err){ alert(err.message); } };
   const featuredCount = (data.featuredProductIds || []).length;
 
   // Banner promo carousel (2026-12-13): daftar banner geser di atas katalog
@@ -106,10 +109,51 @@ export default function WebsiteBuilder() {
               <Input value={data.heroSubtitle} onChange={e => set({ heroSubtitle: e.target.value })} placeholder="cth: Belanja kebutuhan harian jadi lebih gampang" />
             </div>
             <div className="space-y-1">
-              <label className="form-label block">Gambar hero (URL gambar)</label>
-              <Input value={data.heroImageUrl} onChange={e => set({ heroImageUrl: e.target.value })} placeholder="https://…" />
-              <p className="text-xs text-muted-foreground">Tempel alamat (URL) gambar yang sudah diunggah di internet. Kosongkan bila tidak pakai gambar.</p>
+              <label className="form-label block">Badge kecil di atas judul</label>
+              <Input value={data.heroBadge||''} onChange={e=>set({heroBadge:e.target.value})} placeholder="cth: TOKO ONLINE · BUKA SETIAP HARI" />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1"><label className="form-label block">Teks tombol hero</label><Input value={data.heroButtonText||''} onChange={e=>set({heroButtonText:e.target.value})} placeholder="Lihat Produk" /></div>
+              <div className="space-y-1"><label className="form-label block">Link tombol</label><Input value={data.heroButtonLink||'#katalog'} onChange={e=>set({heroButtonLink:e.target.value})} placeholder="#katalog" /></div>
+            </div>
+            <div className="space-y-2">
+              <label className="form-label block">Gambar hero</label>
+              {(data.heroImageData||data.heroImageUrl) && <img src={data.heroImageData||data.heroImageUrl} alt="" className="h-36 w-full rounded-xl object-cover" />}
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-3 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-900">
+                <Upload className="h-4 w-4" /> Unggah gambar dari perangkat
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={uploadHero} />
+              </label>
+              {data.heroImageData && <Button variant="outline" size="sm" onClick={()=>set({heroImageData:''})}>Hapus gambar unggahan</Button>}
+              <Input value={data.heroImageUrl} onChange={e => set({ heroImageUrl: e.target.value })} placeholder="atau tempel URL gambar https://…" />
+              <p className="text-xs text-muted-foreground">Unggahan otomatis dikecilkan. Bila kosong, gambar produk unggulan tampil normal di kanan.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1"><label className="form-label block">Posisi gambar</label>
+                <select className="h-10 w-full rounded-md border bg-transparent px-2 text-sm" value={data.heroImageMode||'right'} onChange={e=>set({heroImageMode:e.target.value})}>
+                  <option value="right">Di kanan teks</option><option value="background">Latar belakang hero</option><option value="hidden">Sembunyikan gambar</option>
+                </select></div>
+              <div className="space-y-1"><label className="form-label block">Rata teks</label>
+                <select className="h-10 w-full rounded-md border bg-transparent px-2 text-sm" value={data.heroAlign||'left'} onChange={e=>set({heroAlign:e.target.value})}>
+                  <option value="left">Kiri</option><option value="center">Tengah</option>
+                </select></div>
+            </div>
+            <div className="space-y-2">
+              <label className="form-label flex items-center gap-2"><Palette className="h-4 w-4" /> Warna hero</label>
+              {[['heroBgColor','Latar hero'],['heroAccentColor','Tombol & aksen'],['heroTextColor','Teks hero']].map(([k,label])=>(
+                <div key={k} className="flex items-center gap-3">
+                  <input type="color" value={data[k]||'#000000'} onChange={e=>set({[k]:e.target.value})} className="h-9 w-12 cursor-pointer rounded border bg-transparent" aria-label={label} />
+                  <span className="flex-1 text-sm">{label}</span>
+                  <Input value={data[k]||''} onChange={e=>set({[k]:e.target.value})} className="w-28 font-mono text-xs" />
+                </div>
+              ))}
+              <div className="flex flex-wrap gap-2 pt-1">
+                {[['Abu muda biru','#f4f6f8','#2563eb','#1e293b'],['Putih bersih','#ffffff','#2563eb','#1e293b'],['Abu biru muda','#eef2f7','#2563eb','#172554'],['Hijau muda','#ecfdf5','#16a34a','#14532d'],['Biru muda','#eff6ff','#2563eb','#172554']].map(([n,bg,ac,tx])=>(
+                  <button key={n} type="button" onClick={()=>set({heroBgColor:bg,heroAccentColor:ac,heroTextColor:tx})} className="rounded-full border px-3 py-1.5 text-xs font-medium" style={{backgroundColor:bg,color:tx}}>{n}</button>
+                ))}
+              </div>
+            </div>
+            <label className="flex items-center justify-between py-1"><span className="text-sm">Tampilkan info pembayaran</span><input type="checkbox" checked={data.showPaymentInfo!==false} onChange={e=>set({showPaymentInfo:e.target.checked})} className="h-5 w-5" /></label>
+            <label className="flex items-center justify-between py-1"><span className="text-sm">Tampilkan jumlah produk diskon</span><input type="checkbox" checked={data.showDiscountChip!==false} onChange={e=>set({showDiscountChip:e.target.checked})} className="h-5 w-5" /></label>
           </CardContent>
         </Card>
 
@@ -169,6 +213,10 @@ export default function WebsiteBuilder() {
             <div className="space-y-1">
               <label className="form-label block">Jam buka</label>
               <Input value={data.openingHours} onChange={e => set({ openingHours: e.target.value })} placeholder="cth: Senin–Sabtu 08.00–21.00" />
+            </div>
+            <div className="space-y-1">
+              <label className="form-label block">Teks footer</label>
+              <Input value={data.footerText||''} onChange={e=>set({footerText:e.target.value})} placeholder="cth: © 2026 Toko Kita — terima kasih sudah belanja" />
             </div>
             <div className="flex items-center justify-between py-2 border-t">
               <label className="text-sm font-medium">Toko Online Aktif</label>
@@ -241,7 +289,7 @@ export default function WebsiteBuilder() {
             <p className="text-sm text-muted-foreground">Belum ada banner geser. Tambahkan banner pertama di bawah ini.</p>
           )}
           {banners.map((b, i) => {
-            const imageInvalid = !!b.imageUrl?.trim() && !safeBannerUrl(b.imageUrl);
+            const imageInvalid = !!b.imageUrl?.trim() && !b.imageUrl.startsWith('data:image/') && !safeBannerUrl(b.imageUrl);
             const linkInvalid = !!b.linkUrl?.trim() && !safeBannerUrl(b.linkUrl, { allowHash: true });
             return (
               <div key={b.id} className="space-y-3 rounded-xl border p-4">
@@ -267,9 +315,10 @@ export default function WebsiteBuilder() {
                     <Input value={b.subtitle || ''} onChange={e => updateBanner(b.id, { subtitle: e.target.value })} placeholder="cth: Diskon pilihan minggu ini, stok terbatas" />
                   </div>
                   <div className="space-y-1">
-                    <label className="form-label block">Gambar banner (URL gambar)</label>
-                    <Input value={b.imageUrl || ''} onChange={e => updateBanner(b.id, { imageUrl: e.target.value })} placeholder="https://…" />
+                    <label className="form-label block">Gambar banner (URL / unggahan)</label>
+                    <Input value={(b.imageUrl||'').startsWith('data:image/') ? '' : (b.imageUrl || '')} onChange={e => updateBanner(b.id, { imageUrl: e.target.value })} placeholder={(b.imageUrl||'').startsWith('data:image/') ? 'Gambar unggahan tersimpan' : 'https://…'} />
                     {imageInvalid && <p className="text-xs text-red-600">URL gambar tidak valid — harus diawali https://, http://, atau / (alamat internal). Gambar ini tidak akan ditampilkan.</p>}
+                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-900"><Upload className="h-3.5 w-3.5" /> Unggah gambar banner<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={e=>uploadBanner(b.id,e)} /></label>
                   </div>
                   <div className="space-y-1">
                     <label className="form-label block">Link tujuan tombol</label>
@@ -302,9 +351,9 @@ export default function WebsiteBuilder() {
       {/* Preview */}
       <Card className="card border-dashed">
         <CardHeader><CardTitle className="text-base">Preview singkat</CardTitle></CardHeader>
-        <CardContent className="p-8 text-center border rounded-xl bg-slate-50">
-          {data.heroImageUrl && <img src={data.heroImageUrl} alt="" className="max-h-40 mx-auto mb-4 rounded-lg object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
-          <h1 className="text-3xl font-semibold text-primary">{data.heroTitle || data.storeName || 'Toko Kita'}</h1>
+        <CardContent className="p-8 text-center border rounded-xl" style={{backgroundColor:data.heroBgColor,color:data.heroTextColor}}>
+          {(data.heroImageData||data.heroImageUrl) && <img src={data.heroImageData||data.heroImageUrl} alt="" className="max-h-40 mx-auto mb-4 rounded-lg object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
+          <h1 className="text-3xl font-semibold">{data.heroTitle || data.storeName || 'Toko Kita'}</h1>
           <p className="text-muted-foreground mt-2">{data.heroSubtitle}</p>
           {data.promoBannerActive && data.promoBanner && <p className="mt-4 inline-block bg-amber-100 text-amber-800 text-sm font-semibold px-3 py-1 rounded-md">{data.promoBanner}</p>}
           {banners.filter(b => b.active !== false && (b.title || b.imageUrl)).length > 0 && (

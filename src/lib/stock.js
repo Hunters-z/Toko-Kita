@@ -5,6 +5,7 @@ import { uid } from './store.js'
 import { logAction } from './audit.js'
 import { adjustRacksForDelta, applyRackAlloc, reconcileRacksToStock } from './racks.js'
 import { variantsOf, productStock, applyVariantDelta } from './variants.js'
+import { applyBranchDelta, branchStockOf, activeBranch } from './branches.js'
 
 // Aksi jejak audit untuk tiap tipe pergerakan stok (dipakai applyStockChanges).
 // Satu entri per produk per transaksi, dengan stok lama → baru, supaya tidak
@@ -150,43 +151,37 @@ export function currentUserRole(db) {
  * @returns {object} db baru (produk sudah berubah stoknya, move sudah tersimpan)
  */
 export function applyStockChanges(db, changes = [], opts = {}) {
+  const defaultBranch = opts.branchId || activeBranch(db)?.id
+  const branchOf = c => c.branchId || defaultBranch
   const products = db.products.map(p => {
     const mine = changes.filter(c => c?.productId === p.id && Number(c.qty))
     if (!mine.length) return p
     const oldStock = productStock(p)
-    let variants = variantsOf(p)
-    let newStock
-    if (variants.length) {
-      // Varian: tiap change diterapkan berurutan ke variannya (change
-      // tanpa variantId = FIFO varian, lihat variants.js). Stok total
-      // produk selalu gabungan stok varian sesudahnya.
-      let cur = { ...p, variants }
-      for (const c of mine) {
-        const r = applyVariantDelta(cur, c.variantId || null, Number(c.qty))
-        cur = { ...cur, variants: r.variants, stock: r.stock }
+    let cur = { ...p, variants: variantsOf(p) }
+    for (const c of mine) {
+      const bid = branchOf(c); let qty = Number(c.qty)
+      if (cur.variants.length) {
+        let vs = cur.variants.map(v=>({...v}))
+        if (c.variantId) {
+          const i = vs.findIndex(v=>v.id===c.variantId)
+          if (i>=0) vs[i] = applyBranchDelta(vs[i], bid, qty).item
+        } else if (qty > 0) {
+          vs[0] = applyBranchDelta(vs[0], bid, qty).item
+        } else {
+          let sisa = -qty
+          vs = vs.map(v=>{ if(!sisa) return v; const r=applyBranchDelta(v,bid,-sisa); sisa+=r.effective; return r.item })
+        }
+        cur = { ...cur, variants: vs, stock: vs.reduce((a,v)=>a+v.stock,0) }
+      } else {
+        cur = applyBranchDelta(cur, bid, qty).item
       }
-      variants = cur.variants
-      newStock = cur.stock
-    } else {
-      const d = mine.reduce((sum, c) => sum + Number(c.qty), 0)
-      newStock = Math.max(0, oldStock + d)
     }
-    // Stok per rak (2026-11-30): rak ikut berubah dengan delta EFEKTIF
-    // (setelah clamp stok di 0) supaya sum(racks) == stock tetap terjaga
-    // walau yang diminta keluar melebihi stok. Keluar = FIFO dari rak
-    // pertama yang berisi; masuk = ke rak pertama. Semua jalur yang
-    // mengubah stok (POS, pembelian, produksi, retur, kirim) lewat sini.
-    // Alokasi rak eksplisit (POS: kasir memilih rak; retur: kembali ke rak
-    // asal) dipakai dulu; selisih yang tidak tercakup alokasi (komponen
-    // paket yang ikut berkurang, drift data) ditutup dengan reconcile ke
-    // stok baru — hanya selisihnya yang menyesuaikan rak pertama.
-    const allocs = mine
-      .filter(c => Array.isArray(c.rackAlloc))
-      .flatMap(c => c.rackAlloc)
+    const newStock = productStock(cur)
+    const allocs = mine.filter(c => Array.isArray(c.rackAlloc)).flatMap(c => c.rackAlloc)
     const racks = allocs.length
       ? reconcileRacksToStock(applyRackAlloc(p.racks, allocs), newStock)
       : adjustRacksForDelta(p.racks, newStock - oldStock)
-    return { ...p, stock: newStock, racks, ...(variants.length ? { variants } : {}) }
+    return { ...cur, stock: newStock, racks }
   })
   const nextDb = { ...db, products }
   // Catat move dengan nama produk dari db (sebelum perubahan).
@@ -203,9 +198,12 @@ export function applyStockChanges(db, changes = [], opts = {}) {
       const old = running[c.productId] ?? 0
       // Delta efektif varian (clamp per varian) — move mencatat yang
       // benar-benar terjadi, bukan yang diminta.
-      const effective = prod && variantsOf(prod).length
-        ? applyVariantDelta({ ...prod, variants: variantsOf(prod).map(v => ({ ...v, stock: Math.max(0, v.stock + (running[`${c.productId}::${v.id}`] ?? 0)) })) }, c.variantId || null, Number(c.qty)).effective
-        : Math.max(0, old + Number(c.qty)) - old
+      const bid = c.branchId || defaultBranch
+      const branchAvail = prod ? (variantsOf(prod).length
+        ? (c.variantId ? branchStockOf(variantsOf(prod).find(v=>v.id===c.variantId), bid) + (running[`${c.productId}::${c.variantId}`] ?? 0)
+           : variantsOf(prod).reduce((a,v)=>a+branchStockOf(v,bid)+(running[`${c.productId}::${v.id}`] ?? 0),0))
+        : branchStockOf(prod, bid) + ((running[c.productId] ?? old) - old)) : 0
+      const effective = Number(c.qty) > 0 ? Number(c.qty) : -Math.min(-Number(c.qty), Math.max(0, branchAvail))
       if (prod && variantsOf(prod).length) {
         // Lacak delta kumulatif per varian untuk change berikutnya.
         const key = c.variantId ? `${c.productId}::${c.variantId}` : null
@@ -224,7 +222,7 @@ export function applyStockChanges(db, changes = [], opts = {}) {
       return {
         ...c,
         ...(c.variantId ? { variantId: c.variantId, variantName } : {}),
-        productName: prod?.name || c.productName || '',
+        productName: prod?.name || c.productName || '', branchId: bid, branchName: db.branches?.find(b=>b.id===bid)?.name || '',
         qty: effective,
         user: c.user || who.user,
         role: c.role || who.role,

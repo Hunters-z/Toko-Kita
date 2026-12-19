@@ -229,18 +229,190 @@ td { padding:12px; font-size:13px; border-bottom:1px solid hsl(var(--border)); }
 .inp { height:2.5rem; border-radius:8px; box-shadow:none; padding:8px 12px; }
 textarea.inp { height:auto; }
 
-/* ---- Signature etalase "struk kasir" (awwwards 2026-12-19) ----
-   Hero poster tinta slate + grid biru tipis, kartu struk produk asli
-   bergerigi bawah (perforasi), barcode garis CSS. Warna tetap tema
-   Toko-Kita biru/slate, mode gelap biru/slate (bukan ungu). */
-.store-hero { box-shadow: 0 18px 40px -18px rgb(2 6 23 / 0.45); }
-.store-hero-grid { background-image: linear-gradient(rgb(37 99 235 / 0.14) 1px, transparent 1px), linear-gradient(90deg, rgb(37 99 235 / 0.14) 1px, transparent 1px); background-size: 34px 34px; mask-image: radial-gradient(120% 120% at 85% 0%, black 30%, transparent 75%); }
-.store-receipt { border-radius: 4px 4px 0 0; }
-.store-receipt::after { content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 10px; background: radial-gradient(circle at 8px -2px, transparent 7px, #fff 7.5px); background-size: 16px 10px; }
-.store-barcode { background: repeating-linear-gradient(90deg, #0f172a 0 2px, transparent 2px 5px, #0f172a 5px 6px, transparent 6px 10px, #0f172a 10px 13px, transparent 13px 16px); opacity: .85; }
+/* Hero etalase: warna latar solid bersih dari Pengaturan Web, gambar
+   lengkung (arch), judul display besar. Tanpa gradasi/cahaya blur,
+   tanpa grid, tanpa kartu struk. */
+/* Gambar hero menyatu utuh: foto tampil penuh (object-contain, tidak
+   terpotong) dan seluruh tepinya memudar/blur menyatu ke latar hero
+   (mask elips), bukan kotak gambar yang terpotong di satu sisi.
+   Tanpa tag harga di atas gambar. */
+/* Desktop: gambar full kanan, tepi kiri memudar (versi bagus sebelumnya).
+   Mobile: gambar lebih besar memenuhi tinggi hero di kanan, tepi kiri
+   + atas/bawah memudar lebar supaya menyatu, bukan kotak terpotong. */
+.store-hero-fade {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.25) 16%, rgba(0,0,0,.75) 38%, black 62%), linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.25) 16%, rgba(0,0,0,.75) 38%, black 62%), linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%);
+  mask-composite: intersect;
+}
+@media (min-width:640px) {
+  .store-hero-fade {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.35) 20%, rgba(0,0,0,.85) 42%, black 64%);
+    mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.35) 20%, rgba(0,0,0,.85) 42%, black 64%);
+  }
+}
+.store-hero-title { overflow-wrap:break-word; text-wrap:balance; }
+@media (prefers-reduced-motion: no-preference) { .btn-primary:active { transform:scale(0.96); } }
+.inp { display:flex; height:2.5rem; width:100%; background:hsl(var(--card)); border:1px solid hsl(var(--input)); border-radius:8px; padding:8px 12px; color:hsl(var(--foreground)); outline:none; font-size:14px; box-shadow:0 1px 2px rgb(0 0 0 / 0.05); transition:border-color 150ms cubic-bezier(0.2,0,0,1), box-shadow 150ms cubic-bezier(0.2,0,0,1), background-color 150ms cubic-bezier(0.2,0,0,1); }
+.inp::placeholder { color:hsl(var(--muted-foreground) / 0.7); }
+.inp:hover { border-color:hsl(var(--muted-foreground) / 0.4); }
+.inp:focus-visible { border-color:hsl(var(--primary)); box-shadow:0 0 0 3px hsl(var(--primary) / 0.2); }
+.inp[aria-invalid="true"] { border-color:hsl(var(--destructive)); box-shadow:0 0 0 3px hsl(var(--destructive) / 0.2); }
+.inp:disabled { cursor:not-allowed; background:hsl(var(--muted) / 0.5); opacity:0.5; }
+textarea.inp { height:auto; min-height:76px; line-height:1.625; }
+/* Label form mentah (di luar komponen Label): satu pola terbaca jelas,
+   menggantikan text-[11px] muted yang tersebar di halaman. */
+.form-label { font-size:13px; font-weight:500; line-height:1; color:hsl(var(--foreground)); }
+/* Checkbox/radio/range native: warna aksen ikut token primary di
+   terang/gelap (bukan biru bawaan browser / hardcoded per halaman). */
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:hsl(var(--primary)); }
+input[type="checkbox"]:disabled, input[type="radio"]:disabled { cursor:not-allowed; opacity:0.5; }
+table { width:100%; border-collapse:collapse; }
+th { text-align:left; font-size:12px; font-weight:500; color:hsl(var(--muted-foreground)); padding:8px 12px; border-bottom:1px solid hsl(var(--border)); }
+td { padding:12px; font-size:13px; border-bottom:1px solid hsl(var(--border)); }
+.sw { width:44px;height:24px;border-radius:99px;background:hsl(var(--border));position:relative;cursor:pointer;transition:background-color 200ms cubic-bezier(0.2,0,0,1);display:inline-block }
+.sw.on { background:hsl(var(--primary)) }
+.sw i { position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform 200ms cubic-bezier(0.2,0,0,1);box-shadow:0 1px 3px rgba(15,23,42,.18) }
+.sw.on i { transform:translateX(20px) }
+
+@layer components {
+  /* Cap status signature: mono kecil berbingkai tipis (status, badge diskon, peringatan sesi).
+     Sebelumnya kelas ini tidak terdefinisi di mana pun — pill hanya
+     berupa teks di atas warna latar, tanpa padding/radius. */
+  .pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 6px; border: 1px solid rgba(15,23,42,0.10); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 500; line-height: 1.5; white-space: nowrap; }
+}
+
+/* ---- Mode gelap: permukaan umum hardcoded di halaman admin ----
+   Hanya di dalam shell admin (.admin-shell) — halaman login/karyawan
+   tidak ikut. Menjangkau permukaan yang ditulis dengan utilitas Tailwind
+   polos (bg-white, bg-slate-*, text-slate-*, border-slate-*), warna
+   -50/-100, serta token "soft" kustom (bg-coral-soft dsb.). Permukaan
+   dengan warna lain (mis. bg-[#...] arbitrer, grafik canvas) tetap
+   terang — batas yang diketahui. */
+.dark .admin-shell .bg-white { background-color: hsl(222 47% 13%); }
+.dark .admin-shell .bg-slate-50 { background-color: hsl(217 33% 16%); }
+.dark .admin-shell .bg-slate-100 { background-color: hsl(217 33% 20%); }
+.dark .admin-shell .bg-slate-200 { background-color: hsl(217 33% 24%); }
+.dark .admin-shell .text-slate-900 { color: hsl(210 40% 96%); }
+.dark .admin-shell .text-slate-800 { color: hsl(210 40% 93%); }
+.dark .admin-shell .text-slate-700 { color: hsl(215 20% 82%); }
+.dark .admin-shell .text-slate-600 { color: hsl(215 20% 72%); }
+.dark .admin-shell .text-slate-500 { color: hsl(215 20% 62%); }
+.dark .admin-shell .text-slate-400 { color: hsl(215 16% 55%); }
+.dark .admin-shell .border-slate-200 { border-color: hsl(217 33% 22%); }
+.dark .admin-shell .border-slate-100 { border-color: hsl(217 33% 18%); }
+.dark .admin-shell .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: hsl(217 33% 22%); }
+.dark .admin-shell .hover\:bg-slate-50:hover { background-color: hsl(217 33% 20%); }
+.dark .admin-shell .hover\:bg-slate-100:hover { background-color: hsl(217 33% 24%); }
+.dark .admin-shell .bg-blue-50 { background-color: hsl(217 91% 22%); }
+.dark .admin-shell .text-blue-600 { color: hsl(213 94% 72%); }
+.dark .admin-shell .text-blue-700 { color: hsl(213 94% 78%); }
+.dark .admin-shell .bg-amber-50 { background-color: hsl(43 96% 20%); }
+.dark .admin-shell .bg-emerald-50 { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-red-50 { background-color: hsl(0 72% 20%); }
+.dark .admin-shell .text-emerald-600 { color: hsl(152 60% 60%); }
+.dark .admin-shell .text-red-600 { color: hsl(0 84% 70%); }
+.dark .admin-shell .text-amber-600 { color: hsl(43 96% 62%); }
+.dark .admin-shell .text-amber-700 { color: hsl(43 96% 62%); }
+/* Token "soft" kustom (tailwind.config.js): latarnya hampir putih
+   (#FEF2F2 dsb.) sehingga di mode gelap pill/badge tampil seperti
+   strip putih — ini penyebab peringatan "Belum ada sesi kasir" dan
+   badge diskon -10% terlihat tidak rapih di mode gelap. Nilai di sini
+   mencerminkan pasangan -50/-600 yang sudah ada di atas. */
+.dark .admin-shell .bg-coral-soft { background-color: hsl(0 72% 20%); }
+.dark .admin-shell .text-coral { color: hsl(0 84% 70%); }
+.dark .admin-shell .bg-lime-soft { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .text-lime { color: hsl(152 60% 60%); }
+.dark .admin-shell .bg-hero-soft { background-color: hsl(217 91% 22%); }
+.dark .admin-shell .bg-bluea-soft { background-color: hsl(217 91% 22%); }
+.dark .admin-shell .text-hero { color: hsl(213 94% 72%); }
+.dark .admin-shell .text-bluea { color: hsl(213 94% 72%); }
+.dark .admin-shell .bg-gold-soft { background-color: hsl(43 96% 20%); }
+.dark .admin-shell .bg-amber-soft { background-color: hsl(43 96% 20%); }
+.dark .admin-shell .text-gold { color: hsl(43 96% 62%); }
+.dark .admin-shell .bg-mint-soft { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-amber-100 { background-color: hsl(43 96% 20%); }
+.dark .admin-shell .bg-blue-100 { background-color: hsl(217 91% 22%); }
+.dark .admin-shell .bg-red-100 { background-color: hsl(0 72% 20%); }
+.dark .admin-shell .bg-emerald-100 { background-color: hsl(152 76% 18%); }
+.dark .admin-shell .bg-card2 { background-color: hsl(217 33% 17%); }
+.dark .admin-shell .text-emerald-700 { color: hsl(152 60% 60%); }
+.dark .admin-shell .text-red-700 { color: hsl(0 84% 70%); }
+
+/* Command palette + floating dock (pola prototipe referensi, 2026-11-29) */
+.nav-spring { transition: transform 240ms cubic-bezier(0.2,0,0,1), opacity 200ms cubic-bezier(0.2,0,0,1), background-color 200ms cubic-bezier(0.2,0,0,1), color 200ms cubic-bezier(0.2,0,0,1); }
+.floating-dock { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: rgba(255, 255, 255, 0.92); box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(226, 232, 240, 0.9); }
+.dark .floating-dock { background: rgba(15, 23, 42, 0.92); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(51, 65, 85, 0.9); }
+
+/* Cetak struk thermal 80mm (POS, 2026-11-29): saat print, HANYA elemen
+   .receipt-print yang keluar. Chrome mengabaikan `size: 80mm auto`
+   (jatuh ke Letter) — pakai tinggi eksplisit 297mm; struk lebih panjang
+   dari itu lanjut ke halaman 2. display:none dipakai (bukan visibility)
+   supaya teks chrome aplikasi tidak ikut masuk ke layer teks PDF. */
+@page { size: 80mm 297mm; margin: 0; }
+@media print {
+  html, body { background: #fff !important; }
+  .admin-shell aside,
+  .admin-shell header,
+  .admin-shell .fixed,
+  .fixed.top-0.z-\[100\],
+  .no-print { display: none !important; }
+  .receipt-print {
+    position: absolute; left: 0; top: 0; width: 80mm; max-width: 80mm;
+    margin: 0 !important; padding: 2mm 3mm 4mm !important;
+    background: #fff !important; color: #000 !important;
+    border: none !important; border-radius: 0 !important; box-shadow: none !important;
+  }
+  .receipt-print * { background: transparent !important; color: #000 !important; border-color: #999 !important; box-shadow: none !important; }
+  .receipt-print svg { display: none !important; }
+  .receipt-print b, .receipt-print strong { white-space: nowrap; }
+}
+
+/* ---- Layout form gaya referensi (label kiri, field kanan) ----
+   Desktop: label kecil rata kanan di kolom kiri, field sejajar di kanan,
+   border tipis terang, kompak; bagian lebar dipisah garis. Mobile:
+   label di atas, field penuh. Warna tetap token tema Toko-Kita. */
+.form-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px 28px; align-items:start; }
+.form-grid > .w-full { grid-column:1 / -1; }
+.form-grid > * { min-width:0; }
+.field-row { display:flex; min-width:0; flex-direction:column; gap:7px; }
+.field-label { font-size:12.5px; font-weight:500; color:hsl(var(--muted-foreground)); }
+/* Tombol form selalu baris penuh rata kiri, tidak melayang di kolom kanan */
+.form-grid > button { grid-column:1 / -1; justify-self:start; }
+/* Select di dalam form selalu selebar field lain (desktop + mobile) */
+.form-grid button[role="combobox"], form.space-y-3 button[role="combobox"], form.space-y-4 button[role="combobox"] { width:100% !important; }
+.form-grid > div.space-y-1\.5 > label:first-child { display:block; font-size:12.5px; font-weight:500; color:hsl(var(--muted-foreground)); }
+@media (min-width:768px) {
+  .form-grid { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .field-row { display:grid; grid-template-columns:132px minmax(0,1fr); align-items:center; column-gap:14px; }
+  .field-row .field-label { text-align:right; line-height:1.35; }
+  .field-row textarea { min-height:76px; }
+  /* Label textarea sejajar baris pertama field, bukan tengah vertikal */
+  .field-row:has(textarea) { align-items:start; }
+  .field-row:has(textarea) .field-label { padding-top:10px; }
+  /* Pembungkus Select/label bertumpuk di dalam form-grid ikut baris yang sama */
+  .form-grid > div.space-y-1\.5 { display:grid; grid-template-columns:132px minmax(0,1fr); align-items:center; column-gap:14px; }
+  .form-grid > div.space-y-1\.5 > label:first-child { text-align:right; font-size:12.5px; color:hsl(var(--muted-foreground)); line-height:1.35; }
+  .form-grid > div.space-y-1\.5 button[role="combobox"] { width:100%; }
+  /* Form bertumpuk (space-y) di luar form-grid: baris label kiri juga */
+  form.space-y-3 > div.space-y-1\.5, form.space-y-4 > div.space-y-1\.5 { display:grid; grid-template-columns:132px minmax(0,1fr); align-items:center; column-gap:14px; }
+  form.space-y-3 > div.space-y-1\.5 > label:first-child, form.space-y-4 > div.space-y-1\.5 > label:first-child { text-align:right; font-size:12.5px; color:hsl(var(--muted-foreground)); line-height:1.35; }
+  /* Pembungkus label+select polos di form-grid ikut baris label kiri */
+  .form-grid > div:has(> label.form-label) { display:grid; grid-template-columns:132px minmax(0,1fr); align-items:center; column-gap:14px; }
+  .form-grid > div:has(> label.form-label) > label.form-label { text-align:right; margin-bottom:0; font-size:12.5px; color:hsl(var(--muted-foreground)); line-height:1.35; }
+  /* Label yang membungkus field langsung ikut baris label kiri */
+  .form-grid > label.form-label { display:grid; grid-template-columns:132px minmax(0,1fr); align-items:center; column-gap:14px; text-align:right; font-size:12.5px; color:hsl(var(--muted-foreground)); line-height:1.35; }
+  .form-grid > label:has(> button[role="combobox"]) { display:grid; grid-template-columns:132px minmax(0,1fr); align-items:center; column-gap:14px; }
+  .form-grid > label:has(> button[role="combobox"]) > label, .form-grid > label:has(> button[role="combobox"]) > span:first-child { text-align:right; font-size:12.5px; color:hsl(var(--muted-foreground)); line-height:1.35; }
+}
+@media (min-width:1280px) {
+  .form-grid { grid-template-columns:repeat(2, minmax(0,1fr)); }
+}
+/* Field kompak gaya referensi: tinggi 36, radius 6, tanpa bayangan */
+.inp { height:2.5rem; border-radius:8px; box-shadow:none; padding:8px 12px; }
+textarea.inp { height:auto; }
+
 @media (prefers-reduced-motion: no-preference) {
   .store-hero-in { animation: store-hero-in .55s cubic-bezier(.2,0,0,1) both; }
-  .store-receipt { animation: store-receipt-in .65s cubic-bezier(.2,0,0,1) .08s both; }
-  @keyframes store-hero-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-  @keyframes store-receipt-in { from { opacity: 0; transform: translateY(18px) rotate(2deg); } to { opacity: 1; transform: translateY(0) rotate(-2deg); } }
+    @keyframes store-hero-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 }

@@ -567,7 +567,6 @@ export default function PublicStore() {
   // Signature etalase (awwwards 2026-12-19): satu produk asli tampil di
   // kartu struk hero — unggulan, lalu terlaris nyata, lalu katalog.
   const heroProduct = featured[0] || bestSellers[0]?.p || regularProducts[0] || null;
-  const heroPrice = heroProduct ? (variantPriceRange(heroProduct)?.min ?? effPrice(heroProduct)) : 0;
 
   if (!website.isOnlineStoreActive) {
     return (
@@ -705,66 +704,53 @@ export default function PublicStore() {
           />
         )}
 
-        {/* Hero poster "struk kasir" (awwwards 2026-12-19): satu ide khas
-            dari dunia toko sendiri — papan tinta slate, display type besar,
-            kartu struk produk ASLI bergerigi. Angka produk tidak diulang:
-            jumlah hanya di chip filter. Logika/data tidak berubah. */}
-        <section className="store-hero relative overflow-hidden rounded-2xl bg-slate-950 text-white">
-          <div className="store-hero-grid pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="relative grid grid-cols-[minmax(0,1fr)_minmax(132px,42%)] items-center gap-3 p-4 pb-7 pr-5 sm:gap-5 sm:p-8 lg:grid-cols-[1.25fr_.75fr]">
-            <div className="store-hero-in min-w-0 space-y-2.5 sm:space-y-3">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-300">
-                {t(lang, 'storeOnline')}{website.openingHours ? ` · ${website.openingHours}` : ''}
+        {/* Hero: teks kiri, gambar di kanan. Desktop gambar full
+            menempel tepi atas/bawah/kanan dengan tepi kiri memudar;
+            mobile gambar lebih kecil di kanan, teks tetap di kiri.
+            Tanpa grid/struk/hitam. */}
+        <section className="store-hero relative overflow-hidden rounded-[20px]" style={{ backgroundColor: website.heroBgColor, color: website.heroTextColor, '--hero-bg': website.heroBgColor }}>
+          {website.heroImageMode === 'background' && (website.heroImageData || website.heroImageUrl) && (
+            <>
+              <img src={website.heroImageData || website.heroImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e=>{e.currentTarget.style.display='none'}} />
+              <div className="absolute inset-0" style={{ backgroundColor: website.heroBgColor, opacity: 0.72 }} />
+            </>
+          )}
+          {website.heroImageMode === 'right' && ((website.heroImageData || website.heroImageUrl) ? (
+            <span className="absolute inset-y-0 right-0 block h-full w-[56%] sm:w-[50%]" aria-hidden="true">
+              <img src={website.heroImageData || website.heroImageUrl} alt={website.heroTitle || storeName} className="store-hero-fade absolute inset-0 h-full w-full object-cover" onError={e=>{e.currentTarget.style.display='none'}} />
+            </span>
+          ) : heroProduct ? (
+            <button type="button" onClick={() => openQuickView(heroProduct)} className="group absolute inset-y-0 right-0 block h-full w-[56%] text-left sm:w-[50%]" aria-label={`${t(lang, 'quickView')}: ${heroProduct.name}`}>
+              <ProductPhoto product={heroProduct} imgClassName="store-hero-fade absolute inset-0 h-full w-full object-cover" fallbackClassName="absolute right-6 top-1/2 -translate-y-1/2 text-6xl leading-none sm:text-7xl" />
+            </button>
+          ) : null)}
+          <div className="relative p-5 sm:px-10 sm:py-[52px]">
+            <div className={`store-hero-in relative z-10 min-w-0 space-y-3 ${website.heroImageMode==='right' ? 'w-[54%] sm:w-[56%]' : ''} ${website.heroAlign==='center' ? 'mx-auto max-w-2xl text-center' : ''}`}>
+              <p className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
+                <span className="h-1.5 w-1.5 rounded-full" style={{backgroundColor:website.heroAccentColor}} />
+                {website.heroBadge || t(lang, 'storeOnline')}{website.openingHours ? ` — ${website.openingHours}` : ''}
               </p>
-              {website.heroImageUrl && (
-                <img src={website.heroImageUrl} alt="" className="max-h-40 w-full rounded-xl object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />
-              )}
               {website.promoBannerActive && website.promoBanner && (
-                <span className="pill border-blue-400/40 bg-blue-600/20 text-blue-200">{website.promoBanner}</span>
+                <span className="pill">{website.promoBanner}</span>
               )}
-              <h1 className="max-w-xl text-[27px] font-semibold leading-[1.04] tracking-tight sm:text-6xl">
-                {website.heroTitle || storeName}
-              </h1>
-              <p className="max-w-md text-xs leading-relaxed text-slate-300 sm:text-base">
-                {website.heroSubtitle || t(lang, 'defaultSubtitle')}
-              </p>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <a href="#katalog" className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white transition hover:bg-blue-500 sm:h-10 sm:gap-2 sm:px-5 sm:text-sm">
-                  {t(lang, 'viewProducts')} <ArrowRight className="h-4 w-4" />
+              <h1 className="store-hero-title text-[27px] font-bold leading-[1.05] tracking-tight sm:text-[56px]">{website.heroTitle || storeName}</h1>
+              <div className="h-1.5 w-12 rounded-full sm:w-16" style={{backgroundColor:website.heroAccentColor}} aria-hidden="true" />
+              <p className="max-w-md text-[13px] leading-relaxed opacity-80 sm:text-base" style={website.heroAlign==='center'?{marginInline:'auto'}:undefined}>{website.heroSubtitle || t(lang, 'defaultSubtitle')}</p>
+              <div className={`flex flex-wrap items-center gap-2 pt-1 ${website.heroAlign==='center'?'justify-center':''}`}>
+                <a href={website.heroButtonLink || '#katalog'} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-4 text-[13px] font-semibold text-white transition hover:opacity-90 sm:h-10 sm:px-5 sm:text-sm" style={{backgroundColor:website.heroAccentColor}}>
+                  {website.heroButtonText || t(lang, 'viewProducts')} <ArrowRight className="h-4 w-4" />
                 </a>
-                {website.contactPhone && <span className="pill border-white/20 bg-white/5 text-slate-200"><Phone className="h-3 w-3" /> WhatsApp: {website.contactPhone}</span>}
-                {chipCounts.diskon > 0 && <span className="pill border-white/20 bg-white/5 text-slate-200">{chipCounts.diskon} {t(lang, 'heroDiscounted')}</span>}
+                {website.contactPhone && <span className="pill"><Phone className="h-3 w-3" /> WhatsApp: {website.contactPhone}</span>}
+                {website.showDiscountChip && chipCounts.diskon > 0 && <span className="pill">{chipCounts.diskon} {t(lang, 'heroDiscounted')}</span>}
               </div>
-              <p className="pt-1 font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                {t(lang, 'paymentLabel')}: {[t(lang, 'payCOD'), t(lang, 'payTransfer'), t(lang, 'payQRIS')].join(' · ')} — {t(lang, 'pickupFree')}
-              </p>
+              {website.showPaymentInfo && <p className="pt-1 text-[11px] uppercase tracking-wider opacity-60">{t(lang, 'paymentLabel')} {t(lang, 'payCOD')}, {t(lang, 'payTransfer')}, {t(lang, 'payQRIS')}. {t(lang, 'pickupFree')}</p>}
               {table && (
-                <div className="rounded-lg border border-blue-400/40 bg-blue-600/15 p-3.5">
-                  <p className="text-sm font-semibold text-blue-100">{t(lang, 'orderForTable', { table: table.name })}</p>
-                  <p className="text-xs text-blue-200">{t(lang, 'tableOrderDesc')}</p>
+                <div className="rounded-lg border p-3.5">
+                  <p className="text-sm font-semibold">{t(lang, 'orderForTable', { table: table.name })}</p>
+                  <p className="text-xs opacity-80">{t(lang, 'tableOrderDesc')}</p>
                 </div>
               )}
             </div>
-            {heroProduct && (
-              <button type="button" onClick={() => openQuickView(heroProduct)} className="store-receipt group relative ml-auto w-full max-w-[158px] rotate-[-2deg] justify-self-end bg-white p-3 pb-5 text-left text-slate-950 shadow-2xl transition-transform duration-300 hover:rotate-0 sm:max-w-xs sm:p-4 sm:pb-6" aria-label={`${t(lang, 'quickView')}: ${heroProduct.name}`}>
-                <p className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.28em] text-slate-500">{storeName}</p>
-                <p className="mt-1 border-y border-dashed border-slate-300 py-1.5 text-center font-mono text-[10px] uppercase tracking-widest text-slate-500">{t(lang, 'heroReceipt')}</p>
-                <div className="mt-2.5 flex items-center gap-2 sm:mt-3 sm:gap-3">
-                  <div className={`flex h-10 w-10 shrink-0 sm:h-16 sm:w-16 items-center justify-center overflow-hidden rounded-lg ${toneFor(heroProduct)}`}>
-                    <ProductPhoto product={heroProduct} imgClassName="h-full w-full object-cover" fallbackClassName="text-4xl leading-none" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="line-clamp-2 text-[11px] font-semibold leading-snug sm:text-sm">{heroProduct.name}</p>
-                    <p className="font-mono text-[11px] text-slate-500">{t(lang, 'remaining', { n: productStock(heroProduct) })}{heroProduct.unit ? ` ${heroProduct.unit}` : ''}</p>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-baseline justify-between border-t border-dashed border-slate-300 pt-2.5 font-mono">
-                  <span className="text-[11px] uppercase tracking-widest text-slate-500">{t(lang, 'heroReceiptTotal')}</span>
-                  <span className="text-sm font-semibold tracking-tight sm:text-lg">Rp{heroPrice.toLocaleString('id-ID')}</span>
-                </div>
-                <div className="store-barcode mt-2.5 h-6 sm:mt-3 sm:h-8" aria-hidden="true" />
-              </button>
-            )}
           </div>
         </section>
 
@@ -907,7 +893,7 @@ export default function PublicStore() {
             <span className="font-semibold text-slate-900 dark:text-slate-100">
               {brandFirst}{brandLast ? <span className="text-blue-600"> {brandLast}</span> : ''}
             </span>
-            <span>{t(lang, 'footerRights')}</span>
+            <span>{website.footerText || t(lang, 'footerRights')}</span>
           </div>
           <div className="flex items-center gap-5">
             <a href="#katalog" className="hover:text-slate-900 dark:hover:text-slate-100">{t(lang, 'footerCatalog')}</a>

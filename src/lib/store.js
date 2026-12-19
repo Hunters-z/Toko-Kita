@@ -17,6 +17,7 @@
 import { schedulePush } from './db.js'
 import { normalizeRacks } from './racks.js'
 import { normalizeVariants } from './variants.js'
+import { migrateBranches } from './branches.js'
 
 const KEY = 'toko_kita_db_v1'
 // Deskripsi produk (2026-12-07): ditampilkan di kartu katalog & sheet
@@ -226,6 +227,7 @@ function migrate(db) {
       if (!have.has(sp.id)) db.products.push(structuredClone(sp))
     }
   }
+  migrateBranches(db)
   return db
 }
 

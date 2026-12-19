@@ -8,7 +8,7 @@
 // untuk sesi admin (Protected di App.jsx mengalihkan karyawan ke
 // /karyawan/absen), jadi manajer/kasir/gudang pun tidak lagi melihat
 // Inventori, Penjualan, Toko Online, dsb. di menu pegawai.
-import { CalendarCheck, History, UserRound, ShoppingCart, ShieldAlert, Banknote, Menu, Settings } from 'lucide-react'
+import { CalendarCheck, History, UserRound, ShoppingCart, ShieldAlert, Banknote, Menu, Settings, ClipboardList } from 'lucide-react'
 import AppShell from './AppShell.jsx'
 import { loadDB } from '../lib/store.js'
 import { getPegawaiSession } from '../lib/session.js'
@@ -21,10 +21,12 @@ export default function KaryawanLayout() {
   const role = getCurrentRole(db) || 'karyawan'
   const roleLabel = me?.role || ROLE_LABELS[role] || 'Karyawan'
   const bolehPos = canAccess(role, 'pos', 'lihat')
+  const bolehOpname = canAccess(role, 'inventori', 'lihat')
 
   // Menu pribadi karyawan (selalu tampil; POS hanya bila matriks mengizinkan).
   const personal = [
     ...(bolehPos ? [{ to: '/karyawan/pos', icon: ShoppingCart, name: 'Kasir / POS' }] : []),
+    ...(bolehOpname ? [{ to: '/karyawan/opname', icon: ClipboardList, name: 'Stock Opname' }] : []),
     { to: '/karyawan/absen', icon: CalendarCheck, name: 'Absen' },
     { to: '/karyawan/riwayat', icon: History, name: 'Riwayat Absensi' },
     { to: '/karyawan/izin', icon: ShieldAlert, name: 'Izin / Cuti' },

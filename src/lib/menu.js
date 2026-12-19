@@ -94,7 +94,7 @@ export const MENU_GROUPS = [
       { label: 'Pengaturan Website', path: '/admin/website', icon: Globe },
       { label: 'Marketing', path: '/admin/marketing', icon: Megaphone },
       { label: 'Kampanye', path: '/admin/kampanye', icon: Megaphone },
-      { label: 'Outlet & Mata Uang', path: '/admin/outlet', icon: MapPin },
+      { label: 'Cabang', path: '/admin/outlet', icon: MapPin },
       { label: 'Proyek', path: '/admin/proyek', icon: FolderKanban },
       { label: 'Timesheet', path: '/admin/timesheet', icon: Clock },
       { label: 'Perawatan', path: '/admin/perawatan', icon: Wrench },

@@ -128,8 +128,8 @@ export function clearPortalLoginFailures(phone) { clearLoginFailures(portalScope
 // yang boleh masuk area / (dashboard, POS admin, pengaturan, dst).
 export const ROLE_PERMISSIONS = {
   admin: ['*'],
-  karyawan: ['/karyawan/absen', '/karyawan/riwayat', '/karyawan/izin', '/karyawan/gaji', '/karyawan/profil'],
-  kasir: ['/karyawan/absen', '/karyawan/riwayat', '/karyawan/izin', '/karyawan/gaji', '/karyawan/profil', '/karyawan/pos'],
+  karyawan: ['/karyawan/absen', '/karyawan/riwayat', '/karyawan/izin', '/karyawan/gaji', '/karyawan/profil', '/karyawan/opname'],
+  kasir: ['/karyawan/absen', '/karyawan/riwayat', '/karyawan/izin', '/karyawan/gaji', '/karyawan/profil', '/karyawan/pos', '/karyawan/opname'],
 }
 
 // Tentukan peran route-guard dari data pegawai: role mengandung "kasir" -> 'kasir'.

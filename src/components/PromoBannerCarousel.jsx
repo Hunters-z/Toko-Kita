@@ -130,7 +130,7 @@ export default function PromoBannerCarousel({ banners, labels }) {
                     className="absolute inset-0 h-full w-full object-cover"
                     onError={e => { e.currentTarget.style.display = 'none'; }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/45 to-slate-950/10" aria-hidden="true" />
+                  <div className="absolute inset-0 bg-slate-950/55" aria-hidden="true" />
                 </>
               )}
               <div className="relative flex h-full max-w-2xl flex-col items-start justify-center gap-1.5 p-5 sm:gap-2.5 sm:p-8 sm:pl-16">

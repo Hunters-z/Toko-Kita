@@ -14,6 +14,8 @@ import { normalizeRacks, rackTotal, racksToText, reconcileRacksToStock, DEFAULT_
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { variantsOf, applyVariantDelta } from '../lib/variants.js'
+import { productBranchStock, applyBranchDelta, activeBranch, employeeBranch } from '../lib/branches.js'
+import { getPegawaiSession } from '../lib/session.js'
 
 // ZONA: zona hanya muncul bila user membuat zona baru (sebagai objek di opname)
 const DEFAULT_ZONES = []
@@ -92,6 +94,13 @@ export default function StockOpname() {
   const [scanning, setScanning] = useState(false)
   const [scanCode, setScanCode] = useState('')
   const [opnameWarehouse, setOpnameWarehouse] = useState('')
+  // Karyawan: opname TERKUNCI cabang yang ditetapkan admin — tidak bisa
+  // memilih cabang lain (2026-12-19). Admin bebas memilih semua cabang.
+  const pegawaiSession = getPegawaiSession(db)
+  const me = pegawaiSession ? db.employees?.find(e=>e.id===pegawaiSession.employeeId) : null
+  const lockedBranch = me ? employeeBranch(db, me) : null
+  const [branchId, setBranchId] = useState(()=>lockedBranch?.id || activeBranch(loadDB())?.id)
+  const effectiveBranchId = lockedBranch?.id || branchId
   const [opnameLocation, setOpnameLocation] = useState('')
   const warehouses = getWarehouses()
   const locations = getLocations(opnameWarehouse || undefined)
@@ -165,6 +174,11 @@ export default function StockOpname() {
     // Re-base ke DB segar (pola POS/Invoices): `db` state dimuat saat mount
     // dan bisa basi — modul lain menulis lewat loadDB/saveDB segar.
     const freshDb = loadDB()
+    // Kunci cabang karyawan dihitung ulang dari DB segar saat simpan —
+    // state UI yang diubah paksa tidak bisa memindahkan opname ke cabang lain.
+    const freshSession = getPegawaiSession(freshDb)
+    const freshMe = freshSession ? freshDb.employees?.find(e=>e.id===freshSession.employeeId) : null
+    const branchId = freshMe ? employeeBranch(freshDb, freshMe)?.id : effectiveBranchId
     const opnameRecords = Object.entries(entries)?.map(([productId, data]) => {
       const product = freshDb.products.find(p => p.id === productId)
       if (!product) return null
@@ -175,12 +189,12 @@ export default function StockOpname() {
         date: opnameDate,
         productId,
         productName: product.name,
-        systemStock: product.stock,
+        systemStock: productBranchStock(product, branchId), branchId, branchName: freshDb.branches?.find(b=>b.id===branchId)?.name||'',
         // Fisik = stok GLOBAL sesudah opname (untuk rak: jumlah semua rak).
-        physicalStock: proj.stock,
+        physicalStock: Math.max(0,parseInt(data.physicalStock)||0),
         // Hitungan yang diketik (untuk rak: isi rak itu; global: stok global).
-        counted: proj.counted,
-        diff: proj.diff,
+        counted: Math.max(0,parseInt(data.physicalStock)||0),
+        diff: Math.max(0,parseInt(data.physicalStock)||0)-productBranchStock(product,branchId),
         target: proj.target,
         targetLabel: proj.targetLabel,
         // Selisih rak yang dirapikan opname ini (0 = rak sudah konsisten).
@@ -203,16 +217,15 @@ export default function StockOpname() {
     const updatedProducts = freshDb.products?.map(p => {
       const entry = entries[p.id]
       if (!entry) return p
-      const proj = projectOpname(p, entry)
-      if (!proj) return p
-      // Produk bervarian: selisih opname didistribusikan ke varian (FIFO /
-      // varian pertama) supaya gabungan stok varian tetap = stok total
-      // hasil opname — tanpa ini migrate() mengembalikan total lama.
+      const physical = Math.max(0, parseInt(entry.physicalStock)||0)
+      const diff = physical - productBranchStock(p, branchId)
       if (variantsOf(p).length) {
-        const r = applyVariantDelta(p, null, proj.stock - (Number(p.stock) || 0))
-        return { ...p, stock: r.stock, variants: r.variants, racks: proj.racks }
+        let vs = variantsOf(p).map(v=>({...v})); let sisa = diff
+        if (sisa > 0) vs[0] = applyBranchDelta(vs[0], branchId, sisa).item
+        else vs = vs.map(v=>{ if(!sisa) return v; const r=applyBranchDelta(v,branchId,sisa); sisa-=r.effective; return r.item })
+        return { ...p, variants: vs, stock: vs.reduce((a,v)=>a+v.stock,0) }
       }
-      return { ...p, stock: proj.stock, racks: proj.racks }
+      return applyBranchDelta(p, branchId, diff).item
     })
 
     const nextDb = {
@@ -281,7 +294,7 @@ export default function StockOpname() {
         <Icon as={ClipboardList} size="lg" className="text-hero" />
         <div>
           <h1 className="font-disp text-lg md:text-xl font-semibold">Stock Opname</h1>
-          <p className="text-[12px] text-muted-foreground">Hitung fisik stok & koreksi selisihnya per zona atau per rak — hasil hitungan bisa masuk stok global atau ke rak tertentu. Opname global juga merapikan selisih rak (jumlah rak disamakan dengan stok hasil opname).</p>
+          <p className="text-[12px] text-muted-foreground">Hitung fisik stok per cabang — koreksi hanya mengubah stok cabang terpilih, cabang lain tidak tersentuh.</p>
         </div>
         <Button size="sm" variant="outline" onClick={()=>setScanning(true)} className="ml-auto flex items-center gap-2">
           <Icon as={ScanBarcode} size="md"/> Scan Barcode
@@ -301,6 +314,11 @@ export default function StockOpname() {
 
           {/* Gudang & lokasi opname */}
           <div className="flex flex-wrap gap-2">
+            <Select value={effectiveBranchId} onValueChange={v=>{if(!lockedBranch)setBranchId(v)}} disabled={!!lockedBranch}>
+              <SelectTrigger className="text-[13px] w-52"><SelectValue placeholder="Cabang opname" /></SelectTrigger>
+              <SelectContent>{(lockedBranch?[lockedBranch]:(db.branches||[])).map(b=><SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent>
+            </Select>
+            {lockedBranch && <span className="text-[12px] text-muted-foreground self-center">Cabang kamu: <b className="text-foreground">{lockedBranch.name}</b> — opname hanya untuk cabang ini.</span>}
             <Select value={(opnameWarehouse) || '__all__'} onValueChange={v => { setOpnameWarehouse((v === '__all__' ? '' : v)); setOpnameLocation('') }}>
               <SelectTrigger className="text-[13px]"><SelectValue placeholder="— Semua gudang —" /></SelectTrigger>
               <SelectContent>
@@ -370,7 +388,7 @@ export default function StockOpname() {
                   <div className="flex items-center justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <b className="text-[14px] truncate block">{p.name}</b>
-                    <div className="text-[12px] text-muted-foreground">Sistem: {p.stock}{racks.length > 0 ? ` · ${racksToText(racks)}` : ''}{p.barcode ? ` · ${p.barcode}` : ''}</div>
+                    <div className="text-[12px] text-muted-foreground">Sistem cabang: {productBranchStock(p,effectiveBranchId)} (total {p.stock}){racks.length > 0 ? ` · ${racksToText(racks)}` : ''}{p.barcode ? ` · ${p.barcode}` : ''}</div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     {getLots(p.id).length > 0 && (
@@ -442,10 +460,10 @@ export default function StockOpname() {
         </CardHeader>
         <CardContent>
           {(!db.opname || db.opname.length === 0) ? (
-            <p className="text-[13px] text-muted-foreground">Belum ada riwayat stock opname.</p>
+            <p className="text-[13px] text-muted-foreground">Belum ada riwayat stock opname{lockedBranch ? ` di ${lockedBranch.name}` : ''}.</p>
           ) : (
             <div className="space-y-2">
-              {[...(db.opname || [])].reverse().slice(0, 10)?.map(r => (
+              {[...(db.opname || [])].filter(r=>!lockedBranch || r.branchId===lockedBranch.id).reverse().slice(0, 10)?.map(r => (
                 <div key={r.id} className="flex items-center justify-between py-2 border-b border-line last:border-0">
                   <div>
                     <b className="text-[13px]">{r.productName}</b>

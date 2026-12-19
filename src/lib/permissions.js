@@ -254,6 +254,7 @@ export const ROUTE_MODULE = {
   '/admin/lot': 'inventori',
   '/admin/jejak-stok': 'inventori',
   '/admin/stock-opname': 'inventori',
+  '/karyawan/opname': 'inventori',
   '/admin/supply-chain': 'inventori',
   '/admin/produksi': 'inventori',
   '/admin/manufaktur': 'inventori',

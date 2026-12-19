@@ -27,6 +27,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { normalizeRacks, rackTotal, racksToText, reconcileRacksToStock } from '../lib/racks.js'
 import { applyStockChanges, getStockMoves } from '../lib/stock.js'
 import { variantsOf, productStock, variantPriceRange } from '../lib/variants.js'
+import { productBranchStock, applyBranchDelta, activeBranch } from '../lib/branches.js'
 // Palette v0.2: ocean/navy
 
 export default function Inventory() {
@@ -65,6 +66,7 @@ export default function Inventory() {
   const isRental = (db.settings?.businessMode || 'retail') === 'rental'
   const [scanning, setScanning] = useState(false)
   const [warehouseFilter, setWarehouseFilter] = useState('')
+  const [branchFilter, setBranchFilter] = useState('')
   // Pencarian produk — diisi dari ?q= (command palette → tombol Stok)
   const [params] = useSearchParams()
   const [q, setQ] = useState(() => params.get('q') || '')
@@ -218,6 +220,10 @@ export default function Inventory() {
       if (!(rentalRate > 0)) delete merged.rentalRate
       if (!(rentalDeposit > 0)) delete merged.rentalDeposit
       if (!cleanVariants.length) delete merged.variants
+      // Stok per cabang dipertahankan; selisih edit masuk cabang aktif admin.
+      const bid = activeBranch(fresh)?.id
+      if (cleanVariants.length) merged.variants = cleanVariants.map(v=>{const ov=variantsOf(old).find(x=>x.id===v.id);const base=ov?{...v,branchStock:ov.branchStock||{}}:{...v,branchStock:{}};return applyBranchDelta(base,bid,v.stock-(ov?.stock||0)).item})
+      else merged.branchStock = applyBranchDelta({...old,branchStock:old.branchStock||{}},bid,stockNum-productStock(old)).item.branchStock
       // Perubahan stok edit dicatat sebagai move di Log Barang lewat
       // applyStockChanges (TK1-C1-F6) — sebelumnya stok ditulis langsung
       // tanpa jejak. Rak hasil form (finalRacks) tetap dipakai; delta
@@ -249,7 +255,9 @@ export default function Inventory() {
       if (fotoLokalSaja) toast({ title: 'Foto hanya tersimpan lokal', description: 'Hubungkan GAS untuk sinkron foto ke Drive.' })
       return
     }
-    const produk = { ...fields, id: 'p' + Date.now() }
+    const bidNew = activeBranch(fresh)?.id
+    const produk = { ...fields, id: 'p' + Date.now(),
+      ...(cleanVariants.length ? { variants: cleanVariants.map(v=>applyBranchDelta({...v,branchStock:{}},bidNew,v.stock).item) } : { branchStock: stockNum>0?{[bidNew]:stockNum}:{} }) }
     const next = { ...fresh, products: [...fresh.products, produk] }
     saveDB(next); setDb(next); resetForm()
     logAction({
@@ -300,6 +308,7 @@ export default function Inventory() {
   const skuOf = p => p.sku || p.code || p.barcode || p.id
   const filteredProducts = db.products.filter(p => {
     if (warehouseFilter && (getStockByWarehouse(p.id)[warehouseFilter] || 0) <= 0) return false
+    if (branchFilter && productBranchStock(p, branchFilter) <= 0) return false
     const s = q.toLowerCase().trim()
     if (!s) return true
     // Cari juga ke barcode / SKU / kategori / deskripsi, bukan cuma nama.
@@ -320,6 +329,12 @@ export default function Inventory() {
         {tab === 'produk' && (
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari produk / SKU..." className="flex-1 min-w-[150px] sm:w-52 md:w-60 h-10 text-sm pl-3.5 rounded-lg" />
+          <Select value={branchFilter || '__all__'} onValueChange={v => setBranchFilter(v === '__all__' ? '' : v)}>
+            <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Semua cabang" /></SelectTrigger>
+            <SelectContent><SelectItem value="__all__">Semua cabang (gabungan)</SelectItem>
+              {(db.branches||[]).map(b=><SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Select value={(warehouseFilter) || '__all__'} onValueChange={v => setWarehouseFilter((v === '__all__' ? '' : v))}>
             <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Semua gudang" /></SelectTrigger>
             <SelectContent>
@@ -412,6 +427,7 @@ export default function Inventory() {
                   {isRental && <TableCell>{p.rentalRate > 0 ? <span>{rp(p.rentalRate)}/hari{p.rentalDeposit > 0 ? <> · dep {rp(p.rentalDeposit)}</> : ''}</span> : <span className="text-muted-foreground text-[12px]">Tidak disewakan</span>}</TableCell>}
                   <TableCell>
                     <b>{pStockTotal}</b>{pVariants.length > 0 && <span className="text-[11px] text-muted-foreground"> total {pVariants.length} varian</span>}
+                    <span className="block text-[11px] text-muted-foreground">{(db.branches||[]).map(b=>`${b.name}: ${productBranchStock(p,b.id)}`).join(' · ')}</span>
                     <span className="block text-[11px] text-muted-foreground">{racksToText(racks)}</span>
                     {rackDrift !== 0 && (
                       <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">

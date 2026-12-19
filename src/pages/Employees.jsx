@@ -18,11 +18,11 @@ import { Label } from '@/components/ui/label.jsx'
 
 const CONTRACT_TYPES = ['Tetap', 'Kontrak', 'Magang']
 const EMPTY_FORM = {
-  name: '', role: '', department: '', hireDate: '', contractType: 'Tetap',
+  name: '', role: '', branchId: '', department: '', hireDate: '', contractType: 'Tetap',
   baseSalary: '', allowance: '', phone: '', address: '', username: '', pin: '',
 }
 const toForm = emp => ({
-  name: emp.name || '', role: emp.role || '', department: emp.department || '',
+  name: emp.name || '', role: emp.role || '', branchId: emp.branchId || '', department: emp.department || '',
   hireDate: emp.hireDate || '', contractType: emp.contractType || 'Tetap',
   baseSalary: emp.baseSalary ?? '', allowance: emp.allowance ?? '',
   phone: emp.phone || '', address: emp.address || '',
@@ -352,7 +352,7 @@ export default function Employees() {
                 <div className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-semibold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</div>
                 <div>
                   <b className="text-[14px]">{emp.name || 'Tanpa nama'}</b>
-                  <div className="text-[12px] text-muted-foreground">{emp.role}{emp.department ? ` · ${emp.department}` : ''}{emp.hireDate ? ` · masuk ${fmtDate(emp.hireDate)}` : ''}</div>
+                  <div className="text-[12px] text-muted-foreground">{emp.role}{(db.branches||[]).find(b=>b.id===emp.branchId) ? ` · ${(db.branches||[]).find(b=>b.id===emp.branchId).name}` : ''}{emp.department ? ` · ${emp.department}` : ''}{emp.hireDate ? ` · masuk ${fmtDate(emp.hireDate)}` : ''}</div>
                   <div className="text-[12px] text-muted-foreground">
                     {contract ? `Kontrak ${contract.type} aktif · ${rp(pay.baseSalary)} + tunjangan ${rp(pay.allowance)}`
                       : pay.baseSalary > 0 ? `Gaji pokok ${rp(pay.baseSalary)} + tunjangan ${rp(pay.allowance)}` : 'Belum ada data gaji'}
@@ -418,6 +418,7 @@ export default function Employees() {
                 <div className="text-[13px] h-10 flex items-center">{edit.role || '—'}</div>
               </div>
               )}
+              <div className="space-y-1.5"><Label>Cabang</Label><Select value={edit.branchId || db.branches?.[0]?.id} onValueChange={v => setEdit({ ...edit, branchId: v })}><SelectTrigger className="w-44"><SelectValue placeholder="Pilih cabang" /></SelectTrigger><SelectContent>{(db.branches||[]).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent></Select></div>
               <Input label="Departemen" value={edit.department} onChange={e => setEdit({ ...edit, department: e.target.value })} placeholder="cth. Operasional" list="dept-list" />
               <datalist id="dept-list">{departments.map(d => <option key={d} value={d} />)}</datalist>
               <Input label="Tanggal masuk" type="date" value={edit.hireDate} onChange={e => setEdit({ ...edit, hireDate: e.target.value })} />
@@ -486,7 +487,8 @@ export default function Employees() {
             <div className="text-[12px] text-muted-foreground h-10 flex items-center">Diisi admin.</div>
           </div>
           )}
-          <Input label="Departemen" value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} placeholder="cth. Operasional" list="dept-list-add" />
+          <div className="space-y-1.5"><Label>Cabang</Label><Select value={form.branchId || db.branches?.[0]?.id} onValueChange={v => setForm({ ...form, branchId: v })}><SelectTrigger className="w-44"><SelectValue placeholder="Pilih cabang" /></SelectTrigger><SelectContent>{(db.branches||[]).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent></Select></div>
+              <Input label="Departemen" value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} placeholder="cth. Operasional" list="dept-list-add" />
           <datalist id="dept-list-add">{departments.map(d => <option key={d} value={d} />)}</datalist>
           <Input label="Tanggal masuk" type="date" value={form.hireDate} onChange={e => setForm({ ...form, hireDate: e.target.value })} />
           <div className="space-y-1.5">
