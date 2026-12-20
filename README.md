@@ -182,59 +182,56 @@ Bila mau parity, perlu dibangun terpisah lalu deploy ulang Web App.
 
 ## 💾 Backend data
 
-Aplikasi ini **cloud-first bila variabel server Supabase diisi**:
-Supabase sumber utama, perangkat hanya cache offline. Variabel
-`SUPABASE_URL` + `SUPABASE_ANON_KEY` diisi sekali di **Vercel → Settings
-→ Environment Variables** (Production, tanpa awalan `VITE_`), lalu
-Redeploy — tersimpan terenkripsi di Vercel dan hanya dibaca serverless
-proxy `api/cloud.js`, tidak pernah masuk bundle browser. Perangkat baru
-buka langsung otomatis sinkron tanpa isi URL/key dan tanpa tarik manual;
-PIN portal diverifikasi server. Token dorong cloud berlaku 12 jam
-sejajar sesi admin/karyawan dan bertahan saat tab ditutup (diperpanjang
-otomatis lewat proxy), jadi sinkron tetap jalan tanpa login ulang;
-perangkat yang masih memakai adapter Supabase manual lama dialihkan
-otomatis ke jalur ini bila variabel server terisi (mode Lokal sendiri
-yang dipilih eksplisit tetap dihormati). Kolom di Pengaturan admin → Backend
-Data → Supabase otomatis juga bisa diisi langsung: nilainya disimpan
-terenkripsi AES-GCM dengan kunci dari PIN admin di perangkat itu
-(ciphertext saja, tampil tersamar, bisa dihapus) dan dipakai sinkron
-otomatis lewat proxy sendiri; sesudah reload perlu dibuka lagi dengan
-PIN admin. Jalur utama perangkat baru tetap Environment Variables
-Vercel. Mode **Lokal
-sendiri** tetap ada untuk orang yang memakai project ini sendiri.
+**Semua kunci database hanya di server (2026-12-20).** Tidak ada kolom
+kunci di Pengaturan, tidak ada kunci di bundle/localStorage, dan browser
+tidak pernah mengirim kunci — pemindai situs tidak menemukan kunci apa
+pun. Browser hanya memegang token sesi 12 jam sesudah login PIN yang
+diverifikasi server. Konfigurasi lama yang masih menyimpan kunci di
+browser dibersihkan otomatis saat aplikasi dibuka (adapter manual lama
+dialihkan ke Supabase otomatis). **Kunci lama yang pernah masuk browser
+(anon key manual / API key MySQL lama) anggap sudah terekspos: rotasi**
+— buat kunci/token baru di dashboard penyedia, isi di env server,
+cabut yang lama.
 
-| Backend | Cocok untuk | Cara pilih |
+Aplikasi **cloud-first bila variabel server diisi**: database cloud
+sumber utama, perangkat hanya cache offline. Perangkat baru langsung
+otomatis sinkron tanpa isi URL/kunci dan tanpa tarik manual; PIN portal
+diverifikasi server. Mode **Lokal sendiri** tetap ada untuk orang yang
+memakai project ini sendiri. Hanya **satu** backend yang jalan.
+
+| Backend | Cocok untuk | Cara pasang (sekali, di server) |
 |---|---|---|
 | **Lokal sendiri** | Satu perangkat, pemakaian sendiri | Pengaturan admin → Backend Data |
-| **Supabase otomatis (utama)** | Multi-perangkat/domain | Isi `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` di Vercel Environment Variables lalu Redeploy; syarat sekali jalankan `supabase/AMAN-produksi.sql` (skema C deny-all) di SQL Editor sesudah redeploy. Perangkat baru otomatis sinkron. |
-| **MySQL** | Data di server/MySQL sendiri | Pengaturan → Backend data, isi URL API + API key server tipis `server/` |
+| **Supabase otomatis (utama)** | Multi-perangkat/domain | Vercel Environment Variables: `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (tanpa `VITE_`), Redeploy; jalankan `supabase/schema.sql` + `supabase/AMAN-produksi.sql` (skema C deny-all) di SQL Editor. Urutan: isi env → Redeploy → tes login/sinkron → SQL skema C → tes lagi. |
+| **Turso otomatis (alternatif)** | Multi-perangkat, SQLite cloud, tanpa SQL manual | Buat database di turso.tech / `turso db create toko-kita`; Vercel Environment Variables: `TURSO_DATABASE_URL` (`turso db show toko-kita --url`) + `TURSO_AUTH_TOKEN` (`turso db tokens create toko-kita`), tanpa `VITE_`, Redeploy. Tabel kv dibuat otomatis server. |
+| **MySQL/MariaDB server sendiri** | Data di server sendiri | Jalankan server tipis `server/` (env `SESSION_SECRET` + kredensial MySQL hanya di server), lalu di Pengaturan isi **URL API saja**. Login username + PIN seperti portal. |
 
-**Supabase aman (skema C, 2026-12-20):** yang lebih aman adalah skema C
-(`supabase/AMAN-produksi.sql`), bukan A (anon terbuka — siapa pun pemegang
-anon key bisa baca/tulis semua data) dan bukan B (butuh login Supabase
-Auth yang tidak dipakai aplikasi ini). Skema C: RLS deny-all + grant
-dicabut, anon/authenticated tidak bisa menyentuh tabel langsung walau
-anon key bocor; satu-satunya jalan proxy server `api/cloud.js` dengan
-`SUPABASE_SERVICE_ROLE_KEY` di Environment Variables Vercel (server saja,
-tanpa `VITE_`). Urutan migrasi: isi env service_role → Redeploy → tes
-login/sinkron → jalankan SQL skema C → tes lagi. Tarik publik tanpa login
-hanya subset etalase (produk tanpa harga beli, pengaturan publik, meja,
-cabang tanpa GPS, agregat qty terjual); pelanggan/karyawan/transaksi/
-invoice/keuangan hanya keluar sesudah login PIN terverifikasi server.
-Login PIN dibatasi 5 percobaan gagal per IP+username (kunci 15 menit);
-token karyawan tidak boleh mengubah pengaturan toko/daftar karyawan
-(kecuali PIN-nya sendiri). Batas jujur: model satu JSON utuh berarti
-perangkat login tetap menerima DB utuh; PIN pendek tetap harus diganti
-berkala dan service_role key tidak boleh pernah masuk browser/chat.
+Supabase dan Turso setara penuh (proxy `api/cloud.js` / `api/turso.js`,
+logika bersama `api/_cloud-core.js`): login PIN, portal pelanggan,
+subset etalase publik tanpa login (produk tanpa harga beli, pengaturan
+publik, meja, cabang tanpa GPS, agregat qty terjual), token karyawan
+tidak boleh mengubah pengaturan/daftar karyawan (kecuali PIN sendiri),
+login PIN dibatasi 5 gagal per IP+username (kunci 15 menit). MySQL
+memakai pola yang sama di `server/index.js`. Pindah backend cloud:
+sinkron terakhir di backend lama → ganti pilihan di Pengaturan →
+Sinkron Sekarang mendorong data lokal lengkap ke backend baru →
+keluar-masuk portal sekali untuk token sesi baru.
 
-Detail lengkap — arsitektur, env var, skema tabel, aturan gabung/konflik,
-keamanan, dan batas-batasnya — ada di [`docs/data-layer.md`](docs/data-layer.md).
+**Supabase skema C:** RLS deny-all + grant dicabut, anon/authenticated
+tidak bisa menyentuh tabel langsung walau anon key bocor; satu-satunya
+jalan proxy server dengan service_role. `SUPABASE_ANON_KEY` hanya
+cadangan lama **di env server** (blok A terbuka — tidak aman untuk data
+perusahaan, segera migrasi). Batas jujur: model satu JSON utuh berarti
+perangkat login tetap menerima DB utuh; PIN tetap harus kuat.
 
-**Aturan eksklusif: hanya satu backend data yang jalan** (Lokal, Supabase,
-atau MySQL). Google Sheets dan Google Drive hanya untuk versi GAS Apps
-Script — aplikasi React tidak terhubung ke Sheets dan tidak mengunggah
-foto ke Drive (keduanya dihapus dari React 2026-12-20). Foto produk
-tersimpan sebagai data URL di database toko dan ikut sinkron Supabase.
+Detail arsitektur/env/skema: [`docs/data-layer.md`](docs/data-layer.md).
+
+**Aturan eksklusif: hanya satu backend data yang jalan** (Lokal,
+Supabase, Turso, atau MySQL). Google Sheets dan Google Drive hanya
+untuk versi GAS Apps Script — aplikasi React tidak terhubung ke Sheets
+dan tidak mengunggah foto ke Drive. Foto produk tersimpan sebagai data
+URL di database toko dan ikut sinkron backend terpilih.
+
 ---
 
 ## 🌐 Deploy ke Vercel
@@ -248,13 +245,14 @@ tersimpan sebagai data URL di database toko dan ikut sinkron Supabase.
 
    | Variabel | Kapan diisi |
    |---|---|
-   | `VITE_DB_ADAPTER` | Kalau backend awal bukan Lokal (`supabase` / `mysql`) |
-   | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | Supabase otomatis skema C — server-side, tanpa `VITE_`, terenkripsi Vercel |
-   | `VITE_MYSQL_API_URL` | Kalau backend awal MySQL (URL server tipis `server/`) |
+   | `VITE_DB_ADAPTER` | Kalau backend awal bukan Lokal (`cloud` / `turso` / `mysql`) |
+   | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | Supabase otomatis skema C — server-side, tanpa `VITE_` |
+   | `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` | Turso otomatis — server-side, tanpa `VITE_` |
+   | `VITE_MYSQL_API_URL` | Kalau backend awal MySQL (URL server tipis `server/`; URL bukan rahasia) |
 
-   Backend Lokal tidak butuh env var apa pun. Env var hanya nilai **awal**:
-   kredensial yang diisi di Pengaturan menimpa env, dan env baru berlaku
-   setelah **deploy ulang** (env Vite dibekukan saat build).
+   Backend Lokal tidak butuh env var apa pun. Kunci database **tidak
+   pernah** diisi di Pengaturan/browser — hanya env server di atas, dan
+   env baru berlaku setelah **deploy ulang**.
 6. **Deploy** → URL langsung hidup. Routing SPA sudah ditangani
    `vercel.json` (semua path diarahkan ke `/index.html`).
 
@@ -293,7 +291,7 @@ bisnis. Cara menjalankan:
 ```bash
 cd server
 npm install
-# isi env (koneksi MySQL + API key) — lihat server/README.md
+# isi env (koneksi MySQL + SESSION_SECRET, hanya di server) — lihat server/README.md
 node index.js
 ```
 
@@ -306,14 +304,16 @@ lengkap (env server, endpoint, skema) ada di `server/README.md` dan
 Panduan install lengkap di hosting sendiri (VPS Nginx + MariaDB/MySQL,
 atau shared hosting cPanel dengan Node.js):
 [`docs/PANDUAN-HOSTING-SENDIRI.md`](docs/PANDUAN-HOSTING-SENDIRI.md).
-Semua `/api/*` termasuk `/api/health` wajib `X-Api-Key`.
+Browser login username + PIN ke server tipis dan memegang token sesi;
+password MySQL + `SESSION_SECRET` tidak pernah keluar dari server.
+`/api/health` publik hanya menjawab `{ok:true}`.
 
 ---
 
 ## 🔒 Privasi
 - **Mode Vercel**: data toko tetap lokal di perangkat (localStorage) selama backend Lokal dipakai. Font Sora + Plus Jakarta Sans self-hosted (@fontsource, ikut bundle). Browser tetap memuat gambar eksternal bila banner/foto memakai URL luar, dan data memang dikirim bila backend Supabase/MySQL dihubungkan. Aplikasi React tidak punya koneksi Google sama sekali (Sheets/Drive hanya GAS, font self-hosted, tautan peta absensi ke OpenStreetMap).
 - **Mode Apps Script**: data tinggal di Google Sheets milikmu sendiri, di akun Google-mu.
-- **Mode Supabase/MySQL**: data tersinkron ke backend pilihanmu sendiri (project Supabase / server MySQL milikmu). Anon key Supabase dan API key MySQL terlihat di browser — perlindungan sebenarnya adalah RLS (Supabase) dan pemeriksaan API key + CORS + HTTPS di server (MySQL). Detailnya di [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
+- **Mode cloud/MySQL**: data tersinkron ke backend pilihanmu sendiri (Supabase/Turso/server MySQL milikmu). Kunci database hanya di env server — tidak terlihat di browser/pemindai situs; browser hanya token sesi PIN 12 jam. Detailnya di [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
 
 ---
 
@@ -321,7 +321,7 @@ Semua `/api/*` termasuk `/api/health` wajib `X-Api-Key`.
 
 - **Auth GAS server-side** — login PIN admin menghasilkan token sesi (SHA-256+salt, berlaku 12 jam) dengan throttle 5 gagal / 5 menit. Data sheet lewat `action=all`/nama tabel dan penulisan data wajib token admin; yang terbuka tanpa token adalah `?action=ping`, halaman HTML Web App (termasuk login/storefront), `doPost` aksi `login` (dengan throttle), dan — bila snippet Blogger dipasang — tiga aksi publik etalase (`store`, `validate-coupon`, `store-checkout`). Hash PIN admin tersimpan sebagai ScriptProperty, tetapi baris karyawan dikembalikan utuh ke sesi admin yang meminta data, jadi **hash PIN karyawan ikut terkirim ke sesi admin** (bukan ke publik).
 - **Portal pelanggan** — PIN portal adalah 4 digit terakhir nomor HP, dengan throttle login 5 gagal / 5 menit dan log login gagal. Tidak ada UI admin untuk menampilkan PIN portal saat ini, dan tidak ada PIN acak per pelanggan atau mekanisme rotasi.
-- **Server MySQL tipis** — semua `/api/*` wajib `X-Api-Key`, termasuk `/api/health`; rate-limit 120 permintaan/menit/IP; CORS hanya mengizinkan origin yang sama persis dengan env `ALLOWED_ORIGIN` (tanpa env, semua origin ditolak); error memakai pesan generik, pesan mentah MySQL tidak pernah dikirim ke klien.
+- **Server MySQL tipis** — login PIN terverifikasi server + token sesi HMAC 12 jam (`SESSION_SECRET` hanya di env server); tanpa token hanya subset etalase publik + health `{ok:true}`; seed pertama tanpa token hanya saat database kosong; rate-limit 120 permintaan/menit/IP + kunci login 5 gagal/15 menit; CORS hanya origin persis `ALLOWED_ORIGIN`; error generik, pesan mentah MySQL tidak dikirim ke klien.
 - **Header keamanan Vercel** — CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, dan Permissions-Policy (`camera=(self)` karena scan barcode & absensi wajah memakai kamera; `geolocation=(self)` karena absensi memakai GPS — karyawan tetap harus mengizinkan lokasi di browser; `microphone=()`, `payment=()`, `usb=()`, dan sensor gerak tetap dimatikan karena tidak ada fitur yang memakainya) diatur di `vercel.json`.
 - **Toolchain** — vite 6, react-router 7.18.7 (sesuai `package-lock.json`).
 

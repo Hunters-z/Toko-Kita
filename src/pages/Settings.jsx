@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import { loadDB, saveDB, resetDB, ppnRateOf, formatPpnRate } from '../lib/store.js'
 import { logAction } from '../lib/audit.js'
 import { changeAdminPin, adminMustChangePin } from '../lib/session.js'
-import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials, ringkasStatusSinkron, pesanGagalHasilSinkron, hubungkanSupabase, setDataMode } from '../lib/db.js'
+import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials, ringkasStatusSinkron, pesanGagalHasilSinkron, setDataMode } from '../lib/db.js'
 import { getPricelists, saveList, KEYS as CRM_KEYS } from '../lib/crm.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
@@ -13,7 +13,6 @@ import { Input } from '../components/ui/input.jsx'
 import { Badge } from '../components/ui/badge.jsx'
 import { ambilLokasi, fmtJarak } from '../lib/absen.js'
 import { processLogoFile } from '../lib/logo.js'
-import { adaVariabelTerenkripsi, simpanVariabelTerenkripsi, bukaVariabelTerenkripsi, hapusVariabelTerenkripsi, samarkan, variabelDiMemori } from '../lib/variabelCloud.js'
 import { toast } from '../components/ui/use-toast.jsx'
 // Isi supabase/schema.sql sebagai teks (Vite ?raw) untuk tombol "Salin SQL".
 import schemaSql from '../../supabase/schema.sql?raw'
@@ -44,12 +43,6 @@ export default function Settings() {
   const [dbTestMsg, setDbTestMsg] = useState('')
   const [dbTestOk, setDbTestOk] = useState(false)
   const [copySqlMsg, setCopySqlMsg] = useState('')
-  const [varUrl, setVarUrl] = useState('')
-  const [varKey, setVarKey] = useState('')
-  const [varPin, setVarPin] = useState('')
-  const [varMsg, setVarMsg] = useState('')
-  const [varAda, setVarAda] = useState(() => adaVariabelTerenkripsi())
-  const [varTerbuka, setVarTerbuka] = useState(() => variabelDiMemori())
   const [dbSyncBusy, setDbSyncBusy] = useState(false)
   const [dbSyncMsg, setDbSyncMsg] = useState('')
   // Status jujur: belum pernah sinkron (error bawaan null) dan status sisa
@@ -89,9 +82,11 @@ export default function Settings() {
   const gantiBackend = adapter => {
     const cfg = { ...backendCfg, adapter }
     setBackendCfg(cfg); setBackendConfig(cfg)
-    // Mode lokal sendiri adalah pilihan sadar di Pengaturan ini; mode
-    // cloud baru aktif sesudah tombol Hubungkan berhasil menarik data.
-    if (adapter === 'local') setDataMode('local')
+    // Pilihan di Pengaturan ini adalah pilihan sadar: lokal tetap
+    // lokal; backend server (Supabase/Turso/MySQL) memakai mode cloud
+    // (server sumber utama, lokal cache). Token sesi diterbitkan saat
+    // masuk lewat portal — keluar-masuk sekali sesudah mengganti.
+    setDataMode(adapter === 'local' ? 'local' : 'cloud')
     setDbTestMsg(''); setDbSyncMsg('')
     if (backendCfg.adapter !== adapter) {
       logAction({
@@ -104,31 +99,19 @@ export default function Settings() {
   const gantiKredensial = (kelompok, kunci, nilai) => {
     const cfg = { ...backendCfg, [kelompok]: { ...(backendCfg[kelompok] || {}), [kunci]: nilai } }
     setBackendCfg(cfg); setBackendConfig(cfg)
-    // Nilai kredensial TIDAK PERNAH masuk log — hanya dicatat field-nya.
-    queueSettingLog(`backend:${kelompok}.${kunci}`, '(diisi sebelumnya)', '(diperbarui)', `Kredensial backend ${kelompok} (${kunci}) diperbarui — nilai disembunyikan`)
+    // Nilai tidak masuk log — hanya field-nya (yang disimpan di
+    // browser hanya URL API, bukan kunci apa pun).
+    queueSettingLog(`backend:${kelompok}.${kunci}`, '(diisi sebelumnya)', '(diperbarui)', `Pengaturan backend ${kelompok} (${kunci}) diperbarui`)
   }
-  // Terjemahkan pesan gagal Uji Koneksi menjadi bahasa Indonesia + langkah
-  // perbaikan. test() adapter (src/lib/adapters/supabase.js) melempar
-  // "Tes koneksi Supabase gagal: <detail PostgREST>" atau getCredentials
-  // "URL/Anon key belum diisi". Pencocokan memakai potongan pesan
-  // PostgREST yang didokumentasikan (PGRST205 tabel tidak ada, 42501
-  // RLS/GRANT, 401 anon key salah, Failed to fetch jaringan).
+  // Pesan gagal Uji Koneksi dari adapter/proxy sudah berbahasa
+  // Indonesia + langkah perbaikan; teruskan apa adanya, kecuali
+  // kegagalan jaringan mentah yang diterjemahkan di sini.
   const jelaskanGagalUji = err => {
     const m = String(err?.message || err || '')
-    // Pesan dari adapter test() baru sudah jelas (Indonesia + langkah) —
-    // teruskan apa adanya (buang awalan teknis bila ada).
-    const bersih = m.replace(/^uji koneksi gagal:\s*/i, '').replace(/^tes koneksi supabase gagal:\s*/i, '')
-    const b = bersih.toLowerCase()
-    if (b.startsWith('tabel belum ada') || b.startsWith('rls menolak') || b.startsWith('periksa url') || b.startsWith('periksa koneksi') || b.startsWith('terhubung') || b.includes('jalankan schema.sql') || b.includes('jalankan blok kebijakan')) return bersih
-    const s = m.toLowerCase()
-    if (s.includes('url supabase belum diisi')) return 'URL Proyek belum diisi — salin dari Supabase → Project Settings → API → Project URL, lalu tempel di kolom URL Proyek di bawah ini.'
-    if (s.includes('anon key supabase belum diisi')) return 'Anon key belum diisi — salin dari Supabase → Project Settings → API → anon public key, lalu tempel di kolom Anon Key di bawah ini.'
-    if (s.includes('could not find the table') || s.includes('pgrst205') || s.includes('42p01') || s.includes('does not exist')) return 'Tabel toko_kita_kv belum ada di project ini — jalankan supabase/schema.sql di SQL Editor Supabase (tombol "Salin SQL" pada panduan di atas), lalu tekan Uji Koneksi lagi.'
-    if (s.includes('42501') || s.includes('permission denied') || s.includes('row-level security') || s.includes('row level security')) return 'Supabase menolak akses (RLS) — tabel ada tapi kebijakan/GRANT belum dijalankan. Jalankan blok kebijakan A di schema.sql sebagai query terpisah di SQL Editor, lalu tekan Uji Koneksi lagi.'
-    if (s.includes('invalid api key') || s.includes('invalid jwt') || s.includes('401')) return 'Anon key salah atau kedaluwarsa — salin ulang anon key dari Supabase → Project Settings → API (anon public key, bukan service_role), lalu tempel di kolom Anon Key.'
-    if (s.includes('invalid url')) return 'URL proyek tidak valid — salin dari Supabase → Project Settings → API. Formatnya https://xxxx.supabase.co (tanpa garis miring di akhir).'
-    if (s.includes('failed to fetch') || s.includes('networkerror') || s.includes('network request failed') || s.includes('econnrefused') || s.includes('enotfound')) return 'Tidak bisa terhubung ke Supabase — periksa koneksi internet dan pastikan URL proyek benar (https://xxxx.supabase.co).'
-    return 'Uji koneksi gagal: ' + m.replace(/^uji koneksi gagal:\s*/i, '').replace(/^tes koneksi supabase gagal:\s*/i, '')
+    const rendah = m.toLowerCase()
+    if (rendah.includes('failed to fetch') || rendah.includes('networkerror') || rendah.includes('econnrefused') || rendah.includes('enotfound'))
+      return 'Tidak bisa terhubung ke server — periksa koneksi internet dan URL API/variabel server.'
+    return m.startsWith('Uji koneksi gagal') ? m : 'Uji koneksi gagal: ' + m
   }
   // Salin isi supabase/schema.sql (diimpor mentah lewat Vite ?raw).
   const salinSchemaSql = async () => {
@@ -576,12 +559,12 @@ export default function Settings() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Database} size="md" className="text-hero"/> Backend Data</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <p className="text-[12px] text-muted-foreground">Pilih tempat data toko disimpan dan disinkronkan. Pengaturan ini tersimpan di browser ini saja dan tetap berlaku walau backend diganti.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {[
               { id: 'local', nama: 'Lokal sendiri', ket: 'Data hanya di browser ini — untuk pemakaian sendiri.' },
-              { id: 'cloud', nama: 'Supabase otomatis', ket: 'Variabel di server Vercel; perangkat baru langsung sinkron.' },
-              { id: 'supabase', nama: 'Supabase (manual, lama)', ket: 'URL + anon key di browser ini. Cara lama.' },
-              { id: 'mysql', nama: 'MySQL (server sendiri)', ket: 'Sinkron ke server MySQL sendiri via API tipis.' },
+              { id: 'cloud', nama: 'Supabase otomatis (server)', ket: 'Kunci hanya di env Vercel; perangkat baru langsung sinkron.' },
+              { id: 'turso', nama: 'Turso otomatis (server)', ket: 'Alternatif Supabase (SQLite cloud); token hanya di env Vercel.' },
+              { id: 'mysql', nama: 'MySQL (server sendiri)', ket: 'Sinkron ke server MySQL/MariaDB sendiri via API tipis.' },
             ].map(p => (
               <button key={p.id} type="button" onClick={() => gantiBackend(p.id)}
                 className={'text-left rounded-lg border px-3 py-2.5 ' + (backendCfg.adapter === p.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/50')}>
@@ -590,111 +573,51 @@ export default function Settings() {
               </button>
             ))}
           </div>
+          <p className="text-[12px] text-muted-foreground flex items-start gap-2">
+            <Icon as={KeyRound} size="sm" className="mt-0.5 shrink-0" />
+            <span><b className="text-foreground">Tidak ada kolom kunci di sini, dan memang tidak boleh ada.</b> Semua kunci database hanya tinggal di server (Environment Variables Vercel / env server sendiri) — tidak masuk bundle, tidak tersimpan di browser, tidak terlihat pemindai situs. Browser hanya memegang token sesi 12 jam sesudah login PIN. Sesudah mengganti backend, keluar lalu masuk lagi lewat portal sekali agar token sesi backend baru diterbitkan.</span>
+          </p>
           {backendCfg.adapter === 'cloud' && (
-            <div className="space-y-2.5" data-testid="cloud-variabel">
+            <div className="space-y-2.5" data-testid="cloud-panel">
               <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-2">
-                <div className="font-semibold">Variabel Supabase — bisa diisi di sini</div>
-                <p className="text-muted-foreground">Isi kolom di bawah lalu tekan <b className="text-foreground">Simpan terenkripsi</b>. Nilai disimpan <b className="text-foreground">terenkripsi AES-GCM dengan kunci dari PIN admin</b> di perangkat ini — yang tersimpan hanya ciphertext, tidak plaintext, tidak masuk bundle publik. Jalur utama perangkat baru tetap <b className="text-foreground">Vercel Environment Variables</b> (SUPABASE_URL + SUPABASE_ANON_KEY tanpa awalan VITE_), lalu Redeploy.</p>
-              </div>
-              <div>
-                <label className="form-label block mb-1.5">SUPABASE_URL</label>
-                <Input placeholder={varTerbuka ? samarkan(varTerbuka.url) : 'https://xxxx.supabase.co'} value={varUrl} onChange={e => setVarUrl(e.target.value)} autoComplete="off" data-testid="var-supabase-url" />
-              </div>
-              <div>
-                <label className="form-label block mb-1.5">SUPABASE_ANON_KEY</label>
-                <Input type="password" placeholder={varTerbuka ? samarkan(varTerbuka.anonKey) : 'Anon public key, bukan service_role'} value={varKey} onChange={e => setVarKey(e.target.value)} autoComplete="off" data-testid="var-supabase-key" />
-              </div>
-              <div>
-                <label className="form-label block mb-1.5">PIN admin (kunci enkripsi)</label>
-                <Input type="password" inputMode="numeric" placeholder="PIN admin untuk menyimpan / membuka variabel" value={varPin} onChange={e => setVarPin(e.target.value)} autoComplete="off" data-testid="var-pin" />
-              </div>
-              {varAda && <p className="text-[12px] text-muted-foreground">Status: variabel tersimpan terenkripsi di perangkat ini{varTerbuka ? ' dan sedang terbuka untuk sinkron otomatis' : ' — masukkan PIN admin lalu tekan Buka untuk memakai sinkron otomatis'}.</p>}
-              {varMsg && <p className="text-[12px] font-semibold">{varMsg}</p>}
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" data-testid="var-simpan" onClick={async () => {
-                  try {
-                    if (!varPin) throw new Error('Isi PIN admin dulu sebagai kunci enkripsi.')
-                    const v = await simpanVariabelTerenkripsi(varPin, varUrl || varTerbuka?.url, varKey || varTerbuka?.anonKey)
-                    setVarAda(true); setVarTerbuka(v); setVarUrl(''); setVarKey(''); setVarPin('')
-                    setVarMsg('Variabel tersimpan terenkripsi dan aktif untuk sinkron otomatis.')
-                  } catch (e) { setVarMsg(e.message) }
-                }}>Simpan terenkripsi</Button>
-                {varAda && !varTerbuka && <Button size="sm" variant="outline" data-testid="var-buka" onClick={async () => {
-                  try { const v = await bukaVariabelTerenkripsi(varPin); setVarTerbuka(v); setVarPin(''); setVarMsg('Variabel terbuka — sinkron otomatis aktif di sesi ini.') }
-                  catch (e) { setVarMsg(e.message) }
-                }}>Buka dengan PIN</Button>}
-                {varAda && <Button size="sm" variant="outline" data-testid="var-hapus" onClick={() => { hapusVariabelTerenkripsi(); setVarAda(false); setVarTerbuka(null); setVarMsg('Variabel terenkripsi di perangkat ini dihapus.') }}>Hapus variabel</Button>}
-              </div>
-              <p className="text-[12px] text-muted-foreground">Jangan pakai awalan <code>VITE_</code> di Vercel — variabel berawalan itu masuk bundle publik. Syarat sekali: <b className="text-foreground">supabase/schema.sql</b> + blok kebijakan A sudah dijalankan di SQL Editor Supabase.</p>
-            </div>
-          )}
-          {backendCfg.adapter === 'supabase' && (
-            <div className="space-y-2.5">
-              <div data-testid="supabase-guide" className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-2">
-                <div className="font-semibold">Cara menghubungkan Supabase (4 langkah)</div>
+                <div className="font-semibold">Supabase lewat proxy server (sekali pasang di Vercel)</div>
                 <ol className="list-decimal ml-4 space-y-1.5 text-muted-foreground">
-                  <li>Buat project gratis di <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-primary font-semibold underline">supabase.com/dashboard</a> (tombol New project). Tunggu sampai project berstatus aktif.</li>
-                  <li>Jalankan file <b className="text-foreground">supabase/schema.sql</b> sekali di SQL Editor project itu (menu SQL Editor → New query → tempel → Run). File ini membuat tabel <code>toko_kita_kv</code> dan mengaktifkan RLS. <b className="text-foreground">Tanpa langkah ini, Uji Koneksi di bawah pasti gagal</b> — ini penyebab gagal yang paling sering.
+                  <li>Buat project di <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-primary font-semibold underline">supabase.com/dashboard</a>, lalu jalankan <b className="text-foreground">supabase/schema.sql</b> + <b className="text-foreground">supabase/AMAN-produksi.sql</b> (skema C) di SQL Editor — tabel terkunci total dari akses langsung.
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <Button size="sm" variant="outline" data-testid="copy-schema-sql" onClick={salinSchemaSql} className="gap-1.5"><Icon as={Copy} size="sm" /> Salin SQL</Button>
                       {copySqlMsg && <span className="text-emerald-700 font-semibold">{copySqlMsg}</span>}
                     </div>
-                    <div className="pt-1">Setelah tabel terbentuk, jalankan <b className="text-foreground">blok kebijakan A (DEV TERBUKA)</b> dari file yang sama sebagai query terpisah — hapus pembungkus <code>/* … */</code>-nya lalu Run. Blok A yang dipakai aplikasi ini, karena aplikasi masuk memakai anon key tanpa login Supabase Auth.</div>
-                    <div className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-amber-800 flex items-start gap-2">
-                      <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0" />
-                      <span><b>Jujur soal keamanan:</b> anon key memang terlihat di browser (itu sifatnya), dan blok A mengizinkan siapa pun yang memegang URL + anon key project ini membaca dan menulis <b>semua</b> data toko. Perlindungan sebenarnya adalah RLS — dan blok A membukanya. Pakai hanya untuk toko sendiri / data yang tidak sensitif. Blok B (hanya pemilik terdaftar via Supabase Auth) lebih aman, tapi butuh login Supabase Auth di aplikasi — fitur itu <b>belum ada</b>, jadi blok B belum bisa dipakai di aplikasi ini.</span>
-                    </div>
                   </li>
-                  <li>Tempel <b className="text-foreground">URL Proyek</b> dan <b className="text-foreground">Anon Key</b> dari Supabase → Project Settings → API (anon <b>public</b> key, bukan service_role) ke kolom di bawah ini.</li>
-                  <li>Tekan <b className="text-foreground">Uji Koneksi</b> di bawah — pastikan langkah 2 sudah dijalankan, karena tanpa tabel <code>toko_kita_kv</code> tes pasti gagal. Bila gagal, pesannya berisi langkah perbaikannya.</li>
+                  <li>Di <b className="text-foreground">Vercel → Settings → Environment Variables</b> isi <code>SUPABASE_URL</code> + <code>SUPABASE_SERVICE_ROLE_KEY</code> (tanpa awalan <code>VITE_</code> — variabel berawalan itu masuk bundle publik), lalu <b className="text-foreground">Redeploy</b>.</li>
+                  <li>Tekan <b className="text-foreground">Uji Koneksi</b> di bawah. Perangkat lain tidak perlu mengisi apa pun: buka portal, login username + PIN, data langsung turun.</li>
                 </ol>
-                <p className="text-muted-foreground">Fitur/koleksi baru (mis. Reservasi Marketplace) <b className="text-foreground">otomatis ikut tersinkron</b> — tidak perlu tambah tabel atau SQL lagi: seluruh database toko tersimpan sebagai satu baris di tabel <code>toko_kita_kv</code>.</p>
-                <p className="text-muted-foreground"><b className="text-foreground">Di perangkat lain</b> (HP/komputer kedua): masuk sebagai admin, buka Pengaturan → Backend Data, pilih Supabase, isi <b className="text-foreground">URL Proyek + Anon Key yang sama</b>, lalu tekan <b className="text-foreground">Hubungkan &amp; tarik data cloud</b> — pengaturan backend tersimpan per perangkat/browser dan tidak ikut tersinkron, jadi perangkat yang belum dihubungkan akan tetap memakai data lokalnya sendiri. URL yang ditempel dengan garis miring di akhir atau akhiran <code>/rest/v1</code> dibersihkan otomatis.</p>
               </div>
-              <div>
-                <label className="form-label block mb-1.5">URL Proyek Supabase</label>
-                <Input placeholder="https://xxxx.supabase.co" value={backendCfg.supabase?.url || ''} onChange={e => gantiKredensial('supabase', 'url', e.target.value)} />
-              </div>
-              <div>
-                <label className="form-label block mb-1.5">Anon Key</label>
-                <Input type="password" placeholder="Anon key proyek Supabase" value={backendCfg.supabase?.anonKey || ''} onChange={e => gantiKredensial('supabase', 'anonKey', e.target.value)} autoComplete="off" />
+            </div>
+          )}
+          {backendCfg.adapter === 'turso' && (
+            <div className="space-y-2.5" data-testid="turso-panel">
+              <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-2">
+                <div className="font-semibold">Turso (SQLite cloud) lewat proxy server (sekali pasang di Vercel)</div>
+                <ol className="list-decimal ml-4 space-y-1.5 text-muted-foreground">
+                  <li>Buat database gratis di <a href="https://turso.tech" target="_blank" rel="noreferrer" className="text-primary font-semibold underline">turso.tech</a> (atau CLI <code>turso db create toko-kita</code>). Tabel penyimpanan dibuat otomatis oleh server saat pertama dipakai — tidak perlu SQL manual.</li>
+                  <li>Ambil URL + token: <code>turso db show toko-kita --url</code> dan <code>turso db tokens create toko-kita</code>.</li>
+                  <li>Di <b className="text-foreground">Vercel → Settings → Environment Variables</b> isi <code>TURSO_DATABASE_URL</code> + <code>TURSO_AUTH_TOKEN</code> (tanpa awalan <code>VITE_</code>), lalu <b className="text-foreground">Redeploy</b>.</li>
+                  <li>Tekan <b className="text-foreground">Uji Koneksi</b>, lalu <b className="text-foreground">Sinkron Sekarang</b> untuk mendorong data perangkat ini sebagai data awal. Perangkat lain cukup login portal.</li>
+                </ol>
+                <p className="text-muted-foreground">Pindah dari Supabase ke Turso (atau sebaliknya): data tidak berpindah sendiri — sinkron terakhir di backend lama, ganti pilihan di sini, lalu Sinkron Sekarang mendorong data lokal (yang sudah lengkap) ke backend baru.</p>
               </div>
             </div>
           )}
           {backendCfg.adapter === 'mysql' && (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5" data-testid="mysql-panel">
               <div>
-                <label className="form-label block mb-1.5">URL API</label>
+                <label className="form-label block mb-1.5">URL API server sendiri</label>
                 <Input placeholder="https://api.toko-anda.com" value={backendCfg.mysql?.apiUrl || ''} onChange={e => gantiKredensial('mysql', 'apiUrl', e.target.value)} />
               </div>
-              <div>
-                <label className="form-label block mb-1.5">API Key</label>
-                <Input type="password" placeholder="API key server MySQL Anda" value={backendCfg.mysql?.apiKey || ''} onChange={e => gantiKredensial('mysql', 'apiKey', e.target.value)} autoComplete="off" />
-              </div>
+              <p className="text-[12px] text-muted-foreground">Hanya URL ini yang disimpan di browser. Password MySQL dan rahasia sesi (<code>SESSION_SECRET</code>) hanya ada di env server sendiri — tidak pernah diisi di sini. Login memakai username + PIN yang sama seperti portal. Server masih kosong? Tekan <b className="text-foreground">Sinkron Sekarang</b> dari perangkat admin ini untuk seed pertama, segera sesudah server jalan dan sebelum URL API dibagikan.</p>
             </div>
           )}
           <div className="flex flex-wrap gap-2">
-            {backendCfg.adapter === 'supabase' && (
-              <Button className="gap-2" data-testid="db-connect-btn" disabled={dbSyncBusy} onClick={async () => {
-                setDbSyncBusy(true); setDbSyncMsg('')
-                try {
-                  const hasil = await hubungkanSupabase(backendCfg.supabase?.url, backendCfg.supabase?.anonKey)
-                  setBackendCfg(getBackendConfig())
-                  setDbSyncStatus(getDbSyncStatus())
-                  setDb(loadDB())
-                  const pesan = hasil.adaDataCloud
-                    ? 'Terhubung ke Supabase. Data toko, admin, dan karyawan ditarik dari cloud — lokal sekarang hanya cache offline.'
-                    : 'Terhubung ke Supabase, cloud masih kosong. Data di perangkat ini didorong sebagai data awal ke cloud.'
-                  setDbSyncMsg(hasil.error ? pesan + ' ' + hasil.error : pesan)
-                  toast({ title: hasil.error ? 'Terhubung, tapi dorong balik bermasalah.' : 'Terhubung ke Supabase.', description: hasil.error || pesan, variant: hasil.error ? 'destructive' : undefined })
-                } catch (e) {
-                  const jelas = jelaskanGagalUji(e)
-                  setDbSyncMsg('Gagal menghubungkan Supabase: ' + jelas)
-                  setDbSyncStatus(getDbSyncStatus())
-                  toast({ title: 'Gagal menghubungkan Supabase.', description: jelas, variant: 'destructive' })
-                } finally { setDbSyncBusy(false) }
-              }}><Icon as={Database} size="sm" /> {dbSyncBusy ? 'Menghubungkan…' : 'Hubungkan & tarik data cloud'}</Button>
-            )}
             <Button variant="outline" data-testid="db-test-btn" disabled={backendCfg.adapter === 'local' || dbTestBusy} onClick={async () => {
               setDbTestBusy(true); setDbTestMsg(''); setDbTestOk(false)
               try {
@@ -753,7 +676,7 @@ export default function Settings() {
           {dbTestMsg && <p data-testid="db-test-msg" className={'text-[12px] font-semibold ' + (dbTestOk ? 'text-emerald-700' : 'text-red-600')}>{dbTestMsg}</p>}
           <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-1">
             <div className="font-semibold">Status sinkronisasi backend</div>
-            <div>Backend aktif: <b>{backendCfg.adapter === 'cloud' ? 'Supabase otomatis (variabel server)' : backendCfg.adapter === 'supabase' ? 'Supabase (manual)' : backendCfg.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
+            <div>Backend aktif: <b>{backendCfg.adapter === 'cloud' ? 'Supabase otomatis (server)' : backendCfg.adapter === 'turso' ? 'Turso otomatis (server)' : backendCfg.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
             {dbStatusRingkas.keadaan === 'belum' ? (
               <div className="text-muted-foreground">Belum pernah sinkron untuk backend ini{backendCfg.adapter === 'local' ? ' — mode lokal tidak menyinkronkan data ke mana pun.' : ' — tekan "Sinkron Sekarang" untuk menarik data dari backend dan mendorong data lokal.'}</div>
             ) : (
@@ -769,7 +692,7 @@ export default function Settings() {
           </div>
           <p className="text-[12px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
             <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/>
-            <span>Perhatian: data yang tersinkron mencakup SELURUH data toko, termasuk hash PIN karyawan. Hanya pakai backend yang kamu percaya. Kredensial tersimpan di browser ini saja dan terlihat oleh siapa pun yang bisa membuka DevTools di perangkat ini.</span>
+            <span>Perhatian: data yang tersinkron mencakup SELURUH data toko, termasuk hash PIN karyawan — hanya pakai backend yang kamu percaya. Kunci database tidak ada di browser ini; yang ada hanya token sesi 12 jam sesudah login, jadi tetap jaga perangkat yang sudah masuk.</span>
           </p>
         </CardContent>
       </Card>

@@ -39,30 +39,39 @@
 //   pekerja Settings (UI pengaturan backend).
 //
 // KONFIGURASI (localStorage 'tk_db_backend', SATU objek JSON):
-//   { adapter: 'local'|'supabase'|'mysql',
-//     supabase: { url, anonKey }, mysql: { apiUrl, apiKey } }
-//   Default diambil dari env Vite bila ada (VITE_DB_ADAPTER,
-//   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_MYSQL_API_URL).
-//   Nilai yang tersimpan di localStorage menang atas default env.
+//   { adapter: 'local'|'cloud'|'mysql', mysql: { apiUrl } }
+//   Default adapter/URL boleh dari env Vite (VITE_DB_ADAPTER,
+//   VITE_MYSQL_API_URL — URL bukan rahasia). TIDAK ADA kunci database
+//   di browser: kunci Supabase hanya di env server Vercel (api/cloud.js),
+//   password + rahasia sesi MySQL hanya di env server sendiri
+//   (server/index.js). Browser hanya memegang token sesi 12 jam hasil
+//   login PIN terverifikasi server. Konfigurasi lama yang masih
+//   menyimpan kunci di browser dibersihkan otomatis saat dibaca
+//   (adapter manual lama dialihkan ke 'cloud', kunci dibuang).
 //
 // STATUS SINKRON (localStorage 'tk_db_sync_status'):
 //   { adapter, lastSyncAt, lastPullAt, lastPushAt, pulledRows, pushedRows, error }
 //
-// CATATAN KEAMANAN: anonKey Supabase & apiKey MySQL tersimpan di localStorage.
-//   Jangan pernah menulis kunci itu ke
-//   log, dan jangan kirim ke pihak lain selain backend yang dikonfigurasi.
+// CATATAN KEAMANAN: jangan pernah menambah kolom kunci database ke
+//   konfigurasi browser ini — semua kunci tinggal di server.
 import { loadDB, saveDB } from './store.js'
 
 export const BACKEND_CONFIG_KEY = 'tk_db_backend'
 export const DATA_MODE_KEY = 'tk_data_mode' // 'cloud' | 'local' (pilihan eksplisit)
 export const SYNC_STATUS_KEY = 'tk_db_sync_status'
 
-const ADAPTER_IDS = ['local', 'cloud', 'supabase', 'mysql']
+const ADAPTER_IDS = ['local', 'cloud', 'turso', 'mysql']
 export const ADAPTER_LABELS = {
   local: 'Lokal (localStorage)',
-  cloud: 'Supabase otomatis (variabel server)',
-  supabase: 'Supabase (manual, lama)',
-  mysql: 'MySQL (via API)',
+  cloud: 'Supabase otomatis (server)',
+  turso: 'Turso otomatis (server)',
+  mysql: 'MySQL (server sendiri)',
+}
+// Penyimpanan variabel terenkripsi cara lama — dihapus saat konfigurasi
+// dibaca/disimpan supaya tidak ada sisa kunci di perangkat.
+const KUNCI_WARISAN = 'tk_variabel_cloud_enkripsi'
+function hapusWarisanKunci() {
+  try { localStorage.removeItem(KUNCI_WARISAN) } catch {}
 }
 
 const PUSH_DEBOUNCE_MS = 3000
@@ -85,45 +94,44 @@ function readEnv(name) {
 function defaultBackendConfig() {
   const adapter = readEnv('VITE_DB_ADAPTER')
   return {
-    adapter: ADAPTER_IDS.includes(adapter) ? adapter : 'local',
-    supabase: {
-      url: readEnv('VITE_SUPABASE_URL') || '',
-      anonKey: readEnv('VITE_SUPABASE_ANON_KEY') || '',
-    },
-    mysql: {
-      apiUrl: readEnv('VITE_MYSQL_API_URL') || '',
-      apiKey: '',
-    },
+    // Nilai lama 'supabase' (manual, kunci di browser) dialihkan ke
+    // cloud otomatis server — jalur manual sudah dicabut.
+    adapter: adapter === 'supabase' ? 'cloud' : ADAPTER_IDS.includes(adapter) ? adapter : 'local',
+    mysql: { apiUrl: readEnv('VITE_MYSQL_API_URL') || '' },
   }
 }
 
 function normalizeConfig(cfg) {
   const def = defaultBackendConfig()
-  const out = {
-    adapter: ADAPTER_IDS.includes(cfg?.adapter) ? cfg.adapter : def.adapter,
-    supabase: {
-      url: cfg?.supabase?.url ?? def.supabase.url,
-      anonKey: cfg?.supabase?.anonKey ?? def.supabase.anonKey,
-    },
-    mysql: {
-      apiUrl: cfg?.mysql?.apiUrl ?? def.mysql.apiUrl,
-      apiKey: cfg?.mysql?.apiKey ?? def.mysql.apiKey,
-    },
+  // Hanya adapter + URL API MySQL yang boleh tersimpan. Field lain dari
+  // konfigurasi lama (termasuk kunci apa pun) dibuang di sini, jadi
+  // membaca lalu menyimpan konfigurasi membersihkan sisa kunci lama.
+  return {
+    adapter: cfg?.adapter === 'supabase' ? 'cloud'
+      : ADAPTER_IDS.includes(cfg?.adapter) ? cfg.adapter : def.adapter,
+    mysql: { apiUrl: typeof cfg?.mysql?.apiUrl === 'string' ? cfg.mysql.apiUrl : def.mysql.apiUrl },
   }
-  return out
 }
 
 export function getBackendConfig() {
+  hapusWarisanKunci()
   try {
     const raw = localStorage.getItem(BACKEND_CONFIG_KEY)
     if (!raw) return defaultBackendConfig()
-    return normalizeConfig(JSON.parse(raw))
+    const bersih = normalizeConfig(JSON.parse(raw))
+    // Tulis balik bentuk bersih bila tersimpan masih bentuk lama,
+    // supaya kunci lama benar-benar hilang dari localStorage.
+    if (JSON.stringify(bersih) !== raw) {
+      try { localStorage.setItem(BACKEND_CONFIG_KEY, JSON.stringify(bersih)) } catch {}
+    }
+    return bersih
   } catch {
     return defaultBackendConfig()
   }
 }
 
 export function setBackendConfig(cfg) {
+  hapusWarisanKunci()
   const normalized = normalizeConfig(cfg)
   try {
     localStorage.setItem(BACKEND_CONFIG_KEY, JSON.stringify(normalized))
@@ -180,7 +188,7 @@ const localAdapter = {
 //     baris di peta ini + id di ADAPTER_IDS.
 const ADAPTER_MODULES = {
   cloud: () => import('./adapters/cloud.js'),
-  supabase: () => import('./adapters/supabase.js'),
+  turso: () => import('./adapters/turso.js'),
   mysql: () => import('./adapters/mysql.js'),
 }
 
@@ -826,17 +834,23 @@ export function initSync() {
     // pengguna tidak memilih mode Lokal sendiri, perangkat baru langsung
     // memakai cloud tanpa isi URL/key dan tanpa tarik manual.
     try {
-      // Adapter manual lama ('supabase', URL+key di browser) ikut
-      // dialihkan ke cloud otomatis bila variabel server terisi —
-      // perangkat itu sebelumnya tidak pernah memakai env Vercel.
-      // Mode Lokal sendiri yang dipilih eksplisit tetap dihormati,
-      // begitu juga backend MySQL pilihan pengguna.
+      // Perangkat yang belum memilih backend (atau warisan manual lama
+      // yang sudah dialihkan ke 'cloud' oleh normalizeConfig) memakai
+      // cloud otomatis bila variabel server terisi. Mode Lokal sendiri
+      // yang dipilih eksplisit tetap dihormati, begitu juga MySQL.
       const adapterAwal = getActiveAdapter()
-      if ((adapterAwal === 'local' || adapterAwal === 'supabase') && getDataMode() !== 'local') {
+      if (adapterAwal === 'local' && getDataMode() !== 'local') {
+        // Supabase didahulukan (instalasi lama), Turso alternatifnya.
         const { statusCloud } = await import('./adapters/cloud.js')
         if (await statusCloud()) {
           setBackendConfig({ ...getBackendConfig(), adapter: 'cloud' })
           setDataMode('cloud')
+        } else {
+          const { statusTurso } = await import('./adapters/turso.js')
+          if (await statusTurso()) {
+            setBackendConfig({ ...getBackendConfig(), adapter: 'turso' })
+            setDataMode('cloud')
+          }
         }
       }
     } catch {}
@@ -851,30 +865,6 @@ export function initSync() {
   }
 }
 
-// Hubungkan Supabase dari Pengaturan admin -> Backend Data: tarik data
-// cloud termasuk admin/PIN hash/pegawai, jadikan cache lokal; cloud
-// kosong -> data lokal saat ini didorong sebagai awal (migrasi origin
-// lama). Gagal -> throw pesan Indonesia, mode tidak berubah.
-export async function hubungkanSupabase(url, anonKey) {
-  const cfg = setBackendConfig({ adapter: 'supabase', supabase: { url: String(url||'').trim(), anonKey: String(anonKey||'').trim() } })
-  const adapter = await resolveAdapter('supabase')
-  const remote = await adapter.pull(cfg)
-  setDataMode('cloud')
-  if (remote == null) {
-    const db = loadDB()
-    await adapter.push(cfg, db)
-    writeSyncStatus({ adapter:'supabase', lastSyncAt: nowISO(), lastPullAt: nowISO(), lastPushAt: nowISO(), pulledRows:0, pushedRows: countRows(db), error:null })
-    return { db, adaDataCloud: false }
-  }
-  const merged = mergeDatabases(loadDB(), remote, { kredensialRemote: true })
-  abaikanSchedulePushBerikutnya = true
-  try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
-  let error = null
-  try { await adapter.push(cfg, merged) } catch (e) { error = denganKonteks('Data cloud ditarik, tapi mendorong balik gagal', e.message) }
-  writeSyncStatus({ adapter:'supabase', lastSyncAt: nowISO(), lastPullAt: nowISO(), lastPushAt: error?null:nowISO(), pulledRows: countRows(merged), pushedRows: error?0:countRows(merged), error })
-  return { db: merged, adaDataCloud: true, error }
-}
-
 // Uji koneksi backend sesuai konfigurasi yang diberikan (bila cfg kosong,
 // pakai konfigurasi aktif). 'local' selalu mengembalikan 'Mode lokal aktif'.
 export async function testBackend(cfg) {
@@ -884,19 +874,42 @@ export async function testBackend(cfg) {
   return adapter.test(config)
 }
 
-// Login cloud perangkat baru: PIN diverifikasi server proxy, data utuh
-// (termasuk hash PIN) diadopsi, token dorong disimpan 12 jam sejajar
-// sesi admin/pegawai (localStorage, bertahan tab ditutup).
-// Mengembalikan null bila variabel server belum terisi.
-export async function loginCloudOtomatis(username, pin) {
-  const { statusCloud, loginCloud } = await import('./adapters/cloud.js')
-  if (!(await statusCloud())) return null
-  const hasil = await loginCloud(username, pin)
-  setBackendConfig({ ...getBackendConfig(), adapter: 'cloud' })
+// Login cloud perangkat baru (Supabase/Turso): PIN diverifikasi proxy
+// server, data utuh diadopsi, token dorong disimpan 12 jam sejajar
+// sesi admin/karyawan. Mengembalikan null bila variabel server
+// penyedia itu belum terisi.
+async function loginProxyOtomatis(adapterId, username, pin) {
+  const mod = adapterId === 'turso'
+    ? await import('./adapters/turso.js')
+    : await import('./adapters/cloud.js')
+  const status = adapterId === 'turso' ? mod.statusTurso : mod.statusCloud
+  const login = adapterId === 'turso' ? mod.loginTurso : mod.loginCloud
+  if (!(await status())) return null
+  const hasil = await login(username, pin)
+  setBackendConfig({ ...getBackendConfig(), adapter: adapterId })
   setDataMode('cloud')
   const merged = mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true })
   abaikanSchedulePushBerikutnya = true
   try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
-  writeSyncStatus({ adapter:'cloud', lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error:null })
+  writeSyncStatus({ adapter: adapterId, lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error: null })
+  return hasil
+}
+export const loginCloudOtomatis = (username, pin) => loginProxyOtomatis('cloud', username, pin)
+export const loginTursoOtomatis = (username, pin) => loginProxyOtomatis('turso', username, pin)
+
+// Login MySQL perangkat baru: sama seperti cloud — PIN diverifikasi
+// server sendiri, data utuh diadopsi, token sesi disimpan 12 jam.
+// Hanya jalan bila backend MySQL + URL API memang terkonfigurasi di
+// perangkat ini; selain itu mengembalikan null (portal lanjut cloud).
+export async function loginMysqlOtomatis(username, pin) {
+  const cfg = getBackendConfig()
+  if (cfg.adapter !== 'mysql' || !cfg.mysql?.apiUrl) return null
+  const { loginMysql } = await import('./adapters/mysql.js')
+  const hasil = await loginMysql(cfg.mysql.apiUrl, username, pin)
+  setDataMode('cloud')
+  const merged = mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true })
+  abaikanSchedulePushBerikutnya = true
+  try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
+  writeSyncStatus({ adapter: 'mysql', lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error: null })
   return hasil
 }

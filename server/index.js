@@ -1,356 +1,448 @@
-// Toko Kita — Server API tipis untuk adapter MySQL.
+// Toko Kita — Server API tipis untuk backend MySQL/MariaDB sendiri.
 //
-// Satu file, Node.js stdlib (http) + mysql2 saja. Tugasnya cuma satu:
-// menyimpan SELURUH objek DB toko ke SATU baris key-value (kv_store,
-// key = 'toko_kita_db_v1') dan mengambilnya kembali. Browser tidak bisa
-// bicara langsung ke MySQL, jadi server ini yang menjadi perantaranya.
+// KUNCI HANYA DI SERVER (2026-12-20): password MySQL dan rahasia
+// penandatangan sesi (SESSION_SECRET, atau API_KEY lama sebagai nama
+// cadangan) hanya ada di env server ini — TIDAK PERNAH dikirim ke atau
+// diminta dari browser. Browser login dengan username + PIN yang
+// diverifikasi server terhadap hash PIN di database, lalu memegang
+// token sesi HMAC 12 jam. Pemindai situs tidak menemukan kunci apa pun.
 //
-// Env vars (lihat README.md):
-//   MYSQL_HOST (default 127.0.0.1), MYSQL_PORT (default 3306),
-//   MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE,
-//   API_KEY (WAJIB — server menolak start bila kosong),
-//   ALLOWED_ORIGIN (WAJIB diisi — bila kosong, semua origin ditolak CORS),
-//   HOST (default 127.0.0.1), PORT (default 3001)
+//   GET  /api/health  -> publik {ok:true} saja; dengan token sah ->
+//                        {ok:true, db:'ok'|'error'}
+//   GET  /api/db      -> tanpa token: subset etalase publik saja;
+//                        token admin/karyawan: data utuh;
+//                        token pelanggan: data portal miliknya
+//   POST /api/login   {username, pin} -> data utuh + token 12 jam
+//                        (404 bila database masih kosong)
+//   POST /api/db      {db} + Bearer token -> dorong data. Token
+//                        karyawan tidak boleh mengubah settings/
+//                        employees. SATU pengecualian: seed pertama
+//                        tanpa token HANYA saat baris kv belum ada/
+//                        kosong dan data membawa hash PIN admin —
+//                        sesudah terisi, terkunci token. Lakukan seed
+//                        segera sesudah server jalan, sebelum URL API
+//                        dibagikan ke siapa pun.
+//   POST /api/refresh + token -> token baru 12 jam
+//   POST /api/test    + token -> uji baca database
+//   POST /api/portal  {action:'portal-login'|'portal-data'|
+//                      'portal-profile'|'portal-confirm'|'refresh'}
+//                        portal pelanggan, sama seperti api/cloud.js
 //
-// RATE LIMIT (TK1-D2-F3, 2026-12-03, di bawah): semua /api/* dibatasi
-// 120 req/menit/IP, dan kegagalan auth dibatasi 10x/5 menit/IP (lebih
-// dari itu -> 429 + Retry-After). /api/health WAJIB X-Api-Key seperti
-// endpoint /api/* lain — adapter MySQL sudah mengirim header itu ke
-// health (src/lib/adapters/mysql.js test()).
+// Env: MYSQL_HOST/PORT/USER/PASSWORD/DATABASE, SESSION_SECRET (atau
+// API_KEY lama) WAJIB, ALLOWED_ORIGIN, HOST, PORT. Lihat README.md.
+//
+// Logika subset publik/portal/guard karyawan adalah cerminan
+// api/_cloud-core.js (server ini berdiri sendiri tanpa folder api/,
+// jadi tidak bisa mengimpornya — ubah keduanya bersamaan).
 
 import http from 'node:http'
 import crypto from 'node:crypto'
+import { pathToFileURL } from 'node:url'
 import mysql from 'mysql2/promise'
 
 const DB_KEY = 'toko_kita_db_v1'
-const MAX_BODY_BYTES = 10 * 1024 * 1024 // 10 MB
+const MAX_BODY_BYTES = 10 * 1024 * 1024
+const TOKEN_MS = 12 * 60 * 60 * 1000
 
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || '').split(',').map(x=>x.trim()).filter(Boolean)
 const {
   MYSQL_HOST = '127.0.0.1',
   MYSQL_PORT = '3306',
   MYSQL_USER,
   MYSQL_PASSWORD,
   MYSQL_DATABASE,
+  SESSION_SECRET,
   API_KEY,
   ALLOWED_ORIGIN = '',
   HOST = '127.0.0.1',
   PORT = '3001',
 } = process.env
 
-if (!API_KEY) {
-  console.error(
-    'ERROR: env API_KEY wajib diisi. Server tidak bisa start tanpa API key.\n' +
-      'Contoh: API_KEY=$(openssl rand -hex 32) node index.js',
-  )
-  process.exit(1)
+// Rahasia penandatangan token sesi. Nama lama API_KEY tetap diterima
+// sebagai env server saja — nilainya tidak lagi dipakai browser.
+export function rahasiaSesi() {
+  return String(SESSION_SECRET || API_KEY || '')
 }
+const ALLOWED_ORIGINS = ALLOWED_ORIGIN.split(',').map(x => x.trim()).filter(Boolean)
 
-if (!ALLOWED_ORIGIN) {
-  console.warn(
-    'PERINGATAN: env ALLOWED_ORIGIN kosong — semua origin akan DITOLAK CORS ' +
-      '(tidak ada header Access-Control-Allow-Origin). Isi dengan asal aplikasi, ' +
-      'mis. https://toko.example.com',
-  )
-}
-
-// Pool dibuat malas (lazy): koneksi baru dicoba saat ada query. Jadi kalau
-// MySQL belum jalan, server tetap start dan /api/health menjawab db:'error'.
-const pool = mysql.createPool({
-  host: MYSQL_HOST,
-  port: Number(MYSQL_PORT),
-  user: MYSQL_USER,
-  password: MYSQL_PASSWORD,
-  database: MYSQL_DATABASE,
-  waitForConnections: true,
-  connectionLimit: 5,
-  connectTimeout: 5000, // supaya /api/health tidak menggantung lama
-})
-
-// --- util ---
-
-function log(method, path, status) {
-  console.log(`${new Date().toISOString()} ${method} ${path} ${status}`)
-}
-
-function sendJson(res, status, obj, origin) {
-  applyCors(res, origin)
-  const body = JSON.stringify(obj)
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': Buffer.byteLength(body),
-  })
-  res.end(body)
-  return status
-}
-
-function isAllowedOrigin(origin) {
-  return ALLOWED_ORIGINS.includes(origin)
-}
-
-function applyCors(res, origin) {
-  // Hanya origin yang sama persis dengan ALLOWED_ORIGIN yang mendapat header.
-  if (origin && isAllowedOrigin(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin)
-    res.setHeader('Vary', 'Origin')
-  }
-}
-
-function authorized(req) {
-  const given = req.headers['x-api-key']
-  if (typeof given !== 'string' || !given) return false
-  // Perbandingan waktu-konstan supaya tidak bisa ditebak lewat timing.
-  const a = Buffer.from(given)
-  const b = Buffer.from(API_KEY)
+// --- PIN + token (cerminan api/_cloud-core.js) ---
+export const hashPin = (pin, salt) =>
+  'sha256:' + crypto.createHash('sha256').update(`${salt}:${String(pin).trim()}`).digest('hex')
+export function pinCocok(stored, pin, salt) {
+  if (!stored) return false
+  const kandidat = String(stored).startsWith('sha256:') ? hashPin(pin, salt || '') : String(pin).trim()
+  const a = Buffer.from(kandidat), b = Buffer.from(String(stored))
   return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
+export function buatToken(peran, id, rahasia = rahasiaSesi()) {
+  const exp = Date.now() + TOKEN_MS
+  const payload = Buffer.from(JSON.stringify({ peran, id, exp })).toString('base64url')
+  const sig = crypto.createHmac('sha256', rahasia).update(payload).digest('base64url')
+  return `${payload}.${sig}`
+}
+export function isiToken(req, rahasia = rahasiaSesi()) {
+  const mentah = typeof req === 'string' ? req : String(req?.headers?.authorization || '')
+  const t = mentah.replace(/^Bearer\s+/i, '')
+  const [payload, sig] = t.split('.')
+  if (!payload || !sig || !rahasia) return null
+  const harap = crypto.createHmac('sha256', rahasia).update(payload).digest('base64url')
+  const a = Buffer.from(sig), b = Buffer.from(harap)
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null
+  try {
+    const isi = JSON.parse(Buffer.from(payload, 'base64url').toString())
+    return isi.exp > Date.now() ? isi : null
+  } catch { return null }
+}
 
-// --- rate limiting (TK1-D2-F3, 2026-12-03) ---
-// Pembatas per-IP di memori, stdlib saja (tanpa dependensi). Dua ember:
-//   - umum: 120 request/menit/IP untuk semua /api/* (termasuk health),
-//     supaya satu klien tidak membanjiri server / MySQL;
-//   - gagal-auth: 10 kegagalan/5 menit/IP — menahan brute force API key
-//     (kunci salah berulang -> 429, bukan 401 terus-menerus).
-// Batas ini per proses server (restart = ember kosong). Untuk deployment
-// multi-proses / di belakang load balancer, pakai pembatas di proxy.
-const RATE_LIMIT_WINDOW_MS = 60 * 1000
-const RATE_LIMIT_MAX = 120
-const AUTH_FAIL_WINDOW_MS = 5 * 60 * 1000
-const AUTH_FAIL_MAX = 10
-const rateBuckets = new Map() // ip -> { windowStart, count }
-const authFailBuckets = new Map() // ip -> { windowStart, count }
+// --- Subset etalase publik + data portal (daftar putih eksplisit) ---
+export function subsetPublik(db) {
+  if (!db) return null
+  const produk = (Array.isArray(db.products) ? db.products : []).map(p => {
+    const c = { ...p }
+    delete c.buyPrice; delete c.cost; delete c.hargaBeli
+    if (Array.isArray(c.variants)) c.variants = c.variants.map(v => { const x = { ...v }; delete x.buyPrice; delete x.cost; return x })
+    return c
+  })
+  const s = db.settings || {}
+  const settings = {}
+  for (const k of ['shopName', 'logo', 'businessMode', 'ppnOn', 'ppnRate', 'activeBranchId']) if (s[k] !== undefined) settings[k] = s[k]
+  const branches = (Array.isArray(db.branches) ? db.branches : []).map(b => ({ id: b.id, name: b.name }))
+  const txs = (Array.isArray(db.txs) ? db.txs : []).map(t => ({
+    items: (Array.isArray(t.items) ? t.items : []).map(i => ({ id: i.id, qty: i.qty })),
+  }))
+  const out = { products: produk, settings, branches, tables: Array.isArray(db.tables) ? db.tables : [], txs }
+  if (db.tk_website_settings && typeof db.tk_website_settings === 'object') out.tk_website_settings = db.tk_website_settings
+  return out
+}
+const digitHp = v => { let d = String(v || '').replace(/\D/g, ''); if (d.startsWith('62')) d = '0' + d.slice(2); return d }
+export function dataPortal(db, cust) {
+  const milik = list => (Array.isArray(list) ? list : []).filter(r => r && r.customerId === cust.id)
+  const poin = (Array.isArray(db.tk_loyalty) ? db.tk_loyalty : []).find(l => l && l.customerId === cust.id)
+  return {
+    customer: { id: cust.id, name: cust.name || '', phone: cust.phone || '', address: cust.address || '', note: cust.note || '' },
+    shopName: db.settings?.shopName || 'Toko Kita',
+    logo: db.settings?.logo || '',
+    quotations: milik(db.tk_quotations),
+    orders: milik(db.tk_sales_orders),
+    deliveries: milik(db.tk_deliveries),
+    invoices: milik(db.invoices),
+    txs: milik(db.txs).filter(t => (t.loyaltyEarned || 0) > 0 || (t.loyaltyPointsUsed || 0) > 0)
+      .map(t => ({ id: t.id, date: t.date, loyaltyEarned: t.loyaltyEarned || 0, loyaltyPointsUsed: t.loyaltyPointsUsed || 0 })),
+    points: poin?.points || 0,
+  }
+}
+// Guard dorong karyawan: settings/employees/deletedEmployees tidak
+// boleh berubah, kecuali PIN barisnya sendiri. true = boleh.
+export function dorongKaryawanSah(dbBaru, dbLama, idKaryawan) {
+  const sama = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+  if (!sama(dbBaru.settings, dbLama.settings)) return false
+  if (!sama(dbBaru.deletedEmployees, dbLama.deletedEmployees)) return false
+  const a = Array.isArray(dbBaru.employees) ? dbBaru.employees : []
+  const b = Array.isArray(dbLama.employees) ? dbLama.employees : []
+  if (a.length !== b.length) return false
+  return b.every(row => {
+    const baru = a.find(x => String(x?.id) === String(row?.id))
+    if (!baru) return false
+    if (sama(baru, row)) return true
+    if (String(row.id) !== String(idKaryawan)) return false
+    const { pin: _p1, ...sisaBaru } = baru; const { pin: _p2, ...sisaLama } = row
+    return sama(sisaBaru, sisaLama)
+  })
+}
 
+// --- rate limit: umum 120/menit/IP + gagal login 5x/15 menit/IP+user ---
+const rateBuckets = new Map()
+const gagalLogin = new Map()
 function clientIp(req) {
-  // Bila di belakang proxy tepercaya, X-Forwarded-For boleh dipakai;
-  // server ini default-nya listen di 127.0.0.1 (bukan di depan publik
-  // langsung), jadi header ini hanya dipercaya apa adanya.
   const fwd = req.headers['x-forwarded-for']
   const first = typeof fwd === 'string' ? fwd.split(',')[0].trim() : ''
   return first || req.socket?.remoteAddress || 'unknown'
 }
-
-function hitBucket(map, ip, windowMs, max) {
-  const now = Date.now()
-  // Bersihkan ember kedaluwarsa sesekali supaya Map tidak tumbuh tanpa batas.
-  if (map.size > 1000) {
-    for (const [k, b] of map) {
-      if (now - b.windowStart >= windowMs) map.delete(k)
-    }
-  }
-  let b = map.get(ip)
-  if (!b || now - b.windowStart >= windowMs) {
-    b = { windowStart: now, count: 0 }
-    map.set(ip, b)
-  }
-  b.count += 1
-  return {
-    allowed: b.count <= max,
-    retryAfterSec: Math.ceil((b.windowStart + windowMs - now) / 1000),
-  }
+function hitBucket(ip) {
+  const now = Date.now(), windowMs = 60 * 1000
+  if (rateBuckets.size > 1000) for (const [k, b] of rateBuckets) if (now - b.mulai >= windowMs) rateBuckets.delete(k)
+  let b = rateBuckets.get(ip)
+  if (!b || now - b.mulai >= windowMs) { b = { mulai: now, n: 0 }; rateBuckets.set(ip, b) }
+  b.n += 1
+  return b.n <= 120
 }
-
-function sendRateLimited(res, retryAfterSec, origin) {
-  res.setHeader('Retry-After', String(Math.max(retryAfterSec, 1)))
-  return sendJson(res, 429, { error: 'Terlalu banyak permintaan, coba lagi nanti' }, origin)
+const kunciLogin = (req, u) => `${clientIp(req)}|${u}`
+function loginTerkunci(req, u) {
+  const rec = gagalLogin.get(kunciLogin(req, u))
+  return Boolean(rec && rec.sampai > Date.now())
+}
+function catatGagalLogin(req, u) {
+  const k = kunciLogin(req, u)
+  const rec = gagalLogin.get(k) || { n: 0, sampai: 0, mulai: Date.now() }
+  if (Date.now() - rec.mulai > 15 * 60 * 1000) { rec.n = 0; rec.mulai = Date.now() }
+  rec.n += 1
+  if (rec.n >= 5) rec.sampai = Date.now() + 15 * 60 * 1000
+  gagalLogin.set(k, rec)
+  if (gagalLogin.size > 5000) gagalLogin.clear()
 }
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
-    const chunks = []
-    let size = 0
-    let tooBig = false
-    req.on('data', (chunk) => {
+    const chunks = []; let size = 0; let tooBig = false
+    req.on('data', chunk => {
       if (tooBig) return
       size += chunk.length
-      if (size > MAX_BODY_BYTES) {
-        tooBig = true
-        reject(Object.assign(new Error('Body melebihi 10 MB'), { code: 'BODY_TOO_LARGE' }))
-        req.destroy()
-        return
-      }
+      if (size > MAX_BODY_BYTES) { tooBig = true; reject(Object.assign(new Error('Body melebihi 10 MB'), { code: 'BODY_TOO_LARGE' })); req.destroy(); return }
       chunks.push(chunk)
     })
-    req.on('end', () => {
-      if (tooBig) return
-      resolve(Buffer.concat(chunks).toString('utf8'))
-    })
+    req.on('end', () => { if (!tooBig) resolve(Buffer.concat(chunks).toString('utf8')) })
     req.on('error', reject)
   })
 }
-
-// --- handler ---
-
-async function handleHealth(res, origin) {
-  // HARUS bisa dijawab tanpa database: kalau pool gagal, tetap HTTP 200
-  // dengan db:'error', supaya HTTP/auth/CORS bisa dites tanpa MySQL.
-  let db = 'error'
-  try {
-    await pool.query('SELECT 1')
-    db = 'ok'
-  } catch {
-    db = 'error'
-  }
-  return sendJson(res, 200, { ok: true, db }, origin)
+async function bacaJson(req) {
+  const raw = await readBody(req)
+  if (!raw) return {}
+  return JSON.parse(raw)
 }
 
-async function handleGetDb(res, origin) {
-  try {
+export function buatServer(poolOverride) {
+  // Pool malas: koneksi dicoba saat query pertama; server tetap start
+  // walau MySQL belum jalan (health publik tetap {ok:true}).
+  const pool = poolOverride || mysql.createPool({
+    host: MYSQL_HOST, port: Number(MYSQL_PORT), user: MYSQL_USER,
+    password: MYSQL_PASSWORD, database: MYSQL_DATABASE,
+    waitForConnections: true, connectionLimit: 5, connectTimeout: 5000,
+  })
+
+  async function tarikDb() {
     const [rows] = await pool.query('SELECT data FROM kv_store WHERE `key` = ?', [DB_KEY])
-    if (!rows.length) return sendJson(res, 200, { db: null }, origin)
+    if (!rows.length) return null
     let data = rows[0].data
-    // Kolom JSON biasanya sudah diparse mysql2 jadi objek; kalau masih
-    // string, parse manual.
-    if (typeof data === 'string') {
-      try {
-        data = JSON.parse(data)
-      } catch {
-        return sendJson(res, 500, { error: 'Data di server rusak' }, origin)
-      }
-    }
-    return sendJson(res, 200, { db: data }, origin)
-  } catch {
-    return sendJson(res, 500, { error: 'Gagal membaca database' }, origin)
+    if (typeof data === 'string') { try { data = JSON.parse(data) } catch { return null } }
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : null
   }
-}
-
-async function handlePostDb(req, res, origin) {
-  let raw
-  try {
-    raw = await readBody(req)
-  } catch (err) {
-    if (err.code === 'BODY_TOO_LARGE') {
-      return sendJson(res, 413, { error: 'Body melebihi batas 10 MB' }, origin)
-    }
-    return sendJson(res, 400, { error: 'Body tidak bisa dibaca' }, origin)
-  }
-
-  let body
-  try {
-    body = JSON.parse(raw)
-  } catch {
-    return sendJson(res, 400, { error: 'Body JSON tidak valid' }, origin)
-  }
-
-  if (!body || typeof body !== 'object' || Array.isArray(body) ||
-      !body.db || typeof body.db !== 'object' || Array.isArray(body.db)) {
-    return sendJson(res, 400, { error: 'Body harus berupa { db: <objek> }' }, origin)
-  }
-
-  const json = JSON.stringify(body.db)
-  try {
+  async function simpanDb(db) {
+    const json = JSON.stringify(db)
     await pool.query(
-      'INSERT INTO kv_store (`key`, data) VALUES (?, ?) ' +
-        'ON DUPLICATE KEY UPDATE data = ?',
+      'INSERT INTO kv_store (`key`, data) VALUES (?, ?) ON DUPLICATE KEY UPDATE data = ?',
       [DB_KEY, json, json],
     )
-    return sendJson(res, 200, { ok: true }, origin)
-  } catch {
-    return sendJson(res, 500, { error: 'Gagal menyimpan database' }, origin)
   }
-}
-
-// --- server ---
-
-const server = http.createServer(async (req, res) => {
-  const method = req.method || 'GET'
-  const origin = req.headers.origin
-  let path = '/'
-  try {
-    path = new URL(req.url || '/', 'http://localhost').pathname
-  } catch {
-    path = req.url || '/'
+  // Seed pertama tanpa token: hanya bila baris belum ada (INSERT IGNORE
+  // kalah balapan = sudah terisi) atau baris ada tapi kosong {}.
+  async function seedPertama(db) {
+    const json = JSON.stringify(db)
+    const [ins] = await pool.query('INSERT IGNORE INTO kv_store (`key`, data) VALUES (?, ?)', [DB_KEY, json])
+    if (ins.affectedRows > 0) return true
+    const [upd] = await pool.query(
+      "UPDATE kv_store SET data = ? WHERE `key` = ? AND (data IS NULL OR JSON_LENGTH(data) = 0)",
+      [json, DB_KEY],
+    )
+    return upd.affectedRows > 0
   }
 
-  // Preflight CORS: tangani dulu, TANPA auth (browser tidak mengirim
-  // header kustom saat preflight). Origin tak dikenal: tetap 204, tapi
-  // tanpa header CORS (bukan 403).
-  if (method === 'OPTIONS') {
-    if (origin && isAllowedOrigin(origin)) {
-      res.setHeader('Access-Control-Allow-Origin', origin)
-      res.setHeader('Vary', 'Origin')
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Api-Key')
-      res.setHeader('Access-Control-Max-Age', '86400')
-    }
-    res.writeHead(204)
-    res.end()
-    log(method, path, 204)
-    return
-  }
-
-  // Auth + rate limit: SEMUA /api/* wajib X-Api-Key, termasuk /api/health
-  // (TK1-D2-F3 — health yang terbuka membocorkan status DB ke siapa pun
-  // dan jadi titik banjir request tanpa auth). Adapter MySQL sudah
-  // mengirim API key ke health, jadi "Uji Koneksi" tetap jalan.
-  if (path.startsWith('/api/')) {
-    const ip = clientIp(req)
-    const rl = hitBucket(rateBuckets, ip, RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX)
-    if (!rl.allowed) {
-      log(method, path, 429)
-      return sendRateLimited(res, rl.retryAfterSec, origin)
-    }
-    if (!authorized(req)) {
-      const af = hitBucket(authFailBuckets, ip, AUTH_FAIL_WINDOW_MS, AUTH_FAIL_MAX)
-      if (!af.allowed) {
-        log(method, path, 429)
-        return sendRateLimited(res, af.retryAfterSec, origin)
+  const server = http.createServer(async (req, res) => {
+    const method = req.method || 'GET'
+    const origin = req.headers.origin
+    let path = '/'
+    try { path = new URL(req.url || '/', 'http://localhost').pathname } catch { path = req.url || '/' }
+    const cors = () => {
+      if (origin && ALLOWED_ORIGINS.includes(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin)
+        res.setHeader('Vary', 'Origin')
       }
-      log(method, path, 401)
-      return sendJson(res, 401, { error: 'API key tidak valid' }, origin)
     }
-  }
-
-  try {
-    if (method === 'GET' && path === '/api/health') {
-      log(method, path, await handleHealth(res, origin))
-    } else if (method === 'GET' && path === '/api/db') {
-      log(method, path, await handleGetDb(res, origin))
-    } else if (method === 'POST' && path === '/api/db') {
-      log(method, path, await handlePostDb(req, res, origin))
-    } else if (path.startsWith('/api/')) {
-      log(method, path, 404)
-      sendJson(res, 404, { error: 'Endpoint tidak ditemukan' }, origin)
-    } else {
-      log(method, path, 404)
-      sendJson(res, 404, { error: 'Tidak ditemukan' }, origin)
+    const kirim = (status, obj) => {
+      cors()
+      const body = JSON.stringify(obj)
+      res.writeHead(status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Length': Buffer.byteLength(body),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      })
+      res.end(body)
+      console.log(`${new Date().toISOString()} ${method} ${path} ${status}`)
+      return status
     }
-  } catch {
-    // Jaga-jaga: jangan pernah bocorkan detail error ke klien.
-    if (!res.headersSent) {
-      log(method, path, 500)
-      sendJson(res, 500, { error: 'Terjadi kesalahan di server' }, origin)
+
+    if (method === 'OPTIONS') {
+      if (origin && ALLOWED_ORIGINS.includes(origin)) {
+        cors()
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        res.setHeader('Access-Control-Max-Age', '86400')
+      }
+      res.writeHead(204); res.end()
+      return
     }
-  }
-})
+    if (!path.startsWith('/api/')) return kirim(404, { error: 'Tidak ditemukan' })
+    if (!hitBucket(clientIp(req))) {
+      res.setHeader('Retry-After', '60')
+      return kirim(429, { error: 'Terlalu banyak permintaan, coba lagi nanti.' })
+    }
 
-server.on('error', (err) => {
-  console.error('ERROR server:', err.message)
-  process.exit(1)
-})
-
-server.listen(Number(PORT), HOST, () => {
-  console.log(`toko-kita-mysql-server jalan di http://${HOST}:${PORT}`)
-  console.log(`MySQL: ${MYSQL_HOST}:${MYSQL_PORT}/${MYSQL_DATABASE || '(belum diisi)'}`)
-  console.log(`CORS origin: ${ALLOWED_ORIGINS.join(', ') || '(tidak ada — semua ditolak)'}`)
-})
-
-// Matikan dengan rapi: tutup server dulu, lalu pool MySQL.
-let shuttingDown = false
-async function shutdown(signal) {
-  if (shuttingDown) return
-  shuttingDown = true
-  console.log(`Menerima ${signal}, menutup server...`)
-  server.close(async () => {
     try {
-      await pool.end()
+      if (method === 'GET' && path === '/api/health') {
+        // Publik: hanya {ok:true}, status database tidak bocor.
+        if (!isiToken(req)) return kirim(200, { ok: true })
+        let db = 'error'
+        try { await pool.query('SELECT 1'); db = 'ok' } catch { db = 'error' }
+        return kirim(200, { ok: true, db })
+      }
+      if (method === 'GET' && path === '/api/db') {
+        const db = await tarikDb()
+        const isi = isiToken(req)
+        if (isi?.peran === 'pelanggan') {
+          const cust = (db?.customers || []).find(c => c.id === isi.id)
+          return cust ? kirim(200, { portal: dataPortal(db, cust) }) : kirim(401, { error: 'Sesi portal tidak sah.' })
+        }
+        if (isi) return kirim(200, { db })
+        return kirim(200, { db: subsetPublik(db), publik: true })
+      }
+      if (method !== 'POST') return kirim(404, { error: 'Endpoint tidak ditemukan' })
+      let body
+      try { body = await bacaJson(req) } catch (e) {
+        return kirim(e.code === 'BODY_TOO_LARGE' ? 413 : 400,
+          { error: e.code === 'BODY_TOO_LARGE' ? 'Body melebihi batas 10 MB' : 'Body JSON tidak valid' })
+      }
+
+      if (path === '/api/login') {
+        const username = String(body.username || '').trim().toLowerCase()
+        if (loginTerkunci(req, username))
+          return kirim(429, { error: 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.' })
+        const db = await tarikDb()
+        if (!db || !Object.keys(db).length) return kirim(404, { error: 'Server MySQL masih kosong.' })
+        const salt = db.settings?.pinSalt || ''
+        const adminUser = String(db.settings?.adminUsername || 'admin').toLowerCase()
+        if (username === '' || username === adminUser) {
+          if (!pinCocok(db.settings?.adminPinHash || db.settings?.adminPin, body.pin, salt)) {
+            catatGagalLogin(req, username)
+            return kirim(401, { error: 'PIN admin salah.' })
+          }
+          gagalLogin.delete(kunciLogin(req, username))
+          return kirim(200, { db, token: buatToken('admin', 'admin'), peran: 'admin' })
+        }
+        const emp = (db.employees || []).find(e => String(e.username || '').toLowerCase() === username)
+        if (!emp || !pinCocok(emp.pin, body.pin, salt)) {
+          catatGagalLogin(req, username)
+          return kirim(401, { error: 'Username atau PIN tidak cocok.' })
+        }
+        gagalLogin.delete(kunciLogin(req, username))
+        return kirim(200, { db, token: buatToken('pegawai', emp.id), peran: 'pegawai' })
+      }
+
+      if (path === '/api/portal' && body.action === 'portal-login') {
+        const phone = digitHp(body.phone)
+        const kunci = `portal|${phone}`
+        if (loginTerkunci(req, kunci)) return kirim(429, { error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' })
+        const db = await tarikDb()
+        if (!db) return kirim(404, { error: 'Server MySQL masih kosong.' })
+        const cust = (db.customers || []).find(c => digitHp(c.phone) === phone && phone.length >= 9)
+        if (!cust?.portalPinHash || !pinCocok(cust.portalPinHash, body.pin, db.settings?.pinSalt || '')) {
+          catatGagalLogin(req, kunci)
+          return kirim(401, { error: 'Nomor HP atau PIN salah.' })
+        }
+        gagalLogin.delete(kunciLogin(req, kunci))
+        return kirim(200, { token: buatToken('pelanggan', cust.id), portal: dataPortal(db, cust) })
+      }
+
+      if (path === '/api/db') {
+        if (!body.db || typeof body.db !== 'object' || Array.isArray(body.db))
+          return kirim(400, { error: 'Body harus berupa { db: <objek> }' })
+        const isi = isiToken(req)
+        if (!isi) {
+          // Seed pertama saja: server kosong + data membawa PIN admin.
+          if (!body.db.settings?.adminPinHash)
+            return kirim(401, { error: 'Sesi tidak sah — masuk lewat portal. Seed pertama hanya dari perangkat admin yang PIN-nya sudah diatur.' })
+          if (await seedPertama(body.db)) return kirim(200, { ok: true, seed: true })
+          return kirim(401, { error: 'Server sudah berisi data — masuk lewat portal untuk mendorong perubahan.' })
+        }
+        if (isi.peran === 'pelanggan') return kirim(403, { error: 'Akun pelanggan tidak boleh mendorong data.' })
+        if (isi.peran !== 'admin') {
+          const sekarang = await tarikDb()
+          if (sekarang && !dorongKaryawanSah(body.db, sekarang, isi.id))
+            return kirim(403, { error: 'Akun karyawan tidak boleh mengubah pengaturan toko atau daftar karyawan.' })
+        }
+        await simpanDb(body.db)
+        return kirim(200, { ok: true })
+      }
+
+      const isi = isiToken(req)
+      if (!isi) return kirim(401, { error: 'Sesi tidak sah — login ulang lewat portal.' })
+      if (path === '/api/refresh') return kirim(200, { token: buatToken(isi.peran || 'admin', isi.id || 'admin') })
+      if (isi.peran === 'pelanggan') {
+        if (path !== '/api/portal') return kirim(403, { error: 'Akun pelanggan tidak boleh melakukan aksi ini.' })
+        const db = await tarikDb()
+        const cust = (db?.customers || []).find(c => c.id === isi.id)
+        if (!cust) return kirim(401, { error: 'Sesi portal tidak sah.' })
+        if (body.action === 'portal-data') return kirim(200, { portal: dataPortal(db, cust) })
+        if (body.action === 'portal-profile') {
+          const name = String(body.name || '').trim()
+          const phone = String(body.phone || '').trim()
+          if (!name || digitHp(phone).length < 9) return kirim(400, { error: 'Nama dan nomor HP valid wajib diisi.' })
+          if ((db.customers || []).some(c => c.id !== cust.id && digitHp(c.phone) === digitHp(phone)))
+            return kirim(400, { error: 'Nomor HP sudah dipakai pelanggan lain.' })
+          Object.assign(cust, { name, phone, address: String(body.address || '').trim(), note: String(body.note || '').trim() })
+          await simpanDb(db)
+          return kirim(200, { portal: dataPortal(db, cust) })
+        }
+        if (body.action === 'portal-confirm') {
+          const inv = (db.invoices || []).find(i => i.id === body.invoiceId && i.customerId === cust.id)
+          if (!inv) return kirim(404, { error: 'Tagihan tidak ditemukan.' })
+          const dibayar = Array.isArray(inv.payments) && inv.payments.length
+            ? inv.payments.reduce((a, x) => a + (Number(x.amount) || 0), 0) : (Number(inv.paidAmount) || 0)
+          const sisa = Math.max(0, (Number(inv.total) || 0) - dibayar)
+          const amount = Math.round(Number(body.amount))
+          const methodBayar = ['Tunai', 'Transfer', 'Bank'].includes(body.method) ? body.method : ''
+          if (!amount || amount <= 0 || amount > sisa || !methodBayar)
+            return kirim(400, { error: 'Jumlah atau metode bayar tidak valid.' })
+          inv.paymentConfirmations = [...(Array.isArray(inv.paymentConfirmations) ? inv.paymentConfirmations : []),
+            { date: String(body.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10), amount, method: methodBayar,
+              note: String(body.note || '').trim().slice(0, 300), status: 'Menunggu verifikasi', createdAt: new Date().toISOString() }]
+          await simpanDb(db)
+          return kirim(200, { portal: dataPortal(db, cust) })
+        }
+        return kirim(400, { error: 'Aksi tidak dikenal.' })
+      }
+      if (path === '/api/test') {
+        await pool.query('SELECT 1')
+        return kirim(200, { pesan: 'Server MySQL hidup dan database bisa dibaca.' })
+      }
+      return kirim(404, { error: 'Endpoint tidak ditemukan' })
     } catch {
-      // Abaikan — pool mungkin sudah tertutup / tidak pernah terhubung.
+      // Jangan bocorkan detail error/MySQL ke klien.
+      if (!res.headersSent) return kirim(500, { error: 'Gagal menghubungi database di server.' })
     }
-    process.exit(0)
   })
-  // Paksa keluar kalau ada koneksi yang menggantung.
-  setTimeout(() => process.exit(0), 5000).unref()
+  server.tutupPool = async () => { try { await pool.end() } catch {} }
+  return server
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'))
-process.on('SIGINT', () => shutdown('SIGINT'))
+// Hanya start bila dijalankan langsung (node index.js); diimpor tes
+// tidak membuka port dan tidak menuntut env.
+const dijalankanLangsung = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+if (dijalankanLangsung) {
+  if (!rahasiaSesi()) {
+    console.error(
+      'ERROR: env SESSION_SECRET wajib diisi (rahasia penandatangan sesi, hanya di server).\n' +
+      'Contoh: SESSION_SECRET=$(openssl rand -hex 32) node index.js\n' +
+      'Nama lama API_KEY juga diterima sebagai env server saja.',
+    )
+    process.exit(1)
+  }
+  if (!ALLOWED_ORIGIN) {
+    console.warn('PERINGATAN: ALLOWED_ORIGIN kosong — semua origin ditolak CORS. Isi asal aplikasi, mis. https://toko.example.com')
+  }
+  const server = buatServer()
+  server.on('error', err => { console.error('ERROR server:', err.message); process.exit(1) })
+  server.listen(Number(PORT), HOST, () => {
+    console.log(`toko-kita-mysql-server jalan di http://${HOST}:${PORT}`)
+    console.log(`MySQL: ${MYSQL_HOST}:${MYSQL_PORT}/${MYSQL_DATABASE || '(belum diisi)'}`)
+    console.log(`CORS origin: ${ALLOWED_ORIGINS.join(', ') || '(tidak ada — semua ditolak)'}`)
+  })
+  let shuttingDown = false
+  const shutdown = signal => {
+    if (shuttingDown) return
+    shuttingDown = true
+    console.log(`Menerima ${signal}, menutup server...`)
+    server.close(async () => { await server.tutupPool(); process.exit(0) })
+    setTimeout(() => process.exit(0), 5000).unref()
+  }
+  process.on('SIGTERM', () => shutdown('SIGTERM'))
+  process.on('SIGINT', () => shutdown('SIGINT'))
+}

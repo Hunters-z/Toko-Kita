@@ -50,16 +50,19 @@ DB utuh), hanya tempatnya yang berbeda.
 | Backend | Nilai | Cocok untuk | Yang dibutuhkan |
 |---|---|---|---|
 | **Lokal** (bawaan) | `local` | Satu perangkat, tanpa setup apa pun | Tidak ada |
-| **Supabase** | `supabase` | Multi-perangkat, tanpa mengelola server sendiri | Project Supabase + URL + anon key |
-| **MySQL** | `mysql` | Data di server/MySQL sendiri | Server tipis `server/` yang sedang jalan + URL API + API key |
+| **Supabase otomatis** | `cloud` | Multi-perangkat, tanpa mengelola server sendiri | Env server Vercel `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (skema C) |
+| **Turso otomatis** | `turso` | Alternatif Supabase, SQLite cloud | Env server Vercel `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`; tabel kv dibuat otomatis |
+| **MySQL** | `mysql` | Data di server/MySQL sendiri | Server tipis `server/` (env `SESSION_SECRET` + kredensial MySQL hanya di server) + URL API di Pengaturan |
 
 ### 2.1 Lewat Pengaturan (cara utama)
 
 Buka **Pengaturan → Backend data**, lalu:
 
 1. Pilih backend: **Lokal**, **Supabase**, atau **MySQL**.
-2. Isi kredensial backend yang dipilih (Supabase: URL + anon key;
-   MySQL: URL API + API key).
+2. Pasang kunci di server saja (Supabase/Turso: Environment Variables
+   Vercel tanpa `VITE_`; MySQL: env server sendiri), lalu di Pengaturan
+   pilih backend-nya (MySQL: isi URL API saja). Tidak ada kolom kunci
+   di browser.
 3. Tekan **Uji Koneksi** untuk memastikan backend bisa dihubungi sebelum
    dipakai.
 4. Tekan **Sinkron Sekarang** untuk pull + push pertama.
@@ -93,16 +96,19 @@ berarti build ulang + deploy ulang (lihat `docs` Deploy di README).
 | Variabel | Dipakai saat | Wajib? |
 |---|---|---|
 | `VITE_DB_ADAPTER` | Backend awal (lihat §2.2). Nilai: `local` / `supabase` / `mysql`. | Tidak (default `local`) |
-| `VITE_SUPABASE_URL` | URL project Supabase, mis. `https://xyzcompany.supabase.co` | Hanya kalau backend awal Supabase |
-| `VITE_SUPABASE_ANON_KEY` | Anon/public key project Supabase | Hanya kalau backend awal Supabase |
+| `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | Proxy server `api/cloud.js` (env Vercel, tanpa `VITE_`) | Backend Supabase otomatis |
+| `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` | Proxy server `api/turso.js` (env Vercel, tanpa `VITE_`) | Backend Turso otomatis |
 | `VITE_MYSQL_API_URL` | URL server tipis MySQL, mis. `https://api.tokomu.id` | Hanya kalau backend awal MySQL |
 
 Contoh `.env` (salin dari `.env.example` lalu isi):
 
 ```bash
 VITE_DB_ADAPTER=supabase
-VITE_SUPABASE_URL=https://xyzcompany.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
+SUPABASE_URL=https://xyzcompany.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<service-role-dari-dashboard>
+# atau Turso:
+TURSO_DATABASE_URL=libsql://toko-kita-xyz.turso.io
+TURSO_AUTH_TOKEN=<token-dari-turso-db-tokens-create>
 ```
 
 ### Env hanya DEFAULT — Pengaturan menimpa env
@@ -113,7 +119,7 @@ Ini aturan yang paling sering disalahpahami, jadi ditegaskan:
   config dari `localStorage` (`tk_db_backend`) dulu; env hanya dipakai kalau
   config itu belum ada.
 - **Kredensial yang diisi di Pengaturan menimpa env.** Kalau env berisi
-  `VITE_SUPABASE_URL` A tapi di Pengaturan diisi URL B, yang dipakai adalah
+  env server menunjuk project A, yang dipakai adalah
   B — tanpa rebuild, tanpa redeploy.
 - **Env tidak pernah dibaca ulang saat aplikasi jalan.** Env Vite disisipkan
   ke dalam bundle JavaScript saat `vite build`. Mengganti env di dashboard
@@ -144,14 +150,22 @@ ada di file itu:
 - `ALTER TABLE toko_kita_kv ENABLE ROW LEVEL SECURITY;` — RLS **wajib
   aktif**. Tanpa RLS, anon key bisa membaca/menulis tabel apa pun yang
   diizinkan role `anon`.
-- Policy RLS yang membatasi akses ke baris milik aplikasi ini saja
-  (mis. hanya `key = 'toko_kita_db_v1'`).
+- Skema C (`supabase/AMAN-produksi.sql`): RLS deny-all + grant dicabut,
+  sehingga anon/authenticated tidak bisa menyentuh tabel langsung.
+  Satu-satunya jalan adalah proxy server `api/cloud.js` dengan
+  `SUPABASE_SERVICE_ROLE_KEY` di env Vercel.
 
-> Catatan: `src/lib/supabase.js` yang lama (client Supabase untuk log audit)
-> **sudah dihapus** 2026-11-28 karena tidak diimpor halaman mana pun. Data
-> layer baru memakai `src/lib/adapters/supabase.js` untuk tabel
-> `toko_kita_kv`. Log audit sendiri tersimpan lokal di key `tk_audit_log`
-> dan tidak ikut sinkron (lihat §7).
+> Adapter manual lama (`src/lib/adapters/supabase.js`, kunci di browser)
+> **sudah dihapus** 2026-12-20; browser memakai adapter proxy
+> `src/lib/adapters/cloud.js` (Supabase) / `turso.js` (Turso). Log audit
+> tersimpan lokal di key `tk_audit_log` dan tidak ikut sinkron (§7).
+
+### 4.1b Turso — tabel `toko_kita_kv` (SQLite/libSQL)
+
+Sama bentuknya: `key TEXT PRIMARY KEY`, `value TEXT` (JSON utuh),
+`updated_at TEXT`. Dibuat otomatis oleh proxy `api/turso.js`
+(`CREATE TABLE IF NOT EXISTS`) saat pertama dipakai — tidak perlu SQL
+manual. Token Turso hanya di env Vercel.
 
 ### 4.2 MySQL — tabel `kv_store` + server tipis `server/`
 
@@ -167,12 +181,14 @@ framework) mengekspos:
 | Endpoint | Fungsi |
 |---|---|
 | `GET /api/health` | Cek server hidup (tanpa auth, tanpa data). Dipakai tombol Uji Koneksi sebagai langkah pertama. |
-| `GET /api/db` | Ambil seluruh isi DB (butuh header `X-Api-Key`). Dipakai tombol Uji Koneksi sebagai langkah kedua — untuk memvalidasi API key (health saja publik, jadi kunci salah tetap lolos kalau hanya health yang dicek) — dan oleh sinkron (pull). |
-| `POST /api/db` | Simpan seluruh isi DB (butuh header `X-Api-Key`, body JSON). Dipakai sinkron (push). |
+| `GET /api/db` | Tanpa token: subset etalase publik. Token sesi (login PIN): seluruh isi DB. Dipakai sinkron (pull). |
+| `POST /api/db` | Simpan seluruh isi DB (token sesi; tanpa token hanya seed pertama saat kosong). Dipakai sinkron (push). |
+| `POST /api/login` | Login username + PIN terverifikasi server → data utuh + token sesi 12 jam. |
+| `POST /api/refresh`, `/api/test`, `/api/portal` | Perpanjang token, uji database (token), portal pelanggan. |
 
-Detail menjalankan server + env server (koneksi MySQL, API key) ada di
+Detail menjalankan server + env server (koneksi MySQL, `SESSION_SECRET`) ada di
 `server/README.md`. Server ini **bukan** tempat logika bisnis — ia hanya
-menyimpan dan mengembalikan satu dokumen JSON, plus memeriksa API key.
+menyimpan dan mengembalikan satu dokumen JSON, plus login PIN + token sesi.
 
 ## 5. Aturan gabung & konflik
 
@@ -202,28 +218,17 @@ supaya perilaku gabung konsisten di semua jalur sinkron.
 
 ## 6. Keamanan — baca sebelum memakai backend jarak jauh
 
-Jujur saja: aplikasi ini aplikasi browser statis. **Kredensial apa pun yang
-dipakai dari browser pada dasarnya terlihat** — ia ada di dalam bundle
-JavaScript / request yang bisa dibuka siapa pun yang membuka DevTools.
-Yang melindungi data bukan kerahasiaan kredensialnya, melainkan apa yang
-boleh dilakukan kredensial itu di sisi server.
+Aplikasi browser statis ini **tidak memegang kunci database sama
+sekali**: semua kunci tinggal di server (proxy Vercel / server MySQL
+sendiri) dan browser hanya bicara ke proxy itu dengan token sesi PIN.
 
-- **Supabase anon key terlihat di browser.** Anon key disisipkan ke bundle
-  saat build (env `VITE_...`) atau tersimpan di `localStorage` — keduanya
-  bisa dibaca siapa pun yang memakai browser itu. Ini **normal dan
-  memang didesain begitu** oleh Supabase. Perlindungan sebenarnya adalah
-  **Row Level Security (RLS)**: pastikan RLS aktif dan policy-nya hanya
-  mengizinkan akses ke baris `toko_kita_kv` milik aplikasi ini (lihat
-  §4.1). Jangan pernah memakai `service_role` key di aplikasi browser —
-  key itu melewati RLS dan setara password database.
-- **API key MySQL terlihat di browser.** Key dikirim sebagai header
-  `X-Api-Key` dari browser, jadi siapa pun yang punya akses ke browser
-  (atau mencegat request) bisa menyalinnya. Perlindungan sebenarnya ada di
-  **server**: periksa header di tiap request, batasi origin lewat CORS
-  (hanya domain aplikasi), pakai **HTTPS** (jangan HTTP polos), dan jangan
-  mengekspos server MySQL tipis ini langsung ke internet tanpa pembatas —
-  idealnya di belakang reverse proxy / pembatasan IP bila memungkinkan.
-  Siapa pun yang memegang API key bisa membaca **dan** menimpa seluruh DB.
+- **Kunci database hanya di server (2026-12-20).** Supabase
+  service_role/anon, token Turso, password MySQL, dan `SESSION_SECRET`
+  hanya ada di env server (Vercel / server sendiri) — tidak di bundle,
+  localStorage, atau header dari browser, jadi pemindai situs tidak
+  menemukan kunci apa pun. Browser hanya token sesi 12 jam sesudah
+  login PIN terverifikasi server; tanpa token hanya subset etalase
+  publik. Kunci lama yang pernah masuk browser wajib dirotasi.
 - **Hash PIN ikut tersinkron.** PIN pegawai/admin tidak disimpan plaintext
   — yang tersimpan dan tersinkron adalah **hash SHA-256**-nya (lihat
   `src/lib/session.js`). Mengganti PIN di satu perangkat akan tersinkron
@@ -231,8 +236,9 @@ boleh dilakukan kredensial itu di sisi server.
 - **Jangan pakai backend yang tidak dipercaya.** Backend jarak jauh
   menerima dan menyimpan **seluruh isi DB toko** — produk, transaksi,
   pelanggan, pegawai, sampai hash PIN. Pakai hanya Supabase project milik
-  sendiri atau server MySQL milik sendiri. Jangan menempel URL/key dari
-  pihak ketiga yang tidak dikenal ke Pengaturan.
+  sendiri, database Turso milik sendiri, atau server MySQL milik
+  sendiri. Jangan mengarahkan URL API ke server pihak ketiga yang
+  tidak dikenal.
 - **Data lokal tetap milik perangkat.** Mengganti backend tidak menghapus
   `localStorage`. Kalau backend dihapus datanya dari sisi server, data
   lokal tetap ada sampai sinkron berikutnya menimpanya — karena itu
@@ -264,7 +270,7 @@ boleh dilakukan kredensial itu di sisi server.
   asli.** Pull/push/merge kedua adapter sudah terbukti jalan melawan mock
   HTTP di `localhost` (mock kontrak `server/` untuk MySQL; mock REST
   PostgREST untuk Supabase — keduanya meniru bentuk request yang dikirim
-  adapter, termasuk header `X-Api-Key` dan `Prefer: resolution=merge-duplicates`).
+  adapter, termasuk header `Authorization` token sesi dan `Prefer: resolution=merge-duplicates`).
   Yang belum dites: project Supabase sungguhan, server MySQL sungguhan
   (dengan tabel `kv_store` beneran), dan RLS. Sebelum mengandalkan backend
   ini untuk data toko yang sebenarnya: buat project/kredensial, jalankan

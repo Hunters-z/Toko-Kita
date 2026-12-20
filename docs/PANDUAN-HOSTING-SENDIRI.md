@@ -76,18 +76,18 @@ Buat `/etc/toko-kita.env` (mode `600`, jangan di-commit, jangan dikirim
 lewat chat):
 
 ```ini
-API_KEY=hasil-openssl-rand-hex-32
+SESSION_SECRET=ganti-dengan-hasil-openssl-rand-hex-32
 ALLOWED_ORIGIN=https://toko.contoh.id,https://www.toko.contoh.id
 MYSQL_HOST=127.0.0.1
 MYSQL_PORT=3306
 MYSQL_USER=toko_kita
-MYSQL_PASSWORD=password-kuat-ganti-ini
+MYSQL_PASSWORD=password-kuat-database
 MYSQL_DATABASE=toko_kita
 HOST=127.0.0.1
 PORT=3001
 ```
 
-Buat API key acak: `openssl rand -hex 32`.
+`SESSION_SECRET` adalah rahasia penandatangan token sesi — **hanya di server ini**, tidak pernah diisi di aplikasi/browser. Buat acak: `openssl rand -hex 32`. Password MySQL juga hanya di file env ini. API key lama yang pernah diisi di browser anggap terekspos, jangan dipakai lagi sebagai `SESSION_SECRET`.
 `ALLOWED_ORIGIN` boleh lebih dari satu, pisahkan koma, tanpa garis miring
 di akhir, dan harus persis sama dengan alamat aplikasi yang dibuka browser.
 
@@ -119,11 +119,11 @@ MySQL 8). Lalu:
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now toko-kita-api
-curl -H "X-Api-Key: API_KEY_ANDA" http://127.0.0.1:3001/api/health
-# {"ok":true,"db":"ok"}
+curl http://127.0.0.1:3001/api/health
+# {"ok":true}  <- publik hanya segini, status database tidak bocor
 ```
 
-Semua endpoint `/api/*`, termasuk `/api/health`, wajib header `X-Api-Key`.
+Browser login username + PIN ke API dan memegang token sesi 12 jam; tanpa token hanya subset etalase publik dan health `{ok:true}` yang keluar.
 
 ### 6. Nginx: aplikasi + API satu domain + HTTPS
 
@@ -164,10 +164,13 @@ Buka `https://toko.contoh.id/portal`, masuk admin, lalu
 
 - **URL API:** `https://toko.contoh.id/mysql-api`
   (tanpa `/api` di akhir — aplikasi menambahkan `/api/db` sendiri)
-- **API key:** isi `API_KEY` dari langkah 4
 
-Klik **Uji Koneksi**, lalu **Sinkron Sekarang**. Perangkat lain diisi URL +
-API key yang sama.
+Tidak ada kolom kunci — password MySQL dan `SESSION_SECRET` tetap di
+server. Klik **Uji Koneksi**, lalu **Sinkron Sekarang** dari perangkat
+admin ini untuk **seed pertama** (server masih kosong), segera sesudah
+server jalan dan sebelum URL API dibagikan. Sesudah terisi, perangkat
+lain cukup memilih MySQL + URL API yang sama lalu login portal
+(username + PIN).
 
 ## Pilihan B — Shared hosting cPanel
 
@@ -191,8 +194,9 @@ itu.
 6. Arahkan subdomain API (mis. `api.toko.contoh.id`) ke Node.js app itu,
    aktifkan SSL (AutoSSL/Let's Encrypt), dan isi `ALLOWED_ORIGIN` dengan
    alamat aplikasi, mis. `https://toko.contoh.id`.
-7. Di aplikasi: URL API = `https://api.toko.contoh.id` (tanpa `/api`),
-   API key sama seperti env.
+7. Di aplikasi: URL API = `https://api.toko.contoh.id` (tanpa `/api`).
+   Tidak ada kunci yang diisi di aplikasi; seed pertama lewat Sinkron
+   Sekarang dari perangkat admin, perangkat lain login portal.
 
 ## Update versi
 
@@ -219,24 +223,25 @@ Simpan di luar server secara berkala. Satu baris JSON itu seluruh data toko.
 
 ## Keamanan — baca sebelum dipakai perusahaan
 
-- **API key terlihat di browser** perangkat yang terhubung (tersimpan di
-  localStorage dan terkirim sebagai header). Siapa pun yang memegang API key
-  bisa membaca dan menimpa **seluruh** data toko lewat API, termasuk hash
-  PIN. CORS + HTTPS + rate-limit mengurangi serangan dari situs lain, tapi
-  bukan pengganti login per pengguna di server.
-- Untuk data perusahaan yang sensitif, batasi siapa yang tahu API key,
-  ganti berkala, dan pertimbangkan backend Supabase skema C (proxy server
-  dengan verifikasi PIN) yang tidak menaruh kunci penuh di browser.
-- Password database dan `API_KEY` jangan pernah masuk repo, chat, atau
-  folder publik. User DB hak minimal, port DB/API tidak publik, HTTPS wajib.
+- **Kunci hanya di server**: password MySQL + `SESSION_SECRET` tidak
+  pernah masuk browser/bundle, jadi pemindai situs tidak menemukan kunci
+  apa pun. Browser hanya token sesi 12 jam sesudah login PIN
+  terverifikasi server; tanpa token hanya subset etalase publik.
+- **Seed pertama segera** sesudah server jalan: selama database kosong,
+  dorongan pertama ber-hash PIN admin diterima tanpa token; sesudah
+  terisi terkunci. Jangan bagikan URL API sebelum seed selesai.
+- Ganti `SESSION_SECRET` berkala (membatalkan semua token sesi).
+  Password database dan `SESSION_SECRET` jangan pernah masuk repo,
+  chat, atau folder publik. User DB hak minimal, port DB/API tidak
+  publik, HTTPS wajib, PIN admin/karyawan kuat.
 
 ## Masalah umum
 
 | Gejala | Penyebab tersering |
 |---|---|
 | Uji Koneksi gagal CORS | `ALLOWED_ORIGIN` tidak persis sama dengan alamat aplikasi (skema/domain/port), atau API belum di-restart sesudah env diubah |
-| `db:"error"` di health | `MYSQL_*` salah, database/user belum dibuat, atau MariaDB/MySQL belum jalan |
-| HTTP 401 | API key di aplikasi ≠ `API_KEY` di server |
+| Login portal gagal / sinkron 500 | `MYSQL_*` salah, database/user belum dibuat, MariaDB/MySQL belum jalan, atau tabel `kv_store` belum dibuat |
+| HTTP 401 saat sinkron | Sesi kedaluwarsa — keluar lalu masuk lagi lewat portal; atau server sudah terisi tapi perangkat belum login |
 | HTTP 404 `/api/api/db` | URL API diisi berakhiran `/api`; hapus, cukup domain/prefix-nya |
 | Refresh `/portal` 404 | Fallback SPA belum aktif (`try_files` Nginx / `.htaccess` Apache hilang) |
 | HTTP 413 saat sinkron | Body melebihi batas; naikkan `client_max_body_size` Nginx (API sendiri maks 10 MB) |

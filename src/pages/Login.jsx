@@ -15,7 +15,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { loadDB } from '../lib/store.js'
 import { loginAdmin, loginPegawai, getSession, migrateLegacyPins, adminPinIsSet, setupAdminPin, changeAdminPin, changePegawaiPin, adminUsername } from '../lib/session.js'
-import { getDataMode, getBackendConfig, syncNow, loginCloudOtomatis } from '../lib/db.js'
+import { getDataMode, getBackendConfig, syncNow, loginCloudOtomatis, loginTursoOtomatis, loginMysqlOtomatis } from '../lib/db.js'
 import { logAction } from '../lib/audit.js'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -55,8 +55,15 @@ export default function Login() {
         let setup = !adminPinIsSet(loadDB())
         if (setup) {
           try {
-            const { statusCloud } = await import('../lib/adapters/cloud.js')
-            if (await statusCloud()) setup = false // cloud punya admin; login portal biasa
+            const cfg = getBackendConfig()
+            if (cfg.adapter === 'mysql' && cfg.mysql?.apiUrl) {
+              const { mysqlTerisi } = await import('../lib/adapters/mysql.js')
+              if (await mysqlTerisi(cfg.mysql.apiUrl)) setup = false // server MySQL punya admin
+            } else {
+              const { statusCloud } = await import('../lib/adapters/cloud.js')
+              const { statusTurso } = await import('../lib/adapters/turso.js')
+              if (await statusCloud() || await statusTurso()) setup = false // cloud punya admin
+            }
           } catch {}
         }
         setNeedsSetup(setup)
@@ -127,11 +134,16 @@ export default function Login() {
     e.preventDefault()
     const username = form.username.trim().toLowerCase()
     if (!form.pin.trim()) { setErr('PIN masih kosong. Isi PIN Anda terlebih dahulu.'); return }
-    // Perangkat baru: bila variabel server Supabase terisi, PIN
-    // diverifikasi server dan data cloud diadopsi otomatis — tanpa
-    // isi URL/key, tanpa tarik manual. Gagal cloud tidak menghalangi
-    // login lokal yang sudah ada.
-    try { await loginCloudOtomatis(form.username, form.pin) } catch {}
+    // Perangkat baru: PIN diverifikasi server (Supabase otomatis atau
+    // server MySQL sendiri bila itu backend terkonfigurasi) dan data
+    // diadopsi otomatis — tanpa isi kunci apa pun, tanpa tarik manual.
+    // Gagal server tidak menghalangi login lokal yang sudah ada.
+    try {
+      const cfg = getBackendConfig()
+      if (cfg.adapter === 'mysql' && cfg.mysql?.apiUrl) await loginMysqlOtomatis(form.username, form.pin)
+      else if (cfg.adapter === 'turso') await loginTursoOtomatis(form.username, form.pin)
+      else if (!(await loginCloudOtomatis(form.username, form.pin))) await loginTursoOtomatis(form.username, form.pin)
+    } catch {}
     if (username === '' || username === adminUsername(db)) return doAdmin(form.pin)
     return doPegawai(form.username, form.pin)
   }

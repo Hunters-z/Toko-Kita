@@ -27,6 +27,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Store, User, LogOut, Star, ShoppingBag, Truck, Receipt, FileText, ArrowLeft, ShieldCheck, Pencil, Globe, Settings } from 'lucide-react'
 import { getLang, setLang as simpanBahasa, LANGS, LANG_LABEL } from '../lib/storefront-i18n.js'
+import { getBackendConfig } from '../lib/db.js'
 
 const digits = s => { let d = (s || '').replace(/\D/g, ''); if (d.startsWith('62')) d = '0' + d.slice(2); return d }
 const CONF_METHODS = ['Tunai', 'Transfer', 'Bank']
@@ -94,7 +95,13 @@ const TEKS = {
 }
 
 async function apiPortal(body, token) {
-  const r = await fetch('/api/cloud', {
+  // Backend MySQL server sendiri: portal bicara ke server itu
+  // (/api/portal, aksi yang sama). Selain itu proxy Supabase /api/cloud.
+  const cfg = getBackendConfig()
+  const tujuan = cfg.adapter === 'mysql' && cfg.mysql?.apiUrl
+    ? cfg.mysql.apiUrl.replace(/\/+$/, '') + '/api/portal'
+    : cfg.adapter === 'turso' ? '/api/turso' : '/api/cloud'
+  const r = await fetch(tujuan, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   })

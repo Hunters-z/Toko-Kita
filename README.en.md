@@ -189,30 +189,24 @@ sync place between devices — not the main database.
 | Backend | Good for | How to choose |
 |---|---|---|
 | **Local** (default) | One device, no setup | Nothing needed |
-| **Supabase** | Multi-device, no server to manage | Settings → Data backend, fill in your Supabase project's URL + anon key. The guide is inside the app: create project → run `supabase/schema.sql` in the SQL Editor (Copy SQL button) → run policy block A → paste URL + anon key → Test Connection. Test Connection failure messages are translated to Indonesian with fix steps. Test Connection checks read + write (a temporary test row that is deleted right away) so a silently-denied RLS is caught too. New features/collections sync automatically (one `toko_kita_kv` row — one table for the block A path; block B adds the `toko_kita_admins` allowlist table) — no extra tables/SQL needed. |
-| **MySQL** | Data on your own MySQL server | Settings → Data backend, fill in the thin `server/` API URL + API key |
+| **Supabase automatic** | Multi-device, no server to manage | Vercel Environment Variables `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (no `VITE_` prefix), redeploy; run `supabase/schema.sql` + `supabase/AMAN-produksi.sql` (schema C, deny-all RLS) in the SQL Editor. Keys live only on the server — there is no key field in the app. |
+| **Turso automatic** | Multi-device, SQLite cloud alternative | Create a database at turso.tech / `turso db create toko-kita`; Vercel Environment Variables `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` (no `VITE_`), redeploy. The kv table is created automatically. |
+| **MySQL** | Data on your own MySQL server | Run the thin `server/` (env `SESSION_SECRET` + MySQL credentials stay on that server), then enter **only the API URL** in Settings. Login is username + PIN. |
 
-**Supabase, honestly:** the backend choice + project URL + anon key are
-stored **per device/browser** and do not sync — on a second phone/computer,
-choose the Supabase backend and fill in the same URL + anon key, otherwise
-that device keeps using its own local data. A pasted URL with a trailing
-slash or a `/rest/v1` suffix is cleaned up automatically; a Supabase
-dashboard URL is rejected with a clear message. The policy this app uses is
-**block A (OPEN DEV)**: anyone holding the project URL + anon key can read
-and write all store data, because the anon key is visible in the browser —
-use it only for your own store / non-sensitive data. Block B (registered
-owners only via Supabase Auth) is safer, but Supabase Auth login in the app
-does not exist yet, so block B cannot be used. The sync status in Settings
-is shown as-is: never synced shows as never synced (not as success),
-failures show with an Indonesian message and fix steps (missing table, RLS
-denial, wrong anon key, network), and success only when a sync/push was
-actually recorded for the currently active backend.
+**All database keys are server-only (2026-12-20):** nothing in the
+bundle/localStorage, nothing sent from the browser — site scanners find
+no key. The browser only holds a 12-hour session token after a
+server-verified PIN login; without it, only the public storefront
+subset is served. Old keys that ever entered a browser must be rotated.
+Supabase and Turso are fully equivalent (shared proxy core
+`api/_cloud-core.js`): PIN login, customer portal, public subset,
+employee push guard, login rate limit. MySQL follows the same pattern.
 
 Full details — architecture, env vars, table schemas, merge/conflict rules,
 security, and limits — are in [`docs/data-layer.md`](docs/data-layer.md).
 
 **Exclusive rule: only one data backend runs at a time** (Local, Supabase,
-or MySQL). Google Sheets and Google Drive are only for the GAS Apps
+Turso, or MySQL). Google Sheets and Google Drive are only for the GAS Apps
 Script version — the React app does not connect to Sheets and does not
 upload photos to Drive (both removed from React on 2026-12-20). Product
 photos are stored as data URLs in the store database and sync via
@@ -230,13 +224,14 @@ Supabase.
 
    | Variable | When to fill in |
    |---|---|
-   | `VITE_DB_ADAPTER` | If the initial backend is not Local (`supabase` / `mysql`) |
-   | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` | If the initial backend is Supabase |
-   | `VITE_MYSQL_API_URL` | If the initial backend is MySQL (thin `server/` URL) |
+   | `VITE_DB_ADAPTER` | If the initial backend is not Local (`cloud` / `turso` / `mysql`) |
+   | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | Supabase automatic — server-side, no `VITE_` |
+   | `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` | Turso automatic — server-side, no `VITE_` |
+   | `VITE_MYSQL_API_URL` | If the initial backend is MySQL (thin `server/` URL; a URL is not a secret) |
 
-   The Local backend needs no env vars at all. Env vars are only **initial**
-   values: credentials entered in Settings override env, and new env only
-   applies after a **redeploy** (Vite env is frozen at build time).
+   The Local backend needs no env vars at all. Database keys are **never**
+   entered in Settings/browser — only the server env above, effective
+   after a **redeploy**.
 6. **Deploy** → URL is live right away. SPA routing is handled by
    `vercel.json` (all paths go to `/index.html`).
 
@@ -273,7 +268,7 @@ and returns the whole DB as one JSON document — no business logic. To run it:
 ```bash
 cd server
 npm install
-# fill in env (MySQL connection + API key) — see server/README.md
+# fill in env (MySQL connection + SESSION_SECRET, server-only) — see server/README.md
 node index.js
 ```
 
@@ -283,16 +278,16 @@ then create the `kv_store` table using the schema in `server/schema.sql`. Full
 details (server env, endpoints, schema) are in `server/README.md` and
 [`docs/data-layer.md`](docs/data-layer.md).
 
-Note: `server/README.md` and `docs/data-layer.md` §4.2 still describe
-`GET /api/health` without auth — that is outdated; the truth: all `/api/*`
-including `/api/health` require `X-Api-Key` (see the Current security section).
+The browser logs in with username + PIN and holds a session token;
+the MySQL password + `SESSION_SECRET` never leave the server.
+`/api/health` publicly answers only `{ok:true}`.
 
 ---
 
 ## 🔒 Privacy
 - **Vercel mode**: store data stays local on the device (localStorage) while the Local backend is used. Sora + Plus Jakarta Sans fonts are self-hosted (@fontsource, bundled). The browser still loads external images when banners/photos use outside URLs, and data is sent when a Supabase/MySQL backend is connected. The React app has no Google connection at all (Sheets/Drive are GAS-only, fonts self-hosted, attendance map links go to OpenStreetMap).
 - **Apps Script mode**: data stays in your own Google Sheets, in your Google account.
-- **Supabase/MySQL mode**: data syncs to your own chosen backend (your Supabase project / your MySQL server). The Supabase anon key and MySQL API key are visible in the browser — the real protection is RLS (Supabase) and API-key + CORS + HTTPS checks on the server (MySQL). Details in [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
+- **Cloud/MySQL mode**: data syncs to your own chosen backend (Supabase/Turso/your MySQL server). Database keys live only in server env — invisible to the browser and site scanners; the browser holds only a 12-hour PIN session token. Details in [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
 
 ---
 
@@ -300,7 +295,7 @@ including `/api/health` require `X-Api-Key` (see the Current security section).
 
 - **Server-side GAS auth** — admin PIN login yields a session token (SHA-256+salt, valid 12 hours) with a throttle of 5 failures / 5 minutes. Sheet data via `action=all`/table name and data writes require an admin token; open without a token are `?action=ping`, the Web App HTML pages (including login/storefront), the `doPost` `login` action (throttled), and — when the Blogger snippet is installed — the three public storefront actions (`store`, `validate-coupon`, `store-checkout`). The admin PIN hash is stored as a ScriptProperty, but employee rows are returned whole to an admin session during sync, so **employee PIN hashes are sent to the admin session** (not to the public). `replace`/`append` sync does not write a server audit log — `tk_audit_log` is not proof that sync was recorded.
 - **Customer portal** — the portal PIN is the last 4 digits of the phone number, with a login throttle of 5 failures / 5 minutes and failed-login logging. There is no admin UI to display the current portal PIN, and no random per-customer PIN or rotation mechanism.
-- **Thin MySQL server** — all `/api/*` require `X-Api-Key`, including `/api/health`; rate limit 120 requests/minute/IP; CORS only allows the exact origin in the `ALLOWED_ORIGIN` env (without the env, all origins are refused); errors use generic messages, raw MySQL messages are never sent to the client.
+- **Thin MySQL server** — server-verified PIN login + 12-hour HMAC session token (`SESSION_SECRET` server-env only); without a token only the public storefront subset + health `{ok:true}`; first-seed without a token only while the database is empty; rate limit 120 requests/minute/IP + login lockout; CORS only the exact `ALLOWED_ORIGIN`; generic errors, raw MySQL messages never sent to the client.
 - **Vercel security headers** — CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy (`camera=(self)` because barcode scanning & face attendance use the camera; `geolocation=(self)` because attendance uses GPS — employees still have to allow location in the browser; `microphone=()`, `payment=()`, `usb=()`, and motion sensors stay disabled because no feature uses them) are set in `vercel.json`.
 - **Toolchain** — vite 6, react-router 7.18.7 (per `package-lock.json`).
 

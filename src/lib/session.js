@@ -455,5 +455,5 @@ export function logout() {
   logoutAdmin(); logoutPegawai()
   // Token dorong cloud ikut dibuang saat keluar, supaya perangkat
   // bersama tidak bisa mendorong data atas nama sesi sebelumnya.
-  try { localStorage.removeItem('tk_cloud_token'); sessionStorage.removeItem('tk_cloud_token') } catch {}
+  try { localStorage.removeItem('tk_cloud_token'); sessionStorage.removeItem('tk_cloud_token'); localStorage.removeItem('tk_mysql_token'); localStorage.removeItem('tk_turso_token') } catch {}
 }
