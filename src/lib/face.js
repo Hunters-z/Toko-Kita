@@ -4,14 +4,14 @@
 // Yang disimpan per karyawan hanya deskriptor 128 angka (employees[].faceDescriptor),
 // BUKAN foto mentah. Cocok bila jarak Euclidean < FACE_MATCH_THRESHOLD.
 //
-// Ambang 0,25 (dulu 0,6) — diukur 2026-11-29 di browser dgn foto tes ini:
+// Ambang 0,45 — ambang 0,25 terbukti menolak wajah asli paduka di HP (jarak 0,39, 2026-12-20); 0,45 masih di bawah ambang umum face-api 0,6. Pengukuran lama 0,25 — diukur 2026-11-29 di browser dgn foto tes ini:
 // wajah-sama maks 0,11 (jpg vs webp 0,06–0,09; varian terang/gelap/ukuran
 // 0,05–0,11; descriptor lama-vs-baru 0,07–0,08), beda-orang min 0,35
 // (A–B 0,59; A–C 0,35–0,37; B–C 0,53–0,55). Ambang 0,5 TIDAK cukup: A–C
 // 0,35 < 0,5 sehingga orang C tetap diterima sebagai A. Semua foto tes
 // AI-generated — uji foto orang nyata di HP tetap diperlukan sebelum ambang
 // ini dianggap final.
-export const FACE_MATCH_THRESHOLD = 0.25
+export const FACE_MATCH_THRESHOLD = 0.45
 
 // Sisi terpanjang gambar sebelum deteksi (px). Tiny detector (inputSize 320)
 // tidak stabil pada gambar ~1000px ke atas: foto webp A 1600px yang sudah
@@ -76,11 +76,19 @@ export async function descriptorFromImage(src) {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
     target = c
   }
-  const det = await faceapi
-    .detectSingleFace(target, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
-    .withFaceLandmarks()
-    .withFaceDescriptor()
-  return det ? det.descriptor : null
+  const opsi = new faceapi.TinyFaceDetectorOptions({ inputSize: 512, scoreThreshold: 0.4 })
+  const det = await faceapi.detectSingleFace(target, opsi).withFaceLandmarks().withFaceDescriptor()
+  if (!det) return null
+  // Rata-rata deskriptor asli + cermin: mengurangi variasi pose/kamera depan
+  // HP yang membuat wajah sama berjarak jauh. Pendaftaran memakai jalur sama.
+  try {
+    const w = target.width || img.width, h = target.height || img.height
+    const c = document.createElement('canvas'); c.width = w; c.height = h
+    const ctx = c.getContext('2d'); ctx.translate(w, 0); ctx.scale(-1, 1); ctx.drawImage(target, 0, 0)
+    const det2 = await faceapi.detectSingleFace(c, opsi).withFaceLandmarks().withFaceDescriptor()
+    if (det2) return Float32Array.from(det.descriptor, (v, i) => (v + det2.descriptor[i]) / 2)
+  } catch { /* cermin gagal: pakai deskriptor asli */ }
+  return det.descriptor
 }
 
 // Jarak Euclidean antara dua deskriptor (0 = wajah yang sama persis).

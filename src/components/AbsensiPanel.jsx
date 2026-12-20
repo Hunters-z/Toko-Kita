@@ -565,7 +565,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
               <div className="flex flex-wrap gap-2 mt-4">
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"><Icon as={Clock} size="sm" strokeWidth={1.5} /> Shift mulai {shiftStartFor(me.id, today)}</span>
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"><Icon as={MapPin} size="sm" strokeWidth={1.5} /> Radius {fmtJarak(radius)}</span>
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"><Icon as={ShieldCheck} size="sm" strokeWidth={1.5} /> Verifikasi wajah · jarak &lt; 0,25</span>
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"><Icon as={ShieldCheck} size="sm" strokeWidth={1.5} /> Verifikasi wajah · jarak &lt; 0,45</span>
               </div>
             </div>
             <div className="shrink-0 md:border-l md:border-line md:pl-6 md:text-right">
@@ -602,7 +602,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                   <div className="w-9 h-9 rounded-xl bg-hero-soft text-hero grid place-items-center shrink-0"><Icon as={Camera} size="md" /></div>
                   <div>
                     <h2 className="font-disp font-semibold text-[14px] leading-tight">Verifikasi Wajah</h2>
-                    <p className="text-[12px] text-muted-foreground">Arahkan wajah ke kamera atau unggah foto saat check-in / check-out.</p>
+                    <p className="text-[12px] text-muted-foreground">Arahkan wajah ke kamera langsung saat check-in / check-out (tanpa unggah foto).</p>
                   </div>
                 </div>
                 {recSaya?.photoIn
@@ -696,7 +696,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
               )}
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground mt-4">Terlambat otomatis jika check-in lewat jam mulai shift karyawan hari itu (diatur di menu Jadwal Kerja; bila karyawan tidak punya shift, pakai jam global {shiftStart} dari Pengaturan). Lembur dihitung dari durasi kerja di atas jam normal shift/aturan lembur. Setiap absen wajib verifikasi wajah (cocok dengan wajah yang didaftarkan di menu Karyawan, jarak &lt; 0,25) dan posisi di dalam radius toko ({fmtJarak(radius)}{office ? '' : ', radius belum diatur'}). Wajah yang tidak cocok membuat absen ditolak dan selfie disimpan dengan status "Perlu verifikasi" untuk diperiksa manual oleh admin.</p>
+          <p className="text-[11px] text-muted-foreground mt-4">Terlambat otomatis jika check-in lewat jam mulai shift karyawan hari itu (diatur di menu Jadwal Kerja; bila karyawan tidak punya shift, pakai jam global {shiftStart} dari Pengaturan). Lembur dihitung dari durasi kerja di atas jam normal shift/aturan lembur. Setiap absen wajib verifikasi wajah (cocok dengan wajah yang didaftarkan di menu Karyawan, jarak &lt; 0,45) dan posisi di dalam radius toko ({fmtJarak(radius)}{office ? '' : ', radius belum diatur'}). Wajah yang tidak cocok membuat absen ditolak dan selfie disimpan dengan status "Perlu verifikasi" untuk diperiksa manual oleh admin.</p>
         </TabsContent>}
 
         <TabsContent value="riwayat">
@@ -766,7 +766,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
           open
           onOpenChange={o => { if (!o) setSelfie(null) }}
           title={selfie.mode === 'in' ? `Verifikasi wajah — absen masuk ${selfie.emp.name}` : `Verifikasi wajah — absen pulang ${selfie.emp.name}`}
-          description="Arahkan wajah ke kamera atau unggah foto. Wajah dicocokkan dengan wajah yang didaftarkan di menu Karyawan, lalu lokasi dicek di dalam radius toko."
+          description="Arahkan wajah ke kamera langsung (tanpa unggah foto). Wajah dicocokkan dengan wajah yang didaftarkan di menu Karyawan, lalu lokasi dicek di dalam radius toko."
           cekWajah={photo => verifikasiWajah(photo, selfie.emp.faceDescriptor)}
           onSubmit={(photo, hasil) => simpanAbsen(selfie.mode, selfie.emp, photo, hasil?.distance)}
           onSimpanGagal={(photo, hasil) => simpanGagalAbsen(selfie.mode, selfie.emp, photo, hasil)}

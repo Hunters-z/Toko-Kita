@@ -9,7 +9,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHe
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { toast } from '@/components/ui/use-toast.jsx';
 import { getTheme, applyTheme } from '../lib/theme.js';
-import { t, getLang, setLang, nextLang, LANG_LABEL, productDescription } from '../lib/storefront-i18n.js';
+import { t, getLang, productDescription } from '../lib/storefront-i18n.js';
 import { getStore, setStore } from '../lib/erpModulesStore';
 import { nextNumber } from '../lib/crm.js';
 import { getWebsiteSettings, activePromoBanners } from '../lib/websiteSettings';
@@ -19,7 +19,7 @@ import { loadDB, effPrice } from '../lib/store.js';
 import { variantsOf, variantById, productStock, variantPriceRange, cartLineKey, lineName } from '../lib/variants.js';
 import { productPhotoSrc } from '../lib/productPhoto.js';
 import ProductPhoto from '../components/ProductPhoto.jsx';
-import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight , Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn, Globe } from 'lucide-react';
+import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight , Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
 const ONLINE_ORDERS_KEY = 'tk_online_orders';
@@ -203,13 +203,7 @@ export default function PublicStore() {
   // Bahasa toko (ID/EN) — tersimpan di localStorage (tk_lang).
   // Tanpa bahasa Arab (keputusan paduka 2026-12-09), jadi tidak ada RTL:
   // dir dokumen selalu 'ltr' (juga mereset bila dulu pernah tersimpan 'ar').
-  const [lang, setLangState] = useState(() => getLang());
-  const applyLang = (next) => {
-    setLangState(next);
-    setLang(next);
-    document.documentElement.lang = next;
-    document.documentElement.dir = 'ltr';
-  };
+  const [lang] = useState(() => getLang()); // menu bahasa ada di dalam Akun Saya /pelanggan (2026-12-20), pilihan tk_lang berlaku di etalase
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = 'ltr';
@@ -637,23 +631,15 @@ export default function PublicStore() {
             <Button
               variant="outline"
               size="icon"
-              onClick={() => applyLang(nextLang(lang))}
-              className="h-9 w-auto px-2.5 text-xs font-semibold"
-              title={t(lang, 'langCycle')}
-              aria-label={t(lang, 'langCycle')}
-            >
-              <Globe className="h-4 w-4" />
-              <span className="ms-1">{LANG_LABEL[lang]}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
               onClick={toggleTheme}
               className="h-9 w-9"
               title={theme === 'dark' ? t(lang, 'themeLight') : t(lang, 'themeDark')}
               aria-label={t(lang, 'themeToggle')}
             >
               {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            </Button>
+            <Button asChild variant="outline" className="h-9 gap-2 px-3 text-sm font-medium" aria-label={t(lang, 'accountAria')}>
+              <a href="/pelanggan"><User className="h-4 w-4" /><span className="sm:hidden">{t(lang, 'navAccountShort')}</span><span className="hidden sm:inline">{t(lang, 'navAccount')}</span></a>
             </Button>
             <Button onClick={() => setCartOpen(true)} className="h-9 gap-2 bg-blue-600 px-3.5 text-sm font-medium hover:bg-blue-700" aria-label={t(lang, 'cartAria')}>
               <ShoppingBag className="h-4 w-4" />
@@ -897,6 +883,7 @@ export default function PublicStore() {
           </div>
           <div className="flex items-center gap-5">
             <a href="#katalog" className="hover:text-slate-900 dark:hover:text-slate-100">{t(lang, 'footerCatalog')}</a>
+            <a href="/pelanggan" className="hover:text-slate-900 dark:hover:text-slate-100">{t(lang, 'navAccount')}</a>
           </div>
         </div>
       </footer>
@@ -929,6 +916,10 @@ export default function PublicStore() {
           </div>
           <span>{t(lang, 'navCart')}</span>
         </button>
+        <a href="/pelanggan" className="flex flex-col items-center justify-center rounded-lg px-4 py-1 text-[11px] font-medium text-slate-500 dark:text-slate-400" aria-label={t(lang, 'accountAria')}>
+          <User className="mb-0.5 h-5 w-5" />
+          <span>{t(lang, 'navAccount')}</span>
+        </a>
       </nav>
 
       {/* Quick View produk (Dialog shadcn) gaya referensi preview:

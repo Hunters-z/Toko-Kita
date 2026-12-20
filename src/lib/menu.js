@@ -29,7 +29,7 @@ export const MENU_GROUPS = [
       { label: 'Sales Order', path: '/admin/sales-order', icon: Receipt },
       { label: 'Delivery Order', path: '/admin/delivery', icon: Send },
       { label: 'Sales CRM', path: '/admin/sales', icon: Users },
-      { label: 'Portal Pelanggan', path: '/admin/portal-pelanggan', icon: Store },
+      { label: 'Portal Pelanggan', path: '/pelanggan', icon: Store },
       { label: 'Pesanan Online', path: '/admin/pesanan-online', icon: ShoppingBag },
       { label: 'Keranjang Terbengkalai', path: '/admin/keranjang-terbengkalai', icon: Clock },
       // Hanya mode Cafe/Restoran (businessMode 'cafe' di Pengaturan).

@@ -184,6 +184,10 @@ export default function App() {
         <Route path="/" element={<PublicStore/>}/>
         {/* Alamat lama /belanja dialihkan ke / (query dipertahankan). */}
         <Route path="/belanja" element={<BelanjaRedirect/>}/>
+        {/* Portal pelanggan publik: pelanggan masuk dari etalase (tombol
+            Akun Saya) dengan nomor HP + PIN yang diatur admin. */}
+        <Route path="/pelanggan" element={<CustomerPortal/>}/>
+        <Route path="/portal-pelanggan" element={<Navigate to="/pelanggan" replace />}/>
 
         <Route path="/admin" element={<Protected role="admin"><AdminLayout/></Protected>}>
            <Route index element={<ModuleGuard><Dashboard/></ModuleGuard>}/>
@@ -213,7 +217,7 @@ export default function App() {
            <Route path="quotation" element={<ModuleGuard><Quotations/></ModuleGuard>}/>
            <Route path="sales-order" element={<ModuleGuard><SalesOrders/></ModuleGuard>}/>
            <Route path="delivery" element={<ModuleGuard><Deliveries/></ModuleGuard>}/>
-           <Route path="portal-pelanggan" element={<ModuleGuard><CustomerPortal/></ModuleGuard>}/>
+           <Route path="portal-pelanggan" element={<Navigate to="/pelanggan" replace />}/>
            <Route path="pesanan-online" element={<ModuleGuard><OnlineOrders/></ModuleGuard>}/>
            <Route path="meja" element={<ModuleGuard><Tables/></ModuleGuard>}/>
            <Route path="dapur" element={<ModuleGuard><Kitchen/></ModuleGuard>}/>

@@ -1,4 +1,5 @@
-// Dialog ambil foto: kamera getUserMedia + fallback upload file.
+// Dialog ambil foto: HANYA kamera langsung getUserMedia (tanpa unggah file —
+// foto galeri bisa dipalsukan, perintah paduka 2026-12-20).
 // Dipakai untuk pendaftaran wajah karyawan (menu Karyawan) dan selfie absen.
 // Bila prop cekWajah diberikan, foto dicek dulu sebelum disimpan:
 //   - cocok  -> onSubmit(foto, hasil) lalu dialog menutup.
@@ -10,7 +11,7 @@ import { kompresFoto } from '../lib/absen.js'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog.jsx'
-import { Camera, ScanFace, Upload, RefreshCw } from 'lucide-react'
+import { Camera, ScanFace, RefreshCw } from 'lucide-react'
 
 export default function FaceCaptureDialog({ open, onOpenChange, title, description, cekWajah, onSubmit, onSimpanGagal }) {
   const [stream, setStream] = useState(null)
@@ -37,16 +38,16 @@ export default function FaceCaptureDialog({ open, onOpenChange, title, descripti
   const startCam = async () => {
     setErr(''); setShot(null); setFoto(null); setGagal(null)
     if (!navigator.mediaDevices?.getUserMedia) {
-      setErr('Perangkat ini tidak mendukung kamera browser. Silakan unggah foto sebagai gantinya.')
+      setErr('Perangkat ini tidak mendukung kamera browser. Absen wajah wajib kamera langsung.')
       return
     }
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
       setStream(s) // <video> dipasang srcObject-nya oleh useEffect di atas
     } catch (e) {
-      if (e.name === 'NotAllowedError') setErr('Izin kamera ditolak. Izinkan kamera untuk situs ini di pengaturan browser, atau unggah foto.')
-      else if (e.name === 'NotFoundError') setErr('Kamera tidak ditemukan di perangkat ini. Silakan unggah foto.')
-      else setErr('Kamera tidak bisa dibuka. Tutup aplikasi lain yang memakai kamera, atau unggah foto.')
+      if (e.name === 'NotAllowedError') setErr('Izin kamera ditolak. Izinkan kamera untuk situs ini di pengaturan browser lalu coba lagi.')
+      else if (e.name === 'NotFoundError') setErr('Kamera tidak ditemukan di perangkat ini. Absen wajah wajib kamera langsung.')
+      else setErr('Kamera tidak bisa dibuka. Tutup aplikasi lain yang memakai kamera lalu coba lagi.')
     }
   }
   const stopCam = () => { stream?.getTracks().forEach(t => t.stop()); setStream(null) }
@@ -55,14 +56,12 @@ export default function FaceCaptureDialog({ open, onOpenChange, title, descripti
     if (!v || !v.videoWidth) return
     const c = document.createElement('canvas')
     c.width = v.videoWidth; c.height = v.videoHeight
-    c.getContext('2d').drawImage(v, 0, 0)
+    const ctx = c.getContext('2d')
+    // Mirror seperti cermin (pratinjau + hasil foto sama-sama terbalik),
+    // pendaftaran & verifikasi memakai jalur ini jadi tetap konsisten.
+    ctx.translate(c.width, 0); ctx.scale(-1, 1); ctx.drawImage(v, 0, 0)
     setShot(c.toDataURL('image/jpeg', 0.9))
     stopCam()
-  }
-  const pilihFile = async e => {
-    const f = e.target.files?.[0]; if (!f) return
-    setErr(''); setGagal(null)
-    try { setShot(await kompresFoto(f)) } catch (err) { setErr(err.message) }
   }
   const ulang = () => { setShot(null); setFoto(null); setGagal(null); setErr(''); startCam() }
   const kirim = async () => {
@@ -122,7 +121,7 @@ export default function FaceCaptureDialog({ open, onOpenChange, title, descripti
           </div>
         ) : stream ? (
           <div className="space-y-3">
-            <video ref={videoRef} playsInline muted className="rounded-xl w-full max-h-72 object-cover border border-line bg-black" />
+            <video ref={videoRef} playsInline muted className="rounded-xl w-full max-h-72 object-cover border border-line bg-black -scale-x-100" />
             <div className="flex gap-2">
               <Button className="flex-1 gap-2" onClick={capture}><Icon as={Camera} size="md" /> Ambil foto</Button>
               <Button variant="outline" onClick={stopCam}>Matikan kamera</Button>
@@ -131,14 +130,10 @@ export default function FaceCaptureDialog({ open, onOpenChange, title, descripti
         ) : (
           <div className="space-y-3">
             <div className="h-40 rounded-xl border-2 border-dashed border-line grid place-items-center text-muted-foreground text-[13px] text-center px-6">
-              Kamera belum menyala. Tekan "Nyalakan kamera", atau unggah foto dari galeri bila kamera tidak tersedia.
+              Kamera belum menyala. Tekan "Nyalakan kamera" — foto wajib diambil langsung, tidak bisa unggah dari galeri.
             </div>
             <div className="flex flex-wrap gap-2">
               <Button className="flex-1 gap-2" onClick={startCam}><Icon as={Camera} size="md" /> Nyalakan kamera</Button>
-              <label className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-[13px] font-semibold cursor-pointer hover:bg-card2">
-                <Icon as={Upload} size="md" strokeWidth={1.5} /> Unggah foto
-                <input type="file" accept="image/*" capture="user" className="hidden" onChange={pilihFile} />
-              </label>
             </div>
           </div>
         )}

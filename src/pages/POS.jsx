@@ -1156,6 +1156,23 @@ export default function POS({ mode } = {}) {
             )}
             {loyaltyDisc > 0 && <p className="text-[12px] text-coral">Diskon tukar poin: −{rp(loyaltyDisc)} ({redeemPts} poin)</p>}
           </div>
+          {!isRental && (
+            <div className="mb-3 p-3 card2 rounded-xl space-y-2">
+              <p className="text-[12px] font-semibold flex items-center gap-1.5"><Icon as={Ticket} size="sm" className="text-hero" /> Kupon &amp; Gift Card</p>
+              <div className="flex gap-2">
+                <Input placeholder="Kode kupon" value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} className="text-[12px]" />
+                {appliedCoupon
+                  ? <Button variant="outline" size="sm" onClick={() => { setAppliedCoupon(null); setCouponCode('') }}>Batal</Button>
+                  : <Button variant="outline" size="sm" onClick={applyCoupon} className="gap-1"><Icon as={Ticket} size="sm" /> Pakai kupon</Button>}
+              </div>
+              <div className="flex gap-2">
+                <Input placeholder="Kode gift card" value={giftCode} onChange={e => setGiftCode(e.target.value.toUpperCase())} className="text-[12px]" />
+                {giftCard && <span className="text-[12px] self-center whitespace-nowrap">Saldo: <b>{rp(giftCard.balance)}</b></span>}
+              </div>
+              {giftCode && !giftCard && <p className="text-[11px] text-coral">Gift card tidak ditemukan.</p>}
+              {!cart.length && <p className="text-[11px] text-muted-foreground">Tambah produk dulu, lalu tekan Pakai kupon. Pembuatan kupon hanya admin (tab Kupon &amp; Gift Card di bawah).</p>}
+            </div>
+          )}
           {!cart.length && <p className="text-muted-foreground text-[13px]">Klik produk untuk menambah.</p>}
           {cart?.map(l => { const lineKey = cartLineKey(l.p.id, l.variant?.id); return (
             <div key={lineKey} className="py-2 border-b border-line last:border-0">
@@ -1214,22 +1231,6 @@ export default function POS({ mode } = {}) {
               {giftPreview > 0 && <div className="flex justify-between text-muted-foreground"><span>Gift card ({giftCard.code})</span><span>−{rp(giftPreview)}</span></div>}
               <div className="flex justify-between font-disp font-semibold text-[16px] pt-1 border-t border-line"><span>Total bayar</span><span className="text-hero">{rp(total)}</span></div>
             </div>
-            {!isRental && <>
-            {/* kupon & gift card */}
-            <div className="mt-2.5 p-3 card2 rounded-xl space-y-2">
-              <div className="flex gap-2">
-                <Input placeholder="Kode kupon" value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} className="text-[12px]" />
-                {appliedCoupon
-                  ? <Button variant="outline" size="sm" onClick={() => { setAppliedCoupon(null); setCouponCode('') }}>Batal</Button>
-                  : <Button variant="outline" size="sm" onClick={applyCoupon} className="gap-1"><Icon as={Ticket} size="sm" /> Pakai</Button>}
-              </div>
-              <div className="flex gap-2">
-                <Input placeholder="Kode gift card" value={giftCode} onChange={e => setGiftCode(e.target.value.toUpperCase())} className="text-[12px]" />
-                {giftCard && <span className="text-[12px] self-center whitespace-nowrap">Saldo: <b>{rp(giftCard.balance)}</b></span>}
-              </div>
-              {giftCode && !giftCard && <p className="text-[11px] text-coral">Gift card tidak ditemukan.</p>}
-            </div>
-            </>}
             <div className="grid grid-cols-4 gap-1.5 mt-3">
               {METHODS?.map(([k, label, Ic]) => (
                 <Button key={k} variant={method === k ? 'default' : 'secondary'} size="sm" onClick={() => setMethod(k)}

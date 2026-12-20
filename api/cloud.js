@@ -103,6 +103,33 @@ function subsetPublik(db) {
   if (db.tk_website_settings && typeof db.tk_website_settings === 'object') out.tk_website_settings = db.tk_website_settings
   return out
 }
+
+// ---- Portal pelanggan (2026-12-20): pelanggan login nomor HP + PIN yang
+// diatur admin (portalPinHash). Server hanya mengembalikan data milik
+// pelanggan itu — tidak pernah DB utuh. Token peran 'pelanggan' tidak
+// boleh tarik utuh / push (dijaga di handler di bawah).
+const digitHp = v => { let d = String(v || '').replace(/\D/g, ''); if (d.startsWith('62')) d = '0' + d.slice(2); return d }
+function dataPortal(db, cust) {
+  const milik = (list) => (Array.isArray(list) ? list : []).filter(r => r && r.customerId === cust.id)
+  const poin = (Array.isArray(db.tk_loyalty) ? db.tk_loyalty : []).find(l => l && l.customerId === cust.id)
+  return {
+    customer: { id: cust.id, name: cust.name || '', phone: cust.phone || '', address: cust.address || '', note: cust.note || '' },
+    shopName: db.settings?.shopName || 'Toko Kita',
+    logo: db.settings?.logo || '',
+    quotations: milik(db.tk_quotations),
+    orders: milik(db.tk_sales_orders),
+    deliveries: milik(db.tk_deliveries),
+    invoices: milik(db.invoices),
+    txs: milik(db.txs).filter(t => (t.loyaltyEarned || 0) > 0 || (t.loyaltyPointsUsed || 0) > 0)
+      .map(t => ({ id: t.id, date: t.date, loyaltyEarned: t.loyaltyEarned || 0, loyaltyPointsUsed: t.loyaltyPointsUsed || 0 })),
+    points: poin?.points || 0,
+  }
+}
+async function simpanCloud(db) {
+  await supa(TABLE, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
+    body: JSON.stringify({ key: ROW_KEY, value: db, updated_at: new Date().toISOString() }) })
+}
+
 const hashPin = (pin, salt) => 'sha256:' + createHash('sha256').update(`${salt}:${String(pin).trim()}`).digest('hex')
 function pinCocok(stored, pin, salt) {
   if (!stored) return false
@@ -168,7 +195,12 @@ export default async function handler(req, res) {
       const db = await tarikCloud()
       // Token sesi sah = perangkat login, boleh tarik utuh untuk sinkron.
       // Tanpa token hanya subset etalase publik.
-      return kirim(res, 200, { db: isiToken(req) ? db : subsetPublik(db) })
+      const isiGet = isiToken(req)
+      if (isiGet?.peran === 'pelanggan') {
+        const cust = (db?.customers || []).find(c => c.id === isiGet.id)
+        return cust ? kirim(res, 200, { portal: dataPortal(db, cust) }) : kirim(res, 401, { error: 'Sesi portal tidak sah.' })
+      }
+      return kirim(res, 200, { db: isiGet ? db : subsetPublik(db) })
     }
     if (req.method !== 'POST') return kirim(res, 405, { error: 'Metode tidak didukung.' })
     const body = await bacaBody(req)
@@ -196,8 +228,58 @@ export default async function handler(req, res) {
       gagalLogin.delete(kunciLogin(req, username))
       return kirim(res, 200, { db, token: buatToken('pegawai', emp.id), peran: 'pegawai' })
     }
+    if (body.action === 'portal-login') {
+      const phone = digitHp(body.phone)
+      const kunci = `portal|${phone}`
+      if (loginTerkunci(req, kunci)) return kirim(res, 429, { error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' })
+      const db = await tarikCloud()
+      if (!db) return kirim(res, 404, { error: 'Cloud masih kosong.' })
+      const cust = (db.customers || []).find(c => digitHp(c.phone) === phone && phone.length >= 9)
+      // Hanya PIN yang diatur admin; skema lama 4 digit terakhir nomor HP
+      // TIDAK diterima di pintu publik (siapa pun tahu nomor = tahu PIN).
+      if (!cust?.portalPinHash || !pinCocok(cust.portalPinHash, body.pin, db.settings?.pinSalt || '')) {
+        catatGagalLogin(req, kunci)
+        return kirim(res, 401, { error: 'Nomor HP atau PIN salah.' })
+      }
+      gagalLogin.delete(kunciLogin(req, kunci))
+      return kirim(res, 200, { token: buatToken('pelanggan', cust.id), portal: dataPortal(db, cust) })
+    }
     const isi = isiToken(req)
     if (!isi) return kirim(res, 401, { error: 'Sesi cloud tidak sah — login ulang lewat portal.' })
+    if (isi.peran === 'pelanggan') {
+      if (body.action === 'refresh') return kirim(res, 200, { token: buatToken('pelanggan', isi.id) })
+      const db = await tarikCloud()
+      const cust = (db?.customers || []).find(c => c.id === isi.id)
+      if (!cust) return kirim(res, 401, { error: 'Sesi portal tidak sah.' })
+      if (body.action === 'portal-data') return kirim(res, 200, { portal: dataPortal(db, cust) })
+      if (body.action === 'portal-profile') {
+        const name = String(body.name || '').trim()
+        const phone = String(body.phone || '').trim()
+        if (!name || digitHp(phone).length < 9) return kirim(res, 400, { error: 'Nama dan nomor HP valid wajib diisi.' })
+        if ((db.customers || []).some(c => c.id !== cust.id && digitHp(c.phone) === digitHp(phone)))
+          return kirim(res, 400, { error: 'Nomor HP sudah dipakai pelanggan lain.' })
+        Object.assign(cust, { name, phone, address: String(body.address || '').trim(), note: String(body.note || '').trim() })
+        await simpanCloud(db)
+        return kirim(res, 200, { portal: dataPortal(db, cust) })
+      }
+      if (body.action === 'portal-confirm') {
+        const inv = (db.invoices || []).find(i => i.id === body.invoiceId && i.customerId === cust.id)
+        if (!inv) return kirim(res, 404, { error: 'Tagihan tidak ditemukan.' })
+        const dibayar = Array.isArray(inv.payments) && inv.payments.length
+          ? inv.payments.reduce((a, x) => a + (Number(x.amount) || 0), 0) : (Number(inv.paidAmount) || 0)
+        const sisa = Math.max(0, (Number(inv.total) || 0) - dibayar)
+        const amount = Math.round(Number(body.amount))
+        const method = ['Tunai', 'Transfer', 'Bank'].includes(body.method) ? body.method : ''
+        if (!amount || amount <= 0 || amount > sisa || !method)
+          return kirim(res, 400, { error: 'Jumlah atau metode bayar tidak valid.' })
+        inv.paymentConfirmations = [...(Array.isArray(inv.paymentConfirmations) ? inv.paymentConfirmations : []),
+          { date: String(body.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10), amount, method,
+            note: String(body.note || '').trim().slice(0, 300), status: 'Menunggu verifikasi', createdAt: new Date().toISOString() }]
+        await simpanCloud(db)
+        return kirim(res, 200, { portal: dataPortal(db, cust) })
+      }
+      return kirim(res, 403, { error: 'Akun pelanggan tidak boleh melakukan aksi ini.' })
+    }
     if (body.action === 'refresh') {
       return kirim(res, 200, { token: buatToken(isi.peran || 'admin', isi.id || 'admin') })
     }
