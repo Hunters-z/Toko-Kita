@@ -1,4 +1,6 @@
-// Data layer Toko Kita: localStorage (ringan, tanpa setup), adapter GAS/Supabase opsional.
+// Data layer Toko Kita: localStorage (ringan, tanpa setup), backend Supabase/MySQL opsional.
+// Google Sheets hanya untuk versi GAS Apps Script — aplikasi React tidak
+// terhubung ke Sheets (koneksi dihapus 2026-12-20).
 //
 // DATA LAYER BARU (2026-11-28, src/lib/db.js): localStorage tetap sumber
 // kebenaran lokal & satu-satunya yang dipakai loadDB/saveDB secara sinkron.
@@ -12,8 +14,6 @@
 // memakai satu sama lain di dalam badan fungsi, bukan saat evaluasi modul.)
 // perubahan lokal akhirnya terdorong ke remote tanpa pernah memblokir UI.
 // Sinkron penuh (pull+merge+push) dijalankan initSync() dari main.jsx.
-// Adapter GAS lama (gas-adapter.js, data per sheet) TIDAK diganti oleh
-// lapisan ini.
 import { schedulePush } from './db.js'
 import { normalizeRacks } from './racks.js'
 import { normalizeVariants } from './variants.js'
@@ -86,11 +86,17 @@ const seed = {
 }
 
 export function loadDB() {
+  // Sisa koneksi Google Sheets lama (dihapus 2026-12-20): token/status
+  // sinkron GAS di perangkat dibuang supaya tidak ada kredensial menganggur.
+  try { localStorage.removeItem('tk_gas_token'); localStorage.removeItem('tk_gas_sync_status') } catch {}
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return migrate(structuredClone(seed))
-    const db = JSON.parse(raw)
-    return migrate(db)
+    const db = migrate(JSON.parse(raw))
+    // Dummy lama yang dibersihkan migrate disimpan permanen + terdorong
+    // ke cloud lewat saveDB, supaya tidak muncul lagi di perangkat lain.
+    if (db._dummyDibersihkan) { delete db._dummyDibersihkan; try { saveDB(db) } catch {} }
+    return db
   } catch { return migrate(structuredClone(seed)) }
 }
 
@@ -144,6 +150,31 @@ function migrate(db) {
   // Nama generik 'Umum' (label default transaksi kasir tanpa pelanggan)
   // TIDAK PERNAH di-stamp — itu bukan pelanggan, walau ada pelanggan yang
   // kebetulan bernama sama.
+  // Bersihkan dummy lama (perintah paduka 2026-12-20): HANYA baris yang
+  // persis seed lama — produk id p1–p12 dengan nama/foto/deskripsi seed,
+  // pelanggan c1–c3 dengan nama seed. Produk/pelanggan asli (id uid dari
+  // form, atau seed yang sudah diubah namanya admin) tidak disentuh.
+  // Penanda deletedProducts membuat dummy tidak hidup lagi dari cloud.
+  const DUMMY_NAMA = { p1: 'Kopi Arabika 250g', p2: 'Teh Melati', p3: 'Cokelat Timur', p4: 'Kacang Garing', p5: 'Beras Premium 5kg', p6: 'Minyak Goreng 1L' }
+  // Nama persis seed, ATAU foto+deskripsi seed sekaligus (p7–p12). Foto
+  // saja tidak cukup: migrate lama mem-backfill foto seed ke produk yang
+  // mungkin sudah diubah admin jadi produk asli.
+  const dummyProduk = pr => pr && /^p([1-9]|1[0-2])$/.test(String(pr.id)) &&
+    (DUMMY_NAMA[pr.id] === pr.name ||
+     (/^p(7|8|9|1[0-2])$/.test(String(pr.id)) && productPhotos[pr.id] === pr.photo &&
+      (productDescriptions[pr.id] === pr.description || productDescriptionsEn[pr.id] === pr.descriptionEn)))
+  const dummyDitemukan = db.products.filter(dummyProduk)
+  if (dummyDitemukan.length) {
+    const penanda = new Map((Array.isArray(db.deletedProducts) ? db.deletedProducts : []).filter(e => e?.id != null).map(e => [String(e.id), e]))
+    dummyDitemukan.forEach(pr => penanda.set(String(pr.id), { id: pr.id, name: pr.name, at: new Date().toISOString() }))
+    db.deletedProducts = [...penanda.values()]
+    db.products = db.products.filter(pr => !dummyProduk(pr))
+    db._dummyDibersihkan = true
+  }
+  const DUMMY_PELANGGAN = { c1: 'Budi Santoso', c2: 'PT Maju Jaya', c3: 'Toko Sinar' }
+  const pelangganSebelum = db.customers.length
+  db.customers = db.customers.filter(c => !(c && DUMMY_PELANGGAN[c.id] === c.name))
+  if (db.customers.length !== pelangganSebelum) db._dummyDibersihkan = true
   backfillCustomerIds(db)
   // Karyawan/pelanggan tanpa nama (mis. baris hasil sinkron/restore yang
   // kehilangan field name) membuat halaman Karyawan/Gaji/Pelanggan blank
@@ -162,6 +193,10 @@ function migrate(db) {
       if (db.settings[k] === undefined) db.settings[k] = seed.settings[k]
     }
   }
+  // URL Web App GAS lama tidak dipakai lagi di React (Sheets hanya GAS).
+  if (db.settings) delete db.settings.gasUrl
+  // photoUrl Drive lama dibuang: foto React hanya data URL di DB toko.
+  db.products?.forEach(pr => { if (pr) delete pr.photoUrl })
   if (!Array.isArray(db.tables)) db.tables = structuredClone(seed.tables)
   if (!Array.isArray(db.settings.roles)) db.settings.roles = ['Kasir','Gudang','Manager']
   db.products?.forEach(p => {

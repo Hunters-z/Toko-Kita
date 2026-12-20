@@ -1088,7 +1088,7 @@ export default function POS({ mode } = {}) {
                   className={'card p-3.5 text-left hover:shadow-pop transition-shadow relative ' + (habis || !session ? 'opacity-60 cursor-not-allowed' : '')}>
                   {p.isBundle && <span className="absolute top-2 right-2 pill bg-bluea-soft text-bluea">Paket</span>}
                   {(p.discount > 0) && <span className="absolute top-2 left-2 pill bg-coral-soft text-coral">-{p.discount}%</span>}
-                  {/* Foto tampil: photoUrl (Drive) > photo (data URL lokal) > ikon. */}
+                  {/* Foto tampil: photo (data URL di DB toko) > ikon. */}
                   <ProductPhoto product={p}
                     imgClassName="mb-2 h-12 w-12 rounded-lg border border-line bg-white object-cover"
                     fallbackClassName="mb-2 flex h-12 w-12 items-center justify-center rounded-lg border border-line bg-slate-50 text-2xl" />

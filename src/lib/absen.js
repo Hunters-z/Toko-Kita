@@ -17,8 +17,9 @@ export function fmtJarak(m) {
   return `${(m/1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
 }
 
+// Tautan peta OpenStreetMap (bukan Google Maps — React tanpa koneksi Google).
 export function linkMaps(lat, lng) {
-  return `https://www.google.com/maps?q=${lat},${lng}`
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`
 }
 
 // Ambil posisi saat ini. Promise: {lat, lng, accuracy} atau lempar Error berbahasa awam.

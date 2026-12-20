@@ -175,7 +175,7 @@ export default function StockMovesList({ compact = false }) {
         <div className="form-grid">
           <Filter label="Cari produk / SKU / ref">
             <div className="relative">
-              <Input className="w-52 h-9 text-[13px] pr-10" placeholder="Nama, SKU, atau no. dokumen…" value={dSearch} onChange={e => setDSearch(e.target.value)} />
+              <Input className="w-full h-9 text-[13px] pr-10" placeholder="Nama, SKU, atau no. dokumen…" value={dSearch} onChange={e => setDSearch(e.target.value)} />
               <Button variant="ghost" size="icon" onClick={() => setScanning(true)} className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" title="Scan Barcode" aria-label="Scan barcode">
                 <Icon as={ScanBarcode} size="sm" />
               </Button>
@@ -183,7 +183,7 @@ export default function StockMovesList({ compact = false }) {
           </Filter>
           <Filter label="Jenis">
             <Select value={(dJenis) || '__all__'} onValueChange={v => setDJenis((v === '__all__' ? '' : v))}>
-              <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="Semua jenis" /></SelectTrigger>
+              <SelectTrigger className="w-full h-9 text-[13px]"><SelectValue placeholder="Semua jenis" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">Semua jenis</SelectItem>
                 {Object.entries(JENIS).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}
@@ -192,27 +192,29 @@ export default function StockMovesList({ compact = false }) {
           </Filter>
           <Filter label="Pelaku">
             <Select value={(dActor) || '__all__'} onValueChange={v => setDActor((v === '__all__' ? '' : v))}>
-              <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="Semua pelaku" /></SelectTrigger>
+              <SelectTrigger className="w-full h-9 text-[13px]"><SelectValue placeholder="Semua pelaku" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">Semua pelaku</SelectItem>
                 {actors.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}
               </SelectContent>
             </Select>
           </Filter>
-          <Filter label="Dari tanggal"><Input type="date" className="h-9 text-[13px]" value={dDateFrom} onChange={e => setDDateFrom(e.target.value)} /></Filter>
-          <Filter label="Sampai tanggal"><Input type="date" className="h-9 text-[13px]" value={dDateTo} onChange={e => setDDateTo(e.target.value)} /></Filter>
+          <Filter label="Dari tanggal"><Input type="date" className="w-full h-9 text-[13px]" value={dDateFrom} onChange={e => setDDateFrom(e.target.value)} /></Filter>
+          <Filter label="Sampai tanggal"><Input type="date" className="w-full h-9 text-[13px]" value={dDateTo} onChange={e => setDDateTo(e.target.value)} /></Filter>
           <Filter label="Gudang">
             <Select value={(dWarehouse) || '__all__'} onValueChange={v => setDWarehouse((v === '__all__' ? '' : v))}>
-              <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="Semua gudang" /></SelectTrigger>
+              <SelectTrigger className="w-full h-9 text-[13px]"><SelectValue placeholder="Semua gudang" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">Semua gudang</SelectItem>
                 {warehouses.map(w => <SelectItem key={w.id} value={w.name}>{w.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </Filter>
-          <Button size="sm" onClick={terapkanFilter}>Terapkan</Button>
-          <Button variant="ghost" size="sm" onClick={resetFilter}>Reset filter</Button>
-          <Button variant="outline" size="sm" onClick={exportCsv} className="gap-1.5 ml-auto"><Icon as={Download} size="sm" /> Unduh CSV</Button>
+          <div className="w-full flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={terapkanFilter}>Terapkan</Button>
+            <Button variant="ghost" size="sm" onClick={resetFilter}>Reset filter</Button>
+            <Button variant="outline" size="sm" onClick={exportCsv} className="gap-1.5 ml-auto"><Icon as={Download} size="sm" /> Unduh CSV</Button>
+          </div>
         </div>
       </Card>
 
@@ -268,9 +270,9 @@ export default function StockMovesList({ compact = false }) {
 
 function Filter({ label, children }) {
   return (
-    <label className="flex flex-col gap-1.5">
-      <Label>{label}</Label>
+    <div className="field-row">
+      <span className="field-label">{label}</span>
       {children}
-    </label>
+    </div>
   )
 }

@@ -7,8 +7,8 @@
 //   File ini TIDAK mengganti penyimpanan lokal itu — localStorage tetap
 //   sumber kebenaran lokal & satu-satunya yang dipakai loadDB/saveDB secara
 //   sinkron. Yang ditambahkan di sini adalah lapisan sinkronisasi ke backend
-//   jarak jauh (Supabase / MySQL via API tipis), dengan pola yang sama seperti
-//   gas-adapter.js (gabung per id, remote menang) tapi untuk objek DB utuh.
+//   jarak jauh (Supabase / MySQL via API tipis), gabung per id (remote
+//   menang) untuk objek DB utuh.
 //
 // ALUR:
 //   - saveDB() (store.js) tetap sinkron ke localStorage, lalu memicu
@@ -48,8 +48,8 @@
 // STATUS SINKRON (localStorage 'tk_db_sync_status'):
 //   { adapter, lastSyncAt, lastPullAt, lastPushAt, pulledRows, pushedRows, error }
 //
-// CATATAN KEAMANAN: anonKey Supabase & apiKey MySQL tersimpan di localStorage
-//   (sama seperti gasUrl di db.settings). Jangan pernah menulis kunci itu ke
+// CATATAN KEAMANAN: anonKey Supabase & apiKey MySQL tersimpan di localStorage.
+//   Jangan pernah menulis kunci itu ke
 //   log, dan jangan kirim ke pihak lain selain backend yang dikonfigurasi.
 import { loadDB, saveDB } from './store.js'
 
@@ -308,8 +308,8 @@ function clone(v) {
   return JSON.parse(JSON.stringify(v))
 }
 
-// Gabung dua daftar baris berdasarkan id — pola yang sama dengan mergeById
-// di gas-adapter.js: baris remote menang bila id sama, baris yang hanya ada
+// Gabung dua daftar baris berdasarkan id: baris remote menang bila id
+// sama, baris yang hanya ada
 // di satu sisi dipertahankan, baris tanpa id dibuang.
 function mergeById(localRows, remoteRows) {
   const byId = new Map()
@@ -321,7 +321,7 @@ function mergeById(localRows, remoteRows) {
 function isRowList(rows) {
   // Array dianggap "daftar baris" bila semua elemennya objek polos.
   // Baris ber-id digabung per id (remote menang); baris tanpa id dibuang
-  // oleh mergeById — sama seperti gas-adapter.js. Syaratnya sengaja
+  // oleh mergeById. Syaratnya sengaja
   // "semua elemen objek", BUKAN "semua elemen ber-id": satu baris liar
   // tanpa id di tengah daftar ber-id harus dibuang, bukan membuat seluruh
   // daftar jatuh ke "remote menang utuh" (yang akan menghapus baris yang
@@ -365,8 +365,7 @@ export function countRows(db) {
 //   - employees: karyawan yang sudah ada lokal memakai pin/credId lokal
 //     apa pun isi remote; karyawan yang hanya ada di remote ikut digabung
 //     TANPA pin/credId (tidak bisa login sampai admin mengatur PIN lewat
-//     menu Karyawan) — aturan yang sama dengan tarikan GAS
-//     (gas-adapter.js, sheet 'pegawai').
+//     menu Karyawan).
 // Push ke remote (schedulePush / syncNow seed) tetap mengirim DB lokal
 // apa adanya ke backend yang dikonfigurasi — backend itu diasumsikan
 // tepercaya (lihat peringatan di Settings.jsx). Yang diperbaiki di sini
@@ -831,7 +830,7 @@ export function initSync() {
       // dialihkan ke cloud otomatis bila variabel server terisi —
       // perangkat itu sebelumnya tidak pernah memakai env Vercel.
       // Mode Lokal sendiri yang dipilih eksplisit tetap dihormati,
-      // begitu juga backend MySQL/GAS pilihan pengguna.
+      // begitu juga backend MySQL pilihan pengguna.
       const adapterAwal = getActiveAdapter()
       if ((adapterAwal === 'local' || adapterAwal === 'supabase') && getDataMode() !== 'local') {
         const { statusCloud } = await import('./adapters/cloud.js')

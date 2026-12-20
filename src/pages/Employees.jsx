@@ -227,7 +227,7 @@ export default function Employees() {
   // Hapus karyawan: hanya sesi admin. Baris karyawan (termasuk akses
   // login + deskriptor wajah) dibuang, tetapi data terkait lama
   // (absensi, kontrak, izin, klaim, gaji) TIDAK ikut dihapus.
-  // Penanda deletedEmployees ikut tersinkron ke cloud/Sheets supaya
+  // Penanda deletedEmployees ikut tersinkron ke cloud supaya
   // karyawan tidak hidup lagi saat perangkat lain menarik data lama;
   // namanya tetap terbaca di riwayat. Akun admin bukan baris karyawan
   // dan tidak punya tombol hapus.

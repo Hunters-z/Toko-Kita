@@ -2,7 +2,6 @@ import { useState, useRef } from 'react'
 import { loadDB, saveDB, resetDB, ppnRateOf, formatPpnRate } from '../lib/store.js'
 import { logAction } from '../lib/audit.js'
 import { changeAdminPin, adminMustChangePin } from '../lib/session.js'
-import { getSyncStatus, syncGas, testGasConnection, loginGas, getGasSessionInfo, clearGasToken } from '../lib/gas-adapter.js'
 import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials, ringkasStatusSinkron, pesanGagalHasilSinkron, hubungkanSupabase, setDataMode } from '../lib/db.js'
 import { getPricelists, saveList, KEYS as CRM_KEYS } from '../lib/crm.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
@@ -38,26 +37,8 @@ export default function Settings() {
   const [pinKonfirmasi, setPinKonfirmasi] = useState('')
   const [pinMsg, setPinMsg] = useState('')
   const [pinBusy, setPinBusy] = useState(false)
-  // Status sinkron Google Sheets yang nyata (tanggal + jumlah baris terakhir).
-  const [syncStatus, setSyncStatus] = useState(getSyncStatus())
-  const [syncBusy, setSyncBusy] = useState(false)
-  const [syncMsg, setSyncMsg] = useState('')
-  // Sesi GAS (N1, 2026-11-29): sinkron butuh token sesi admin Web App GAS
-  // (12 jam). PIN hanya dipakai sekali saat "Hubungkan" — tokennya yang
-  // disimpan (localStorage tk_gas_token), PIN tidak pernah disimpan.
-  const [gasPin, setGasPin] = useState('')
-  const [gasLoginBusy, setGasLoginBusy] = useState(false)
-  const [gasLoginMsg, setGasLoginMsg] = useState('')
-  const [gasSession, setGasSession] = useState(getGasSessionInfo())
   // Backend data (localStorage key tk_db_backend, bukan db.settings — lihat lib/db.js).
   const [backendCfg, setBackendCfg] = useState(getBackendConfig())
-  // Mode backend eksklusif (2026-12-10): sinkron data GAS/Sheets hanya jalan
-  // bila backend aktif = Lokal. Bila Supabase/MySQL aktif, HANYA tombol
-  // Sinkronkan yang nonaktif supaya data Sheets tidak menabrak
-  // Supabase/MySQL — Hubungkan + Uji Koneksi tetap aktif, dan unggah foto
-  // ke Drive tetap jalan di backend apa pun (pengecualian foto).
-  const gasNonaktif = backendCfg.adapter !== 'local'
-  const gasNonaktifPesan = 'Sinkron data Sheets nonaktif karena backend ' + (backendCfg.adapter === 'supabase' ? 'Supabase' : backendCfg.adapter === 'mysql' ? 'MySQL' : backendCfg.adapter) + ' aktif — hanya satu backend data yang jalan. Login GAS tetap bisa dipakai. Ganti Backend Data ke Lokal untuk memakai sinkron Sheets lagi.'
   const [dbSyncStatus, setDbSyncStatus] = useState(getDbSyncStatus())
   const [dbTestBusy, setDbTestBusy] = useState(false)
   const [dbTestMsg, setDbTestMsg] = useState('')
@@ -76,13 +57,13 @@ export default function Settings() {
   const dbStatusRingkas = ringkasStatusSinkron(dbSyncStatus, backendCfg.adapter)
   // Daftar Harga / pricelist (2026-12-10): penyesuaian % terhadap harga
   // ecer (setelah diskon produk). Disimpan di localStorage tk_pricelists —
-  // per perangkat, TIDAK ikut sinkron Supabase/MySQL/GAS (koleksi terpisah
+  // per perangkat, TIDAK ikut sinkron Supabase/MySQL (koleksi terpisah
   // dari DB utama). Disimpan saat field kehilangan fokus / tambah / hapus.
   const [pricelists, setPricelists] = useState(() => getPricelists())
   const simpanPricelists = next => { setPricelists(next); saveList(CRM_KEYS.pricelists, next) }
   // Foto Profil Admin (2026-12-10): diproses seperti logo (maks 512px,
   // < ~200 KB) lalu disimpan di settings.adminPhoto — tampil di sidebar
-  // sebagai ganti huruf awal; ikut backup JSON, tidak ikut sinkron Sheets.
+  // sebagai ganti huruf awal; ikut backup JSON.
   const adminPhotoInputRef = useRef(null)
   const unggahFotoAdmin = async (e) => {
     const file = e.target.files?.[0]
@@ -177,9 +158,9 @@ export default function Settings() {
   // field yang berubah. Input teks memanggil set() per ketikan — log-nya
   // di-debounce 1,2 detik dan digabung (sebelum pertama → sesudah terakhir)
   // supaya satu kali mengetik tidak membanjiri log. Nilai rahasia
-  // (URL GAS, PIN/hash/kunci) tidak pernah ditulis nilainya.
+  // (URL backend, PIN/hash/kunci) tidak pernah ditulis nilainya.
   const settingLogTimers = useRef({})
-  const isSecretSetting = k => /pin|hash|salt|key|token|secret|password|gasurl|url/i.test(k)
+  const isSecretSetting = k => /pin|hash|salt|key|token|secret|password|url/i.test(k)
   const queueSettingLog = (field, before, after, detail) => {
     const timers = settingLogTimers.current
     if (timers[field]) clearTimeout(timers[field].timer)
@@ -228,9 +209,7 @@ export default function Settings() {
   const flash = t => { setMsg(t); setTimeout(()=>setMsg(''),2000) }
   // Logo usaha (2026-11-30): pengguna bisa mengganti logo sendiri. File
   // dikecilkan di browser (processLogoFile: maks 512px, < ~200 KB) lalu
-  // disimpan sebagai data URL di settings.logo — ikut backup JSON, tapi
-  // TIDAK ikut sinkron Google Sheets (settings memang tidak ada di
-  // SHEET_TO_DB gas-adapter.js; sel Sheets juga tidak muat data URL).
+  // disimpan sebagai data URL di settings.logo — ikut backup JSON.
   const logoInputRef = useRef(null)
   const unggahLogo = async (e) => {
     const file = e.target.files?.[0]
@@ -394,7 +373,7 @@ export default function Settings() {
                 <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={unggahLogo} />
               </div>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB. Logo dikecilkan otomatis sebelum disimpan (maks ~200 KB) dan tampil di toko online, sidebar admin, dan favicon browser. Tersimpan di perangkat ini &amp; ikut backup JSON; tidak ikut sinkron Google Sheets.</p>
+            <p className="text-[11px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB. Logo dikecilkan otomatis sebelum disimpan (maks ~200 KB) dan tampil di toko online, sidebar admin, dan favicon browser. Tersimpan di perangkat ini &amp; ikut backup JSON; ikut backup JSON.</p>
           </div>
           <label className="flex items-center gap-3 cursor-pointer">
             <div onClick={()=>set('ppnOn',!db.settings?.ppnOn)} className={'sw '+(db.settings?.ppnOn?'on':'')}><i/></div>
@@ -493,7 +472,7 @@ export default function Settings() {
             ))}
             <div>
               <Button variant="outline" size="sm" onClick={() => simpanPricelists([...pricelists, { id: 'pl-' + Date.now(), name: 'Daftar baru', adjustment: 0 }])}>+ Tambah daftar harga</Button>
-              <p className="text-[11px] text-muted-foreground mt-1.5">Tersimpan di perangkat ini (tidak ikut sinkron Supabase/MySQL/GAS). Menghapus pricelist Grosir membuat harga grosir otomatis kembali ke harga ecer, kecuali produk punya harga grosir sendiri.</p>
+              <p className="text-[11px] text-muted-foreground mt-1.5">Tersimpan di perangkat ini (tidak ikut sinkron Supabase/MySQL). Menghapus pricelist Grosir membuat harga grosir otomatis kembali ke harga ecer, kecuali produk punya harga grosir sendiri.</p>
             </div>
           </div>
         </CardContent>
@@ -554,7 +533,7 @@ export default function Settings() {
                 <input ref={adminPhotoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={unggahFotoAdmin} />
               </div>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB (dikecilkan otomatis &lt; ~200 KB). Foto tampil di sidebar sebagai ganti huruf awal. Tersimpan di perangkat ini &amp; ikut backup JSON; tidak ikut sinkron Google Sheets.</p>
+            <p className="text-[11px] text-muted-foreground mt-1.5">PNG / JPG / WebP / SVG, maks 2 MB (dikecilkan otomatis &lt; ~200 KB). Foto tampil di sidebar sebagai ganti huruf awal. Tersimpan di perangkat ini &amp; ikut backup JSON; ikut backup JSON.</p>
           </div>
           <p className="text-[12px] text-muted-foreground">PIN disimpan sebagai hash SHA-256, bukan plaintext. PIN baru harus 4–6 angka dan tidak boleh memakai PIN yang sudah pernah tersebar sebagai PIN awal.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -792,104 +771,6 @@ export default function Settings() {
             <Icon as={ShieldAlert} size="sm" className="mt-0.5 shrink-0"/>
             <span>Perhatian: data yang tersinkron mencakup SELURUH data toko, termasuk hash PIN karyawan. Hanya pakai backend yang kamu percaya. Kredensial tersimpan di browser ini saja dan terlihat oleh siapa pun yang bisa membuka DevTools di perangkat ini.</span>
           </p>
-        </CardContent>
-      </Card>
-      <Card className="card">
-        <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Database} size="md" className="text-hero"/> Koneksi Google Sheets (Opsional)</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          {gasNonaktif && (
-            <p className="text-[12px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{gasNonaktifPesan}</p>
-          )}
-          <p className="text-[12px] text-muted-foreground">Hubungkan aplikasi Vercel ini ke Google Apps Script / Google Sheets Anda agar data aman dari kehilangan lokal. Sinkronisasi menggabungkan data per ID (baris yang sama dimenangkan data Sheets) lalu mendorong hasilnya kembali.</p>
-          <p className="text-[12px] text-muted-foreground">Sejak perbaikan keamanan 29 Nov 2026, sinkron butuh login: masukkan PIN admin Web App GAS (PIN yang sama dipakai login di halaman Web App — bisa berbeda dengan PIN admin aplikasi ini) lalu tekan "Hubungkan". Sesi berlaku 12 jam; bila kedaluwarsa, sinkron menolak dengan pesan yang jelas dan data lokal tetap utuh — hubungkan ulang, jangan ulangi sinkron.</p>
-          <div>
-            <label className="form-label block mb-1.5">PIN admin Google Sheets</label>
-            <div className="flex gap-2">
-              <Input type="password" inputMode="numeric" placeholder="PIN admin Web App GAS" value={gasPin} onChange={e => { setGasPin(e.target.value); setGasLoginMsg('') }} autoComplete="off" />
-              {gasSession.loggedIn ? (
-                <Button variant="outline" onClick={() => {
-                  clearGasToken(); setGasSession(getGasSessionInfo()); setGasPin('')
-                  setGasLoginMsg('Terputus dari Google Sheets. Sinkron tidak bisa jalan sampai dihubungkan lagi.')
-                }}>Putuskan</Button>
-              ) : (
-                <Button variant="outline" disabled={gasLoginBusy || !db.settings?.gasUrl} onClick={async () => {
-                  if (!db.settings?.gasUrl) { setGasLoginMsg('Masukkan URL Web App terlebih dahulu.'); return }
-                  if (!gasPin) { setGasLoginMsg('Masukkan PIN admin Google Sheets.'); return }
-                  setGasLoginBusy(true); setGasLoginMsg('')
-                  try {
-                    const hasil = await loginGas(db.settings.gasUrl, gasPin)
-                    setGasPin(''); setGasSession(getGasSessionInfo())
-                    setGasLoginMsg('Terhubung ke Google Sheets sebagai admin' + (hasil.expiresAt ? ' (sesi sampai ' + new Date(hasil.expiresAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ').' : '.'))
-                    toast({ title: 'Terhubung ke Google Sheets.' })
-                  } catch (e) {
-                    setGasLoginMsg(e.message)
-                  } finally { setGasLoginBusy(false) }
-                }}>{gasLoginBusy ? 'Menghubungkan…' : 'Hubungkan'}</Button>
-              )}
-            </div>
-            {gasSession.loggedIn
-              ? <p className="text-[12px] font-semibold text-emerald-700 mt-1.5">Terhubung sebagai admin{gasSession.expiresAt ? ' · sesi sampai ' + new Date(gasSession.expiresAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}.</p>
-              : <p className="text-[12px] text-muted-foreground mt-1.5">Belum terhubung — sinkron tidak bisa jalan sampai dihubungkan. PIN tidak disimpan di mana pun.</p>}
-            {gasLoginMsg && <p className="text-[12px] font-semibold mt-1.5">{gasLoginMsg}</p>}
-          </div>
-          <div>
-            <label className="form-label block mb-1.5">URL Web App Google Apps Script</label>
-            <div className="flex gap-2">
-              <Input placeholder="https://script.google.com/macros/s/.../exec" value={db.settings?.gasUrl || ''} onChange={e => set('gasUrl', e.target.value)} />
-              <Button variant="outline" onClick={async () => {
-                if (!db.settings?.gasUrl) { toast({ title: 'Masukkan URL Web App terlebih dahulu' }); return; }
-                try {
-                  await testGasConnection(db.settings.gasUrl);
-                  toast({ title: 'Terhubung ke Web App Toko Kita.' });
-                } catch (e) {
-                  toast({ title: 'Gagal terhubung: ' + e.message });
-                }
-              }}>Uji Koneksi</Button>
-            </div>
-          </div>
-          <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-1">
-            <div className="font-semibold">Status sinkronisasi</div>
-            {syncStatus ? (
-              <>
-                <div>Terakhir sinkron: <b>{new Date(syncStatus.lastSyncAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</b></div>
-                <div>
-                  {Object.values(syncStatus.pulled || {}).reduce((s, n) => s + (n || 0), 0)} baris ditarik dari Sheets · {Object.values(syncStatus.pushed || {}).reduce((s, n) => s + (n || 0), 0)} baris didorong ke Sheets
-                </div>
-                {syncStatus.error
-                  ? <div className="text-red-600 font-semibold">Sinkron terakhir bermasalah: {syncStatus.error}</div>
-                  : <div className="text-emerald-700 font-semibold flex items-center gap-1.5"><Icon as={CheckCircle2} size="sm" /> Sinkron terakhir berhasil.</div>}
-              </>
-            ) : (
-              <div className="text-muted-foreground">Belum pernah sinkron. Tekan "Sinkronkan Sekarang" untuk menarik data dari Sheets dan mendorong data lokal.</div>
-            )}
-            {syncMsg && <div className="font-semibold">{syncMsg}</div>}
-          </div>
-          <Button variant="outline" className="gap-2" disabled={gasNonaktif || syncBusy || !db.settings?.gasUrl || !gasSession.loggedIn} onClick={async () => {
-            if (!db.settings?.gasUrl) { toast({ title: 'Masukkan URL Web App terlebih dahulu' }); return; }
-            if (!gasSession.loggedIn) { setSyncMsg('Belum terhubung ke Google Sheets. Hubungkan dulu dengan PIN admin di atas.'); return; }
-            setSyncBusy(true); setSyncMsg('')
-            try {
-              const { db: dbBaru, status } = await syncGas(db.settings.gasUrl)
-              const dbSebelum = db
-              setDb(dbBaru); setSyncStatus(status)
-              const ditarik = Object.values(status.pulled).reduce((s, n) => s + (n || 0), 0)
-              const didorong = Object.values(status.pushed).reduce((s, n) => s + (n || 0), 0)
-              setSyncMsg(`Sinkron selesai: ${ditarik} baris ditarik, ${didorong} baris didorong.`)
-              logAction({
-                action: 'sinkron', entity: 'pengaturan', entityId: 'google-sheets',
-                detail: `Sinkron Google Sheets selesai: ${ditarik} baris ditarik, ${didorong} baris didorong`,
-                before: null,
-                after: { ditarik, didorong },
-              })
-              logStockDiffs(dbSebelum, dbBaru, 'sinkron Google Sheets')
-              toast({ title: 'Sinkronisasi selesai.' })
-            } catch (e) {
-              setSyncStatus(getSyncStatus())
-              setGasSession(getGasSessionInfo())
-              setSyncMsg('Sinkron gagal: ' + e.message)
-            } finally { setSyncBusy(false) }
-          }}><Icon as={RefreshCw} size="sm" /> {syncBusy ? 'Menyinkronkan…' : 'Sinkronkan Sekarang'}</Button>
-          {!gasSession.loggedIn && db.settings?.gasUrl && <p className="text-[12px] text-muted-foreground">Tombol sinkron aktif setelah "Hubungkan" berhasil.</p>}
         </CardContent>
       </Card>
     </div>

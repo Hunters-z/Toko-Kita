@@ -15,7 +15,7 @@ const num = v => {
   return Number.isFinite(n) ? n : 0
 }
 
-// Bersihkan daftar varian mentah (form / Sheets / restore JSON).
+// Bersihkan daftar varian mentah (form / restore JSON).
 // Baris tanpa nama dibuang; id kosong/ganda diberi id turunan yang stabil
 // per posisi supaya baris keranjang lama tidak tertukar diam-diam.
 // fallbackPrice dipakai bila harga varian kosong (harga produk).

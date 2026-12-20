@@ -1,5 +1,5 @@
 /* Hallmark Stamp v2.0.0 · theme: toko-kita-blue · genre: enterprise-erp */
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
+/* Font self-hosted via @fontsource (diimpor di main.jsx) — tanpa Google Fonts. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -198,6 +198,8 @@ td { padding:12px; font-size:13px; border-bottom:1px solid hsl(var(--border)); }
 .form-grid > button { grid-column:1 / -1; justify-self:start; }
 /* Select di dalam form selalu selebar field lain (desktop + mobile) */
 .form-grid button[role="combobox"], form.space-y-3 button[role="combobox"], form.space-y-4 button[role="combobox"] { width:100% !important; }
+/* Input/select/textarea di form-grid selebar kolomnya — label & field sejajar, tidak ada lebar tetap yang mengambang */
+.form-grid input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .form-grid select, .form-grid textarea { width:100%; }
 .form-grid > div.space-y-1\.5 > label:first-child { display:block; font-size:12.5px; font-weight:500; color:hsl(var(--muted-foreground)); }
 @media (min-width:768px) {
   .form-grid { grid-template-columns:repeat(2, minmax(0,1fr)); }
@@ -381,6 +383,8 @@ td { padding:12px; font-size:13px; border-bottom:1px solid hsl(var(--border)); }
 .form-grid > button { grid-column:1 / -1; justify-self:start; }
 /* Select di dalam form selalu selebar field lain (desktop + mobile) */
 .form-grid button[role="combobox"], form.space-y-3 button[role="combobox"], form.space-y-4 button[role="combobox"] { width:100% !important; }
+/* Input/select/textarea di form-grid selebar kolomnya — label & field sejajar, tidak ada lebar tetap yang mengambang */
+.form-grid input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .form-grid select, .form-grid textarea { width:100%; }
 .form-grid > div.space-y-1\.5 > label:first-child { display:block; font-size:12.5px; font-weight:500; color:hsl(var(--muted-foreground)); }
 @media (min-width:768px) {
   .form-grid { grid-template-columns:repeat(2, minmax(0,1fr)); }

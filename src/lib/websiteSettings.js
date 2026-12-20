@@ -6,9 +6,7 @@
 // Penyimpanan: key ini hidup di dalam DB utama (toko_kita_db_v1) lewat
 // getStore/setStore, jadi ikut jalur simpan yang sama dengan data toko —
 // lokal, atau terdorong ke backend aktif (Supabase/MySQL) oleh schedulePush
-// di saveDB. Tidak ada jalur simpan khusus banner. (Sinkron GAS/Sheets
-// memang tidak membawa konfigurasi website — batas lama, sama untuk hero
-// dan banner promo teks.)
+// di saveDB. Tidak ada jalur simpan khusus banner.
 //
 // Banner promo carousel (2026-12-13): field `promoBanners` — daftar banner
 // geser di atas katalog toko online. Bentuk tiap banner:

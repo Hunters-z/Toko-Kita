@@ -173,7 +173,7 @@ export default function Inventory() {
       // tertinggal dari data lama.
       const merged = { ...old, ...fields, id: editingId }
       if (!form.photo) delete merged.photo
-      delete merged.photoUrl // legacy Drive dibersihkan saat produk disimpan
+      delete merged.photoUrl // sisa lama dibersihkan saat produk disimpan
       if (!form.barcode?.trim()) delete merged.barcode
       if (!form.sku?.trim()) delete merged.sku
       if (!form.category?.trim()) delete merged.category
@@ -262,8 +262,7 @@ export default function Inventory() {
   }
   // Foto produk: dikecilkan di browser (productPhoto.js: maks 800px,
   // < ~200 KB) lalu disimpan sebagai data URL di form.photo — baru masuk
-  // DB saat form disimpan. Foto baru membuat photoUrl lama basi (diunggah
-  // ulang ke Drive saat simpan bila GAS terhubung), jadi dikosongkan di sini.
+  // DB saat form disimpan.
   const unggahFoto = async (e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -383,7 +382,7 @@ export default function Inventory() {
               const racks = normalizeRacks(p)
               const rackSum = rackTotal(racks)
               const rackDrift = rackSum - pStockTotal
-              // Foto tampil: ProductPhoto (photoUrl > photo > emoji, fallback saat gagal muat).
+              // Foto tampil: ProductPhoto (photo > emoji, fallback saat gagal muat).
               return (
                 <TableRow key={p.id}>
                   <TableCell>
@@ -438,7 +437,7 @@ export default function Inventory() {
                   </TableCell>
                   <TableCell>{rp(getProductStockValue(p.id, db))}</TableCell>
                   <TableCell>{low ? <Badge variant="destructive" className="gap-1"><Icon as={TriangleAlert} size="sm" strokeWidth={1.5}/> Restock</Badge> : <Badge variant="success" className="gap-1"><Icon as={CheckCircle2} size="sm" strokeWidth={1.5}/> Aman</Badge>}</TableCell>
-                  <TableCell><div className="flex flex-wrap gap-1.5"><Button variant="outline" size="sm" className="gap-1" onClick={() => startEdit(p)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button><Button variant="outline" size="sm" className="gap-1 text-red-600 hover:text-red-700" onClick={() => hapusProduk(p)}><Icon as={X} size="sm" strokeWidth={1.5} /> Hapus</Button></div></TableCell>
+                  <TableCell className="whitespace-nowrap"><div className="flex flex-nowrap gap-1.5"><Button variant="outline" size="sm" className="gap-1" onClick={() => startEdit(p)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button><Button variant="outline" size="sm" className="gap-1 text-red-600 hover:text-red-700" onClick={() => hapusProduk(p)}><Icon as={X} size="sm" strokeWidth={1.5} /> Hapus</Button></div></TableCell>
                 </TableRow>
               )
             })}

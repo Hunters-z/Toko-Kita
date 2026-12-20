@@ -109,7 +109,7 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
       onClick={() => onQuickView(p)}
       className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-slate-200 bg-white shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 ${featured ? 'ring-2 ring-blue-600/60 dark:ring-blue-600/60' : ''}`}
     >
-      {/* Area visual: foto produk bila ada (photoUrl Drive > data URL lokal), gradasi + emoji besar bila tidak.
+      {/* Area visual: foto produk bila ada (data URL di DB toko), gradasi + emoji besar bila tidak.
           Rasio 4:3 di HP supaya tombol Keranjang baris pertama naik ke atas lipatan (temuan uji #16:
           kartu aspect-square terlalu tinggi, tombol tertutup nav bawah); kotak penuh dari sm ke atas. */}
       <div className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden sm:aspect-square ${photo ? 'bg-slate-100 dark:bg-slate-800' : toneFor(p)}`}>
@@ -947,7 +947,7 @@ export default function PublicStore() {
           biru, memakai addToCartQty lalu membuka Sheet keranjang).
           TIDAK ada galeri/thumbnail/panah, TIDAK ada rating/bintang/
           ulasan/varian/spesifikasi/garansi — data produk tidak punya
-          field itu. Foto tetap lewat productPhotoSrc (photoUrl > photo). */}
+          field itu. Foto tetap lewat productPhotoSrc (data URL DB toko). */}
       <Dialog open={!!quickView} onOpenChange={(open) => { if (!open) setQuickView(null); }}>
         <DialogContent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-0 dark:bg-slate-950">
           {quickView && (() => {
