@@ -303,9 +303,10 @@ lalu buat tabel `kv_store` sesuai skema di `server/schema.sql`. Detail
 lengkap (env server, endpoint, skema) ada di `server/README.md` dan
 [`docs/data-layer.md`](docs/data-layer.md).
 
-Catatan: `server/README.md` dan `docs/data-layer.md` §4.2 masih menulis
-`GET /api/health` tanpa auth — itu kedaluwarsa; yang benar: semua `/api/*`
-termasuk `/api/health` wajib `X-Api-Key` (lihat bagian Keamanan saat ini).
+Panduan install lengkap di hosting sendiri (VPS Nginx + MariaDB/MySQL,
+atau shared hosting cPanel dengan Node.js):
+[`docs/PANDUAN-HOSTING-SENDIRI.md`](docs/PANDUAN-HOSTING-SENDIRI.md).
+Semua `/api/*` termasuk `/api/health` wajib `X-Api-Key`.
 
 ---
 

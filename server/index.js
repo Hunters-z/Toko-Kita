@@ -25,6 +25,7 @@ import mysql from 'mysql2/promise'
 const DB_KEY = 'toko_kita_db_v1'
 const MAX_BODY_BYTES = 10 * 1024 * 1024 // 10 MB
 
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || '').split(',').map(x=>x.trim()).filter(Boolean)
 const {
   MYSQL_HOST = '127.0.0.1',
   MYSQL_PORT = '3306',
@@ -84,7 +85,7 @@ function sendJson(res, status, obj, origin) {
 }
 
 function isAllowedOrigin(origin) {
-  return Boolean(ALLOWED_ORIGIN) && origin === ALLOWED_ORIGIN
+  return ALLOWED_ORIGINS.includes(origin)
 }
 
 function applyCors(res, origin) {
@@ -330,7 +331,7 @@ server.on('error', (err) => {
 server.listen(Number(PORT), HOST, () => {
   console.log(`toko-kita-mysql-server jalan di http://${HOST}:${PORT}`)
   console.log(`MySQL: ${MYSQL_HOST}:${MYSQL_PORT}/${MYSQL_DATABASE || '(belum diisi)'}`)
-  console.log(`CORS origin: ${ALLOWED_ORIGIN || '(tidak ada — semua ditolak)'}`)
+  console.log(`CORS origin: ${ALLOWED_ORIGINS.join(', ') || '(tidak ada — semua ditolak)'}`)
 })
 
 // Matikan dengan rapi: tutup server dulu, lalu pool MySQL.

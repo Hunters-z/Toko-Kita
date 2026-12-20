@@ -665,7 +665,7 @@ export default function Settings() {
             <div className="space-y-2.5">
               <div>
                 <label className="form-label block mb-1.5">URL API</label>
-                <Input placeholder="https://server-anda.com/api" value={backendCfg.mysql?.apiUrl || ''} onChange={e => gantiKredensial('mysql', 'apiUrl', e.target.value)} />
+                <Input placeholder="https://api.toko-anda.com" value={backendCfg.mysql?.apiUrl || ''} onChange={e => gantiKredensial('mysql', 'apiUrl', e.target.value)} />
               </div>
               <div>
                 <label className="form-label block mb-1.5">API Key</label>

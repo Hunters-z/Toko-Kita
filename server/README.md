@@ -1,6 +1,6 @@
 # toko-kita-mysql-server
 
-Server API tipis untuk adapter MySQL Toko Kita. Satu file (`index.js`, Node.js
+Server API tipis untuk adapter MySQL/MariaDB Toko Kita. Panduan install lengkap di hosting sendiri (VPS/cPanel): [`../docs/PANDUAN-HOSTING-SENDIRI.md`](../docs/PANDUAN-HOSTING-SENDIRI.md). Satu file (`index.js`, Node.js
 stdlib `http` + `mysql2`), satu tugas: menyimpan SELURUH objek DB toko ke SATU
 baris JSON di tabel `kv_store` (key `toko_kita_db_v1`) dan mengambilnya kembali.
 Browser tidak bisa bicara langsung ke MySQL — server ini perantaranya.
@@ -10,7 +10,7 @@ Browser tidak bisa bicara langsung ke MySQL — server ini perantaranya.
 ```bash
 cd server
 npm install
-mysql -u <user> -p <nama_database> < schema.sql   # sekali saja, buat tabel
+mysql -u <user> -p <nama_database> < schema.sql   # sekali saja, buat tabel (MariaDB: mariadb ...)
 API_KEY=$(openssl rand -hex 32) \
 MYSQL_USER=toko_kita MYSQL_PASSWORD=... MYSQL_DATABASE=toko_kita \
 ALLOWED_ORIGIN=https://toko.example.com \
@@ -20,7 +20,7 @@ npm start
 Server jalan di `http://127.0.0.1:3001` secara default. Cek:
 
 ```bash
-curl http://127.0.0.1:3001/api/health
+curl -H "X-Api-Key: $API_KEY" http://127.0.0.1:3001/api/health
 # {"ok":true,"db":"ok"}            <- db:"error" kalau MySQL belum jalan,
 #                                     tapi tetap HTTP 200
 ```
@@ -30,7 +30,7 @@ curl http://127.0.0.1:3001/api/health
 | Variabel | Wajib | Default | Keterangan |
 | --- | --- | --- | --- |
 | `API_KEY` | Ya | — | Kunci untuk header `X-Api-Key`. **Server menolak start bila kosong.** |
-| `ALLOWED_ORIGIN` | Ya | — | Asal aplikasi yang diizinkan CORS, mis. `https://toko.example.com`. Bila kosong, semua origin ditolak CORS (tanpa header). |
+| `ALLOWED_ORIGIN` | Ya | — | Asal aplikasi yang diizinkan CORS, mis. `https://toko.example.com`. Boleh lebih dari satu dipisah koma. Bila kosong, semua origin ditolak CORS (tanpa header). |
 | `MYSQL_HOST` | Tidak | `127.0.0.1` | Host MySQL |
 | `MYSQL_PORT` | Tidak | `3306` | Port MySQL |
 | `MYSQL_USER` | Ya* | — | User MySQL |
@@ -46,7 +46,7 @@ curl http://127.0.0.1:3001/api/health
 
 | Method | Path | Auth | Keterangan |
 | --- | --- | --- | --- |
-| `GET` | `/api/health` | Tidak | `{ ok:true, db:"ok"\|"error" }` — selalu HTTP 200 |
+| `GET` | `/api/health` | Ya | `{ ok:true, db:"ok"\|"error" }` — selalu HTTP 200 |
 | `GET` | `/api/db` | Ya | `{ db: <objek> }` atau `{ db: null }` bila belum ada baris |
 | `POST` | `/api/db` | Ya | Body `{ db: <objek> }` → `{ ok:true }` |
 | `OPTIONS` | `*` | Tidak | Preflight CORS |
