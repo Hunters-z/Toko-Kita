@@ -60,11 +60,12 @@ export const BACKEND_CONFIG_KEY = 'tk_db_backend'
 export const DATA_MODE_KEY = 'tk_data_mode' // 'cloud' | 'local' (pilihan eksplisit)
 export const SYNC_STATUS_KEY = 'tk_db_sync_status'
 
-const ADAPTER_IDS = ['local', 'cloud', 'turso', 'mysql']
+const ADAPTER_IDS = ['local', 'cloud', 'turso', 'firebase', 'mysql']
 export const ADAPTER_LABELS = {
   local: 'Lokal (localStorage)',
   cloud: 'Supabase otomatis (server)',
   turso: 'Turso otomatis (server)',
+  firebase: 'Firebase otomatis (server)',
   mysql: 'MySQL (server sendiri)',
 }
 // Penyimpanan variabel terenkripsi cara lama — dihapus saat konfigurasi
@@ -189,6 +190,7 @@ const localAdapter = {
 const ADAPTER_MODULES = {
   cloud: () => import('./adapters/cloud.js'),
   turso: () => import('./adapters/turso.js'),
+  firebase: () => import('./adapters/firebase.js'),
   mysql: () => import('./adapters/mysql.js'),
 }
 
@@ -840,16 +842,18 @@ export function initSync() {
       // yang dipilih eksplisit tetap dihormati, begitu juga MySQL.
       const adapterAwal = getActiveAdapter()
       if (adapterAwal === 'local' && getDataMode() !== 'local') {
-        // Supabase didahulukan (instalasi lama), Turso alternatifnya.
-        const { statusCloud } = await import('./adapters/cloud.js')
-        if (await statusCloud()) {
-          setBackendConfig({ ...getBackendConfig(), adapter: 'cloud' })
-          setDataMode('cloud')
-        } else {
-          const { statusTurso } = await import('./adapters/turso.js')
-          if (await statusTurso()) {
-            setBackendConfig({ ...getBackendConfig(), adapter: 'turso' })
+        // Supabase didahulukan (instalasi lama), lalu Turso, lalu
+        // Firebase — yang variabel servernya terisi yang dipakai.
+        for (const [id, muat, namaStatus] of [
+          ['cloud', () => import('./adapters/cloud.js'), 'statusCloud'],
+          ['turso', () => import('./adapters/turso.js'), 'statusTurso'],
+          ['firebase', () => import('./adapters/firebase.js'), 'statusFirebase'],
+        ]) {
+          const mod = await muat()
+          if (await mod[namaStatus]()) {
+            setBackendConfig({ ...getBackendConfig(), adapter: id })
             setDataMode('cloud')
+            break
           }
         }
       }
@@ -874,16 +878,20 @@ export async function testBackend(cfg) {
   return adapter.test(config)
 }
 
-// Login cloud perangkat baru (Supabase/Turso): PIN diverifikasi proxy
+// Login cloud perangkat baru (Supabase/Turso/Firebase): PIN diverifikasi proxy
 // server, data utuh diadopsi, token dorong disimpan 12 jam sejajar
 // sesi admin/karyawan. Mengembalikan null bila variabel server
 // penyedia itu belum terisi.
 async function loginProxyOtomatis(adapterId, username, pin) {
-  const mod = adapterId === 'turso'
-    ? await import('./adapters/turso.js')
-    : await import('./adapters/cloud.js')
-  const status = adapterId === 'turso' ? mod.statusTurso : mod.statusCloud
-  const login = adapterId === 'turso' ? mod.loginTurso : mod.loginCloud
+  const peta = {
+    cloud: [() => import('./adapters/cloud.js'), 'statusCloud', 'loginCloud'],
+    turso: [() => import('./adapters/turso.js'), 'statusTurso', 'loginTurso'],
+    firebase: [() => import('./adapters/firebase.js'), 'statusFirebase', 'loginFirebase'],
+  }
+  const [muat, namaStatus, namaLogin] = peta[adapterId] || peta.cloud
+  const mod = await muat()
+  const status = mod[namaStatus]
+  const login = mod[namaLogin]
   if (!(await status())) return null
   const hasil = await login(username, pin)
   setBackendConfig({ ...getBackendConfig(), adapter: adapterId })
@@ -896,6 +904,7 @@ async function loginProxyOtomatis(adapterId, username, pin) {
 }
 export const loginCloudOtomatis = (username, pin) => loginProxyOtomatis('cloud', username, pin)
 export const loginTursoOtomatis = (username, pin) => loginProxyOtomatis('turso', username, pin)
+export const loginFirebaseOtomatis = (username, pin) => loginProxyOtomatis('firebase', username, pin)
 
 // Login MySQL perangkat baru: sama seperti cloud — PIN diverifikasi
 // server sendiri, data utuh diadopsi, token sesi disimpan 12 jam.

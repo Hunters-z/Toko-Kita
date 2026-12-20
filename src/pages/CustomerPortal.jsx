@@ -100,7 +100,8 @@ async function apiPortal(body, token) {
   const cfg = getBackendConfig()
   const tujuan = cfg.adapter === 'mysql' && cfg.mysql?.apiUrl
     ? cfg.mysql.apiUrl.replace(/\/+$/, '') + '/api/portal'
-    : cfg.adapter === 'turso' ? '/api/turso' : '/api/cloud'
+    : cfg.adapter === 'turso' ? '/api/turso'
+    : cfg.adapter === 'firebase' ? '/api/firebase' : '/api/cloud'
   const r = await fetch(tujuan, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),

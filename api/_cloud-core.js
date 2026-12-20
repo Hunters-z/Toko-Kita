@@ -1,5 +1,5 @@
-// Inti bersama proxy cloud Toko-Kita — dipakai api/cloud.js (Supabase)
-// dan api/turso.js (Turso/libSQL). Kunci database hanya di env server
+// Inti bersama proxy cloud Toko-Kita — dipakai api/cloud.js (Supabase),
+// api/turso.js (Turso/libSQL), dan api/firebase.js (Firestore). Kunci database hanya di env server
 // masing-masing proxy; file ini tidak pernah membaca kunci dari
 // header/browser. Browser hanya memegang token sesi 12 jam hasil
 // login PIN terverifikasi server.

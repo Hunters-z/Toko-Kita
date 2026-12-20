@@ -1,6 +1,6 @@
 // Pabrik adapter proxy cloud: browser bicara ke proxy server sendiri
-// (/api/cloud Supabase, /api/turso Turso). Kunci database hanya ada di
-// Environment Variables Vercel (server) — tidak pernah sampai ke
+// (/api/cloud Supabase, /api/turso Turso, /api/firebase Firebase).
+// Kunci database hanya ada di Environment Variables Vercel (server) — tidak pernah sampai ke
 // browser/bundle/localStorage, dan browser tidak pernah mengirim
 // kunci apa pun. Yang dipegang browser hanya token sesi 12 jam hasil
 // login PIN terverifikasi server.

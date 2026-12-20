@@ -204,9 +204,11 @@ memakai project ini sendiri. Hanya **satu** backend yang jalan.
 | **Lokal sendiri** | Satu perangkat, pemakaian sendiri | Pengaturan admin → Backend Data |
 | **Supabase otomatis (utama)** | Multi-perangkat/domain | Vercel Environment Variables: `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (tanpa `VITE_`), Redeploy; jalankan `supabase/schema.sql` + `supabase/AMAN-produksi.sql` (skema C deny-all) di SQL Editor. Urutan: isi env → Redeploy → tes login/sinkron → SQL skema C → tes lagi. |
 | **Turso otomatis (alternatif)** | Multi-perangkat, SQLite cloud, tanpa SQL manual | Buat database di turso.tech / `turso db create toko-kita`; Vercel Environment Variables: `TURSO_DATABASE_URL` (`turso db show toko-kita --url`) + `TURSO_AUTH_TOKEN` (`turso db tokens create toko-kita`), tanpa `VITE_`, Redeploy. Tabel kv dibuat otomatis server. |
+| **Firebase otomatis (alternatif)** | Multi-perangkat, Firestore | Buat project Firebase + Firestore Database; Firestore Rules `allow read, write: if false;` (deny-all — server memakai service account); Project settings → Service accounts → Generate new private key; Vercel Environment Variables: `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` (tanpa `VITE_`, private key tempel apa adanya), Redeploy. Koleksi dibuat otomatis server; JSON besar dipecah otomatis melewati batas dokumen Firestore 1 MiB. Browser tidak pernah bicara ke Firebase. |
 | **MySQL/MariaDB server sendiri** | Data di server sendiri | Jalankan server tipis `server/` (env `SESSION_SECRET` + kredensial MySQL hanya di server), lalu di Pengaturan isi **URL API saja**. Login username + PIN seperti portal. |
 
-Supabase dan Turso setara penuh (proxy `api/cloud.js` / `api/turso.js`,
+Supabase, Turso, dan Firebase setara penuh (proxy `api/cloud.js` /
+`api/turso.js` / `api/firebase.js`,
 logika bersama `api/_cloud-core.js`): login PIN, portal pelanggan,
 subset etalase publik tanpa login (produk tanpa harga beli, pengaturan
 publik, meja, cabang tanpa GPS, agregat qty terjual), token karyawan
@@ -227,7 +229,7 @@ perangkat login tetap menerima DB utuh; PIN tetap harus kuat.
 Detail arsitektur/env/skema: [`docs/data-layer.md`](docs/data-layer.md).
 
 **Aturan eksklusif: hanya satu backend data yang jalan** (Lokal,
-Supabase, Turso, atau MySQL). Google Sheets dan Google Drive hanya
+Supabase, Turso, Firebase, atau MySQL). Google Sheets dan Google Drive hanya
 untuk versi GAS Apps Script — aplikasi React tidak terhubung ke Sheets
 dan tidak mengunggah foto ke Drive. Foto produk tersimpan sebagai data
 URL di database toko dan ikut sinkron backend terpilih.
@@ -245,9 +247,10 @@ URL di database toko dan ikut sinkron backend terpilih.
 
    | Variabel | Kapan diisi |
    |---|---|
-   | `VITE_DB_ADAPTER` | Kalau backend awal bukan Lokal (`cloud` / `turso` / `mysql`) |
+   | `VITE_DB_ADAPTER` | Kalau backend awal bukan Lokal (`cloud` / `turso` / `firebase` / `mysql`) |
    | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | Supabase otomatis skema C — server-side, tanpa `VITE_` |
    | `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` | Turso otomatis — server-side, tanpa `VITE_` |
+   | `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` | Firebase otomatis — server-side, tanpa `VITE_` |
    | `VITE_MYSQL_API_URL` | Kalau backend awal MySQL (URL server tipis `server/`; URL bukan rahasia) |
 
    Backend Lokal tidak butuh env var apa pun. Kunci database **tidak
@@ -313,7 +316,7 @@ password MySQL + `SESSION_SECRET` tidak pernah keluar dari server.
 ## 🔒 Privasi
 - **Mode Vercel**: data toko tetap lokal di perangkat (localStorage) selama backend Lokal dipakai. Font Sora + Plus Jakarta Sans self-hosted (@fontsource, ikut bundle). Browser tetap memuat gambar eksternal bila banner/foto memakai URL luar, dan data memang dikirim bila backend Supabase/MySQL dihubungkan. Aplikasi React tidak punya koneksi Google sama sekali (Sheets/Drive hanya GAS, font self-hosted, tautan peta absensi ke OpenStreetMap).
 - **Mode Apps Script**: data tinggal di Google Sheets milikmu sendiri, di akun Google-mu.
-- **Mode cloud/MySQL**: data tersinkron ke backend pilihanmu sendiri (Supabase/Turso/server MySQL milikmu). Kunci database hanya di env server — tidak terlihat di browser/pemindai situs; browser hanya token sesi PIN 12 jam. Detailnya di [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
+- **Mode cloud/MySQL**: data tersinkron ke backend pilihanmu sendiri (Supabase/Turso/Firebase/server MySQL milikmu). Kunci database hanya di env server — tidak terlihat di browser/pemindai situs; browser hanya token sesi PIN 12 jam. Detailnya di [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
 
 ---
 

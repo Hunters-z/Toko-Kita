@@ -15,7 +15,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { loadDB } from '../lib/store.js'
 import { loginAdmin, loginPegawai, getSession, migrateLegacyPins, adminPinIsSet, setupAdminPin, changeAdminPin, changePegawaiPin, adminUsername } from '../lib/session.js'
-import { getDataMode, getBackendConfig, syncNow, loginCloudOtomatis, loginTursoOtomatis, loginMysqlOtomatis } from '../lib/db.js'
+import { getDataMode, getBackendConfig, syncNow, loginCloudOtomatis, loginTursoOtomatis, loginFirebaseOtomatis, loginMysqlOtomatis } from '../lib/db.js'
 import { logAction } from '../lib/audit.js'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -62,7 +62,8 @@ export default function Login() {
             } else {
               const { statusCloud } = await import('../lib/adapters/cloud.js')
               const { statusTurso } = await import('../lib/adapters/turso.js')
-              if (await statusCloud() || await statusTurso()) setup = false // cloud punya admin
+              const { statusFirebase } = await import('../lib/adapters/firebase.js')
+              if (await statusCloud() || await statusTurso() || await statusFirebase()) setup = false // cloud punya admin
             }
           } catch {}
         }
@@ -142,7 +143,10 @@ export default function Login() {
       const cfg = getBackendConfig()
       if (cfg.adapter === 'mysql' && cfg.mysql?.apiUrl) await loginMysqlOtomatis(form.username, form.pin)
       else if (cfg.adapter === 'turso') await loginTursoOtomatis(form.username, form.pin)
-      else if (!(await loginCloudOtomatis(form.username, form.pin))) await loginTursoOtomatis(form.username, form.pin)
+      else if (cfg.adapter === 'firebase') await loginFirebaseOtomatis(form.username, form.pin)
+      else if (!(await loginCloudOtomatis(form.username, form.pin))) {
+        if (!(await loginTursoOtomatis(form.username, form.pin))) await loginFirebaseOtomatis(form.username, form.pin)
+      }
     } catch {}
     if (username === '' || username === adminUsername(db)) return doAdmin(form.pin)
     return doPegawai(form.username, form.pin)
@@ -210,7 +214,7 @@ export default function Login() {
         <form onSubmit={doSetupPin} className="bg-white rounded-xl border border-blue-300 p-6 shadow-sm">
           <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-blue-600" /> Pengaturan awal — buat PIN admin</h2>
           <p className="text-[12px] text-slate-500 mb-4">
-            {mode === 'cloud' ? 'Cloud belum punya PIN admin. Buat PIN admin (4–6 angka) — hash-nya tersimpan di Supabase dan berlaku di semua perangkat yang terhubung.' : 'Belum ada PIN admin di perangkat ini. Buat PIN admin Anda sendiri (4–6 angka). Menghubungkan Supabase dilakukan sesudah masuk, di Pengaturan admin → Backend Data.'}
+            {mode === 'cloud' ? 'Cloud belum punya PIN admin. Buat PIN admin (4–6 angka) — hash-nya tersimpan di cloud dan berlaku di semua perangkat yang terhubung.' : 'Belum ada PIN admin di perangkat ini. Buat PIN admin Anda sendiri (4–6 angka). Menghubungkan cloud dilakukan sesudah masuk, di Pengaturan admin → Backend Data.'}
           </p>
           {pinErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
           {err && <p className="text-[12px] text-amber-700 font-semibold mb-3">{err}</p>}
@@ -266,7 +270,7 @@ export default function Login() {
           <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Masuk</Button>
         </div>
         <p className="text-[11px] text-slate-400 mt-3">Belum punya akses login karyawan? Minta admin mengaturnya di menu Karyawan.</p>
-        <p className="text-[11px] mt-2 font-semibold " >{mode === 'cloud' ? <span className="text-emerald-700">Mode cloud Supabase — lokal hanya cache offline.</span> : <span className="text-amber-700">Mode lokal — data hanya di perangkat ini. Supabase dihubungkan di Pengaturan admin → Backend Data.</span>}</p>
+        <p className="text-[11px] mt-2 font-semibold " >{mode === 'cloud' ? <span className="text-emerald-700">Mode cloud — lokal hanya cache offline.</span> : <span className="text-amber-700">Mode lokal — data hanya di perangkat ini. Cloud dihubungkan di Pengaturan admin → Backend Data.</span>}</p>
       </form>
       <p className="text-center mt-4"><a href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 hover:underline"><Icon as={Store} size="sm"/> Kembali ke toko online</a></p>
       </>

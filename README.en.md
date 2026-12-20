@@ -191,6 +191,7 @@ sync place between devices — not the main database.
 | **Local** (default) | One device, no setup | Nothing needed |
 | **Supabase automatic** | Multi-device, no server to manage | Vercel Environment Variables `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (no `VITE_` prefix), redeploy; run `supabase/schema.sql` + `supabase/AMAN-produksi.sql` (schema C, deny-all RLS) in the SQL Editor. Keys live only on the server — there is no key field in the app. |
 | **Turso automatic** | Multi-device, SQLite cloud alternative | Create a database at turso.tech / `turso db create toko-kita`; Vercel Environment Variables `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` (no `VITE_`), redeploy. The kv table is created automatically. |
+| **Firebase automatic** | Multi-device, Firestore alternative | Create a Firebase project + Firestore Database; set Firestore Rules to `allow read, write: if false;` (deny-all — the server uses a service account); Project settings → Service accounts → Generate new private key; Vercel Environment Variables `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` (no `VITE_`, paste the private key as-is), redeploy. The collection is created automatically; large JSON is chunked past Firestore's 1 MiB document limit. The browser never talks to Firebase. |
 | **MySQL** | Data on your own MySQL server | Run the thin `server/` (env `SESSION_SECRET` + MySQL credentials stay on that server), then enter **only the API URL** in Settings. Login is username + PIN. |
 
 **All database keys are server-only (2026-12-20):** nothing in the
@@ -198,7 +199,7 @@ bundle/localStorage, nothing sent from the browser — site scanners find
 no key. The browser only holds a 12-hour session token after a
 server-verified PIN login; without it, only the public storefront
 subset is served. Old keys that ever entered a browser must be rotated.
-Supabase and Turso are fully equivalent (shared proxy core
+Supabase, Turso, and Firebase are fully equivalent (shared proxy core
 `api/_cloud-core.js`): PIN login, customer portal, public subset,
 employee push guard, login rate limit. MySQL follows the same pattern.
 
@@ -206,7 +207,7 @@ Full details — architecture, env vars, table schemas, merge/conflict rules,
 security, and limits — are in [`docs/data-layer.md`](docs/data-layer.md).
 
 **Exclusive rule: only one data backend runs at a time** (Local, Supabase,
-Turso, or MySQL). Google Sheets and Google Drive are only for the GAS Apps
+Turso, Firebase, or MySQL). Google Sheets and Google Drive are only for the GAS Apps
 Script version — the React app does not connect to Sheets and does not
 upload photos to Drive (both removed from React on 2026-12-20). Product
 photos are stored as data URLs in the store database and sync via
@@ -224,9 +225,10 @@ Supabase.
 
    | Variable | When to fill in |
    |---|---|
-   | `VITE_DB_ADAPTER` | If the initial backend is not Local (`cloud` / `turso` / `mysql`) |
+   | `VITE_DB_ADAPTER` | If the initial backend is not Local (`cloud` / `turso` / `firebase` / `mysql`) |
    | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | Supabase automatic — server-side, no `VITE_` |
    | `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` | Turso automatic — server-side, no `VITE_` |
+   | `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` | Firebase automatic — server-side, no `VITE_` |
    | `VITE_MYSQL_API_URL` | If the initial backend is MySQL (thin `server/` URL; a URL is not a secret) |
 
    The Local backend needs no env vars at all. Database keys are **never**
@@ -287,7 +289,7 @@ the MySQL password + `SESSION_SECRET` never leave the server.
 ## 🔒 Privacy
 - **Vercel mode**: store data stays local on the device (localStorage) while the Local backend is used. Sora + Plus Jakarta Sans fonts are self-hosted (@fontsource, bundled). The browser still loads external images when banners/photos use outside URLs, and data is sent when a Supabase/MySQL backend is connected. The React app has no Google connection at all (Sheets/Drive are GAS-only, fonts self-hosted, attendance map links go to OpenStreetMap).
 - **Apps Script mode**: data stays in your own Google Sheets, in your Google account.
-- **Cloud/MySQL mode**: data syncs to your own chosen backend (Supabase/Turso/your MySQL server). Database keys live only in server env — invisible to the browser and site scanners; the browser holds only a 12-hour PIN session token. Details in [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
+- **Cloud/MySQL mode**: data syncs to your own chosen backend (Supabase/Turso/Firebase/your MySQL server). Database keys live only in server env — invisible to the browser and site scanners; the browser holds only a 12-hour PIN session token. Details in [`docs/data-layer.md`](docs/data-layer.md#6-keamanan--baca-sebelum-memakai-backend-jarak-jauh).
 
 ---
 

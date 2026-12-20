@@ -564,6 +564,7 @@ export default function Settings() {
               { id: 'local', nama: 'Lokal sendiri', ket: 'Data hanya di browser ini — untuk pemakaian sendiri.' },
               { id: 'cloud', nama: 'Supabase otomatis (server)', ket: 'Kunci hanya di env Vercel; perangkat baru langsung sinkron.' },
               { id: 'turso', nama: 'Turso otomatis (server)', ket: 'Alternatif Supabase (SQLite cloud); token hanya di env Vercel.' },
+              { id: 'firebase', nama: 'Firebase otomatis (server)', ket: 'Alternatif Supabase (Firestore); service account hanya di env Vercel.' },
               { id: 'mysql', nama: 'MySQL (server sendiri)', ket: 'Sinkron ke server MySQL/MariaDB sendiri via API tipis.' },
             ].map(p => (
               <button key={p.id} type="button" onClick={() => gantiBackend(p.id)}
@@ -605,6 +606,21 @@ export default function Settings() {
                   <li>Tekan <b className="text-foreground">Uji Koneksi</b>, lalu <b className="text-foreground">Sinkron Sekarang</b> untuk mendorong data perangkat ini sebagai data awal. Perangkat lain cukup login portal.</li>
                 </ol>
                 <p className="text-muted-foreground">Pindah dari Supabase ke Turso (atau sebaliknya): data tidak berpindah sendiri — sinkron terakhir di backend lama, ganti pilihan di sini, lalu Sinkron Sekarang mendorong data lokal (yang sudah lengkap) ke backend baru.</p>
+              </div>
+            </div>
+          )}
+          {backendCfg.adapter === 'firebase' && (
+            <div className="space-y-2.5" data-testid="firebase-panel">
+              <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-2">
+                <div className="font-semibold">Firebase (Cloud Firestore) lewat proxy server (sekali pasang di Vercel)</div>
+                <ol className="list-decimal ml-4 space-y-1.5 text-muted-foreground">
+                  <li>Buat project di <a href="https://console.firebase.google.com" target="_blank" rel="noreferrer" className="text-primary font-semibold underline">console.firebase.google.com</a>, lalu <b className="text-foreground">Build → Firestore Database → Create database</b>. Koleksi penyimpanan dibuat otomatis oleh server saat pertama dipakai.</li>
+                  <li>Kunci akses langsung dari internet: Firestore → <b className="text-foreground">Rules</b>, isi <code>allow read, write: if false;</code> lalu Publish. Aplikasi tetap jalan karena server memakai service account (melewati Rules lewat IAM) — browser tidak pernah bicara ke Firebase.</li>
+                  <li>Ambil kredensial server: Project settings → <b className="text-foreground">Service accounts → Generate new private key</b>. Dari file JSON itu ambil <code>project_id</code>, <code>client_email</code>, dan <code>private_key</code>. File JSON jangan diunggah ke mana pun dan jangan dikirim ke chat.</li>
+                  <li>Di <b className="text-foreground">Vercel → Settings → Environment Variables</b> isi <code>FIREBASE_PROJECT_ID</code> + <code>FIREBASE_CLIENT_EMAIL</code> + <code>FIREBASE_PRIVATE_KEY</code> (tanpa awalan <code>VITE_</code>; private key tempel apa adanya termasuk <code>\n</code>-nya), lalu <b className="text-foreground">Redeploy</b>.</li>
+                  <li>Tekan <b className="text-foreground">Uji Koneksi</b>, lalu <b className="text-foreground">Sinkron Sekarang</b> untuk mendorong data perangkat ini sebagai data awal. Perangkat lain cukup login portal.</li>
+                </ol>
+                <p className="text-muted-foreground">Pindah dari backend cloud lain ke Firebase (atau sebaliknya): data tidak berpindah sendiri — sinkron terakhir di backend lama, ganti pilihan di sini, lalu Sinkron Sekarang mendorong data lokal (yang sudah lengkap) ke backend baru.</p>
               </div>
             </div>
           )}
@@ -676,7 +692,7 @@ export default function Settings() {
           {dbTestMsg && <p data-testid="db-test-msg" className={'text-[12px] font-semibold ' + (dbTestOk ? 'text-emerald-700' : 'text-red-600')}>{dbTestMsg}</p>}
           <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-1">
             <div className="font-semibold">Status sinkronisasi backend</div>
-            <div>Backend aktif: <b>{backendCfg.adapter === 'cloud' ? 'Supabase otomatis (server)' : backendCfg.adapter === 'turso' ? 'Turso otomatis (server)' : backendCfg.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
+            <div>Backend aktif: <b>{backendCfg.adapter === 'cloud' ? 'Supabase otomatis (server)' : backendCfg.adapter === 'turso' ? 'Turso otomatis (server)' : backendCfg.adapter === 'firebase' ? 'Firebase otomatis (server)' : backendCfg.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
             {dbStatusRingkas.keadaan === 'belum' ? (
               <div className="text-muted-foreground">Belum pernah sinkron untuk backend ini{backendCfg.adapter === 'local' ? ' — mode lokal tidak menyinkronkan data ke mana pun.' : ' — tekan "Sinkron Sekarang" untuk menarik data dari backend dan mendorong data lokal.'}</div>
             ) : (

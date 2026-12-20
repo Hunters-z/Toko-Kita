@@ -52,14 +52,15 @@ DB utuh), hanya tempatnya yang berbeda.
 | **Lokal** (bawaan) | `local` | Satu perangkat, tanpa setup apa pun | Tidak ada |
 | **Supabase otomatis** | `cloud` | Multi-perangkat, tanpa mengelola server sendiri | Env server Vercel `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (skema C) |
 | **Turso otomatis** | `turso` | Alternatif Supabase, SQLite cloud | Env server Vercel `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`; tabel kv dibuat otomatis |
+| **Firebase otomatis** | `firebase` | Alternatif Supabase, Cloud Firestore | Env server Vercel `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` (service account); Firestore Rules deny-all; koleksi dibuat otomatis |
 | **MySQL** | `mysql` | Data di server/MySQL sendiri | Server tipis `server/` (env `SESSION_SECRET` + kredensial MySQL hanya di server) + URL API di Pengaturan |
 
 ### 2.1 Lewat Pengaturan (cara utama)
 
 Buka **Pengaturan → Backend data**, lalu:
 
-1. Pilih backend: **Lokal**, **Supabase**, atau **MySQL**.
-2. Pasang kunci di server saja (Supabase/Turso: Environment Variables
+1. Pilih backend: **Lokal**, **Supabase**, **Turso**, **Firebase**, atau **MySQL**.
+2. Pasang kunci di server saja (Supabase/Turso/Firebase: Environment Variables
    Vercel tanpa `VITE_`; MySQL: env server sendiri), lalu di Pengaturan
    pilih backend-nya (MySQL: isi URL API saja). Tidak ada kolom kunci
    di browser.
@@ -98,6 +99,7 @@ berarti build ulang + deploy ulang (lihat `docs` Deploy di README).
 | `VITE_DB_ADAPTER` | Backend awal (lihat §2.2). Nilai: `local` / `supabase` / `mysql`. | Tidak (default `local`) |
 | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | Proxy server `api/cloud.js` (env Vercel, tanpa `VITE_`) | Backend Supabase otomatis |
 | `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` | Proxy server `api/turso.js` (env Vercel, tanpa `VITE_`) | Backend Turso otomatis |
+| `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` | Proxy server `api/firebase.js` (env Vercel, tanpa `VITE_`) | Backend Firebase otomatis |
 | `VITE_MYSQL_API_URL` | URL server tipis MySQL, mis. `https://api.tokomu.id` | Hanya kalau backend awal MySQL |
 
 Contoh `.env` (salin dari `.env.example` lalu isi):
@@ -167,6 +169,20 @@ Sama bentuknya: `key TEXT PRIMARY KEY`, `value TEXT` (JSON utuh),
 (`CREATE TABLE IF NOT EXISTS`) saat pertama dipakai — tidak perlu SQL
 manual. Token Turso hanya di env Vercel.
 
+### 4.1c Firebase — koleksi `toko_kita_kv` (Cloud Firestore)
+
+Dokumen `toko_kita_db_v1`: field `value` (JSON utuh sebagai teks),
+`chunks`, `updated_at`. Batas dokumen Firestore 1 MiB: JSON di atas
+300 ribu karakter dipecah proxy `api/firebase.js` ke dokumen
+`toko_kita_db_v1_c0`, `_c1`, … dan dokumen utama menyimpan jumlah
+potongannya (potongan ditulis dulu, penunjuk terakhir). Koleksi
+dibuat otomatis saat pertama dipakai. Kredensial service account
+hanya di env Vercel; browser tidak pernah bicara ke
+`googleapis.com`. Firestore Rules wajib deny-all
+(`allow read, write: if false;`) — service account melewati Rules
+lewat IAM, akses langsung dari internet tertutup total. Firebase
+web config (`apiKey` dll) **tidak dipakai sama sekali** di sini.
+
 ### 4.2 MySQL — tabel `kv_store` + server tipis `server/`
 
 | Kolom | Tipe | Keterangan |
@@ -223,7 +239,8 @@ sekali**: semua kunci tinggal di server (proxy Vercel / server MySQL
 sendiri) dan browser hanya bicara ke proxy itu dengan token sesi PIN.
 
 - **Kunci database hanya di server (2026-12-20).** Supabase
-  service_role/anon, token Turso, password MySQL, dan `SESSION_SECRET`
+  service_role/anon, token Turso, private key service account
+  Firebase, password MySQL, dan `SESSION_SECRET`
   hanya ada di env server (Vercel / server sendiri) — tidak di bundle,
   localStorage, atau header dari browser, jadi pemindai situs tidak
   menemukan kunci apa pun. Browser hanya token sesi 12 jam sesudah
@@ -236,7 +253,7 @@ sendiri) dan browser hanya bicara ke proxy itu dengan token sesi PIN.
 - **Jangan pakai backend yang tidak dipercaya.** Backend jarak jauh
   menerima dan menyimpan **seluruh isi DB toko** — produk, transaksi,
   pelanggan, pegawai, sampai hash PIN. Pakai hanya Supabase project milik
-  sendiri, database Turso milik sendiri, atau server MySQL milik
+  sendiri, database Turso/Firebase milik sendiri, atau server MySQL milik
   sendiri. Jangan mengarahkan URL API ke server pihak ketiga yang
   tidak dikenal.
 - **Data lokal tetap milik perangkat.** Mengganti backend tidak menghapus

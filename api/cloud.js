@@ -5,7 +5,7 @@
 // cadangan lama server saja. TIDAK ADA jalur kunci dari browser —
 // header apa pun dari klien diabaikan; pemindai situs tidak pernah
 // melihat kunci. Logika login/portal/push/subset publik bersama ada
-// di api/_cloud-core.js (dipakai juga api/turso.js).
+// di api/_cloud-core.js (dipakai juga api/turso.js + api/firebase.js).
 import { buatHandlerCloud } from './_cloud-core.js'
 
 const TABLE = 'toko_kita_kv'
