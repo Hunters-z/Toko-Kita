@@ -3,9 +3,8 @@ import { useSearchParams, Link } from 'react-router-dom'
 import { loadDB, saveDB, rp, effPrice } from '../lib/store.js'
 import { logAction } from '../lib/audit.js'
 import { toast } from '@/components/ui/use-toast.jsx'
-import { processProductPhotoFile, productPhotoSrc, mimeFromDataUrl } from '../lib/productPhoto.js'
+import { processProductPhotoFile, productPhotoSrc } from '../lib/productPhoto.js'
 import ProductPhoto from '../components/ProductPhoto.jsx'
-import { uploadFotoGas, getGasToken } from '../lib/gas-adapter.js'
 import { Card } from './Dashboard.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -32,7 +31,7 @@ import { productBranchStock, applyBranchDelta, activeBranch } from '../lib/branc
 
 export default function Inventory() {
   const [db, setDb] = useState(loadDB())
-  const emptyForm = { name: '', price: '', buyPrice: '', discount: '', wholesalePrice: '', stock: '', minStock: '', lengthM: '', widthM: '', rentalRate: '', rentalDeposit: '', photo: '', photoUrl: '', barcode: '', sku: '', category: '', description: '', unit: 'pcs' }
+  const emptyForm = { name: '', price: '', buyPrice: '', discount: '', wholesalePrice: '', stock: '', minStock: '', lengthM: '', widthM: '', rentalRate: '', rentalDeposit: '', photo: '', barcode: '', sku: '', category: '', description: '', unit: 'pcs' }
   const [form, setForm] = useState(emptyForm)
   // Edit produk: null = tambah baru; berisi id produk = ubah produk itu.
   // Foto lama tetap dipakai bila tidak diganti (form.photo sudah berisi
@@ -81,12 +80,6 @@ export default function Inventory() {
   const expiring = getExpiringLots()
 
   // Tambah produk baru, atau simpan perubahan bila editingId terisi.
-  // Foto BARU diunggah dulu ke Drive bila GAS terhubung (URL + token sesi)
-  // di backend APA PUN — pengecualian foto mode backend eksklusif
-  // (2026-12-10, perintah paduka 16:18 WIB): foto adalah file, bukan
-  // sinkron data, jadi tidak menabrak Supabase/MySQL. Gagal / tidak
-  // terhubung -> simpan lokal saja + toast peringatan, penyimpanan
-  // produk TIDAK PERNAH digagalkan oleh upload.
   const save = async e => {
     e.preventDefault()
     // Dimensi opsional (mode percetakan): kosong = produk biasa, tanpa
@@ -102,36 +95,9 @@ export default function Inventory() {
     const fresh = loadDB()
     const old = editingId ? fresh.products.find(p => p.id === editingId) : null
     if (editingId && !old) { resetForm(); return }
-    // Foto produk (2026-11-30): baru = data URL form berbeda dari yang
-    // tersimpan; foto lama yang tidak diganti TIDAK diunggah ulang.
-    const fotoBaru = !!form.photo && (!old || form.photo !== old.photo)
-    const fotoDihapus = !form.photo && !form.photoUrl && !!(old?.photo || old?.photoUrl)
-    let photoUrl = ''
-    let fotoLokalSaja = false
-    if (fotoDihapus) {
-      photoUrl = ''
-    } else if (fotoBaru) {
-      // Foto ke Drive DIKECUALIKAN dari mode backend eksklusif (2026-12-10,
-      // perintah paduka 16:18 WIB): unggah foto tetap jalan di backend apa
-      // pun selama GAS terhubung (URL + token sesi) — foto adalah file,
-      // bukan sinkron data, jadi tidak menabrak Supabase/MySQL.
-      const gasUrl = fresh.settings?.gasUrl
-      if (gasUrl && getGasToken()) {
-        try {
-          const mime = mimeFromDataUrl(form.photo) || 'image/webp'
-          const ext = mime === 'image/png' ? 'png' : mime === 'image/jpeg' ? 'jpg' : mime === 'image/svg+xml' ? 'svg' : 'webp'
-          const slug = (form.name || 'produk').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'produk'
-          photoUrl = await uploadFotoGas(gasUrl, form.photo, `produk-${slug}-${Date.now()}.${ext}`, mime)
-        } catch (err) {
-          fotoLokalSaja = true
-          photoUrl = ''
-        }
-      } else {
-        fotoLokalSaja = true
-      }
-    } else {
-      photoUrl = form.photoUrl || old?.photoUrl || ''
-    }
+    // Foto produk tersimpan sebagai data URL di database toko (ikut
+    // sinkron Supabase). Google Drive hanya untuk GAS Apps Script —
+    // fitur Drive di React dihapus atas perintah paduka 2026-12-20.
     // Field baru (2026-11-30): foto, barcode, SKU, kategori, deskripsi,
     // satuan. Kosong = tidak disimpan (fallback: emoji bila tanpa foto,
     // id bila tanpa SKU, 'pcs' bila tanpa satuan).
@@ -193,7 +159,6 @@ export default function Inventory() {
       ...(wholesaleNum > 0 ? { wholesalePrice: wholesaleNum } : {}),
       racks: finalRacks,
       ...(form.photo ? { photo: form.photo } : {}),
-      ...(photoUrl ? { photoUrl } : {}),
       ...(form.barcode?.trim() ? { barcode: form.barcode.trim() } : {}),
       ...(form.sku?.trim() ? { sku: form.sku.trim() } : {}),
       ...(form.category?.trim() ? { category: form.category.trim() } : {}),
@@ -208,7 +173,7 @@ export default function Inventory() {
       // tertinggal dari data lama.
       const merged = { ...old, ...fields, id: editingId }
       if (!form.photo) delete merged.photo
-      if (!photoUrl) delete merged.photoUrl
+      delete merged.photoUrl // legacy Drive dibersihkan saat produk disimpan
       if (!form.barcode?.trim()) delete merged.barcode
       if (!form.sku?.trim()) delete merged.sku
       if (!form.category?.trim()) delete merged.category
@@ -251,8 +216,7 @@ export default function Inventory() {
         before: { name: old.name, price: old.price, stock: old.stock },
         after: { name: fields.name, price: fields.price, stock: fields.stock },
       })
-      toast({ title: 'Produk diubah', description: fields.name + (photoUrl ? ' · Foto tersinkron ke Drive' : '') })
-      if (fotoLokalSaja) toast({ title: 'Foto hanya tersimpan lokal', description: 'Hubungkan GAS untuk sinkron foto ke Drive.' })
+      toast({ title: 'Produk diubah', description: fields.name })
       return
     }
     const bidNew = activeBranch(fresh)?.id
@@ -265,8 +229,7 @@ export default function Inventory() {
       detail: `Produk "${produk.name}" ditambah · harga ${rp(produk.price)} · stok ${produk.stock}`,
       before: null, after: { name: produk.name, price: produk.price, stock: produk.stock, minStock: produk.minStock },
     })
-    if (photoUrl) toast({ title: 'Produk ditambah', description: produk.name + ' · Foto tersinkron ke Drive' })
-    if (fotoLokalSaja) toast({ title: 'Foto hanya tersimpan lokal', description: 'Hubungkan GAS untuk sinkron foto ke Drive.' })
+    toast({ title: 'Produk ditambah', description: produk.name })
   }
   const startEdit = p => {
     setEditingId(p.id)
@@ -276,12 +239,27 @@ export default function Inventory() {
       name: p.name || '', price: String(p.price ?? ''), buyPrice: p.buyPrice != null ? String(p.buyPrice) : '', discount: p.discount != null ? String(p.discount) : '', wholesalePrice: p.wholesalePrice != null ? String(p.wholesalePrice) : '', stock: String(productStock(p)), minStock: String(p.minStock ?? ''),
       lengthM: p.lengthM != null ? String(p.lengthM).replace('.', ',') : '', widthM: p.widthM != null ? String(p.widthM).replace('.', ',') : '',
       rentalRate: p.rentalRate != null ? String(p.rentalRate) : '', rentalDeposit: p.rentalDeposit != null ? String(p.rentalDeposit) : '',
-      photo: p.photo || '', photoUrl: p.photoUrl || '', barcode: p.barcode || '', sku: p.sku || '', category: p.category || '',
+      photo: p.photo || '', barcode: p.barcode || '', sku: p.sku || '', category: p.category || '',
       description: p.description || '', unit: p.unit || 'pcs',
     })
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
   }
   const cancelEdit = () => resetForm()
+  // Hapus produk (2026-12-20): konfirmasi menyebut nama + stok, penanda
+  // deletedProducts ikut sinkron supaya produk tidak hidup lagi dari
+  // perangkat/cloud/backup lama. Riwayat transaksi tetap tersimpan.
+  const hapusProduk = p => {
+    if (!window.confirm(`Hapus produk "${p.name}"? Stok tercatat ${productStock(p)}. Riwayat transaksi lama tetap tersimpan, produk hilang dari katalog/kasir/etalase.`)) return
+    const fresh = loadDB()
+    const penanda = [...(Array.isArray(fresh.deletedProducts) ? fresh.deletedProducts : []).filter(e => String(e?.id) !== String(p.id)),
+      { id: p.id, name: p.name, at: new Date().toISOString() }]
+    const next = { ...fresh, products: fresh.products.filter(x => x.id !== p.id), deletedProducts: penanda }
+    saveDB(next); setDb(next)
+    if (editingId === p.id) resetForm()
+    logAction({ action: 'hapus', entity: 'produk', entityId: p.id,
+      detail: `Produk "${p.name}" dihapus`, before: { name: p.name, price: p.price, stock: productStock(p) }, after: null })
+    toast({ title: 'Produk dihapus', description: p.name })
+  }
   // Foto produk: dikecilkan di browser (productPhoto.js: maks 800px,
   // < ~200 KB) lalu disimpan sebagai data URL di form.photo — baru masuk
   // DB saat form disimpan. Foto baru membuat photoUrl lama basi (diunggah
@@ -292,7 +270,7 @@ export default function Inventory() {
     if (!file) return
     try {
       const dataUrl = await processProductPhotoFile(file)
-      setForm(f => ({ ...f, photo: dataUrl, photoUrl: '' }))
+      setForm(f => ({ ...f, photo: dataUrl }))
       toast({ title: 'Foto siap', description: `Ukuran foto ${Math.round(dataUrl.length / 1024)} KB — simpan form untuk menerapkannya.` })
     } catch (err) {
       toast({ title: 'Foto gagal diproses', description: err.message, variant: 'destructive' })
@@ -460,7 +438,7 @@ export default function Inventory() {
                   </TableCell>
                   <TableCell>{rp(getProductStockValue(p.id, db))}</TableCell>
                   <TableCell>{low ? <Badge variant="destructive" className="gap-1"><Icon as={TriangleAlert} size="sm" strokeWidth={1.5}/> Restock</Badge> : <Badge variant="success" className="gap-1"><Icon as={CheckCircle2} size="sm" strokeWidth={1.5}/> Aman</Badge>}</TableCell>
-                  <TableCell><Button variant="outline" size="sm" className="gap-1" onClick={() => startEdit(p)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button></TableCell>
+                  <TableCell><div className="flex flex-wrap gap-1.5"><Button variant="outline" size="sm" className="gap-1" onClick={() => startEdit(p)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button><Button variant="outline" size="sm" className="gap-1 text-red-600 hover:text-red-700" onClick={() => hapusProduk(p)}><Icon as={X} size="sm" strokeWidth={1.5} /> Hapus</Button></div></TableCell>
                 </TableRow>
               )
             })}
@@ -477,20 +455,16 @@ export default function Inventory() {
           <Label className="field-label">Foto</Label>
           <div className="flex min-w-0 flex-col gap-1">
           <div className="flex items-center gap-2">
-            {(form.photo || form.photoUrl)
-              ? <img src={form.photo || form.photoUrl} alt="Foto produk" className="h-14 w-14 rounded-lg border border-line bg-white object-cover" />
+            {form.photo
+              ? <img src={form.photo} alt="Foto produk" className="h-14 w-14 rounded-lg border border-line bg-white object-cover" />
               : <span className="flex h-14 w-14 items-center justify-center rounded-lg border border-line bg-slate-100 text-2xl dark:bg-slate-800" role="img" aria-label="Tanpa foto">📦</span>}
             <div className="flex flex-col gap-1">
               <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => photoInputRef.current?.click()}><Icon as={Upload} size="sm" strokeWidth={1.5} /> {form.photo ? 'Ganti foto' : 'Unggah foto'}</Button>
-              {(form.photo || form.photoUrl) && <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => setForm(f => ({ ...f, photo: '', photoUrl: '' }))}><Icon as={X} size="sm" strokeWidth={1.5} /> Hapus foto</Button>}
+              {form.photo && <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => setForm(f => ({ ...f, photo: '' }))}><Icon as={X} size="sm" strokeWidth={1.5} /> Hapus foto</Button>}
             </div>
             <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={unggahFoto} aria-label="Pilih foto produk" />
           </div>
-          {(form.photo || form.photoUrl)
-            ? (form.photoUrl
-              ? <span className="text-[11px] font-semibold text-emerald-700">Tersinkron ke Drive</span>
-              : <span className="text-[11px] font-semibold text-amber-700">Hanya lokal — tersinkron ke Drive saat disimpan bila GAS terhubung</span>)
-            : null}
+          {form.photo ? <span className="text-[11px] font-semibold text-emerald-700">Tersimpan di database toko</span> : null}
           <span className="text-[11px] text-muted-foreground">Maks 2 MB, dikecilkan otomatis (&lt; ~200 KB). Tanpa foto memakai emoji.</span>
           </div>
         </div>

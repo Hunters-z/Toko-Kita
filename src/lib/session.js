@@ -164,7 +164,7 @@ export async function hashPin(pin, salt) {
 }
 
 // Pastikan ada salt acak per toko; dibuat sekali dan disimpan di settings.
-function ensurePinSalt(db) {
+export function ensurePinSalt(db) {
   if (!db.settings) db.settings = {}
   if (!db.settings.pinSalt) {
     const bytes = new Uint8Array(16)

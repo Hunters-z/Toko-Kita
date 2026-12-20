@@ -6,12 +6,8 @@
 // tetap aman. SVG diteruskan apa adanya bila < 200 KB.
 // File > 2 MB atau bukan gambar ditolak sebelum diproses.
 //
-// Batasan jujur: foto disimpan sebagai data URL di dalam db (localStorage)
-// — TIDAK ikut sinkron Google Sheets (sel Sheets tidak muat data URL) dan
-// tidak ikut adapter GAS; ikut backup JSON seperti logo. Yang ikut sinkron
-// adalah p.photoUrl (URL gambar Drive, diisi Inventaris saat GAS terhubung
-// — lihat uploadFotoGas di lib/gas-adapter.js); data URL lokal tetap
-// disimpan sebagai fallback bila Drive belum tersinkron / tidak terhubung.
+// Foto data URL ikut sinkron Supabase (DB toko). Google Drive hanya
+// untuk GAS Apps Script; fitur Drive di React dihapus 2026-12-20.
 export const PHOTO_MAX_FILE = 2 * 1024 * 1024
 export const PHOTO_MAX_SIDE = 800
 export const PHOTO_MAX_BYTES = 200 * 1024
@@ -67,16 +63,15 @@ export async function processProductPhotoFile(file) {
   return out
 }
 
-// Sumber foto untuk TAMPIL — prioritas: photoUrl (Drive, ikut sinkron
-// Sheets) > photo (data URL lokal, fallback) > null (pemanggil pakai emoji).
+// Sumber foto untuk TAMPIL: photo (data URL di DB toko) > null (emoji).
 // Dipakai Inventaris, Kasir, dan toko online supaya ketiganya konsisten.
 export function productPhotoSrc(p) {
   if (!p) return null
-  return p.photoUrl || p.photo || null
+  return p.photo || null
 }
 
 // Mime dari data URL ("data:image/webp;base64,..." -> "image/webp"),
-// atau '' bila bukan data URL. Dipakai untuk nama file saat unggah Drive.
+// atau '' bila bukan data URL.
 export function mimeFromDataUrl(dataUrl) {
   const m = String(dataUrl || '').match(/^data:([^;]+);base64,/)
   return m ? m[1] : ''

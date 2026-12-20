@@ -24,7 +24,7 @@
 // tampilan siap-cetak (pola struk POS, tanpa library baru).
 import { useState, useMemo } from 'react'
 import { loadDB, saveDB, rp } from '../lib/store.js'
-import { portalLoginLockedUntil, recordPortalLoginFailure, clearPortalLoginFailures } from '../lib/session.js'
+import { portalLoginLockedUntil, recordPortalLoginFailure, clearPortalLoginFailures, hashPin } from '../lib/session.js'
 import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
@@ -125,7 +125,7 @@ export default function CustomerPortal() {
     [db, customer],
   )
 
-  const login = e => {
+  const login = async e => {
     e.preventDefault()
     // Kunci dulu bila nomor ini sudah terlalu banyak salah — dicek SEBELUM
     // lookup supaya status kunci tidak membocorkan nomor terdaftar/tidak.
@@ -136,8 +136,16 @@ export default function CustomerPortal() {
     // catatan keamanan di atas; JANGAN umumkan skema ini ke pengguna).
     // Satu pesan galat untuk nomor tak dikenal MAUPUN PIN salah: membedakan
     // keduanya memberi oracle enumerasi nomor pelanggan (TK1-A3-F1).
-    const expected = c ? digits(c.phone).slice(-4) : null
-    if (!c || pin !== expected) {
+    // PIN portal diatur admin (portalPinHash, 2026-12-20) — pelanggan
+    // lama tanpa PIN admin masih memakai skema lama sampai admin
+    // mengaturnya di menu Pelanggan.
+    let cocok = false
+    if (c?.portalPinHash) {
+      try { cocok = (await hashPin(pin, db.settings?.pinSalt || '')) === c.portalPinHash } catch { cocok = false }
+    } else if (c) {
+      cocok = pin === digits(c.phone).slice(-4)
+    }
+    if (!c || !cocok) {
       recordPortalLoginFailure(phone)
       toast({ title: 'Nomor HP atau PIN salah', description: 'Periksa kembali nomor HP dan PIN Anda.', variant: 'destructive' })
       return
@@ -174,7 +182,7 @@ export default function CustomerPortal() {
         <Card title="Masuk portal">
           <form onSubmit={login} className="flex flex-col gap-2.5">
             <Input label="Nomor HP" value={phone} onChange={e => setPhone(e.target.value)} placeholder="08xx-xxxx-xxxx" required />
-            <Input label="PIN" type="password" inputMode="numeric" maxLength={4} value={pin} onChange={e => setPin(e.target.value)} required />
+            <Input label="PIN" type="password" inputMode="numeric" maxLength={6} value={pin} onChange={e => setPin(e.target.value)} required />
             <Button size="sm" type="submit">Masuk</Button>
           </form>
         </Card>
@@ -267,7 +275,7 @@ export default function CustomerPortal() {
     })
     setProfileOpen(false)
     if (phoneDigits !== digits(customer.phone)) {
-      toast({ title: 'Profil disimpan', description: 'Nomor HP berubah — PIN login Anda ikut berubah mengikuti 4 digit terakhir nomor HP baru. Masuk lagi dengan nomor dan PIN baru.' })
+      toast({ title: 'Profil disimpan', description: 'Nomor HP berubah — masuk lagi dengan nomor baru dan PIN portal Anda.' })
     } else {
       toast({ title: 'Profil disimpan' })
     }
@@ -524,7 +532,7 @@ export default function CustomerPortal() {
             <Input label="Nomor HP" value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} placeholder="08xx-xxxx-xxxx" required />
             {phoneWillChange && (
               <p className="text-[12px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                Perhatian: nomor HP adalah kunci login portal. Bila nomor diubah, PIN login Anda ikut berubah mengikuti 4 digit terakhir nomor HP baru — Anda harus masuk lagi dengan nomor dan PIN baru.
+                Perhatian: nomor HP adalah kunci login portal. Bila nomor diubah, Anda harus masuk lagi dengan nomor baru dan PIN portal Anda.
               </p>
             )}
             <label className="form-label flex flex-col gap-1.5">Alamat

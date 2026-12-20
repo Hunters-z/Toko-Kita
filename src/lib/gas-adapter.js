@@ -69,9 +69,8 @@ import { loadDB, saveDB } from './store.js'
 // Mode backend eksklusif (2026-12-10): sinkron data GAS/Sheets hanya jalan
 // bila backend aktif = Lokal. Bila backend Supabase/MySQL aktif, syncGas
 // menolak supaya data Sheets tidak pernah menabrak data Supabase/MySQL.
-// PENGECUALIAN FOTO: uploadFotoGas (di bawah) TIDAK punya gerbang adapter —
-// unggah foto produk ke Drive tetap jalan di backend apa pun selama GAS
-// terhubung, karena foto adalah file bukan sinkron data (sesuai README).
+// Google Drive hanya untuk GAS Apps Script (2026-12-20): React tidak
+// lagi mengunggah foto ke Drive; foto produk di database toko/Supabase.
 import { getActiveAdapter, ADAPTER_LABELS } from './db.js'
 
 const SYNC_STATUS_KEY = 'tk_gas_sync_status'
@@ -244,37 +243,6 @@ export function getSyncStatus() {
   return readSyncStatus()
 }
 
-// Unggah foto produk ke Drive lewat Web App GAS (aksi doPost 'upload',
-// 2026-11-30). Mengembalikan URL gambar langsung (thumbnail Drive) untuk
-// disimpan di p.photoUrl — URL pendek yang muat di sel Sheets dan ikut
-// sinkron bersama produk. Butuh token sesi admin (loginGas); penolakan
-// auth dilempar seperti syncGas (token mati langsung dihapus supaya login
-// ulang, bukan mengulang token mati). base64 boleh data URL lengkap atau
-// base64 murni; server yang memvalidasi mime gambar + maks 2 MB.
-export async function uploadFotoGas(url, base64, namaFile, mimeType) {
-  if (!url) throw new Error('URL Web App Google Apps Script belum diisi di Pengaturan.')
-  const token = getGasToken()
-  if (!token) {
-    throw new Error('Belum terhubung ke Google Sheets. Masukkan PIN admin di Pengaturan → Koneksi Google Sheets, tekan "Hubungkan", lalu coba lagi.')
-  }
-  let res
-  try {
-    res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'upload', token, namaFile, mimeType, dataBase64: base64 }),
-    })
-  } catch (e) {
-    throw new Error('Tidak bisa terhubung ke URL tersebut: ' + e.message)
-  }
-  const data = await res.json().catch(() => null)
-  if (!res.ok || !data || data.ok !== true || !data.url) {
-    if (isGasAuthError(data, res)) throw new Error(gasAuthErrorMessage())
-    throw new Error(data?.error || ('Server merespons HTTP ' + res.status + '.'))
-  }
-  return data.url
-}
-
 // Uji koneksi baca ke Web App GAS. Mengembalikan true bila merespons {ok:true}.
 export async function testGasConnection(url) {
   if (!url) throw new Error('URL Web App Google Apps Script belum diisi.')
@@ -302,7 +270,7 @@ export async function syncGas(url) {
   // apa pun — data Sheets tidak boleh masuk lalu terdorong ke Supabase/MySQL.
   const adapterAktif = getActiveAdapter()
   if (adapterAktif !== 'local') {
-    throw new Error('Sinkron Google Sheets nonaktif karena backend ' + (ADAPTER_LABELS[adapterAktif] || adapterAktif) + ' aktif. Ganti Backend Data ke Lokal di Pengaturan untuk memakai Google Sheets/Drive.')
+    throw new Error('Sinkron Google Sheets nonaktif karena backend ' + (ADAPTER_LABELS[adapterAktif] || adapterAktif) + ' aktif. Ganti Backend Data ke Lokal di Pengaturan untuk memakai Google Sheets.')
   }
   if (!url) throw new Error('URL Web App Google Apps Script belum diisi di Pengaturan.')
   const token = getGasToken()
@@ -380,8 +348,8 @@ export async function syncGas(url) {
     const rows = db[dbKey] || []
     // FOTO PRODUK: data URL (p.photo, ~200 KB) TIDAK PERNAH didorong ke
     // Sheets — satu sel Sheets maks 50.000 karakter. Yang didorong hanya
-    // p.photoUrl (URL Drive, teks pendek). Baris disalin dulu supaya DB
-    // lokal (yang tetap menyimpan data URL sebagai fallback) tidak berubah.
+    // photoUrl legacy Drive juga dibuang dari push Sheets. Baris disalin
+    // dulu supaya DB lokal tidak berubah.
     // PIN KARYAWAN (TK1-D1-F5, 2026-12-03): hash PIN (pin) & credId karyawan
     // TIDAK PERNAH didorong ke Sheet bersama — Sheet bisa dibagikan dan
     // hash PIN 4 digit mudah ditebak ulang (brute force) walau salt tidak
@@ -389,7 +357,7 @@ export async function syncGas(url) {
     // PIN sejak perbaikan 2026-11-28 (tidak bisa login sampai admin
     // mengatur PIN lewat menu Karyawan); push ini menutup arah sebaliknya.
     const pushRows = sheet === 'produk'
-      ? rows.map(r => { const c = { ...r }; delete c.photo; return c })
+      ? rows.map(r => { const c = { ...r }; delete c.photo; delete c.photoUrl; return c })
       : sheet === 'pegawai'
         ? rows.map(r => { const c = { ...r }; delete c.pin; delete c.credId; return c })
         : rows

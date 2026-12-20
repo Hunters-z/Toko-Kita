@@ -64,43 +64,15 @@ const productPhotos = {
   p12: '/products/robot-mainan.jpg',
 }
 const seed = {
-  products: [
-    { id:'p1', name:'Kopi Arabika 250g', emoji:'☕', price:85000, stock:24, minStock:5, discount:0, category:'Sembako', photo: productPhotos.p1, description: productDescriptions.p1, descriptionEn: productDescriptionsEn.p1 },
-    { id:'p2', name:'Teh Melati 100g', emoji:'🍵', price:45000, stock:18, minStock:5, discount:0, category:'Sembako', photo: productPhotos.p2, description: productDescriptions.p2, descriptionEn: productDescriptionsEn.p2 },
-    { id:'p3', name:'Cokelat Timur', emoji:'🍫', price:32000, stock:3, minStock:5, discount:10, category:'Sembako', photo: productPhotos.p3, description: productDescriptions.p3, descriptionEn: productDescriptionsEn.p3 },
-    { id:'p4', name:'Kacang Garing', emoji:'🥜', price:18000, stock:40, minStock:10, discount:0, category:'Sembako', photo: productPhotos.p4, description: productDescriptions.p4, descriptionEn: productDescriptionsEn.p4 },
-    { id:'p5', name:'Beras Premium 5kg', emoji:'🍚', price:68000, stock:12, minStock:4, discount:0, category:'Sembako', photo: productPhotos.p5, description: productDescriptions.p5, descriptionEn: productDescriptionsEn.p5 },
-    { id:'p6', name:'Minyak Goreng 1L', emoji:'🛢️', price:24000, stock:30, minStock:8, discount:0, category:'Sembako', photo: productPhotos.p6, description: productDescriptions.p6, descriptionEn: productDescriptionsEn.p6 },
-    // Mainan (2026-12-09, temuan uji HP #6/#11/#17: katalog dulu tanpa
-    // mainan sama sekali padahal ini toko mainan — 6 produk ditambahkan).
-    { id:'p7', name:'Boneka Beruang Teddy 30cm', emoji:'🧸', price:59000, stock:15, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p7, description: 'Boneka beruang lembut 30 cm, aman untuk anak dan bisa dicuci. Teman tidur favorit si kecil.', descriptionEn: productDescriptionsEn.p7 },
-    { id:'p8', name:'Mobil-Mobilan Diecast 1:32', emoji:'🚗', price:45000, stock:20, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p8, description: 'Mobil-mobilan diecast skala 1:32, pintu bisa dibuka, roda lancar. Cocok untuk koleksi dan mainan anak usia 3 tahun ke atas.', descriptionEn: productDescriptionsEn.p8 },
-    { id:'p9', name:'Balok Susun Kayu 100 pcs', emoji:'🧱', price:89000, stock:10, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p9, description: 'Balok kayu 100 pcs warna-warni, melatih motorik dan kreativitas anak. Kayu halus, cat aman non-toksik.', descriptionEn: productDescriptionsEn.p9 },
-    { id:'p10', name:'Puzzle Kayu Hewan', emoji:'🧩', price:35000, stock:25, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p10, description: 'Puzzle kayu bentuk hewan, 12 keping besar yang mudah dipegang balita. Melatih pengenalan hewan dan kesabaran.', descriptionEn: productDescriptionsEn.p10 },
-    { id:'p11', name:'Boneka Kelinci 25cm', emoji:'🐰', price:49000, stock:12, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p11, description: 'Boneka kelinci lembut 25 cm dengan pita. Bahan hypoallergenic, aman untuk bayi dan anak.', descriptionEn: productDescriptionsEn.p11 },
-    { id:'p12', name:'Robot Mainan Dancing', emoji:'🤖', price:79000, stock:8, minStock:5, discount:0, category:'Mainan', photo: productPhotos.p12, description: 'Robot mainan bisa menari dan menyala, pakai baterai AA. Menghibur anak sambil melatih gerak dan ritme.', descriptionEn: productDescriptionsEn.p12 },
-  ],
-  customers: [
-    { id:'c1', name:'Budi Santoso', phone:'0812-1111-2222', note:'Pelanggan langganan' },
-    { id:'c2', name:'PT Maju Jaya', phone:'021-555-0101', note:'Korporat' },
-    { id:'c3', name:'Toko Sinar', phone:'0813-3333-4444', note:'' },
-  ],
-  invoices: [], txs: [], employees: [
-    // TK2-A1-F1 (2026-12-03): karyawan seed TANPA PIN. PIN awal mereka dulu
-    // tertulis di repo ini (publik), jadi siapa pun bisa login lalu memutar
-    // PIN — celah first-come takeover. Kini Rina/Doni tidak bisa login
-    // sampai admin mengatur PIN lewat menu Karyawan (Employees.jsx
-    // simpanLogin: karyawan tanpa PIN diberi PIN awal yang langsung di-hash).
-    { id:'e1', name:'Rina Kasir', role:'Kasir', pin:'', faceDescriptor: null },
-    { id:'e2', name:'Doni Gudang', role:'Gudang', pin:'', faceDescriptor: null },
-  ],
+  // TANPA data dummy (perintah paduka 2026-12-20): instalasi baru mulai
+  // kosong — produk/pelanggan/karyawan diisi admin sendiri. Yang di-seed
+  // hanya konfigurasi (marketplace preset, pengaturan, meja cafe).
+  products: [],
+  customers: [],
+  invoices: [], txs: [], employees: [],
   attendance: [], suppliers: [], expenses: [],
   purchases: [], bundles: [], payments: [],
   opname: [], rentals: [],
-  // Reservasi Marketplace (2026-12-09): order dari marketplace — stok
-  // berkurang saat reservasi dibuat, omset masuk saat dikonfirmasi diterima.
-  // Fee default 0: paduka yang mengisi sesuai ketentuan tiap marketplace
-  // (tidak ada angka fee yang ditebak di sini).
   reservations: [],
   marketplaces: [
     { id: 'mp-shopee', name: 'Shopee', feePercent: 0, feeFixed: 0, active: true },
@@ -218,14 +190,11 @@ function migrate(db) {
     // bila jumlah rak != stok, itu drift dan ditampilkan di Inventori.
     p.racks = normalizeRacks(p)
   })
-  // Mainan (2026-12-09, temuan uji HP #6/#11/#17): toko yang tersimpan
-  // sebelum mainan ditambahkan belum punya produk p7-p12 — tambahkan yang
-  // belum ada (berdasarkan id), tanpa mengubah produk yang sudah ada.
-  if (Array.isArray(db.products)) {
-    const have = new Set(db.products.map(p => p.id))
-    for (const sp of seed.products) {
-      if (!have.has(sp.id)) db.products.push(structuredClone(sp))
-    }
+  // Produk terhapus tidak hidup lagi dari data lama/cloud (penanda
+  // deletedProducts, pola sama dengan deletedEmployees).
+  if (Array.isArray(db.deletedProducts) && db.deletedProducts.length) {
+    const terhapus = new Set(db.deletedProducts.filter(e => e?.id != null).map(e => String(e.id)))
+    db.products = db.products.filter(pr => !terhapus.has(String(pr?.id)))
   }
   migrateBranches(db)
   return db

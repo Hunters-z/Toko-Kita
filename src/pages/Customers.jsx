@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { loadDB, saveDB, rp } from '../lib/store.js'
 import { logAction } from '../lib/audit.js'
+import { hashPin, ensurePinSalt } from '../lib/session.js'
 import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
@@ -16,14 +17,15 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 
 export default function Customers() {
   const [db, setDb] = useState(loadDB())
-  const [form, setForm] = useState({ name: '', phone: '', note: '' })
+  const [form, setForm] = useState({ name: '', phone: '', note: '', address: '', portalPin: '' })
+  const [pinBaru, setPinBaru] = useState('')
   const [selected, setSelected] = useState(null)
   const [q, setQ] = useState('')
   const [scanning, setScanning] = useState(false)
   const handleScan = (code) => { setQ(code); setScanning(false) } // hasil scan masuk ke kolom pencarian, seperti ketikan manual
   const pricelists = getPricelists()
 
-  const add = e => {
+  const add = async e => {
     e.preventDefault()
     if (!form.name.trim()) return
     // Nomor HP adalah kunci login portal (audit toko-6 TK6-C3-F1): tolak
@@ -35,12 +37,15 @@ export default function Customers() {
       toast({ title: 'Nomor HP sudah dipakai pelanggan lain', variant: 'destructive' })
       return
     }
-    const pelanggan = { ...form, id: 'c' + Date.now(), pricelistId: pricelists[0]?.id || null }
-    // Re-base ke DB segar (pola POS/Invoices): db state bisa basi —
-    // menyimpan snapshot mount-time akan menimpa perubahan modul lain.
+    if (form.portalPin && !/^\d{4,6}$/.test(form.portalPin.trim())) {
+      toast({ title: 'PIN portal harus 4-6 digit angka', variant: 'destructive' }); return
+    }
     const fresh = loadDB()
+    const { portalPin, ...sisaForm } = form
+    const pelanggan = { ...sisaForm, id: 'c' + Date.now(), pricelistId: pricelists[0]?.id || null,
+      ...(portalPin.trim() ? { portalPinHash: await hashPin(portalPin.trim(), ensurePinSalt(fresh)) } : {}) }
     const next = { ...fresh, customers: [...fresh.customers, pelanggan] }
-    saveDB(next); setDb(next); setForm({ name: '', phone: '', note: '' })
+    saveDB(next); setDb(next); setForm({ name: '', phone: '', note: '', address: '', portalPin: '' })
     logAction({
       action: 'buat', entity: 'pelanggan', entityId: pelanggan.id,
       detail: `Pelanggan "${pelanggan.name}" ditambah`,
@@ -66,6 +71,18 @@ export default function Customers() {
     toast({ title: 'Pricelist pelanggan diperbarui' })
   }
 
+  const aturPinPortal = async () => {
+    if (!sel) return
+    if (!/^\d{4,6}$/.test(pinBaru.trim())) { toast({ title: 'PIN portal harus 4-6 digit angka', variant: 'destructive' }); return }
+    const fresh = loadDB()
+    const hash = await hashPin(pinBaru.trim(), ensurePinSalt(fresh))
+    const next = { ...fresh, customers: fresh.customers.map(c => c.id === sel.id ? { ...c, portalPinHash: hash } : c) }
+    saveDB(next); setDb(next); setPinBaru('')
+    logAction({ action: 'ubah', entity: 'pelanggan', entityId: sel.id,
+      detail: `PIN portal ${sel.name} diatur ulang admin`, before: null, after: { pelanggan: sel.name } })
+    toast({ title: 'PIN portal disimpan', description: 'Sampaikan PIN ini ke pelanggan secara pribadi.' })
+  }
+
   const sel = selected ? db.customers.find(c => c.id === selected) : null
   const selOrders = sel ? getCustomerOrders(sel.id) : []
   const selPos = sel ? getCustomerPosTxs(sel.id, sel.name) : []
@@ -87,7 +104,9 @@ export default function Customers() {
         <form onSubmit={add} className="form-grid">
           <Input label="Nama" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
           <Input label="Telepon" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
+          <Input label="Alamat" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
           <Input label="Catatan" value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} />
+          <Input label="PIN portal (4-6 digit)" type="password" inputMode="numeric" maxLength={6} value={form.portalPin} onChange={e => setForm({ ...form, portalPin: e.target.value })} placeholder="Kosong = belum diatur" />
           <Button size="sm" type="submit">Simpan</Button>
         </form>
       </Card>
@@ -119,6 +138,7 @@ export default function Customers() {
                 </Select>
               </div>
               <div className="text-[12px] mt-1.5">Poin loyalitas: <b>{getLoyaltyPoints(c.id)}</b></div>
+              <div className="text-[12px] mt-1">{c.portalPinHash ? <span className="text-emerald-700 font-semibold">PIN portal diatur</span> : <span className="text-amber-700 font-semibold">PIN portal belum diatur</span>}</div>
               <div className="text-muted-foreground text-[12px] mt-1">Klik untuk riwayat pembelian</div>
             </div>
           )
@@ -160,6 +180,12 @@ export default function Customers() {
                 <b className="ml-auto">{rp(i.total)}</b>
               </div>
             ))}
+            <div className="flex flex-wrap items-end gap-2 mt-4">
+              <div className="min-w-[180px] flex-1 max-w-xs">
+                <Input label="Atur PIN portal baru (4-6 digit)" type="password" inputMode="numeric" maxLength={6} value={pinBaru} onChange={e => setPinBaru(e.target.value)} placeholder="PIN untuk pelanggan ini" />
+              </div>
+              <Button size="sm" onClick={aturPinPortal}>Simpan PIN portal</Button>
+            </div>
             <Button size="sm" variant="outline" className="mt-3" onClick={() => setSelected(null)}>Tutup</Button>
           </Card>
         </div>

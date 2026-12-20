@@ -57,7 +57,7 @@ export default function Settings() {
   // Supabase/MySQL — Hubungkan + Uji Koneksi tetap aktif, dan unggah foto
   // ke Drive tetap jalan di backend apa pun (pengecualian foto).
   const gasNonaktif = backendCfg.adapter !== 'local'
-  const gasNonaktifPesan = 'Sinkron data Sheets nonaktif karena backend ' + (backendCfg.adapter === 'supabase' ? 'Supabase' : backendCfg.adapter === 'mysql' ? 'MySQL' : backendCfg.adapter) + ' aktif — hanya satu backend data yang jalan. Login GAS dan unggah foto ke Drive tetap bisa dipakai. Ganti Backend Data ke Lokal untuk memakai sinkron Sheets lagi.'
+  const gasNonaktifPesan = 'Sinkron data Sheets nonaktif karena backend ' + (backendCfg.adapter === 'supabase' ? 'Supabase' : backendCfg.adapter === 'mysql' ? 'MySQL' : backendCfg.adapter) + ' aktif — hanya satu backend data yang jalan. Login GAS tetap bisa dipakai. Ganti Backend Data ke Lokal untuk memakai sinkron Sheets lagi.'
   const [dbSyncStatus, setDbSyncStatus] = useState(getDbSyncStatus())
   const [dbTestBusy, setDbTestBusy] = useState(false)
   const [dbTestMsg, setDbTestMsg] = useState('')

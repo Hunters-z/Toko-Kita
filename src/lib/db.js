@@ -483,6 +483,11 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
   // Penanda karyawan terhapus dari kedua sisi: karyawan yang sudah
   // dihapus tidak boleh hidup lagi hanya karena perangkat/cloud lain
   // masih menyimpan baris lamanya (mergeById bersifat gabungan).
+  const produkTerhapus = new Set(
+    [...(Array.isArray(local.deletedProducts) ? local.deletedProducts : []),
+     ...(Array.isArray(remote.deletedProducts) ? remote.deletedProducts : [])]
+      .filter(e => e?.id != null).map(e => String(e.id)),
+  )
   const karyawanTerhapus = new Set(
     [...(Array.isArray(local.deletedEmployees) ? local.deletedEmployees : []),
      ...(Array.isArray(remote.deletedEmployees) ? remote.deletedEmployees : [])]
@@ -549,6 +554,8 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
       out[key] = clone(r)
     }
   }
+  if (produkTerhapus.size && Array.isArray(out.products))
+    out.products = out.products.filter(row => !produkTerhapus.has(String(row?.id)))
   return out
 }
 

@@ -7,7 +7,12 @@
 --   2. Klik "New query", tempel SELURUH isi file ini, lalu klik "Run".
 --   3. Periksa hasilnya: tabel toko_kita_kv terbentuk, RLS aktif, dan
 --      TIDAK ADA kebijakan (policy) yang dibuat — itu disengaja, baca di bawah.
---   4. Pilih SATU blok kebijakan di bawah (A atau B), hapus tanda komentarnya,
+--   4. PRODUKSI: pakai SKEMA C — file supabase/AMAN-produksi.sql
+--      (deny-all + service_role di server Vercel). Blok A di bawah
+--      TERBUKA untuk siapa pun pemegang anon key: JANGAN untuk data
+--      perusahaan. Blok B butuh login Supabase Auth yang tidak dipakai
+--      aplikasi ini. A/B hanya referensi lama.
+--      Pilih SATU blok kebijakan di bawah (A atau B), hapus tanda komentarnya,
 --      dan jalankan sebagai query terpisah. Tanpa langkah ini, anon TIDAK
 --      BISA membaca/menulis apa pun (RLS aktif tanpa policy = semua ditolak).
 --      Setiap blok sudah menyertakan GRANT yang dibutuhkannya (blok B:
