@@ -1,19 +1,22 @@
 -- ============================================================================
--- Toko-Kita — SKEMA C (PRODUKSI AMAN, rekomendasi untuk data perusahaan)
+-- Toko-Kita — SKEMA C (satu-satunya skema Supabase, produksi aman)
 -- ============================================================================
 -- Urutan WAJIB (jangan dibalik, aplikasi berhenti sinkron di tengah):
 --   1. Supabase Dashboard → Project Settings → API Keys → salin
---      service_role key (RAHASIA — jangan tempel di chat/kode/browser).
+--      secret key (pengganti service_role di dashboard baru; RAHASIA —
+--      jangan tempel di chat/kode/browser). Publishable key tidak dipakai.
 --   2. Vercel → project Toko-Kita → Settings → Environment Variables
---      (Production): tambah SUPABASE_SERVICE_ROLE_KEY = key itu,
+--      (Production): tambah SUPABASE_SERVICE_ROLE_KEY = secret key itu,
 --      TANPA awalan VITE_. SUPABASE_URL tetap. Lalu Redeploy.
+--      Publishable key lama di Vercel boleh dihapus SESUDAH langkah 3 lulus.
 --   3. Tes login portal + sinkron sekali (harus berhasil).
 --   4. Baru jalankan SELURUH file ini di Supabase → SQL Editor → Run.
+--      (Tombol "Salin SQL skema C" di Pengaturan admin menyalin file ini.)
 --   5. Tes lagi login + sinkron + etalase publik.
--- Sesudah ini anon key TIDAK bisa membaca/menulis tabel langsung sama
--- sekali (RLS aktif, nol policy, grant dicabut) — satu-satunya jalan
--- masuk adalah proxy server api/cloud.js dengan service_role.
--- Blok A (anon terbuka) dan B (auth allowlist) keduanya dimatikan.
+-- Sesudah ini publishable/anon key TIDAK bisa membaca/menulis tabel
+-- langsung sama sekali (RLS aktif, nol policy, grant dicabut) —
+-- satu-satunya jalan masuk adalah proxy server api/cloud.js dengan
+-- secret key di env server. Tidak ada skema lain.
 -- ============================================================================
 
 create table if not exists public.toko_kita_kv (
@@ -25,7 +28,7 @@ create table if not exists public.toko_kita_kv (
 alter table public.toko_kita_kv enable row level security;
 alter table public.toko_kita_kv force row level security;
 
--- Hapus semua policy lama (blok A/B) apa pun namanya.
+-- Hapus semua policy lama apa pun namanya (deny-all: nol policy).
 do $$
 declare p record;
 begin
@@ -36,13 +39,13 @@ begin
   end loop;
 end $$;
 
--- Cabut hak tabel dari peran publik. service_role melewati RLS dan
+-- Cabut hak tabel dari peran publik. Secret key server melewati RLS dan
 -- tetap bisa akses dari server; anon/authenticated ditolak total.
 revoke all on public.toko_kita_kv from anon;
 revoke all on public.toko_kita_kv from authenticated;
 revoke all on public.toko_kita_kv from public;
 
--- Allowlist blok B (bila pernah dibuat) juga dikunci.
+-- Tabel allowlist lama (bila pernah dibuat) juga dikunci.
 do $$
 begin
   if exists (select 1 from pg_tables where schemaname='public' and tablename='toko_kita_admins') then

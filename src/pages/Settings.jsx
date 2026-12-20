@@ -14,7 +14,8 @@ import { Badge } from '../components/ui/badge.jsx'
 import { ambilLokasi, fmtJarak } from '../lib/absen.js'
 import { processLogoFile } from '../lib/logo.js'
 import { toast } from '../components/ui/use-toast.jsx'
-// Isi supabase/schema.sql sebagai teks (Vite ?raw) untuk tombol "Salin SQL".
+// Isi supabase/schema.sql (skema C, satu-satunya skema) sebagai teks
+// (Vite ?raw) untuk tombol "Salin SQL skema C".
 import schemaSql from '../../supabase/schema.sql?raw'
 
 export default function Settings() {
@@ -131,8 +132,8 @@ export default function Settings() {
         return
       }
     }
-    setCopySqlMsg('SQL tersalin — tempel di SQL Editor Supabase → New query → Run.')
-    toast({ title: 'SQL schema tersalin.' })
+    setCopySqlMsg('SQL skema C tersalin — tempel di SQL Editor Supabase → New query → Run.')
+    toast({ title: 'SQL skema C tersalin.' })
     setTimeout(() => setCopySqlMsg(''), 6000)
   }
   const jumlahBaris = v => typeof v === 'number' ? v : Object.values(v || {}).reduce((s, n) => s + (n || 0), 0)
@@ -583,13 +584,13 @@ export default function Settings() {
               <div className="rounded-lg border border-border bg-secondary/50 px-3 py-2.5 text-[12px] space-y-2">
                 <div className="font-semibold">Supabase lewat proxy server (sekali pasang di Vercel)</div>
                 <ol className="list-decimal ml-4 space-y-1.5 text-muted-foreground">
-                  <li>Buat project di <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-primary font-semibold underline">supabase.com/dashboard</a>, lalu jalankan <b className="text-foreground">supabase/schema.sql</b> + <b className="text-foreground">supabase/AMAN-produksi.sql</b> (skema C) di SQL Editor — tabel terkunci total dari akses langsung.
+                  <li>Buat project di <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-primary font-semibold underline">supabase.com/dashboard</a>, lalu jalankan <b className="text-foreground">supabase/schema.sql</b> (skema C, satu-satunya skema) di SQL Editor — tabel terkunci total dari akses langsung.
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <Button size="sm" variant="outline" data-testid="copy-schema-sql" onClick={salinSchemaSql} className="gap-1.5"><Icon as={Copy} size="sm" /> Salin SQL</Button>
+                      <Button size="sm" variant="outline" data-testid="copy-schema-sql" onClick={salinSchemaSql} className="gap-1.5"><Icon as={Copy} size="sm" /> Salin SQL skema C</Button>
                       {copySqlMsg && <span className="text-emerald-700 font-semibold">{copySqlMsg}</span>}
                     </div>
                   </li>
-                  <li>Di <b className="text-foreground">Vercel → Settings → Environment Variables</b> isi <code>SUPABASE_URL</code> + <code>SUPABASE_SERVICE_ROLE_KEY</code> (tanpa awalan <code>VITE_</code> — variabel berawalan itu masuk bundle publik), lalu <b className="text-foreground">Redeploy</b>.</li>
+                  <li>Di <b className="text-foreground">Vercel → Settings → Environment Variables</b> isi <code>SUPABASE_URL</code> + <code>SUPABASE_SERVICE_ROLE_KEY</code> (isinya secret key Supabase; tanpa awalan <code>VITE_</code> — variabel berawalan itu masuk bundle publik), lalu <b className="text-foreground">Redeploy</b>, tes login + sinkron, baru jalankan SQL skema C di langkah 1.</li>
                   <li>Tekan <b className="text-foreground">Uji Koneksi</b> di bawah. Perangkat lain tidak perlu mengisi apa pun: buka portal, login username + PIN, data langsung turun.</li>
                 </ol>
               </div>

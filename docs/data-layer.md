@@ -152,7 +152,7 @@ ada di file itu:
 - `ALTER TABLE toko_kita_kv ENABLE ROW LEVEL SECURITY;` — RLS **wajib
   aktif**. Tanpa RLS, anon key bisa membaca/menulis tabel apa pun yang
   diizinkan role `anon`.
-- Skema C (`supabase/AMAN-produksi.sql`): RLS deny-all + grant dicabut,
+- Skema C (satu-satunya skema, `supabase/schema.sql`): RLS deny-all + grant dicabut,
   sehingga anon/authenticated tidak bisa menyentuh tabel langsung.
   Satu-satunya jalan adalah proxy server `api/cloud.js` dengan
   `SUPABASE_SERVICE_ROLE_KEY` di env Vercel.
@@ -293,10 +293,9 @@ sendiri) dan browser hanya bicara ke proxy itu dengan token sesi PIN.
   ini untuk data toko yang sebenarnya: buat project/kredensial, jalankan
   Uji Koneksi, lakukan sinkron pertama dengan data contoh, dan verifikasi
   isinya di sisi server (dashboard Supabase / tabel `kv_store`). Catatan
-  khusus RLS: policy **AUTH-WAJIB** di `supabase/schema.sql` (butuh login)
-  tidak bisa dipakai apa adanya — aplikasi ini **belum punya alur login
-  Supabase Auth**, jadi untuk sekarang pakai policy **dev-terbuka** (atau
-  biarkan tanpa policy = semua ditolak) sampai alur Auth dibuat.
+  khusus RLS: hanya ada skema C (`supabase/schema.sql`, deny-all) —
+  aplikasi tidak memakai login Supabase Auth; akses hanya lewat proxy
+  server dengan secret key di env.
 - **Hanya satu backend aktif dalam satu waktu.** Tidak ada sinkron
   Supabase + MySQL sekaligus; ganti backend berarti sinkron berikutnya
   memakai backend baru.

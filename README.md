@@ -202,7 +202,7 @@ memakai project ini sendiri. Hanya **satu** backend yang jalan.
 | Backend | Cocok untuk | Cara pasang (sekali, di server) |
 |---|---|---|
 | **Lokal sendiri** | Satu perangkat, pemakaian sendiri | Pengaturan admin → Backend Data |
-| **Supabase otomatis (utama)** | Multi-perangkat/domain | Vercel Environment Variables: `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (tanpa `VITE_`), Redeploy; jalankan `supabase/schema.sql` + `supabase/AMAN-produksi.sql` (skema C deny-all) di SQL Editor. Urutan: isi env → Redeploy → tes login/sinkron → SQL skema C → tes lagi. |
+| **Supabase otomatis (utama)** | Multi-perangkat/domain | Vercel Environment Variables: `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (tanpa `VITE_`), Redeploy; jalankan `supabase/schema.sql` (skema C deny-all, satu-satunya skema; tombol "Salin SQL skema C" di Pengaturan admin menyalinnya) di SQL Editor. Urutan: isi env → Redeploy → tes login/sinkron → SQL skema C → tes lagi. |
 | **Turso otomatis (alternatif)** | Multi-perangkat, SQLite cloud, tanpa SQL manual | Buat database di turso.tech / `turso db create toko-kita`; Vercel Environment Variables: `TURSO_DATABASE_URL` (`turso db show toko-kita --url`) + `TURSO_AUTH_TOKEN` (`turso db tokens create toko-kita`), tanpa `VITE_`, Redeploy. Tabel kv dibuat otomatis server. |
 | **Firebase otomatis (alternatif)** | Multi-perangkat, Firestore | Buat project Firebase + Firestore Database; Firestore Rules `allow read, write: if false;` (deny-all — server memakai service account); Project settings → Service accounts → Generate new private key; Vercel Environment Variables: `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` (tanpa `VITE_`, private key tempel apa adanya), Redeploy. Koleksi dibuat otomatis server; JSON besar dipecah otomatis melewati batas dokumen Firestore 1 MiB. Browser tidak pernah bicara ke Firebase. |
 | **MySQL/MariaDB server sendiri** | Data di server sendiri | Jalankan server tipis `server/` (env `SESSION_SECRET` + kredensial MySQL hanya di server), lalu di Pengaturan isi **URL API saja**. Login username + PIN seperti portal. |
@@ -221,9 +221,9 @@ keluar-masuk portal sekali untuk token sesi baru.
 
 **Supabase skema C:** RLS deny-all + grant dicabut, anon/authenticated
 tidak bisa menyentuh tabel langsung walau anon key bocor; satu-satunya
-jalan proxy server dengan service_role. `SUPABASE_ANON_KEY` hanya
-cadangan lama **di env server** (blok A terbuka — tidak aman untuk data
-perusahaan, segera migrasi). Batas jujur: model satu JSON utuh berarti
+jalan proxy server dengan secret key (`SUPABASE_SERVICE_ROLE_KEY` di
+env server). Publishable/anon key tidak dipakai dan boleh dihapus dari
+Vercel sesudah tes sinkron lulus. Batas jujur: model satu JSON utuh berarti
 perangkat login tetap menerima DB utuh; PIN tetap harus kuat.
 
 Detail arsitektur/env/skema: [`docs/data-layer.md`](docs/data-layer.md).
@@ -330,7 +330,7 @@ password MySQL + `SESSION_SECRET` tidak pernah keluar dari server.
 
 ### Batas yang masih berlaku (jujur)
 
-- **Supabase**: Uji Koneksi berhasil — tabel `toko_kita_kv` + kebijakan blok A jalan di project Supabase yang dipakai; sinkron data lokal → Supabase sudah dilakukan, cek di perangkat lain masih menunggu konfirmasi. Skema SQL juga terverifikasi terhadap Postgres 16.2 lokal (`supabase/schema.sql` — 1 tabel `toko_kita_kv` + RLS blok A; blok B tidak dipakai aplikasi ini). **MySQL/GAS live masih belum divalidasi end-to-end** (tanpa kredensial layanan asli).
+- **Supabase**: Uji Koneksi berhasil dan sinkron data lokal → Supabase sudah dilakukan, cek di perangkat lain masih menunggu konfirmasi. Skema SQL terverifikasi terhadap Postgres 16.2 lokal (`supabase/schema.sql` — 1 tabel `toko_kita_kv`, skema C deny-all, satu-satunya skema). **MySQL/GAS live masih belum divalidasi end-to-end** (tanpa kredensial layanan asli).
 - **Absensi wajah** masih memerlukan validasi live (kamera asli belum dites, karyawan harus daftar ulang wajah).
 - **Nilai PIN seed lama masih tertulis** di `src/lib/session.js` — nilai ini tidak lagi berlaku untuk login, hanya tersimpan sebagai nilai yang dihapus (`REVOKED_SEED_PINS`) agar jelas sudah tidak bisa dipakai. Nilainya tidak dicantumkan di README ini.
 - **Mode localStorage bisa diubah dari DevTools** (tidak ada cara untuk memblokirnya).

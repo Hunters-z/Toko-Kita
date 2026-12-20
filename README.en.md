@@ -189,7 +189,7 @@ sync place between devices — not the main database.
 | Backend | Good for | How to choose |
 |---|---|---|
 | **Local** (default) | One device, no setup | Nothing needed |
-| **Supabase automatic** | Multi-device, no server to manage | Vercel Environment Variables `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (no `VITE_` prefix), redeploy; run `supabase/schema.sql` + `supabase/AMAN-produksi.sql` (schema C, deny-all RLS) in the SQL Editor. Keys live only on the server — there is no key field in the app. |
+| **Supabase automatic** | Multi-device, no server to manage | Vercel Environment Variables `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (no `VITE_` prefix), redeploy; run `supabase/schema.sql` (schema C, deny-all RLS — the only schema; the admin Settings "Salin SQL skema C" button copies it) in the SQL Editor. Keys live only on the server — there is no key field in the app. |
 | **Turso automatic** | Multi-device, SQLite cloud alternative | Create a database at turso.tech / `turso db create toko-kita`; Vercel Environment Variables `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` (no `VITE_`), redeploy. The kv table is created automatically. |
 | **Firebase automatic** | Multi-device, Firestore alternative | Create a Firebase project + Firestore Database; set Firestore Rules to `allow read, write: if false;` (deny-all — the server uses a service account); Project settings → Service accounts → Generate new private key; Vercel Environment Variables `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` (no `VITE_`, paste the private key as-is), redeploy. The collection is created automatically; large JSON is chunked past Firestore's 1 MiB document limit. The browser never talks to Firebase. |
 | **MySQL** | Data on your own MySQL server | Run the thin `server/` (env `SESSION_SECRET` + MySQL credentials stay on that server), then enter **only the API URL** in Settings. Login is username + PIN. |
@@ -303,7 +303,7 @@ the MySQL password + `SESSION_SECRET` never leave the server.
 
 ### Limits that still apply (honest)
 
-- **Supabase**: Test Connection succeeded — the `toko_kita_kv` table + block A policy run on the Supabase project in use; local → Supabase sync has been done, checking on another device is still awaiting confirmation. The SQL schema is also verified against a local Postgres 16.2 (`supabase/schema.sql` — 1 `toko_kita_kv` table + block A RLS; block B is not used by this app). **MySQL/GAS live are still not validated end-to-end** (no real-service credentials).
+- **Supabase**: Test Connection succeeded and local → Supabase sync has been done, checking on another device is still awaiting confirmation. The SQL schema is verified against a local Postgres 16.2 (`supabase/schema.sql` — 1 `toko_kita_kv` table, schema C deny-all, the only schema). **MySQL/GAS live are still not validated end-to-end** (no real-service credentials).
 - **Face attendance** still needs live validation (a real camera has not been tested, employees must re-enroll their face).
 - **Old seed PIN values are still written** in `src/lib/session.js` — they no longer work for login, kept only as revoked values (`REVOKED_SEED_PINS`) so it is clear they cannot be used. Their values are not listed in this README.
 - **localStorage mode can be changed from DevTools** (there is no way to block that).

@@ -1,8 +1,9 @@
 // Proxy Supabase Toko-Kita (Vercel Serverless Function).
 // Kunci hanya di Environment Variables Vercel (server-side, tanpa
-// VITE_): SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (utama, skema C
-// RLS deny-all di supabase/schema.sql) atau SUPABASE_ANON_KEY sebagai
-// cadangan lama server saja. TIDAK ADA jalur kunci dari browser —
+// VITE_): SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (isinya secret key
+// Supabase; skema C RLS deny-all di supabase/schema.sql, satu-satunya
+// skema). Publishable/anon key tidak dipakai. TIDAK ADA jalur kunci
+// dari browser —
 // header apa pun dari klien diabaikan; pemindai situs tidak pernah
 // melihat kunci. Logika login/portal/push/subset publik bersama ada
 // di api/_cloud-core.js (dipakai juga api/turso.js + api/firebase.js).
@@ -20,10 +21,8 @@ function urlSah(u) {
 function env() {
   const mentah = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '').replace(/\/(rest|auth|storage|realtime)\/v1$/i, '')
   const url = urlSah(mentah) ? mentah : ''
-  const service = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim()
-  const anon = String(process.env.SUPABASE_ANON_KEY || '').trim()
-  const key = service || anon
-  return { url, key, mode: service ? 'service' : anon ? 'anon-legacy' : '', configured: Boolean(url && key) }
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim()
+  return { url, key, mode: key ? 'service' : '', configured: Boolean(url && key) }
 }
 async function supa(path, opts = {}) {
   const { url, key } = env()
@@ -48,7 +47,7 @@ export default buatHandlerCloud({
   pesanBelumKonfigurasi: 'Variabel SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belum diisi di Vercel Environment Variables.',
   // Token ditandatangani rahasia server; jangan pakai kunci yang
   // mungkin pernah terekspos di jalur manual lama bila ada pilihan.
-  kunciToken: () => String(process.env.CLOUD_TOKEN_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || ''),
+  kunciToken: () => String(process.env.CLOUD_TOKEN_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || ''),
   async tarik() {
     const rows = await supa(`${TABLE}?key=eq.${ROW_KEY}&select=value`)
     const value = Array.isArray(rows) ? rows[0]?.value : null

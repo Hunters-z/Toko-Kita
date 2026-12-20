@@ -1,34 +1,22 @@
 -- ============================================================================
--- Toko Kita — Skema Supabase: penyimpanan database toko (satu baris key-value)
+-- Toko-Kita — SKEMA C (satu-satunya skema Supabase, produksi aman)
 -- ============================================================================
---
--- CARA MENJALANKAN FILE INI:
---   1. Buka dashboard Supabase project kamu → menu "SQL Editor".
---   2. Klik "New query", tempel SELURUH isi file ini, lalu klik "Run".
---   3. Periksa hasilnya: tabel toko_kita_kv terbentuk, RLS aktif, dan
---      TIDAK ADA kebijakan (policy) yang dibuat — itu disengaja, baca di bawah.
---   4. PRODUKSI: pakai SKEMA C — file supabase/AMAN-produksi.sql
---      (deny-all + service_role di server Vercel). Blok A di bawah
---      TERBUKA untuk siapa pun pemegang anon key: JANGAN untuk data
---      perusahaan. Blok B butuh login Supabase Auth yang tidak dipakai
---      aplikasi ini. A/B hanya referensi lama.
---      Pilih SATU blok kebijakan di bawah (A atau B), hapus tanda komentarnya,
---      dan jalankan sebagai query terpisah. Tanpa langkah ini, anon TIDAK
---      BISA membaca/menulis apa pun (RLS aktif tanpa policy = semua ditolak).
---      Setiap blok sudah menyertakan GRANT yang dibutuhkannya (blok B:
---      GRANT SELECT pada allowlist toko_kita_admins — perbaikan TK-DB-1
---      2026-12-03; tanpanya semua baca blok B gagal 42501).
---      Blok B butuh satu langkah tambahan: daftarkan dulu UUID Supabase Auth
---      pemilik toko ke tabel allowlist toko_kita_admins (lihat blok B).
---
--- CARA KERJA:
---   Adapter (src/lib/adapters/supabase.js) menyimpan SELURUH database toko
---   — satu objek JSON yang sama dengan localStorage key 'toko_kita_db_v1' —
---   ke satu baris tabel ini:
---     key        : 'toko_kita_db_v1'  (selalu baris ini saja)
---     value      : kolom jsonb berisi objek DB utuh
---     updated_at : terakhir kali push dilakukan
---
+-- Urutan WAJIB (jangan dibalik, aplikasi berhenti sinkron di tengah):
+--   1. Supabase Dashboard → Project Settings → API Keys → salin
+--      secret key (pengganti service_role di dashboard baru; RAHASIA —
+--      jangan tempel di chat/kode/browser). Publishable key tidak dipakai.
+--   2. Vercel → project Toko-Kita → Settings → Environment Variables
+--      (Production): tambah SUPABASE_SERVICE_ROLE_KEY = secret key itu,
+--      TANPA awalan VITE_. SUPABASE_URL tetap. Lalu Redeploy.
+--      Publishable key lama di Vercel boleh dihapus SESUDAH langkah 3 lulus.
+--   3. Tes login portal + sinkron sekali (harus berhasil).
+--   4. Baru jalankan SELURUH file ini di Supabase → SQL Editor → Run.
+--      (Tombol "Salin SQL skema C" di Pengaturan admin menyalin file ini.)
+--   5. Tes lagi login + sinkron + etalase publik.
+-- Sesudah ini publishable/anon key TIDAK bisa membaca/menulis tabel
+-- langsung sama sekali (RLS aktif, nol policy, grant dicabut) —
+-- satu-satunya jalan masuk adalah proxy server api/cloud.js dengan
+-- secret key di env server. Tidak ada skema lain.
 -- ============================================================================
 
 create table if not exists public.toko_kita_kv (
@@ -38,130 +26,32 @@ create table if not exists public.toko_kita_kv (
 );
 
 alter table public.toko_kita_kv enable row level security;
+alter table public.toko_kita_kv force row level security;
 
--- ============================================================================
--- PENTING: file ini TIDAK mengaktifkan kebijakan (policy) apa pun.
--- Dengan RLS aktif dan tanpa policy, peran anon (dan authenticated) TIDAK
--- BISA membaca atau menulis tabel ini sama sekali — semua query ditolak.
--- Itu default yang aman. Aktifkan HANYA SATU blok di bawah ini, sesuai
--- kebutuhanmu. Jangan aktifkan keduanya sekaligus.
--- ============================================================================
+-- Hapus semua policy lama apa pun namanya (deny-all: nol policy).
+do $$
+declare p record;
+begin
+  for p in select policyname from pg_policies
+           where schemaname = 'public' and tablename = 'toko_kita_kv'
+  loop
+    execute format('drop policy if exists %I on public.toko_kita_kv', p.policyname);
+  end loop;
+end $$;
 
--- ============================================================================
--- (A) DEV TERBUKA — hanya untuk pengembangan / pemakaian lokal
--- ============================================================================
--- ⚠️  PERINGATAN BESAR — BACA DULU SEBELUM MENGAKTIFKAN BLOK INI:
---     Kebijakan ini mengizinkan SIAPA PUN yang memegang URL project + anon
---     key Supabase kamu untuk MEMBACA dan MENULIS SEMUA data toko di tabel
---     ini — produk, transaksi, pelanggan, pegawai (termasuk PIN), dan
---     pengaturan toko — tanpa login apa pun. Anon key memang dirancang untuk
---     dilihat publik (ada di kode frontend), jadi kebijakan inilah satu-satunya
---     yang menahan akses — dan kebijakan ini membukanya lebar-lebar.
---     Pakai HANYA untuk dev/lokal atau data toko yang tidak sensitif.
---     JANGAN aktifkan di project produksi dengan data toko sungguhan.
---
--- Cara mengaktifkan: hapus "/*" dan "*/" pembungkus blok di bawah ini,
--- lalu jalankan sebagai query terpisah di SQL Editor.
---
--- /*
--- create policy "dev: anon boleh baca semua"
---   on public.toko_kita_kv for select
---   to anon
---   using (true);
---
--- create policy "dev: anon boleh tulis semua"
---   on public.toko_kita_kv for all
---   to anon
---   using (true)
---   with check (true);
---
--- -- GRANT (perbaikan TK-DB-1, 2026-12-03): policy saja tidak cukup —
--- -- peran anon juga butuh hak tabel agar PostgREST/RLS bisa berjalan.
--- -- (Di Supabase, GRANT ini yang memberi anon akses tabel; policy di
--- -- atas yang membatasi APA yang boleh dilakukan.)
--- grant select, insert, update, delete on public.toko_kita_kv to anon;
--- */
+-- Cabut hak tabel dari peran publik. Secret key server melewati RLS dan
+-- tetap bisa akses dari server; anon/authenticated ditolak total.
+revoke all on public.toko_kita_kv from anon;
+revoke all on public.toko_kita_kv from authenticated;
+revoke all on public.toko_kita_kv from public;
 
--- ============================================================================
--- (B) AUTH-WAJIB — REKOMENDASI PRODUKSI
--- ============================================================================
--- Hanya pengguna Supabase Auth yang UUID-nya terdaftar di allowlist
--- toko_kita_admins yang boleh membaca dan menulis SATU baris toko ini
--- (key = 'toko_kita_db_v1').
---
--- PERBAIKAN KEAMANAN (TK1-D2-F2, 2026-12-03): blok ini SEBELUMNYA memberi
--- SEMUA pengguna terautentikasi (siapa pun yang bisa membuat akun / login
--- di project Supabase ini) baca/tulis penuh atas seluruh DB toko — itu
--- sama terbukanya dengan blok dev, hanya dengan satu langkah login.
--- Sekarang akses dibatasi ke UUID pemilik yang terdaftar eksplisit di
--- allowlist. Tanpa UUID terdaftar, TIDAK ADA yang bisa membaca/menulis
--- (deny by default).
---
--- Ini rekomendasi untuk toko sungguhan, TAPI perhatikan: aplikasi Toko Kita
--- saat ini BELUM punya alur login Supabase Auth — jadi kalau kamu memilih
--- blok ini, kamu juga harus menambahkan login (Supabase Auth) ke aplikasi
--- terlebih dahulu, kalau tidak adapter akan selalu gagal (RLS menolak anon).
---
--- Cara mengaktifkan:
---   1. Hapus "/*" dan "*/" pembungkus blok di bawah ini.
---   2. Ganti 'UUID-PEMILIK-TOKO-DI-SINI' dengan UUID user Supabase Auth
---      kamu (Dashboard → Authentication → Users → salin User UID).
---      Tambah baris INSERT lagi untuk tiap pemilik / perangkat admin lain.
---   3. Jalankan sebagai query terpisah di SQL Editor.
---
--- /*
--- create table if not exists public.toko_kita_admins (
---   user_id uuid primary key,
---   note text,
---   added_at timestamptz not null default now()
--- );
---
--- alter table public.toko_kita_admins enable row level security;
---
--- -- Allowlist hanya boleh dibaca pemilik terdaftar; penambahan/penghapusan
--- -- pemilik dilakukan manual dari SQL Editor (service_role), bukan dari app.
--- create policy "admins: pemilik terdaftar boleh baca allowlist"
---   on public.toko_kita_admins for select
---   to authenticated
---   using (auth.uid() = user_id);
---
--- insert into public.toko_kita_admins (user_id, note)
---   values ('UUID-PEMILIK-TOKO-DI-SINI', 'pemilik toko')
---   on conflict (user_id) do nothing;
---
--- create policy "auth: pemilik terdaftar boleh baca"
---   on public.toko_kita_kv for select
---   to authenticated
---   using (
---     key = 'toko_kita_db_v1'
---     and auth.uid() in (select user_id from public.toko_kita_admins)
---   );
---
--- create policy "auth: pemilik terdaftar boleh tulis"
---   on public.toko_kita_kv for all
---   to authenticated
---   using (
---     key = 'toko_kita_db_v1'
---     and auth.uid() in (select user_id from public.toko_kita_admins)
---   )
---   with check (
---     key = 'toko_kita_db_v1'
---     and auth.uid() in (select user_id from public.toko_kita_admins)
---   );
---
--- -- GRANT (perbaikan TK-DB-1, 2026-12-03): blok B SEBELUMNYA tidak memberi
--- -- GRANT apa pun. Policy kv di atas menjalankan subquery
--- -- `auth.uid() IN (SELECT user_id FROM toko_kita_admins)` — tanpa
--- -- GRANT SELECT pada tabel allowlist itu, setiap baca blok B gagal
--- -- 42501 (permission denied for table toko_kita_admins) SEBELUM policy
--- -- sempat dievaluasi. GRANT ini yang memperbaikinya. Hanya authenticated
--- -- (bukan anon): allowlist tidak boleh dibaca anonim. Hak tabel kv juga
--- -- diberikan ke authenticated di sini (policy yang membatasi aksesnya).
--- -- Hak tabel kv ikut diberikan ke anon: policy kv blok B hanya untuk
--- -- authenticated, jadi anon TETAP tidak melihat apa pun (RLS menolak
--- -- diam-diam, 0 baris) — tanpa grant ini anon malah mendapat error
--- -- 42501 dari lapisan hak akses sebelum RLS sempat dievaluasi.
--- grant select on public.toko_kita_admins to authenticated;
--- grant select, insert, update, delete on public.toko_kita_kv to authenticated;
--- grant select, insert, update, delete on public.toko_kita_kv to anon;
--- */
+-- Tabel allowlist lama (bila pernah dibuat) juga dikunci.
+do $$
+begin
+  if exists (select 1 from pg_tables where schemaname='public' and tablename='toko_kita_admins') then
+    execute 'alter table public.toko_kita_admins enable row level security';
+    execute 'revoke all on public.toko_kita_admins from anon';
+    execute 'revoke all on public.toko_kita_admins from authenticated';
+    execute 'revoke all on public.toko_kita_admins from public';
+  end if;
+end $$;
