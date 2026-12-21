@@ -307,7 +307,10 @@ export default function CustomerPortal() {
       <div className="min-h-screen bg-[#f4f6f8] text-slate-950 dark:bg-slate-950 dark:text-slate-50">
         <Kepala />
         <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 sm:px-6 md:grid-cols-2 md:py-14">
-          <div>
+          {/* Mobile: form login dulu di atas (jangan terkubur di bawah
+              sambutan + kartu manfaat); desktop tetap sambutan kiri,
+              login kanan. */}
+          <div className="order-2 md:order-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">{L.akunSaya}</p>
             <h1 className="mt-2 font-disp text-3xl font-semibold leading-tight sm:text-4xl">{L.sambutan} {shopName}.</h1>
             <p className="mt-3 max-w-md text-[14px] text-slate-600 dark:text-slate-400">{L.sambutanSub}</p>
@@ -321,7 +324,7 @@ export default function CustomerPortal() {
               ))}
             </div>
           </div>
-          <div className="h-fit rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+          <div className="order-1 h-fit rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6 md:order-2">
             <h2 className="flex items-center gap-2 font-disp text-lg font-semibold"><User className="h-5 w-5 text-blue-600" /> {L.masukPortal}</h2>
             <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">{L.masukSub}</p>
             <form onSubmit={login} className="mt-4 flex flex-col gap-3">

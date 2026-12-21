@@ -1,5 +1,5 @@
 -- ============================================================================
--- Toko-Kita — SKEMA C (satu-satunya skema Supabase, produksi aman)
+-- Toko-Kita — SQL SKEMA (Supabase, produksi aman)
 -- ============================================================================
 -- Urutan WAJIB (jangan dibalik, aplikasi berhenti sinkron di tengah):
 --   1. Supabase Dashboard → Project Settings → API Keys → salin
@@ -11,7 +11,7 @@
 --      Publishable key lama di Vercel boleh dihapus SESUDAH langkah 3 lulus.
 --   3. Tes login portal + sinkron sekali (harus berhasil).
 --   4. Baru jalankan SELURUH file ini di Supabase → SQL Editor → Run.
---      (Tombol "Salin SQL skema C" di Pengaturan admin menyalin file ini.)
+--      (Tombol "Salin SQL skema" di Pengaturan admin menyalin file ini.)
 --   5. Tes lagi login + sinkron + etalase publik.
 -- Sesudah ini publishable/anon key TIDAK bisa membaca/menulis tabel
 -- langsung sama sekali (RLS aktif, nol policy, grant dicabut) —

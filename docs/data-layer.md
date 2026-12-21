@@ -50,7 +50,7 @@ DB utuh), hanya tempatnya yang berbeda.
 | Backend | Nilai | Cocok untuk | Yang dibutuhkan |
 |---|---|---|---|
 | **Lokal** (bawaan) | `local` | Satu perangkat, tanpa setup apa pun | Tidak ada |
-| **Supabase otomatis** | `cloud` | Multi-perangkat, tanpa mengelola server sendiri | Env server Vercel `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (skema C) |
+| **Supabase otomatis** | `cloud` | Multi-perangkat, tanpa mengelola server sendiri | Env server Vercel `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (SQL skema) |
 | **Turso otomatis** | `turso` | Alternatif Supabase, SQLite cloud | Env server Vercel `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`; tabel kv dibuat otomatis |
 | **Firebase otomatis** | `firebase` | Alternatif Supabase, Cloud Firestore | Env server Vercel `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` (service account); Firestore Rules deny-all; koleksi dibuat otomatis |
 | **MySQL** | `mysql` | Data di server/MySQL sendiri | Server tipis `server/` (env `SESSION_SECRET` + kredensial MySQL hanya di server) + URL API di Pengaturan |
@@ -152,7 +152,7 @@ ada di file itu:
 - `ALTER TABLE toko_kita_kv ENABLE ROW LEVEL SECURITY;` — RLS **wajib
   aktif**. Tanpa RLS, anon key bisa membaca/menulis tabel apa pun yang
   diizinkan role `anon`.
-- Skema C (satu-satunya skema, `supabase/schema.sql`): RLS deny-all + grant dicabut,
+- SQL skema (`supabase/schema.sql`): RLS deny-all + grant dicabut,
   sehingga anon/authenticated tidak bisa menyentuh tabel langsung.
   Satu-satunya jalan adalah proxy server `api/cloud.js` dengan
   `SUPABASE_SERVICE_ROLE_KEY` di env Vercel.
@@ -293,7 +293,7 @@ sendiri) dan browser hanya bicara ke proxy itu dengan token sesi PIN.
   ini untuk data toko yang sebenarnya: buat project/kredensial, jalankan
   Uji Koneksi, lakukan sinkron pertama dengan data contoh, dan verifikasi
   isinya di sisi server (dashboard Supabase / tabel `kv_store`). Catatan
-  khusus RLS: hanya ada skema C (`supabase/schema.sql`, deny-all) —
+  khusus RLS: SQL skema (`supabase/schema.sql`, deny-all) —
   aplikasi tidak memakai login Supabase Auth; akses hanya lewat proxy
   server dengan secret key di env.
 - **Hanya satu backend aktif dalam satu waktu.** Tidak ada sinkron

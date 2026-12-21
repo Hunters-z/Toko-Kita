@@ -1,8 +1,7 @@
 // Proxy Supabase Toko-Kita (Vercel Serverless Function).
 // Kunci hanya di Environment Variables Vercel (server-side, tanpa
 // VITE_): SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (isinya secret key
-// Supabase; skema C RLS deny-all di supabase/schema.sql, satu-satunya
-// skema). Publishable/anon key tidak dipakai. TIDAK ADA jalur kunci
+// Supabase; SQL skema RLS deny-all di supabase/schema.sql). Publishable/anon key tidak dipakai. TIDAK ADA jalur kunci
 // dari browser —
 // header apa pun dari klien diabaikan; pemindai situs tidak pernah
 // melihat kunci. Logika login/portal/push/subset publik bersama ada

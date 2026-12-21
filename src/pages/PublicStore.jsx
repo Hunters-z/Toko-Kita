@@ -766,7 +766,7 @@ export default function PublicStore() {
                 </Button>
               ))}
             </div>
-            <div className="flex shrink-0 items-center justify-end gap-3">
+            <div className="flex shrink-0 items-center justify-start gap-3 sm:justify-end">
               <Select value={sortBy} onValueChange={v => setSortBy(v)} open={sortOpen} onOpenChange={setSortOpen}>
                 <SelectTrigger className="h-9 w-[180px] text-xs font-medium sm:text-sm" aria-label={t(lang, 'sortAria')}>
                   <SelectValue placeholder={t(lang, 'sortLabel')} />
