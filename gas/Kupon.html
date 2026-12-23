@@ -345,10 +345,35 @@ function createGiftCard(){
     if(!res||!res.ok){ toast(res&&res.error||'Gagal simpan gift card.'); return; } toast('Gift card disimpan.'); loadAll();
   }).catch(loadErr);
 }
+function cpnAktif(c){ return c.active!==false && String(c.active).toLowerCase()!=='false'; }
+function toggleCoupon(id){
+  var c=COUPONS.filter(function(x){return String(x.id)===String(id);})[0]; if(!c) return;
+  var row=Object.assign({}, c); row.active=!cpnAktif(c);
+  gas('gasSave',TOKEN,'tk_coupons',row).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Gagal mengubah kupon.'); return; }
+    toast(row.active?'Kupon diaktifkan.':'Kupon dinonaktifkan.'); loadAll();
+  }).catch(loadErr);
+}
+function deleteCoupon(id){
+  var c=COUPONS.filter(function(x){return String(x.id)===String(id);})[0]; if(!c) return;
+  if(!confirm('Hapus kupon "'+c.code+'"? Sudah dipakai '+num(c.usedCount)+' kali. Riwayat transaksi lama tetap tersimpan, kupon hilang dan tidak bisa dipakai lagi.')) return;
+  gas('gasDelete',TOKEN,'tk_coupons',id).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Gagal hapus kupon.'); return; }
+    toast('Kupon dihapus.'); loadAll();
+  }).catch(loadErr);
+}
+function deleteGiftCard(id){
+  var g=GIFTCARDS.filter(function(x){return String(x.id)===String(id);})[0]; if(!g) return;
+  if(!confirm('Hapus gift card "'+g.code+'"? Sisa saldo '+rp(g.balance)+' ikut hilang dan tidak bisa dipakai lagi. Riwayat transaksi lama tetap tersimpan.')) return;
+  gas('gasDelete',TOKEN,'tk_gift_cards',id).then(function(res){
+    if(!res||!res.ok){ toast(res&&res.error||'Gagal hapus gift card.'); return; }
+    toast('Gift card dihapus.'); loadAll();
+  }).catch(loadErr);
+}
 function renderCoupons(){
   document.getElementById('cpn-list').innerHTML =
-    '<h3 style="font-size:13px">Kupon aktif</h3>'+(COUPONS.filter(function(c){return c.active!==false && String(c.active).toLowerCase()!=='false';}).map(function(c){ return '<div class="lead-card"><b>'+esc(c.code)+'</b> — '+(c.type==='percent'? num(c.value)+'%':'Rp '+num(c.value))+' · min '+rp(c.minPurchase)+' · dipakai '+num(c.usedCount)+'/'+(num(c.usageLimit)||'∞')+'</div>'; }).join('')||'<p class="empty">Belum ada kupon.</p>')
-    +'<h3 style="font-size:13px;margin-top:10px">Gift card</h3>'+(GIFTCARDS.map(function(g){ return '<div class="lead-card"><b>'+esc(g.code)+'</b> — saldo '+rp(g.balance)+'</div>'; }).join('')||'<p class="empty">Belum ada gift card.</p>');
+    '<h3 style="font-size:13px">Kupon</h3>'+(COUPONS.map(function(c){ return '<div class="lead-card"><b>'+esc(c.code)+'</b> — '+(c.type==='percent'? num(c.value)+'%':'Rp '+num(c.value))+' · min '+rp(c.minPurchase)+' · dipakai '+num(c.usedCount)+'/'+(num(c.usageLimit)||'∞')+' · '+(cpnAktif(c)?'aktif':'nonaktif')+' <button class="btn sm secondary" onclick="toggleCoupon(\''+esc(c.id)+'\')">'+(cpnAktif(c)?'Nonaktifkan':'Aktifkan')+'</button> <button class="btn sm secondary" style="color:#B91C1C" onclick="deleteCoupon(\''+esc(c.id)+'\')">Hapus</button></div>'; }).join('')||'<p class="empty">Belum ada kupon.</p>')
+    +'<h3 style="font-size:13px;margin-top:10px">Gift card</h3>'+(GIFTCARDS.map(function(g){ return '<div class="lead-card"><b>'+esc(g.code)+'</b> — saldo '+rp(g.balance)+' <button class="btn sm secondary" style="color:#B91C1C" onclick="deleteGiftCard(\''+esc(g.id)+'\')">Hapus</button></div>'; }).join('')||'<p class="empty">Belum ada gift card.</p>');
 }
 
 buildNav('kupon');

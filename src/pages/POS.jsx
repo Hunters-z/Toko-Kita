@@ -23,8 +23,8 @@ import { stockForBranch, productBranchStock, branchStockOf, activeBranch } from 
 import {
   getOpenSession, listSessions, openSession, closeSession, addSessionSale, addSessionCashReturn,
   listReturns, recordReturn, returnedQtyByTx,
-  listCoupons, createCoupon, validateCoupon, markCouponUsed, setCouponActive,
-  listGiftCards, createGiftCard, getGiftCardByCode, useGiftCard,
+  listCoupons, createCoupon, validateCoupon, markCouponUsed, setCouponActive, deleteCoupon,
+  listGiftCards, createGiftCard, getGiftCardByCode, useGiftCard, deleteGiftCard,
   listLoyalty, getLoyalty, earnPoints, redeemPoints, adjustPoints,
   listHeld, holdOrder, removeHeld, POS_KEYS,
   listReceivables, recordReceivable, markReceivablePaid,
@@ -862,6 +862,24 @@ export default function POS({ mode } = {}) {
     refreshPos()
     toast({ title: `Kupon ${res.coupon.code} dibuat` })
   }
+  const doDeleteCoupon = (c) => {
+    if (isKasirMode) { toast({ title: 'Penghapusan kupon hanya untuk admin', variant: 'destructive' }); return }
+    if (!window.confirm(`Hapus kupon "${c.code}"? Sudah dipakai ${c.usedCount || 0} kali. Riwayat transaksi lama tetap tersimpan, kupon hilang dari kasir dan toko online dan tidak bisa dipakai lagi.`)) return
+    const res = deleteCoupon(c.id)
+    if (!res.ok) { toast({ title: 'Gagal hapus kupon', description: res.message, variant: 'destructive' }); return }
+    logAction({ action: 'hapus', entity: 'kupon', entityId: c.id, detail: `Kupon "${c.code}" dihapus`, before: { code: c.code, usedCount: c.usedCount || 0 }, after: null })
+    refreshPos()
+    toast({ title: 'Kupon dihapus', description: c.code })
+  }
+  const doDeleteGiftCard = (g) => {
+    if (isKasirMode) { toast({ title: 'Penghapusan gift card hanya untuk admin', variant: 'destructive' }); return }
+    if (!window.confirm(`Hapus gift card "${g.code}"? Sisa saldo ${rp(g.balance)} ikut hilang dan tidak bisa dipakai lagi. Riwayat transaksi lama tetap tersimpan.`)) return
+    const res = deleteGiftCard(g.id)
+    if (!res.ok) { toast({ title: 'Gagal hapus gift card', description: res.message, variant: 'destructive' }); return }
+    logAction({ action: 'hapus', entity: 'gift-card', entityId: g.id, detail: `Gift card "${g.code}" dihapus`, before: { code: g.code, balance: g.balance }, after: null })
+    refreshPos()
+    toast({ title: 'Gift card dihapus', description: g.code })
+  }
   const doCreateGiftCard = () => {
     if (isKasirMode) { toast({ title: 'Pembuatan gift card hanya untuk admin', variant: 'destructive' }); return }
     const res = createGiftCard({ code: gc.code, balance: Number(gc.balance) })
@@ -1533,7 +1551,7 @@ export default function POS({ mode } = {}) {
                   {c.minPurchase > 0 && <span className="text-muted-foreground">min {rp(c.minPurchase)}</span>}
                   {c.expiresAt && <span className="text-muted-foreground">s.d. {c.expiresAt}</span>}
                   <span className="text-muted-foreground">dipakai {c.usedCount || 0}{c.usageLimit ? `/${c.usageLimit}` : ''}</span>
-                  {!isKasirMode && <Button size="sm" variant="outline" className="ml-auto" onClick={() => { setCouponActive(c.id, !c.active); refreshPos() }}>{c.active ? 'Nonaktifkan' : 'Aktifkan'}</Button>}
+                  {!isKasirMode && <span className="ml-auto flex gap-1"><Button size="sm" variant="outline" onClick={() => { setCouponActive(c.id, !c.active); refreshPos() }}>{c.active ? 'Nonaktifkan' : 'Aktifkan'}</Button><Button size="sm" variant="outline" className="text-coral" onClick={() => doDeleteCoupon(c)}>Hapus</Button></span>}
                 </div>
               ))}
             </div>
@@ -1554,6 +1572,7 @@ export default function POS({ mode } = {}) {
                   <b className="font-mono">{g.code}</b>
                   <span>Sisa saldo: <b>{rp(g.balance)}</b></span>
                   <span className="text-muted-foreground">dibuat {new Date(g.createdAt).toLocaleDateString('id-ID')}</span>
+                  {!isKasirMode && <Button size="sm" variant="outline" className="ml-auto text-coral" onClick={() => doDeleteGiftCard(g)}>Hapus</Button>}
                 </div>
               ))}
               <h4 className="font-disp font-semibold text-[13px] pt-2 flex items-center gap-2"><Icon as={Star} size="md" /> Poin Loyalitas Pelanggan</h4>

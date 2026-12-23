@@ -565,6 +565,17 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
   }
   if (produkTerhapus.size && Array.isArray(out.products))
     out.products = out.products.filter(row => !produkTerhapus.has(String(row?.id)))
+  // Kupon/gift card terhapus tidak hidup lagi dari merge cloud (penanda
+  // tk_deleted_coupons / tk_deleted_gift_cards, pola deletedProducts).
+  for (const [penandaKey, dataKey] of [['tk_deleted_coupons', 'tk_coupons'], ['tk_deleted_gift_cards', 'tk_gift_cards']]) {
+    const terhapus = new Set(
+      [...(Array.isArray(local[penandaKey]) ? local[penandaKey] : []),
+       ...(Array.isArray(remote[penandaKey]) ? remote[penandaKey] : [])]
+        .filter(e => e?.id != null).map(e => String(e.id)),
+    )
+    if (terhapus.size && Array.isArray(out[dataKey]))
+      out[dataKey] = out[dataKey].filter(row => !terhapus.has(String(row?.id)))
+  }
   return out
 }
 

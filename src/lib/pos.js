@@ -14,6 +14,8 @@ export const POS_KEYS = {
   loyalty: 'tk_loyalty',
   held: 'tk_held_orders',
   giftCards: 'tk_gift_cards',
+  deletedCoupons: 'tk_deleted_coupons',
+  deletedGiftCards: 'tk_deleted_gift_cards',
   journal: 'tk_journal',
   receivables: 'tk_pos_receivables',
 }
@@ -171,7 +173,11 @@ export function redeemPoints(customerId, points) {
 // Bentuk kupon (dipakai bersama pekerja Website — key tk_coupons sama):
 // { id, code, type:'percent'|'fixed', value, minPurchase, expiresAt,
 //   usageLimit, usedCount, active }
-export const listCoupons = () => getStore(POS_KEYS.coupons, [])
+export const listDeletedCoupons = () => getStore(POS_KEYS.deletedCoupons, [])
+export const listCoupons = () => {
+  const terhapus = new Set(listDeletedCoupons().filter(e => e?.id != null).map(e => String(e.id)))
+  return getStore(POS_KEYS.coupons, []).filter(c => !terhapus.has(String(c?.id)))
+}
 
 export function createCoupon({ code, type = 'percent', value, minPurchase = 0, expiresAt = '', usageLimit = null }) {
   const clean = String(code || '').trim().toUpperCase()
@@ -220,8 +226,40 @@ export function setCouponActive(couponId, active) {
   setStore(POS_KEYS.coupons, all)
 }
 
+// Hapus kupon (2026-12-23): baris hilang dari daftar/kasir/etalase, penanda
+// tk_deleted_coupons ikut sinkron cloud supaya kupon tidak hidup lagi dari
+// perangkat/backup lama (pola deletedProducts). Transaksi lama yang memakai
+// kupon ini tetap terbaca (kode + potongan tersimpan di transaksi).
+export function deleteCoupon(couponId) {
+  const all = listCoupons()
+  const c = all.find(x => x.id === couponId)
+  if (!c) return { ok: false, message: 'Kupon tidak ditemukan.' }
+  const penanda = [...listDeletedCoupons().filter(e => String(e?.id) !== String(c.id)),
+    { id: c.id, code: c.code, usedCount: c.usedCount || 0, at: nowIso() }]
+  setStore(POS_KEYS.deletedCoupons, penanda)
+  setStore(POS_KEYS.coupons, all.filter(x => x.id !== couponId))
+  return { ok: true, coupon: c }
+}
+
 // ============================== GIFT CARD ==============================
-export const listGiftCards = () => getStore(POS_KEYS.giftCards, [])
+export const listDeletedGiftCards = () => getStore(POS_KEYS.deletedGiftCards, [])
+export const listGiftCards = () => {
+  const terhapus = new Set(listDeletedGiftCards().filter(e => e?.id != null).map(e => String(e.id)))
+  return getStore(POS_KEYS.giftCards, []).filter(g => !terhapus.has(String(g?.id)))
+}
+
+// Hapus gift card: pola sama dengan kupon — penanda ikut sinkron, riwayat
+// transaksi yang pernah memakai saldonya tetap terbaca.
+export function deleteGiftCard(giftCardId) {
+  const all = listGiftCards()
+  const g = all.find(x => x.id === giftCardId)
+  if (!g) return { ok: false, message: 'Gift card tidak ditemukan.' }
+  const penanda = [...listDeletedGiftCards().filter(e => String(e?.id) !== String(g.id)),
+    { id: g.id, code: g.code, balance: g.balance || 0, at: nowIso() }]
+  setStore(POS_KEYS.deletedGiftCards, penanda)
+  setStore(POS_KEYS.giftCards, all.filter(x => x.id !== giftCardId))
+  return { ok: true, giftCard: g }
+}
 export const getGiftCardByCode = code =>
   listGiftCards().find(g => g.code === String(code || '').trim().toUpperCase()) || null
 
