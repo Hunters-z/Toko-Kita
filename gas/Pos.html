@@ -785,6 +785,32 @@ function showReceipt(res, c, method, pays){
   document.getElementById('receipt-panel').style.display='block';
   document.getElementById('receipt-panel').scrollIntoView();
 }
+
+// Struk retur (bukti fisik): tampil sesudah retur + cetak ulang riwayat.
+function showReturnReceipt(r){
+  if(!r) return;
+  var items=r.items; if(typeof items==='string'){ try{items=JSON.parse(items);}catch(e){items=[];} }
+  items=Array.isArray(items)?items:[];
+  var rows=items.map(function(it){
+    var nama=esc(it.name||'')+(it.variantName?' ('+esc(it.variantName)+')':'');
+    return '<tr><td>'+num(it.qty)+'x '+nama+' @ '+rp(it.price)+'</td><td class="num" style="text-align:right">'+rp(num(it.price)*num(it.qty))+'</td></tr>';
+  }).join('');
+  var metode={cash:'Tunai',qris:'QRIS',transfer:'Transfer',debit:'Debit'}[r.method]||r.method||'Tunai';
+  document.getElementById('receipt').innerHTML =
+    '<p><b>Toko Kita</b> · Struk Retur Barang · '+esc(String(r.date||'').slice(0,16).replace('T',' '))+'</p>'
+    +'<p>No. Retur: '+esc(r.id||'')+' · Transaksi asal: '+esc(r.txId||'')+'<br>Kasir: '+esc(r.cashier||'Kasir')+' · Pelanggan: '+esc(r.customerName||'Umum')+(r.reason?'<br>Alasan: '+esc(r.reason):'')+'</p>'
+    +'<table><tbody>'+rows+'</tbody></table>'
+    +'<table><tbody><tr><td><b>Total retur / refund</b></td><td class="num" style="text-align:right"><b>- '+rp(r.total)+'</b></td></tr>'
+    +'<tr><td>Pengembalian via</td><td class="num" style="text-align:right">'+esc(metode)+'</td></tr></tbody></table>'
+    +'<table style="margin-top:36px"><tbody><tr><td style="text-align:center;border-top:1px solid #999">Kasir<br>'+esc(r.cashier||'Kasir')+'</td><td style="text-align:center;border-top:1px solid #999">Pelanggan<br>'+esc(r.customerName||'Umum')+'</td></tr></tbody></table>'
+    +'<p>Struk ini bukti fisik retur barang.</p>';
+  document.getElementById('receipt-panel').style.display='block';
+  document.getElementById('receipt-panel').scrollIntoView();
+}
+function reprintReturn(id){
+  var r=RETURNS.filter(function(x){return String(x.id)===String(id);})[0];
+  if(r) showReturnReceipt(r);
+}
 function newTx(){ document.getElementById('receipt-panel').style.display='none'; renderCart(); }
 function holdOrder(){
   if(!CART.length){ toast('Keranjang kosong, tidak bisa ditahan.'); return; }
@@ -847,7 +873,7 @@ function submitReturn(){
   if(!items.length){ toast('Isi jumlah retur dulu.'); return; }
   gas('gasPosReturn', TOKEN, txId, items, document.getElementById('ret-reason').value||'', document.getElementById('ret-method').value).then(function(res){
     if(!res||!res.ok){ toast(res&&res.error||'Retur gagal.'); return; }
-    toast('Retur '+res.returnId+' berhasil: '+rp(res.total)); loadAll();
+    toast('Retur '+res.returnId+' berhasil: '+rp(res.total)); if(res.ret) showReturnReceipt(res.ret); loadAll();
   }).catch(loadErr);
 }
 function renderReturns(){
@@ -857,7 +883,7 @@ function renderReturns(){
   sel.innerHTML='<option value="">— pilih transaksi —</option>'+recent.map(function(t){ return '<option value="'+esc(t.id)+'">'+esc(t.id)+' · '+esc(t.customerName||'Umum')+' · '+rp(t.total)+'</option>'; }).join('');
   sel.value=cur;
   var hist=RETURNS.slice().sort(function(a,b){return String(b.date).localeCompare(String(a.date));}).slice(0,10);
-  document.getElementById('ret-history').innerHTML = hist.length? hist.map(function(r){ return '<div class="lead-card"><b>'+esc(r.id)+'</b> · '+rp(r.total)+' · '+esc(r.reason||'')+'<br><span class="muted">'+esc(String(r.date||'').slice(0,16).replace('T',' '))+'</span></div>'; }).join('') : '<p class="empty">Belum ada retur.</p>';
+  document.getElementById('ret-history').innerHTML = hist.length? hist.map(function(r){ return '<div class="lead-card"><b>'+esc(r.id)+'</b> · '+rp(r.total)+' · '+esc(r.reason||'')+'<br><span class="muted">'+esc(String(r.date||'').slice(0,16).replace('T',' '))+'</span> <button class="btn secondary" style="padding:4px 10px;margin-left:8px" onclick="reprintReturn(\''+esc(r.id)+'\')">Cetak ulang</button></div>'; }).join('') : '<p class="empty">Belum ada retur.</p>';
 }
 function renderReceivables(){
   var open=RECEIVABLES.filter(function(a){return a.status!=='Lunas';});

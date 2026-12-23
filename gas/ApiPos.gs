@@ -301,15 +301,16 @@ function gasPosReturn(token, txId, items, reason, method) {
         if (lr && cut > 0) { lr.points = Math.max(0, num_(lr.points) - cut); lr.updatedAt = nowIso_(); upsertRow_(ss, 'tk_loyalty', lr); }
       }
       const retId = 'RTN-' + pad_(nextNumber_('RTN'), 4);
-      appendRow_(ss, 'tk_pos_returns', { id: retId, txId: txId, customerId: tx.customerId || '',
+      const retRecord = { id: retId, txId: txId, customerId: tx.customerId || '',
         customerName: tx.customerName || '', items: retItems, total: retTotal, hpp: Math.round(retHpp),
-        reason: reason || '', cashier: sessionUserName_(auth.session), method: method || 'cash', date: nowIso_() });
+        reason: reason || '', cashier: sessionUserName_(auth.session), method: method || 'cash', date: nowIso_() };
+      appendRow_(ss, 'tk_pos_returns', retRecord);
       if (method === 'cash' || !method) {
         const sess = readSheet_(ss, 'tk_pos_sessions').filter(function (s) { return s.status === 'open'; })[0];
         if (sess) { sess.cashReturns = round_(sess.cashReturns) + retTotal; upsertRow_(ss, 'tk_pos_sessions', sess); }
       }
       logAudit_(ss, sessionUserName_(auth.session), auth.session.role, 'pos-retur', 'transaksi', txId, 'Retur Rp' + retTotal);
-      return { ok: true, returnId: retId, total: retTotal, journalId: jr.id };
+      return { ok: true, returnId: retId, total: retTotal, journalId: jr.id, ret: retRecord };
     });
   } catch (e) { return { ok: false, error: e.message }; }
 }

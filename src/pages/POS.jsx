@@ -148,6 +148,8 @@ export default function POS({ mode } = {}) {
   const [done, setDone] = useState(null)
   // Struk penutup sesi (2026-11-29): ditampilkan setelah tutup sesi berhasil.
   const [closedSession, setClosedSession] = useState(null)
+  // Struk retur (bukti fisik): tampil sesudah retur + cetak ulang riwayat.
+  const [returnReceipt, setReturnReceipt] = useState(null)
   const [q, setQ] = useState('')
   const [scanning, setScanning] = useState(false)
   // Produk bervarian yang sedang dipilih variannya (dialog pemilih).
@@ -848,6 +850,7 @@ export default function POS({ mode } = {}) {
     } catch (e) { console.warn('Integrasi retur gagal:', e) }
     setReturnQty({}); setReturnReason(''); setReturnTxId('')
     refreshPos()
+    setReturnReceipt(ret)
     toast({ title: 'Retur dicatat', description: `${items.length} item · ${rp(retTotal)} · stok dikembalikan` })
   }
 
@@ -973,6 +976,47 @@ export default function POS({ mode } = {}) {
             </Button>
           )}
           <Button onClick={newSale} className="px-6 h-12 text-[14px]">Transaksi baru</Button>
+        </div>
+      </div>
+    </div>
+  )
+
+
+  // ============================== STRUK RETUR ==============================
+  // Bukti fisik retur: dicetak kasir sesudah retur / cetak ulang riwayat.
+  if (returnReceipt) return (
+    <div className="p-4 md:p-7 max-w-lg mx-auto text-center">
+      <div className="card p-8 receipt-print">
+        <Icon as={RotateCcw} size="lg" className="text-coral mx-auto mb-3" strokeWidth={1.5} style={{ width: 40, height: 40 }} />
+        <h1 className="font-disp text-xl font-semibold mb-1">{db.settings?.shopName || 'Toko Kita'}</h1>
+        <p className="text-muted-foreground text-[13px]">Struk Retur Barang · {new Date(returnReceipt.date).toLocaleString('id-ID')}</p>
+        <p className="text-muted-foreground text-[12px] mb-5">
+          No. Retur: {returnReceipt.id} · Transaksi asal: {returnReceipt.txId}
+          <br />Kasir: {returnReceipt.cashier || 'Kasir'} · Pelanggan: {returnReceipt.customerName || 'Umum'}
+          {returnReceipt.reason && <><br />Alasan: {returnReceipt.reason}</>}
+        </p>
+        <div className="card2 p-4 text-left text-[13px] space-y-1.5 mb-5">
+          {(returnReceipt.items || []).map((i, idx) => (
+            <div key={idx} className="flex justify-between gap-3">
+              <span>{i.qty}× {lineName(i.name, i.variantName)}<span className="text-muted-foreground"> @ {rp(i.price)}</span></span>
+              <b>{rp(i.price * i.qty)}</b>
+            </div>
+          ))}
+          <div className="flex justify-between font-semibold text-[14px] border-t border-line pt-2">
+            <span>Total retur / refund</span><span className="text-coral">−{rp(returnReceipt.total)}</span>
+          </div>
+          <div className="flex justify-between text-muted-foreground">
+            <span>Pengembalian via</span><span>{METHOD_LABEL[returnReceipt.method] || returnReceipt.method || 'Tunai'}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-6 pt-8 text-center text-[12px]">
+            <div><div className="pt-1" style={{borderTop:'1px solid #78716C'}}>Kasir<br />{returnReceipt.cashier || 'Kasir'}</div></div>
+            <div><div className="pt-1" style={{borderTop:'1px solid #78716C'}}>Pelanggan<br />{returnReceipt.customerName || 'Umum'}</div></div>
+          </div>
+          <p className="text-center text-muted-foreground text-[11px] pt-2">Struk ini bukti fisik retur barang di {db.settings?.shopName || 'Toko Kita'}.</p>
+        </div>
+        <div className="flex gap-2 justify-center flex-wrap no-print">
+          <Button onClick={() => window.print()} className="px-5 h-12 text-[14px] gap-2"><Icon as={Printer} size="md" /> Cetak Struk Retur</Button>
+          <Button onClick={() => setReturnReceipt(null)} variant="outline" className="px-6 h-12 text-[14px]">Kembali ke Kasir</Button>
         </div>
       </div>
     </div>
@@ -1450,6 +1494,7 @@ export default function POS({ mode } = {}) {
                 <span>{r.items?.map(i => `${i.qty}× ${lineName(i.name, i.variantName)}`).join(', ')}</span>
                 {r.reason && <span className="text-muted-foreground">“{r.reason}”</span>}
                 <b className="text-coral">{rp(r.total)}</b>
+                <button type="button" onClick={() => setReturnReceipt(r)} className="inline-flex items-center gap-1 text-hero font-medium"><Icon as={Printer} size="sm" /> Cetak ulang</button>
               </div>
             ))}
           </div>
