@@ -132,7 +132,7 @@ var ALLOWED_IMAGE_MIME_ = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+x
 /* ------------------------------------------------------------------ */
 var SHEETS = {
   // --- 10 sheet sinkron gas-adapter.js (kolom awal BEKU) ---
-  produk:      ['id','name','emoji','price','stock','minStock','discount','barcode','code','sku','buyPrice','cost','photoUrl','racks'],
+  produk:      ['id','name','emoji','price','stock','minStock','discount','barcode','code','sku','buyPrice','cost','photoUrl','racks','variants'],
   transaksi:   ['id','date','items','sub','disc','tax','total','method','customerId','customerName','cashier','sessionId','hpp','payLater','couponCode','couponDiscount','loyaltyDiscount','loyaltyPointsUsed','loyaltyEarned','giftCardCode','giftCardUsed','status','onlineOrderId','shippingCost'],
   pelanggan:   ['id','name','phone','note','email','pricelistId'],
   invoice:     ['id','customerId','date','due','total','status','number','customer','desc','at','dueDate','paidAmount','isDP','journalId','journalPosted','salesOrderId','source','payments','lines','subtotal','tax','dpAmount'],
@@ -213,7 +213,7 @@ var SENSITIVE_SHEETS = ['counters','tk_sessions','tk_pin_change_tokens','tk_logi
 
 // Kolom yang di Sheet tersimpan sebagai string JSON (dibaca kembali jadi objek).
 var JSON_COLUMNS = {
-  produk: ['racks'],
+  produk: ['racks','variants'],
   transaksi: ['items'],
   pembelian: ['items'],
   invoice: ['payments','lines'],
@@ -400,12 +400,24 @@ function doGet(e) {
     // parameter URL /exec.
     const fileName = slugToFile_(page);
     const baseUrl = ScriptApp.getService().getUrl() || '';
+    // Mode bungkus Blogger (2026-12-22): halaman admin GAS ditampilkan
+    // di dalam iframe halaman Blogger (?embed=blogger). Login + sesi
+    // tetap sepenuhnya di GAS ini — Blogger hanya bungkus tampilan,
+    // token tidak pernah lewat tema/halaman Blogger. XFrame ALLOWALL
+    // HANYA untuk permintaan embed ini; tanpa embed, perilaku lama
+    // (default Apps Script) tidak berubah. Konsekuensi jujur: siapa
+    // pun bisa membingkai halaman login ini di situs lain (clickjacking
+    // tampilan login) — yang melindungi data tetap PIN + sesi server,
+    // sama seperti membuka URL /exec langsung.
+    const embed = String(params.embed || '') === 'blogger';
     const servePage_ = function (name) {
       const tpl = HtmlService.createTemplateFromFile(name);
       tpl.baseUrl = baseUrl;
       tpl.baseUrlJson = jsonStr_(baseUrl);
       tpl.urlTokenJson = jsonStr_(params.token || '');
       tpl.urlPageJson = jsonStr_(page);
+      tpl.urlEmbedJson = jsonStr_(embed ? 'blogger' : '');
+      tpl.embedTarget = embed ? '_parent' : '_top';
       return tpl.evaluate();
     };
     let out;
@@ -414,8 +426,10 @@ function doGet(e) {
     } catch (err) {
       out = servePage_('Index');
     }
-    return out.setTitle('Toko Kita — ' + page.toUpperCase())
+    out.setTitle('Toko Kita — ' + page.toUpperCase())
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    if (embed) out.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    return out;
   } catch (err) {
     return HtmlService.createHtmlOutput('<h3>Error:</h3><pre>' + escHtml_(err.message) + '</pre>');
   }
@@ -500,6 +514,9 @@ function doPost(e) {
     if (body.table === 'pegawai') {
       for (const r of body.rows) preservePegawaiPin_(ss, r);
     }
+    if (body.table === 'produk') {
+      for (const r of body.rows) syncProductVariants_(r);
+    }
     replaceSheet_(ss, body.table, body.rows);
     return json_({ ok: true, table: body.table, count: body.rows.length });
   }
@@ -511,6 +528,7 @@ function doPost(e) {
   // lewat append generik; hanya lewat postJournal_ (gasSave).
   if (table === 'tk_journal') return json_({ error: 'Jurnal hanya bisa ditulis lewat postJournal_.' });
 
+  if (table === 'produk') syncProductVariants_(row);
   appendRow_(ss, table, row);
   return json_({ ok: true, table: table, id: row.id });
 }

@@ -200,6 +200,43 @@ transaksi asli. Ini disengaja supaya tidak ada angka karangan di etalase.
 
 ---
 
+## G. Halaman admin di Blogger (bungkus GAS)
+
+Supaya admin/kasir bisa dibuka dari alamat Blogger yang sama dengan
+etalase, tanpa pindah-pindah alamat. Halaman ini hanya bungkus:
+login PIN dan sesi tetap di GAS, tidak ada token di Blogger.
+
+1. Pastikan GAS Ringan versi terbaru sudah ter-deploy (mode bungkus
+   `?embed=blogger` + varian produk ada di versi itu). Deploy versi
+   baru seperti langkah A5.
+2. Di Blogger, menu kiri **Pages** > **New page**. Judul: `Admin`.
+3. Di editor halaman, klik ikon pensil di kiri atas, pilih **HTML view**.
+4. Hapus isi editor, tempel **seluruh** isi file
+   `halaman-admin-blogger.html`.
+5. Di dalam tempelan itu, ganti nilai `endpointGAS` dengan URL Web App
+   GAS paduka (berakhiran `/exec`, sama seperti etalase).
+6. Klik **Publish**. Alamat halamannya menjadi `/p/admin.html`
+   (tautan "Admin toko" di footer etalase menunjuk ke sana).
+7. Tes: buka halaman Admin, login PIN admin, pindah menu (Kasir,
+   Inventori) — semua tetap di dalam halaman Blogger. Keluar (logout)
+   kembali ke layar login di dalam bungkus yang sama.
+
+Catatan jujur: siapa pun bisa membuka halaman Admin dan melihat layar
+login (sama seperti membuka URL GAS langsung); yang melindungi data
+tetap PIN + sesi server GAS. Jangan pernah menempel token sesi ke
+halaman/tema Blogger. Bila panel kosong, pakai tautan "Buka admin
+langsung di tab baru" di bawah panel, lalu periksa deployment GAS
+sudah versi terbaru dan aksesnya Anyone.
+
+## H. Varian produk
+
+Varian diatur di GAS: menu **Inventori** > panel **Varian produk**
+(pilih produk, isi baris nama/SKU/harga jual/harga beli/stok, simpan).
+Stok total produk menjadi gabungan stok varian. Di etalase Blogger
+produk bervarian tampil tombol "Pilih varian"; pembeli memilih varian
+di detail produk. Di Kasir GAS, klik produk bervarian membuka pemilih
+varian. Produk tanpa varian tidak berubah sama sekali.
+
 ## Masalah umum
 
 **Katalog menampilkan "Etalase belum disambungkan"**

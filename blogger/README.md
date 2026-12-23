@@ -45,13 +45,25 @@ mobile) yang tetap memakai sistem visual yang sama:
    mengarang harga. Di luar jadwal seksinya sembunyi.
 10. **Skeleton loading** — kerangka banner/kategori/kartu berkedip saat
     katalog dimuat, diganti data asli atau pesan error yang jujur.
+11. **Varian produk** — produk bervarian (ukuran/warna) tampil rentang
+    harga + tombol "Pilih varian"; detail produk berisi pemilih varian
+    (harga efektif + stok tiap varian, varian habis nonaktif), keranjang
+    dan checkout mencatat varian terpilih, stok varian berkurang saat
+    pesanan ditandai Dibayar di GAS. SKU/harga beli varian tidak keluar
+    ke publik.
+12. **Halaman admin bungkus** — halaman Blogger `/p/admin.html`
+    (`halaman-admin-blogger.html`) membingkai halaman admin GAS Ringan
+    di iframe. Login PIN + sesi tetap sepenuhnya di server GAS; tidak
+    ada token/kata sandi di tema atau halaman Blogger. Tautan "Admin
+    toko" ada di footer etalase (konfigurasi `halamanAdmin`).
 
 ## Isi paket
 
 | File | Guna |
 |---|---|
 | `tema-blogger.xml` | Tema Blogger kustom lengkap, siap tempel di Theme > Customize > Edit HTML |
-| `tambahan-gas-publik.gs.txt` | Tambahan untuk `Code.gs` GAS Toko-Kita: 3 action publik HTTP (katalog diperluas, kupon, checkout harga efektif) |
+| `tambahan-gas-publik.gs.txt` | Tambahan untuk `Code.gs` GAS Toko-Kita: 3 action publik HTTP (katalog diperluas + varian publik, kupon, checkout harga efektif per varian) |
+| `halaman-admin-blogger.html` | Halaman Blogger `/p/admin.html`: bungkus iframe admin GAS Ringan (login+sesi di GAS, tanpa token di Blogger) |
 | `PANDUAN-PASANG.md` | Langkah memasang dari nol + contoh konfigurasi dekorasi, bahasa sederhana |
 | `bukti/` | Screenshot preview data contoh, tes alur belanja mock (46 cek), tes logika snippet GAS (17 cek) |
 
@@ -118,11 +130,12 @@ project Toko-Kita:
 3. Penyesuaian ini idempoten: bila `ApiToko.gs` kelak diperbaiki memakai
    `effPrice_()` juga, hasil bungkus tetap sama persis.
 
-Perbaikan permanen yang disarankan (menunggu izin paduka, **tidak**
-dilakukan paket ini): di `gasStoreCheckout()` ganti `num_(p.price)` menjadi
-`effPrice_(p)` pada subtotal dan items, dan di `gasGetPublicStore()` kirim
-harga efektif + `discount`. Sesudah itu Storefront GAS internal ikut
-konsisten dengan POS dan etalase. Urutan pasang yang aman: ganti snippet
+Perbaikan permanen itu **sudah dilakukan** di GAS Ringan (22 Des 2026,
+paket varian): `gasStoreCheckout()` menagih `effPrice_(p, variant)` dan
+`gasGetPublicStore()` mengirim harga efektif + `discount` + varian
+publik, jadi Storefront GAS internal, POS, dan etalase konsisten.
+Bungkus snippet tetap dipertahankan dan idempoten. Urutan pasang yang
+aman: ganti snippet
 GAS + deploy dulu, baru tema — tema baru tanpa snippet baru tidak
 menampilkan badge (tidak ada data diskon), jadi tidak ada harga yang
 menyesatkan di masa transisi.
@@ -141,7 +154,9 @@ seoDescription, products, coBought }`.
 
 Produk hanya yang stoknya > 0, kolom publik saja:
 `id, name, emoji, price, stock, photoUrl, photo` dari kontrak asal, plus
-perluasan snippet `compareAtPrice, discount, sold`, dan `category` /
+perluasan snippet `compareAtPrice, discount, sold, variants`
+(`variants` = `[{id, name, price, compareAtPrice, stock}]`, price
+efektif per varian; SKU dan harga beli tidak keluar), dan `category` /
 `rating` / `ratingCount` **hanya bila baris produk di sheet memang memuat
 kolom itu**. `price` adalah harga efektif sesudah diskon produk (yang
 ditagih checkout), `compareAtPrice` harga awalnya, `sold` agregat qty
@@ -186,7 +201,9 @@ Order berbentuk sama persis seperti `Storefront.html`:
 
 Server yang berkuasa penuh: nama produk, harga satuan efektif, subtotal,
 diskon kupon, ongkir kurir, dan total **dihitung ulang dari data Sheet**,
-bukan dari kiriman client. Client hanya mengirim id produk + qty. Stok
+bukan dari kiriman client. Client hanya mengirim id produk + qty
+(+ `variantId` untuk produk bervarian; tanpa variantId yang sah,
+checkout produk bervarian ditolak server). Stok
 dicek per item, kupon divalidasi bersama aturan POS terhadap subtotal
 efektif, kurir harus ada di daftar `website.couriers` dan alamat wajib
 bila dikirim kurir, toko nonaktif ditolak. Pesanan tersimpan di
@@ -198,7 +215,8 @@ punya kolom catatan.
 ## Konfigurasi tema
 
 Satu tempat di atas `tema-blogger.xml`, blok `KONFIGURASI TOKO`:
-`endpointGAS` (URL `/exec`), `namaToko`, `whatsapp` (format `628...`,
+`endpointGAS` (URL `/exec`), `namaToko`, `halamanAdmin` (bawaan
+`/p/admin.html`), `whatsapp` (format `628...`,
 boleh kosong — tombol WhatsApp hanya tampil bila diisi), `qrisImage`
 (opsional), `pengumuman` (opsional), dan dekorasi opsional `bannerPromo`,
 `voucher`, `flashSale`, `unggulanId`, `kepercayaan`.

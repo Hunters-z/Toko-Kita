@@ -84,12 +84,25 @@ function posCheckout_(session, payload) {
     } else {
       const prod = products[String(it.productId)];
       if (!prod) throw new Error('Produk tidak ditemukan: ' + it.productId);
-      const eff = effPrice_(prod);
+      // Varian: produk bervarian wajib varian yang ada; harga/stok
+      // varian terpilih yang dipakai (diskon % produk tetap berlaku).
+      const vs = variantsOf_(prod);
+      let variant = null;
+      if (vs.length) {
+        variant = variantById_(prod, it.variantId);
+        if (!variant) throw new Error('Pilih varian untuk ' + prod.name + '.');
+      }
+      const base = variant ? num_(variant.price) : num_(prod.price);
+      const eff = effPrice_(prod, variant);
       sub += eff * qty;
-      disc += (num_(prod.price) - eff) * qty;
-      const cost = getAverageCost_(ss, prod.id);
+      disc += (base - eff) * qty;
+      const cost = (variant && num_(variant.buyPrice) > 0)
+        ? num_(variant.buyPrice) : getAverageCost_(ss, prod.id);
       hpp += cost * qty;
-      lines.push({ productId: prod.id, name: prod.name, qty: qty, price: eff, cost: cost });
+      lines.push(variant
+        ? { productId: prod.id, name: prod.name + ' — ' + variant.name, qty: qty,
+            price: eff, cost: cost, variantId: variant.id, variantName: variant.name }
+        : { productId: prod.id, name: prod.name, qty: qty, price: eff, cost: cost });
     }
   }
   const tax = ppnOn ? Math.round(sub * PPN_RATE_) : 0;
@@ -152,7 +165,7 @@ function posCheckout_(session, payload) {
   }
   // 1) Stok (tidak boleh minus; bundel mengurangi komponennya).
   const stockChanges = lines.filter(function (l) { return !l.isBundle || l.price === 0; })
-    .map(function (l) { return { productId: l.productId, qty: -num_(l.qty) }; });
+    .map(function (l) { return { productId: l.productId, qty: -num_(l.qty), variantId: l.variantId || '' }; });
   applyStockChanges_(ss, stockChanges, 'sale', '', '', '', sessionUserName_(session));
   // 2) Transaksi + pembayaran.
   const txId = 't-' + uid_('');
@@ -214,7 +227,8 @@ function posCheckout_(session, payload) {
   const soNumber = 'SO-' + pad_(nextNumber_('SO'), 4);
   appendRow_(ss, 'tk_sales_orders', { id: 'so-' + uid_(''), number: soNumber,
     customerId: customerId, customerName: customerName, date: todayStr_(),
-    lines: lines.map(function (l) { return { productId: l.productId, name: l.name, qty: l.qty, price: l.price, discount: 0 }; }),
+    lines: lines.map(function (l) { return { productId: l.productId, name: l.name, qty: l.qty, price: l.price,
+      variantId: l.variantId || '', variantName: l.variantName || '', discount: 0 }; }),
     subtotal: sub, tax: tax, total: total, status: 'Done', dpAmount: 0, source: 'pos',
     quotationId: '', deliveryStatus: 'Terkirim Penuh', dropship: false, invoiceId: '',
     deliveredQty: {}, dropshipDelivered: false, dropshipReceiptId: '' });
@@ -248,23 +262,32 @@ function gasPosReturn(token, txId, items, reason, method) {
       const prevReturns = readSheet_(ss, 'tk_pos_returns').filter(function (r) { return r.txId === txId; });
       const already = {};
       for (const r of prevReturns) for (const it of (r.items || [])) {
-        already[String(it.productId)] = (already[String(it.productId)] || 0) + num_(it.qty);
+        const k = String(it.productId) + '::' + String(it.variantId || '');
+        already[k] = (already[k] || 0) + num_(it.qty);
       }
       const retItems = [];
       let retTotal = 0, retHpp = 0;
       for (const it of (items || [])) {
-        const bought = (tx.items || []).filter(function (x) { return String(x.productId) === String(it.productId); })[0];
+        const bought = (tx.items || []).filter(function (x) {
+          return String(x.productId) === String(it.productId)
+            && String(x.variantId || '') === String(it.variantId || '');
+        })[0];
         if (!bought) return { ok: false, error: 'Item tidak ada di transaksi ini.' };
-        const maxQ = num_(bought.qty) - (already[String(it.productId)] || 0);
+        const maxQ = num_(bought.qty)
+          - (already[String(it.productId) + '::' + String(it.variantId || '')] || 0);
         if (num_(it.qty) <= 0 || num_(it.qty) > maxQ) {
           return { ok: false, error: 'Qty retur ' + bought.name + ' maksimal ' + maxQ + '.' };
         }
-        retItems.push({ productId: bought.productId, name: bought.name, qty: num_(it.qty), price: num_(bought.price) });
+        retItems.push({ productId: bought.productId, name: bought.name, qty: num_(it.qty),
+          price: num_(bought.price), variantId: bought.variantId || '',
+          variantName: bought.variantName || '' });
         retTotal += num_(bought.price) * num_(it.qty);
         retHpp += num_(bought.cost) * num_(it.qty);
       }
       if (!retItems.length) return { ok: false, error: 'Tidak ada item yang diretur.' };
-      applyStockChanges_(ss, retItems.map(function (it) { return { productId: it.productId, qty: it.qty }; }),
+      applyStockChanges_(ss, retItems.map(function (it) {
+          return { productId: it.productId, qty: it.qty, variantId: it.variantId || '' };
+        }),
         'return', txId, '', '', sessionUserName_(auth.session));
       const cashAcc = (method === 'transfer' || method === 'qris' || method === 'debit') ? '1110' : '1100';
       const lines = [journalLine_('4100', retTotal, 0), journalLine_(cashAcc, 0, retTotal)];

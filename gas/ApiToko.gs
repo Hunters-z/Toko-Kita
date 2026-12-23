@@ -96,9 +96,12 @@ function gasGetPublicStore() {
   // F9: hanya kolom publik produk yang dipakai renderStore() Storefront.html
   // (id, name, emoji, price, stock, photoUrl, photo). buyPrice/cost (HPP),
   // minStock, barcode, code, sku TIDAK keluar ke publik.
-  const products = readSheet_(ss, 'produk').filter(function (p) { return num_(p.stock) > 0; })
-    .map(function (p) { return { id: p.id, name: p.name, emoji: p.emoji, price: num_(p.price),
-      stock: num_(p.stock), photoUrl: p.photoUrl || '', photo: p.photo || '' }; });
+  const products = readSheet_(ss, 'produk').filter(function (p) { return productStock_(p) > 0; })
+    .map(function (p) { return { id: p.id, name: p.name, emoji: p.emoji,
+      price: effPrice_(p), compareAtPrice: num_(p.price),
+      discount: Math.max(0, Math.min(100, num_(p.discount))),
+      stock: productStock_(p), photoUrl: p.photoUrl || '', photo: p.photo || '',
+      variants: publicVariants_(p) }; });
   // F1: coBought dihitung server-side dari transaksi (ganti txs mentah yang
   // dulu dibaca Storefront via gasGet). coBought[productId] = daftar id produk
   // yang paling sering dibeli bersamaan (maks 4, urut frekuensi). Transaksi
@@ -152,9 +155,23 @@ function gasStoreCheckout(order) {
         const p = products[String(it.id || it.productId)];
         if (!p) return { ok: false, error: 'Produk tidak ditemukan: ' + (it.id || it.productId) };
         const qty = Math.max(1, Math.floor(num_(it.qty, 1)));
-        if (qty > num_(p.stock)) return { ok: false, error: 'Stok ' + p.name + ' tidak cukup.' };
-        subtotal += num_(p.price) * qty;
-        items.push({ id: p.id, name: p.name, price: num_(p.price), qty: qty });
+        // Varian: produk bervarian WAJIB memilih varian yang ada;
+        // stok + harga yang dicek/ditagih adalah varian terpilih.
+        const vs = variantsOf_(p);
+        let variant = null;
+        if (vs.length) {
+          variant = variantById_(p, it.variantId);
+          if (!variant) return { ok: false, error: 'Pilih varian untuk ' + p.name + '.' };
+          if (qty > variant.stock) return { ok: false, error: 'Stok ' + p.name + ' — ' + variant.name + ' tidak cukup.' };
+        } else if (qty > num_(p.stock)) {
+          return { ok: false, error: 'Stok ' + p.name + ' tidak cukup.' };
+        }
+        const unit = effPrice_(p, variant);
+        subtotal += unit * qty;
+        items.push(variant
+          ? { id: p.id, name: p.name + ' — ' + variant.name, price: unit, qty: qty,
+              variantId: variant.id, variantName: variant.name }
+          : { id: p.id, name: p.name, price: unit, qty: qty });
       }
       let discount = 0, couponCode = '';
       if (order.couponCode) {
@@ -212,14 +229,17 @@ function gasOnlineOrderPay(token, orderId) {
       const lacking = [];
       for (const it of (o.items || [])) {
         const p = products[String(it.id)];
-        if (!p || num_(p.stock) < num_(it.qty)) lacking.push((p ? p.name : it.id) + ' (sisa ' + (p ? num_(p.stock) : 0) + ')');
+        const sisa = p ? variantStock_(p, it.variantId) : 0;
+        if (!p || sisa < num_(it.qty)) lacking.push((it.name || (p ? p.name : it.id)) + ' (sisa ' + sisa + ')');
       }
       if (lacking.length) return { ok: false, error: 'Stok tidak cukup: ' + lacking.join(', ') };
-      applyStockChanges_(ss, o.items.map(function (it) { return { productId: it.id, qty: -num_(it.qty) }; }),
-        'sale', o.number, '', '', sessionUserName_(auth.session));
+      applyStockChanges_(ss, o.items.map(function (it) {
+          return { productId: it.id, qty: -num_(it.qty), variantId: it.variantId || '' };
+        }), 'sale', o.number, '', '', sessionUserName_(auth.session));
       const txId = 'TX-' + uid_('');
       const tx = { id: txId, date: nowIso_(),
-        items: o.items.map(function (it) { return { productId: it.id, name: it.name, qty: it.qty, price: it.price, cost: getAverageCost_(ss, it.id) }; }),
+        items: o.items.map(function (it) { return { productId: it.id, name: it.name, qty: it.qty, price: it.price,
+          variantId: it.variantId || '', variantName: it.variantName || '', cost: getAverageCost_(ss, it.id) }; }),
         sub: num_(o.subtotal), disc: num_(o.discount), tax: 0, total: num_(o.total),
         method: 'Online Store - ' + (o.paymentMethod || 'COD'),
         customerName: o.customerName + ' - ' + o.phone, status: 'selesai',
@@ -266,7 +286,8 @@ function gasOnlineOrderComplete(token, orderId) {
       o.status = 'Selesai'; o.completedAt = nowIso_();
       try {
         const so = gasCreateSalesOrder(token, { customerId: '', customerName: o.customerName,
-          lines: o.items.map(function (it) { return { productId: it.id, name: it.name, qty: it.qty, price: it.price, discount: 0 }; }),
+          lines: o.items.map(function (it) { return { productId: it.id, name: it.name, qty: it.qty, price: it.price,
+            variantId: it.variantId || '', variantName: it.variantName || '', discount: 0 }; }),
           taxOn: false, source: 'online', status: 'Quotation' });
         if (so.ok) { o.salesOrderCreated = true; }
       } catch (e) { o.salesOrderCreated = false; }
@@ -294,8 +315,9 @@ function gasOnlineOrderCancel(token, orderId) {
       // diurai (SO baru dibuat saat 'Selesai'); kondisi disamakan dengan
       // 'Dibayar' — aksi yang sebelumnya diizinkan tidak diblokir.
       if ((o.status === 'Dibayar' || o.status === 'Dikirim') && o.stockApplied) {
-        applyStockChanges_(ss, o.items.map(function (it) { return { productId: it.id, qty: num_(it.qty) }; }),
-          'return', o.number, '', '', sessionUserName_(auth.session));
+        applyStockChanges_(ss, o.items.map(function (it) {
+            return { productId: it.id, qty: num_(it.qty), variantId: it.variantId || '' };
+          }), 'return', o.number, '', '', sessionUserName_(auth.session));
         if (o.txId) {
           const tx = findRow_(ss, 'transaksi', o.txId);
           if (tx) { tx.status = 'dibatalkan'; upsertRow_(ss, 'transaksi', tx); }

@@ -25,6 +25,19 @@ and only the truly core modules.
 
 - **Products & stock** — products, multi-warehouse stock, lots, stocktaking,
   stock transfers
+- **Product variants** — size/colour per product (JSON `variants` column
+  on the product sheet, same shape as React): each variant has its own
+  name, SKU, selling price, buy price (COGS), and stock; total stock is
+  the sum of variant stock. Managed in Inventory (Variant panel),
+  chosen in POS, Storefront, and the Blogger storefront; the product
+  discount % applies to variant prices; returns/deliveries/order
+  cancellations restore the same variant's stock. Products without
+  variants behave exactly as before.
+- **Blogger admin wrapper** — `?page=login&embed=blogger` allows the
+  admin pages to be framed by a Blogger page iframe (XFrame ALLOWALL
+  only for that embed request) with navigation staying inside the
+  iframe. PIN login + sessions stay on the GAS server; no token passes
+  through Blogger. Without `embed`, behaviour is unchanged.
 - **Sales & cashier (POS)** — cashier sessions, cash checkout, pay-later,
   returns, bundles as sellable items; per-product discount % is kept;
   the cashier layout is clean like the React version (compact session

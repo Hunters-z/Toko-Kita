@@ -23,6 +23,18 @@ benar-benar inti saja.
 ## Fitur yang ada
 
 - **Produk & stok** — produk, stok multi-gudang, lot, opname, transfer stok
+- **Varian produk** — ukuran/warna per produk (kolom JSON `variants` di
+  sheet produk, bentuk sama dengan React): tiap varian nama, SKU, harga
+  jual, harga beli (HPP), stok sendiri; stok total = gabungan varian.
+  Diatur di menu Inventori (panel Varian produk), dipilih di Kasir,
+  Storefront, dan etalase Blogger; diskon % produk berlaku ke harga
+  varian; retur/pengiriman/batal pesanan mengembalikan stok varian yang
+  sama. Produk lama tanpa varian berjalan persis seperti sebelumnya.
+- **Bungkus admin Blogger** — `?page=login&embed=blogger` mengizinkan
+  halaman admin dibingkai iframe halaman Blogger (XFrame ALLOWALL
+  hanya untuk permintaan embed itu) dan navigasi tetap di dalam
+  iframe. Login PIN + sesi tetap server GAS; token tidak lewat Blogger.
+  Tanpa `embed`, perilaku lama tidak berubah.
 - **Penjualan & kasir (POS)** — sesi kasir, checkout tunai, bayar nanti,
   retur, paket/bundle sebagai barang jualan; diskon % per produk tetap ada;
   tampilan kasir bersih seperti versi React (status sesi ringkas,

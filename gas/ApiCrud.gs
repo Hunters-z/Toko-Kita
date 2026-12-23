@@ -123,6 +123,16 @@ function gasSave(token, table, row) {
   }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (table === 'pegawai') preservePegawaiPin_(ss, row);
+  if (table === 'produk') {
+    // Varian: update yang tidak membawa variants mempertahankan varian
+    // tersimpan (form lama tidak boleh menghapusnya diam-diam); stok
+    // total selalu dihitung ulang dari gabungan varian.
+    if (row.variants === undefined && row.id) {
+      const existing = findRow_(ss, 'produk', row.id);
+      if (existing && existing.variants) row.variants = existing.variants;
+    }
+    syncProductVariants_(row);
+  }
   const saved = upsertRow_(ss, table, row);
   return { ok: true, row: saved };
 }
@@ -173,6 +183,9 @@ function gasReplace(token, table, rows) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (table === 'pegawai') {
     for (const r of rows) preservePegawaiPin_(ss, r);
+  }
+  if (table === 'produk') {
+    for (const r of rows) syncProductVariants_(r);
   }
   replaceSheet_(ss, table, rows);
   return { ok: true, table: table, count: rows.length };

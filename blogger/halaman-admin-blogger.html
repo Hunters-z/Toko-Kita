@@ -1,0 +1,56 @@
+<!-- ============================================================
+  HALAMAN ADMIN TOKO-KITA DI BLOGGER (bungkus iframe GAS)
+  ------------------------------------------------------------
+  Cara pasang (lihat PANDUAN-PASANG.md bagian Admin):
+  1. Blogger > Pages > New page, judul "Admin".
+  2. Di editor halaman, klik ikon pensil (kiri atas) > HTML view.
+  3. Hapus isi editor, tempel SELURUH isi file ini.
+  4. Ganti nilai endpointGAS di bawah dengan URL Web App GAS
+     paduka (yang berakhiran /exec, sama dengan etalase).
+  5. Publish. Alamatnya menjadi /p/admin.html.
+
+  Keamanan: halaman ini HANYA bungkus tampilan. Login, PIN, dan
+  sesi sepenuhnya di server GAS di dalam iframe — tidak ada token
+  atau kata sandi di halaman/tema Blogger ini. Siapa pun yang
+  membuka halaman ini tetap harus login PIN admin/karyawan GAS.
+  Jangan pernah menempel token sesi ke file ini.
+  ============================================================ -->
+<div id="tk-admin-wrap" style="max-width:1280px;margin:0 auto;padding:8px 0 24px">
+  <p id="tk-admin-note" style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:14px;color:#52525B;margin:8px 4px">
+    Memuat panel admin Toko-Kita… Login memakai PIN admin/karyawan yang sama seperti aplikasi GAS.
+  </p>
+  <iframe id="tk-admin-frame" title="Admin Toko-Kita"
+    style="box-sizing:border-box;width:100%;height:calc(100vh - 140px);min-height:560px;border:1px solid #E4E4E7;border-radius:12px;background:#FFFFFF"
+    loading="eager" referrerpolicy="no-referrer"></iframe>
+  <p style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:13px;color:#71717A;margin:10px 4px">
+    Panel tidak tampil?
+    <a id="tk-admin-direct" href="#" target="_blank" rel="noopener">Buka admin langsung di tab baru</a>.
+  </p>
+</div>
+<script type="text/javascript">
+//<![CDATA[
+(function () {
+  /* GANTI dengan URL Web App GAS paduka (berakhiran /exec). */
+  var endpointGAS = "https://script.google.com/macros/s/GANTI-DENGAN-ID-DEPLOYMENT/exec";
+  var frame = document.getElementById('tk-admin-frame');
+  var direct = document.getElementById('tk-admin-direct');
+  var note = document.getElementById('tk-admin-note');
+  var ok = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpointGAS)
+    && endpointGAS.indexOf('GANTI-DENGAN') === -1;
+  if (!ok) {
+    note.textContent = 'Panel admin belum diatur: isi endpointGAS di halaman ini dengan URL Web App GAS (berakhiran /exec), lalu publish ulang.';
+    frame.style.display = 'none';
+    direct.style.display = 'none';
+    return;
+  }
+  /* embed=blogger: GAS mengizinkan dibingkai (XFrame ALLOWALL) hanya
+     untuk permintaan ini dan navigasi tetap di dalam iframe.
+     Tidak ada token di URL awal ini. */
+  frame.src = endpointGAS + '?page=login&embed=blogger';
+  direct.href = endpointGAS + '?page=login';
+  frame.addEventListener('load', function () {
+    note.textContent = 'Panel admin Toko-Kita. Login memakai PIN admin/karyawan GAS.';
+  });
+})();
+//]]>
+</script>

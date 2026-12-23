@@ -320,5 +320,5 @@ dicatat terpisah di `localStorage` key `tk_gas_sync_status`. Kontrak
 lengkapnya — termasuk daftar sheet, normalisasi tipe, dan batas-batasnya —
 ada di komentar atas `src/lib/gas-adapter.js` dan di README bagian
 Instalasi B. Jangan mencampuradukkan keduanya saat debugging: masalah
-sinkron Sheets diperbaiki di `gas-adapter.js`/`google-apps-script/Code.gs`,
+sinkron Sheets diperbaiki di `gas/Code.gs` (GAS Ringan),
 masalah sinkron Supabase/MySQL di `db.js` + backend masing-masing.

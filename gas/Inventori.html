@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<base href="<?= baseUrl ?>" target="_top">
-<script>var BASE_URL=<?!= baseUrlJson ?>;var URL_TOKEN=<?!= urlTokenJson ?>;var URL_PAGE=<?!= urlPageJson ?>;function bounceTo(u,l,msg){try{top.location.href=u}catch(e){}setTimeout(function(){document.body.innerHTML='<div style="font-family:system-ui,sans-serif;text-align:center;padding:64px 24px"><p style="margin-bottom:16px;color:#0F172A">'+(msg||'Sesi tidak valid atau sudah berakhir. Silakan masuk lagi.')+'</p><a href="'+u+'" target="_top" style="display:inline-block;background:#2563EB;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600">'+l+'</a></div>'},400)}function bounceToLogin(){bounceTo(BASE_URL+'?page=login','Masuk')}</script>
+<base href="<?= baseUrl ?>" target="<?= embedTarget ?>">
+<script>var BASE_URL=<?!= baseUrlJson ?>;var URL_TOKEN=<?!= urlTokenJson ?>;var URL_PAGE=<?!= urlPageJson ?>;var URL_EMBED=<?!= urlEmbedJson ?>;function withEmbed(u){if(!URL_EMBED)return u;return u+(u.indexOf('?')===-1?'?':'&')+'embed='+encodeURIComponent(URL_EMBED)}function bounceTo(u,l,msg){u=withEmbed(u);try{if(URL_EMBED){parent.location.href=u}else{top.location.href=u}}catch(e){}setTimeout(function(){document.body.innerHTML='<div style="font-family:system-ui,sans-serif;text-align:center;padding:64px 24px"><p style="margin-bottom:16px;color:#0F172A">'+(msg||'Sesi tidak valid atau sudah berakhir. Silakan masuk lagi.')+'</p><a href="'+u+'" target="'+(URL_EMBED?'_parent':'_top')+'" style="display:inline-block;background:#2563EB;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600">'+l+'</a></div>'},400)}function bounceToLogin(){bounceTo(BASE_URL+'?page=login','Masuk')}if(URL_EMBED){document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href')||'';if((h.indexOf('?page=')===0||(BASE_URL&&h.indexOf(BASE_URL)===0))&&h.indexOf('embed=')===-1){a.setAttribute('href',withEmbed(h))}},true)}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Toko Kita — Inventori</title>
@@ -303,6 +303,19 @@ select[multiple]{height:auto;}
     <div style="flex:0 0 auto"><label>&nbsp;</label><button class="btn" onclick="addProduct()">Tambah produk</button></div>
   </div>
 </div>
+<div class="panel">
+  <h2>Varian produk</h2>
+  <p class="muted" style="margin-bottom:14px">Ukuran/warna/dll per produk — tiap varian punya nama, SKU, harga jual, harga beli (HPP), dan stok sendiri. Stok total produk adalah gabungan stok varian. Kosongkan semua baris lalu simpan untuk menghapus varian. Produk tanpa varian berjalan seperti biasa.</p>
+  <div class="rowflex">
+    <div><label>Produk</label><select id="v-product" onchange="loadVariantEditor()"><option value="">Pilih produk…</option></select></div>
+    <div style="flex:0 0 auto"><label>&nbsp;</label><button class="btn secondary" onclick="addVariantRow()">+ Baris varian</button></div>
+    <div style="flex:0 0 auto"><label>&nbsp;</label><button class="btn" onclick="saveVariants()">Simpan varian</button></div>
+  </div>
+  <div style="overflow-x:auto;margin-top:12px"><table>
+    <thead><tr><th>Nama varian *</th><th>SKU</th><th>Harga jual (Rp)</th><th>Harga beli (Rp)</th><th>Stok</th><th></th></tr></thead>
+    <tbody id="v-rows"><tr><td colspan="6" class="empty">Pilih produk dulu.</td></tr></tbody>
+  </table></div>
+</div>
 <p class="muted">Kelola gudang, lokasi &amp; pindah stok di halaman Gudang. Lot &amp; kedaluwarsa di halaman Lot.</p>
 <p class="muted">Scan barcode lewat kamera tidak bisa di sini, akses kamera sering diblokir di iframe Apps Script. Ketik kodenya manual di atas, hasil ketikan diisikan sebagai nama produk baru, sama seperti hasil scan di React.</p>
 
@@ -413,6 +426,7 @@ function render(suggestions){
       return '<div style="padding:6px 0;border-bottom:1px solid var(--card-border)"><b>'+esc(s.productName)+'</b> — stok '+s.currentStock+' (min '+s.minQty+') <span class="muted">· Saran pesan: <b>'+s.suggestedQty+'</b>'+(s.supplierName?' · '+esc(s.supplierName):'')+'</span></div>';
     }).join('');
   } else wp.style.display='none';
+  renderVariantProductOptions();
   var whSel=document.getElementById('f-wh');
   var cur=whSel.value;
   whSel.innerHTML='<option value="">Semua gudang</option>'+D.warehouses.map(function(w){ return '<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>'; }).join('');
@@ -437,8 +451,73 @@ function render(suggestions){
     var minQty=sug?sug.minQty:num(p.minStock);
     var low=num(p.stock)<=minQty;
     var val=num(p.stock)*(AVCO[p.id]?AVCO[p.id].avco:0);
-    return '<tr><td><b>'+esc(p.name)+'</b>'+(p.emoji?' '+esc(p.emoji):'')+'</td><td class="num">'+rp(p.price)+'</td><td class="num">'+num(p.stock)+'</td><td>'+whCell+'</td><td>'+lotCell+'</td><td class="num">'+rp(val)+'</td><td>'+(low?'<span class="badge red">Restock</span>':'<span class="badge green">Aman</span>')+'</td></tr>';
+    var vs=variantsOf(p);
+    var varCell=vs.length? '<div class="small muted">'+vs.length+' varian: '+vs.map(function(v){return esc(v.name)+' ('+num(v.stock)+')';}).join(' · ')+'</div>' : '';
+    var priceCell=vs.length? (function(){var ps=vs.map(function(v){return num(v.price);});var mn=Math.min.apply(null,ps),mx=Math.max.apply(null,ps);return mn===mx?rp(mn):rp(mn)+' – '+rp(mx);})() : rp(p.price);
+    return '<tr><td><b>'+esc(p.name)+'</b>'+(p.emoji?' '+esc(p.emoji):'')+varCell+'</td><td class="num">'+priceCell+'</td><td class="num">'+num(p.stock)+'</td><td>'+whCell+'</td><td>'+lotCell+'</td><td class="num">'+rp(val)+'</td><td>'+(low?'<span class="badge red">Restock</span>':'<span class="badge green">Aman</span>')+'</td></tr>';
   }).join('');
+}
+function variantsOf(p){
+  var raw=p?p.variants:null;
+  if(typeof raw==='string'){ try{ raw=JSON.parse(raw); }catch(e){ return []; } }
+  if(!Array.isArray(raw)) return [];
+  return raw.filter(function(v){ return v && String(v.name||'').trim(); });
+}
+function variantRowHtml(v){
+  v=v||{};
+  return '<tr data-vid="'+esc(v.id||'')+'">'
+    +'<td><input class="v-name" value="'+esc(v.name||'')+'" placeholder="mis. Ukuran M"></td>'
+    +'<td><input class="v-sku" value="'+esc(v.sku||'')+'" placeholder="SKU"></td>'
+    +'<td><input class="v-price" type="number" min="0" value="'+(v.price==null?'':num(v.price))+'"></td>'
+    +'<td><input class="v-buy" type="number" min="0" value="'+(v.buyPrice==null?'':num(v.buyPrice))+'"></td>'
+    +'<td><input class="v-stock" type="number" min="0" value="'+num(v.stock)+'"></td>'
+    +'<td><button class="btn ghost" onclick="this.closest(\'tr\').remove()">Hapus</button></td></tr>';
+}
+function renderVariantProductOptions(){
+  var sel=document.getElementById('v-product'); if(!sel) return;
+  var cur=sel.value;
+  sel.innerHTML='<option value="">Pilih produk…</option>'+D.products.map(function(p){
+    return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>';
+  }).join('');
+  sel.value=cur;
+}
+function loadVariantEditor(){
+  var id=document.getElementById('v-product').value;
+  var tb=document.getElementById('v-rows');
+  var p=D.products.filter(function(x){return String(x.id)===String(id);})[0];
+  if(!p){ tb.innerHTML='<tr><td colspan="6" class="empty">Pilih produk dulu.</td></tr>'; return; }
+  var vs=variantsOf(p);
+  tb.innerHTML=vs.length? vs.map(variantRowHtml).join('')
+    : '<tr><td colspan="6" class="empty">Produk ini belum punya varian. Klik "+ Baris varian" untuk menambah.</td></tr>';
+}
+function addVariantRow(){
+  var id=document.getElementById('v-product').value;
+  if(!id){ toast('Pilih produk dulu.'); return; }
+  var tb=document.getElementById('v-rows');
+  if(tb.querySelector('.empty')) tb.innerHTML='';
+  tb.insertAdjacentHTML('beforeend', variantRowHtml({}));
+}
+function saveVariants(){
+  var id=document.getElementById('v-product').value;
+  var p=D.products.filter(function(x){return String(x.id)===String(id);})[0];
+  if(!p){ toast('Pilih produk dulu.'); return; }
+  var rows=[];
+  document.querySelectorAll('#v-rows tr[data-vid]').forEach(function(tr){
+    var name=tr.querySelector('.v-name').value.trim();
+    if(!name) return;
+    var v={ id:tr.getAttribute('data-vid')||('var-'+Date.now().toString(36)+rows.length),
+      name:name, price:num(tr.querySelector('.v-price').value),
+      stock:Math.max(0,Math.floor(num(tr.querySelector('.v-stock').value))) };
+    var sku=tr.querySelector('.v-sku').value.trim(); if(sku) v.sku=sku;
+    var buy=num(tr.querySelector('.v-buy').value); if(buy>0) v.buyPrice=buy;
+    rows.push(v);
+  });
+  var row=Object.assign({},p,{variants:rows});
+  gas('gasSave',TOKEN,'produk',row).then(function(res){
+    if(!res.ok){ toast(res.error||'Gagal menyimpan varian.'); return; }
+    toast(rows.length? 'Varian tersimpan ('+rows.length+'). Stok total '+res.row.stock+'.' : 'Varian dihapus.');
+    load();
+  }).catch(function(e){ toast('Gagal: '+(e&&e.message?e.message:e)); });
 }
 function addProduct(){
   var n=document.getElementById('f-name').value.trim();

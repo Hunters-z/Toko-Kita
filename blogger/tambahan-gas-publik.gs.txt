@@ -28,6 +28,8 @@
 //   category       hanya bila baris produk memang punya kolom
 //                  category (mis. dari sinkron React); skema GAS
 //                  bawaan tidak punya kolom ini
+//   variants       varian publik [{id,name,price,compareAtPrice,stock}]
+//                  (price efektif; SKU/harga beli TIDAK keluar)
 //   rating         hanya bila baris produk punya kolom rating
 //                  0<rating<=5; Toko-Kita saat ini TIDAK punya data
 //                  rating, jadi field ini normalnya tidak keluar
@@ -102,9 +104,35 @@ function decodeOrderParam_(data) {
 // Harga efektif satu baris produk: pakai effPrice_ project bila ada
 // (rumus yang sama dengan kasir POS), selain itu rumus yang sama
 // ditulis di sini supaya snippet tidak bergantung urutan file.
-function publicEffPrice_(p) {
-  if (typeof effPrice_ === 'function') return effPrice_(p);
-  return Math.max(0, Math.round(num_(p.price) * (1 - num_(p.discount) / 100)));
+function publicEffPrice_(p, variant) {
+  if (typeof effPrice_ === 'function') return effPrice_(p, variant);
+  const base = variant ? num_(variant.price) : num_(p.price);
+  return Math.max(0, Math.round(base * (1 - num_(p.discount) / 100)));
+}
+
+// Varian produk dari baris sheet (kolom JSON variants). Helper project
+// dipakai bila ada; fallback parse sendiri supaya snippet tetap jalan
+// di GAS lama yang belum punya helper varian.
+function publicVariantsOf_(row) {
+  if (typeof variantsOf_ === 'function') return variantsOf_(row);
+  let raw = row ? row.variants : null;
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch (e) { return []; }
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(function (v) { return v && String(v.name || '').trim(); })
+    .map(function (v, i) {
+      return { id: String(v.id || ('var-' + (i + 1))), name: String(v.name).trim(),
+        price: Math.max(0, num_(v.price, num_(row.price))),
+        stock: Math.max(0, Math.floor(num_(v.stock))) };
+    });
+}
+
+function publicVariantById_(row, variantId) {
+  if (!variantId) return null;
+  const vs = publicVariantsOf_(row);
+  for (const v of vs) if (String(v.id) === String(variantId)) return v;
+  return null;
 }
 
 function publicDiscountPct_(p) {
@@ -133,12 +161,22 @@ function publicStoreCatalog_() {
   }
   base.products = base.products.map(function (p) {
     const row = rows[String(p.id)] || p;
+    const vs = publicVariantsOf_(row);
     const out = {
       id: p.id, name: p.name, emoji: p.emoji,
-      price: publicEffPrice_(row),
+      price: vs.length
+        ? Math.min.apply(null, vs.map(function (v) { return publicEffPrice_(row, v); }))
+        : publicEffPrice_(row),
       compareAtPrice: num_(row.price, num_(p.price)),
       discount: publicDiscountPct_(row),
-      stock: num_(p.stock), photoUrl: p.photoUrl || '', photo: p.photo || '',
+      stock: vs.length
+        ? vs.reduce(function (a, v) { return a + v.stock; }, 0)
+        : num_(p.stock),
+      photoUrl: p.photoUrl || '', photo: p.photo || '',
+      variants: vs.map(function (v) {
+        return { id: v.id, name: v.name, price: publicEffPrice_(row, v),
+          compareAtPrice: num_(v.price), stock: v.stock };
+      }),
       sold: sold[String(p.id)] || 0
     };
     const category = String(row.category || '').trim();
@@ -159,7 +197,7 @@ function publicStoreCatalog_() {
 //   baris id yang sama;
 // - qty wajib bilangan bulat >= 1 (negatif/pecahan/teks ditolak, bukan
 //   diam-diam diubah jadi 1);
-// - item dibangun ulang hanya {id, qty}: harga/total kiriman client
+// - item dibangun ulang hanya {id, qty, variantId?}: harga/total kiriman client
 //   dibuang di sini juga (server tetap menghitung ulang dari Sheet);
 // - metode pembayaran hanya Transfer/QRIS/COD, selain itu COD.
 function normalizePublicOrder_(order) {
@@ -170,10 +208,15 @@ function normalizePublicOrder_(order) {
   for (const it of order.items) {
     if (!it || typeof it !== 'object') return null;
     const id = String(it.id || it.productId || '');
+    const variantId = String(it.variantId || '').slice(0, 64);
     const qty = Number(it.qty);
     if (!id || !isFinite(qty) || Math.floor(qty) !== qty || qty < 1 || qty > 100000) return null;
-    if (byId[id]) byId[id].qty += qty;
-    else { byId[id] = { id: id, qty: qty }; items.push(byId[id]); }
+    const key = id + '::' + variantId;
+    if (byId[key]) byId[key].qty += qty;
+    else {
+      byId[key] = variantId ? { id: id, qty: qty, variantId: variantId } : { id: id, qty: qty };
+      items.push(byId[key]);
+    }
   }
   const name = String(order.customerName || '');
   const phone = String(order.phone || '');
@@ -218,9 +261,14 @@ function adjustOrderToEffPrice_(ss, row) {
     const p = products[String(it.id || it.productId)];
     if (!p) return row; // produk hilang: jangan ubah apa pun
     const qty = Math.max(1, Math.floor(num_(it.qty, 1)));
-    const eff = publicEffPrice_(p);
+    const variant = publicVariantById_(p, it.variantId);
+    if (it.variantId && !variant) return row; // varian hilang: jangan ubah
+    const eff = publicEffPrice_(p, variant);
     subtotal += eff * qty;
-    effItems.push({ id: p.id, name: p.name, price: eff, qty: qty });
+    effItems.push(variant
+      ? { id: p.id, name: p.name + ' — ' + variant.name, price: eff, qty: qty,
+          variantId: variant.id, variantName: variant.name }
+      : { id: p.id, name: p.name, price: eff, qty: qty });
   }
   let discount = 0;
   if (row.couponCode) {
@@ -256,8 +304,9 @@ function publicStoreCheckout_(order) {
   for (const it of order.items) {
     const p = products[String(it.id)];
     if (!p) return gasStoreCheckout(order); // biar pesan aslinya yang keluar
-    const eff = publicEffPrice_(p);
-    if (eff !== num_(p.price)) hasDiscount = true;
+    const variant = publicVariantById_(p, it.variantId);
+    const eff = publicEffPrice_(p, variant);
+    if (eff !== (variant ? num_(variant.price) : num_(p.price))) hasDiscount = true;
     effSubtotal += eff * it.qty;
   }
   if (!hasDiscount) return gasStoreCheckout(order);

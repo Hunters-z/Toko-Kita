@@ -165,7 +165,7 @@ Versi Google Apps Script belum setara dengan aplikasi React. Yang **belum** diba
 - **Split payment fleksibel** — GAS masih split 2-metode (metode ke-2 selalu sisa).
 - **Mode Sewa/Rental** — belum ada di GAS sama sekali.
 - **Reservasi Marketplace** — belum ada di GAS sama sekali (butuh sheet baru: reservasi + marketplace).
-- **Varian produk di tampilan GAS/Blogger** — halaman Inventori/Kasir/storefront GAS dan etalase Blogger belum punya pemilih varian; varian dikelola dan dijual lewat aplikasi React.
+- **Varian produk di GAS Ringan/Blogger** — Inventori/Kasir/Storefront GAS Ringan dan etalase Blogger sudah punya pemilih varian (stok+harga per varian, retur/batal per varian); halaman admin Blogger adalah bungkus iframe admin GAS Ringan dengan login+sesi tetap di GAS. Jalur GAS satu-satunya adalah GAS Ringan di folder `gas/`.
 
 Bila mau parity, perlu dibangun terpisah lalu deploy ulang Web App.
 

@@ -122,15 +122,22 @@ function gasCreateDelivery(token, soId, lines, note) {
       const delivered = so.deliveredQty || {};
       const valid = [];
       for (const l of (lines || [])) {
-        const ordered = (so.lines || []).filter(function (x) { return String(x.productId) === String(l.productId); })[0];
+        const ordered = (so.lines || []).filter(function (x) {
+          return String(x.productId) === String(l.productId)
+            && String(x.variantId || '') === String(l.variantId || '');
+        })[0];
         if (!ordered) continue;
         const remain = num_(ordered.qty) - num_(delivered[String(l.productId)] || 0);
         const qty = Math.min(Math.max(0, Math.floor(num_(l.qty))), remain);
-        if (qty > 0) valid.push({ productId: ordered.productId, name: ordered.name, qty: qty, price: num_(ordered.price), discount: num_(ordered.discount) });
+        if (qty > 0) valid.push({ productId: ordered.productId, name: ordered.name, qty: qty,
+          price: num_(ordered.price), discount: num_(ordered.discount),
+          variantId: ordered.variantId || '', variantName: ordered.variantName || '' });
       }
       if (!valid.length) return { ok: false, error: 'Isi jumlah kirim dulu.' };
       if (!so.dropship && String(so.dropship).toLowerCase() !== 'true') {
-        applyStockChanges_(ss, valid.map(function (v) { return { productId: v.productId, qty: -v.qty }; }),
+        applyStockChanges_(ss, valid.map(function (v) {
+            return { productId: v.productId, qty: -v.qty, variantId: v.variantId || '' };
+          }),
           'delivery', so.number, '', '', sessionUserName_(auth.session));
         for (const v of valid) {
           const pick = pickFefoLots_(ss, v.productId, v.qty);
