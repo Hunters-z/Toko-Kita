@@ -46,6 +46,7 @@ const CustomerPortal = lazy(() => import('./pages/CustomerPortal.jsx'))
 const OnlineOrders = lazy(() => import('./pages/OnlineOrders.jsx'))
 const AbandonedCarts = lazy(() => import('./pages/AbandonedCarts.jsx'))
 const Campaigns = lazy(() => import('./pages/Campaigns.jsx'))
+const Coupons = lazy(() => import('./pages/Coupons.jsx'))
 const Warehouses = lazy(() => import('./pages/Warehouses.jsx'))
 const Lots = lazy(() => import('./pages/Lots.jsx'))
 const StockMoves = lazy(() => import('./pages/StockMoves.jsx'))
@@ -225,6 +226,7 @@ export default function App() {
            <Route path="reservasi-marketplace" element={<ModuleGuard><MarketplaceReservations/></ModuleGuard>}/>
            <Route path="keranjang-terbengkalai" element={<ModuleGuard><AbandonedCarts/></ModuleGuard>}/>
            <Route path="kampanye" element={<ModuleGuard><Campaigns/></ModuleGuard>}/>
+           <Route path="kupon" element={<ModuleGuard><Coupons/></ModuleGuard>}/>
            {/* Inventori & gudang */}
            <Route path="gudang" element={<ModuleGuard><Warehouses/></ModuleGuard>}/>
            <Route path="lot" element={<ModuleGuard><Lots/></ModuleGuard>}/>

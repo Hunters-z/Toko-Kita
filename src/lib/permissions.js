@@ -278,6 +278,9 @@ export const ROUTE_MODULE = {
   '/admin/pesanan-online': 'penjualan',
   '/admin/keranjang-terbengkalai': 'penjualan',
   '/admin/kampanye': 'penjualan',
+  // Kupon & Gift Card (2026-12-23): menu admin saja — daftar kode aktif
+  // tidak boleh terlihat kasir/manajer (modul 'pengaturan' = admin saja).
+  '/admin/kupon': 'pengaturan',
   '/admin/pelanggan': 'penjualan',
   '/admin/marketing': 'penjualan',
   '/admin/invoice': 'keuangan',

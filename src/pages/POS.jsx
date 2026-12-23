@@ -23,9 +23,9 @@ import { stockForBranch, productBranchStock, branchStockOf, activeBranch } from 
 import {
   getOpenSession, listSessions, openSession, closeSession, addSessionSale, addSessionCashReturn,
   listReturns, recordReturn, returnedQtyByTx,
-  listCoupons, createCoupon, validateCoupon, markCouponUsed, setCouponActive, deleteCoupon,
-  listGiftCards, createGiftCard, getGiftCardByCode, useGiftCard, deleteGiftCard,
-  listLoyalty, getLoyalty, earnPoints, redeemPoints, adjustPoints,
+  validateCoupon, markCouponUsed,
+  getGiftCardByCode, useGiftCard,
+  getLoyalty, earnPoints, redeemPoints, adjustPoints,
   listHeld, holdOrder, removeHeld, POS_KEYS,
   listReceivables, recordReceivable, markReceivablePaid,
   appendJournal, buildSaleJournal, buildReturnJournal,
@@ -34,7 +34,7 @@ import {
 import {
   ShoppingCart, Package, Banknote, CreditCard, Smartphone, Landmark, Search,
   CheckCircle2, TriangleAlert, Ban, Plus, Minus, ScanBarcode, X, Clock3, RotateCcw,
-  Ticket, Gift, Star, Pause, Play, Wallet, Printer, History,
+  Ticket, Star, Pause, Play, Wallet, Printer, History,
 } from 'lucide-react'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
@@ -160,12 +160,10 @@ export default function POS({ mode } = {}) {
   // --- data POS (sesi, retur, kupon, loyalitas, tahan order, hutang) ---
   const [posData, setPosData] = useState(() => ({
     session: getOpenSession(), sessions: listSessions(), returns: listReturns(),
-    coupons: listCoupons(), giftCards: listGiftCards(), loyalty: listLoyalty(),
     held: listHeld(), receivables: listReceivables(),
   }))
   const refreshPos = () => setPosData({
     session: getOpenSession(), sessions: listSessions(), returns: listReturns(),
-    coupons: listCoupons(), giftCards: listGiftCards(), loyalty: listLoyalty(),
     held: listHeld(), receivables: listReceivables(),
   })
   const session = posData.session
@@ -207,9 +205,9 @@ export default function POS({ mode } = {}) {
   // nama pegawai, admin -> 'Admin'. Tetap bisa diubah manual (prefill,
   // bukan kunci mati) — sesi hanya menyimpan string nama ini.
   const [cashierName, setCashierName] = useState(() => currentUserName(db) || (mode === 'kasir' ? 'Kasir' : 'Admin'))
-  // Pembuat kupon hanya untuk admin (2026-12-10): mode 'kasir' (karyawan di
-  // /karyawan/pos) tidak boleh membuat atau mengaktifkan kupon & gift card.
-  // Kasir tetap bisa MEMAKAI kode kupon di keranjang saat berjualan.
+  // Chip/panel Kupon & Gift Card dihapus dari kasir (2026-12-23, admin
+  // maupun karyawan): kode hanya dimasukkan manual dari pelanggan lewat
+  // kolom di keranjang, daftar kode aktif tidak ditampilkan di kasir.
   const isKasirMode = mode === 'kasir'
   const sessionEmp = (()=>{try{const s=JSON.parse(localStorage.getItem('tk_session')||'null');return db.employees?.find(e=>e.id===s?.employeeId)}catch{return null}})()
   const [branchId,setBranchId]=useState(()=>sessionEmp?.branchId||activeBranch(db)?.id)
@@ -220,8 +218,6 @@ export default function POS({ mode } = {}) {
   const [returnTxId, setReturnTxId] = useState('')
   const [returnQty, setReturnQty] = useState({})
   const [returnReason, setReturnReason] = useState('')
-  const [cpn, setCpn] = useState({ code: '', type: 'percent', value: '', minPurchase: '', expiresAt: '', usageLimit: '' })
-  const [gc, setGc] = useState({ code: '', balance: '' })
 
   const handleScan = (code) => {
     // SKU varian cocok persis = langsung varian itu; SKU produk bervarian
@@ -276,7 +272,7 @@ export default function POS({ mode } = {}) {
   // sub + PPN) supaya tidak sirkular dengan PPN yang baru ini.
   const tax = ppnOn ? Math.round(Math.max(0, sub - couponDisc - loyaltyDisc) * ppnRate / 100) : 0
   const totalAfterDisc = Math.max(0, sub + tax - couponDisc - loyaltyDisc)
-  const giftPreview = isRental ? 0 : (giftCard ? Math.min(giftCard.balance, totalAfterDisc) : 0)
+  const giftPreview = isRental ? 0 : (giftCard && giftCard.active !== false ? Math.min(giftCard.balance, totalAfterDisc) : 0)
   // Sewa: deposit ditagih di muka di atas biaya sewa + PPN (bukan diskon).
   const rentalDepositTotal = isRental ? cart.reduce((s, l) => s + rentalDepositOf(l.p) * l.qty, 0) : 0
   const total = totalAfterDisc - giftPreview + rentalDepositTotal // jumlah yang harus dibayar (setelah gift card)
@@ -854,40 +850,6 @@ export default function POS({ mode } = {}) {
     toast({ title: 'Retur dicatat', description: `${items.length} item · ${rp(retTotal)} · stok dikembalikan` })
   }
 
-  const doCreateCoupon = () => {
-    if (isKasirMode) { toast({ title: 'Pembuatan kupon hanya untuk admin', variant: 'destructive' }); return }
-    const res = createCoupon({ code: cpn.code, type: cpn.type, value: Number(cpn.value), minPurchase: cpn.minPurchase, expiresAt: cpn.expiresAt, usageLimit: cpn.usageLimit })
-    if (!res.ok) { toast({ title: 'Gagal buat kupon', description: res.message, variant: 'destructive' }); return }
-    setCpn({ code: '', type: 'percent', value: '', minPurchase: '', expiresAt: '', usageLimit: '' })
-    refreshPos()
-    toast({ title: `Kupon ${res.coupon.code} dibuat` })
-  }
-  const doDeleteCoupon = (c) => {
-    if (isKasirMode) { toast({ title: 'Penghapusan kupon hanya untuk admin', variant: 'destructive' }); return }
-    if (!window.confirm(`Hapus kupon "${c.code}"? Sudah dipakai ${c.usedCount || 0} kali. Riwayat transaksi lama tetap tersimpan, kupon hilang dari kasir dan toko online dan tidak bisa dipakai lagi.`)) return
-    const res = deleteCoupon(c.id)
-    if (!res.ok) { toast({ title: 'Gagal hapus kupon', description: res.message, variant: 'destructive' }); return }
-    logAction({ action: 'hapus', entity: 'kupon', entityId: c.id, detail: `Kupon "${c.code}" dihapus`, before: { code: c.code, usedCount: c.usedCount || 0 }, after: null })
-    refreshPos()
-    toast({ title: 'Kupon dihapus', description: c.code })
-  }
-  const doDeleteGiftCard = (g) => {
-    if (isKasirMode) { toast({ title: 'Penghapusan gift card hanya untuk admin', variant: 'destructive' }); return }
-    if (!window.confirm(`Hapus gift card "${g.code}"? Sisa saldo ${rp(g.balance)} ikut hilang dan tidak bisa dipakai lagi. Riwayat transaksi lama tetap tersimpan.`)) return
-    const res = deleteGiftCard(g.id)
-    if (!res.ok) { toast({ title: 'Gagal hapus gift card', description: res.message, variant: 'destructive' }); return }
-    logAction({ action: 'hapus', entity: 'gift-card', entityId: g.id, detail: `Gift card "${g.code}" dihapus`, before: { code: g.code, balance: g.balance }, after: null })
-    refreshPos()
-    toast({ title: 'Gift card dihapus', description: g.code })
-  }
-  const doCreateGiftCard = () => {
-    if (isKasirMode) { toast({ title: 'Pembuatan gift card hanya untuk admin', variant: 'destructive' }); return }
-    const res = createGiftCard({ code: gc.code, balance: Number(gc.balance) })
-    if (!res.ok) { toast({ title: 'Gagal buat gift card', description: res.message, variant: 'destructive' }); return }
-    setGc({ code: '', balance: '' })
-    refreshPos()
-    toast({ title: `Gift card ${res.giftCard.code} dibuat`, description: `Saldo ${rp(res.giftCard.balance)}` })
-  }
   const doPayReceivable = (r) => {
     const paidRec = markReceivablePaid(r.id)
     if (!paidRec) return
@@ -1075,7 +1037,7 @@ export default function POS({ mode } = {}) {
 
   const expectedCash = session ? (session.openingCash || 0) + (session.cashSales || 0) - (session.cashReturns || 0) : 0
   const closingDiff = (Number(closingCash) || 0) - expectedCash
-  const panelTabs = [['sesi', 'Sesi Kasir'], ['tahan', 'Order Tertahan'], ['retur', 'Retur'], ['promo', 'Kupon & Gift Card'], ['hutang', 'Hutang Pelanggan']]
+  const panelTabs = [['sesi', 'Sesi Kasir'], ['tahan', 'Order Tertahan'], ['retur', 'Retur'], ['hutang', 'Hutang Pelanggan']]
 
   return (
     <div className="p-3 md:p-6 max-w-6xl mx-auto">
@@ -1229,10 +1191,11 @@ export default function POS({ mode } = {}) {
               </div>
               <div className="flex gap-2">
                 <Input placeholder="Kode gift card" value={giftCode} onChange={e => setGiftCode(e.target.value.toUpperCase())} className="text-[12px]" />
-                {giftCard && <span className="text-[12px] self-center whitespace-nowrap">Saldo: <b>{rp(giftCard.balance)}</b></span>}
+                {giftCard && giftCard.active !== false && <span className="text-[12px] self-center whitespace-nowrap">Saldo: <b>{rp(giftCard.balance)}</b></span>}
               </div>
               {giftCode && !giftCard && <p className="text-[11px] text-coral">Gift card tidak ditemukan.</p>}
-              {!cart.length && <p className="text-[11px] text-muted-foreground">Tambah produk dulu, lalu tekan Pakai kupon. Pembuatan kupon hanya admin (tab Kupon &amp; Gift Card di bawah).</p>}
+              {giftCard && giftCard.active === false && <p className="text-[11px] text-coral">Gift card sudah tidak aktif.</p>}
+              {!cart.length && <p className="text-[11px] text-muted-foreground">Tambah produk dulu, lalu tekan Pakai kupon. Masukkan kode kupon/gift card dari pelanggan secara manual.</p>}
             </div>
           )}
           {!cart.length && <p className="text-muted-foreground text-[13px]">Klik produk untuk menambah.</p>}
@@ -1361,7 +1324,7 @@ export default function POS({ mode } = {}) {
         </div>
       </div>
 
-      {/* ============ PANEL BAWAH: sesi / tahan / retur / promo / hutang ============ */}
+      {/* ============ PANEL BAWAH: sesi / tahan / retur / hutang ============ */}
       <div className="card p-4 mt-4">
         <div className="flex gap-2 flex-wrap mb-4">
           {panelTabs.map(([k, label]) => (
@@ -1515,76 +1478,6 @@ export default function POS({ mode } = {}) {
                 <button type="button" onClick={() => setReturnReceipt(r)} className="inline-flex items-center gap-1 text-hero font-medium"><Icon as={Printer} size="sm" /> Cetak ulang</button>
               </div>
             ))}
-          </div>
-        )}
-
-        {panel === 'promo' && (
-          <div className="grid md:grid-cols-2 gap-5">
-            <div className="space-y-3">
-              <h4 className="font-disp font-semibold text-[13px] flex items-center gap-2"><Icon as={Ticket} size="md" /> Kupon</h4>
-              {isKasirMode ? (
-                <p className="text-muted-foreground text-[13px]">Pembuatan kupon hanya untuk admin. Kupon yang sudah ada tetap bisa dipakai kasir di keranjang saat berjualan.</p>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Input placeholder="Kode kupon (mis. HEMAT10)" value={cpn.code} onChange={e => setCpn(c => ({ ...c, code: e.target.value.toUpperCase() }))} className="text-[13px]" />
-                    <Select value={cpn.type} onValueChange={v => setCpn(c => ({ ...c, type: v }))}>
-                      <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
-                      <SelectContent>
-                      <SelectItem value="percent">Persen (%)</SelectItem>
-                        <SelectItem value="fixed">Nominal (Rp)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Input type="number" placeholder={cpn.type === 'percent' ? 'Nilai % (1–100)' : 'Nominal (Rp)'} value={cpn.value} onChange={e => setCpn(c => ({ ...c, value: e.target.value }))} className="text-[13px]" />
-                    <Input type="number" placeholder="Min. belanja (Rp, boleh kosong)" value={cpn.minPurchase} onChange={e => setCpn(c => ({ ...c, minPurchase: e.target.value }))} className="text-[13px]" />
-                    <Input type="date" value={cpn.expiresAt} onChange={e => setCpn(c => ({ ...c, expiresAt: e.target.value }))} className="text-[13px]" />
-                    <Input type="number" placeholder="Batas pakai (boleh kosong)" value={cpn.usageLimit} onChange={e => setCpn(c => ({ ...c, usageLimit: e.target.value }))} className="text-[13px]" />
-                  </div>
-                  <Button onClick={doCreateCoupon} className="gap-2"><Icon as={Plus} size="md" /> Buat Kupon</Button>
-                </>
-              )}
-              {posData.coupons.length === 0 && <p className="text-muted-foreground text-[13px]">{isKasirMode ? 'Belum ada kupon. Minta admin membuatkan kupon.' : 'Belum ada kupon. Buat kupon pertama di atas. Kupon yang sama juga bisa dipakai di toko online.'}</p>}
-              {posData.coupons.map(c => (
-                <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] border-b border-line last:border-0 py-2">
-                  <b className="font-mono">{c.code}</b>
-                  <span>{c.type === 'percent' ? `${c.value}%` : rp(c.value)}</span>
-                  {c.minPurchase > 0 && <span className="text-muted-foreground">min {rp(c.minPurchase)}</span>}
-                  {c.expiresAt && <span className="text-muted-foreground">s.d. {c.expiresAt}</span>}
-                  <span className="text-muted-foreground">dipakai {c.usedCount || 0}{c.usageLimit ? `/${c.usageLimit}` : ''}</span>
-                  {!isKasirMode && <span className="ml-auto flex gap-1"><Button size="sm" variant="outline" onClick={() => { setCouponActive(c.id, !c.active); refreshPos() }}>{c.active ? 'Nonaktifkan' : 'Aktifkan'}</Button><Button size="sm" variant="outline" className="text-coral" onClick={() => doDeleteCoupon(c)}>Hapus</Button></span>}
-                </div>
-              ))}
-            </div>
-            <div className="space-y-3">
-              <h4 className="font-disp font-semibold text-[13px] flex items-center gap-2"><Icon as={Gift} size="md" /> Gift Card</h4>
-              {isKasirMode ? (
-                <p className="text-muted-foreground text-[13px]">Pembuatan gift card hanya untuk admin.</p>
-              ) : (
-                <div className="flex gap-2">
-                  <Input placeholder="Kode gift card" value={gc.code} onChange={e => setGc(g => ({ ...g, code: e.target.value.toUpperCase() }))} className="text-[13px]" />
-                  <Input type="number" placeholder="Saldo awal (Rp)" value={gc.balance} onChange={e => setGc(g => ({ ...g, balance: e.target.value }))} className="text-[13px]" />
-                  <Button onClick={doCreateGiftCard} className="gap-2 whitespace-nowrap"><Icon as={Plus} size="md" /> Buat</Button>
-                </div>
-              )}
-              {posData.giftCards.length === 0 && <p className="text-muted-foreground text-[13px]">{isKasirMode ? 'Belum ada gift card. Minta admin membuatkannya.' : 'Belum ada gift card. Buat gift card dengan saldo awal, lalu pelanggan bisa memakainya (sebagian atau seluruhnya) di kasir.'}</p>}
-              {posData.giftCards.map(g => (
-                <div key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] border-b border-line last:border-0 py-2">
-                  <b className="font-mono">{g.code}</b>
-                  <span>Sisa saldo: <b>{rp(g.balance)}</b></span>
-                  <span className="text-muted-foreground">dibuat {new Date(g.createdAt).toLocaleDateString('id-ID')}</span>
-                  {!isKasirMode && <Button size="sm" variant="outline" className="ml-auto text-coral" onClick={() => doDeleteGiftCard(g)}>Hapus</Button>}
-                </div>
-              ))}
-              <h4 className="font-disp font-semibold text-[13px] pt-2 flex items-center gap-2"><Icon as={Star} size="md" /> Poin Loyalitas Pelanggan</h4>
-              {posData.loyalty.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada pelanggan yang punya poin. Poin didapat otomatis dari belanja (1 poin / {rp(LOYALTY_EARN_PER)}).</p>}
-              {posData.loyalty.map(l => (
-                <div key={l.customerId} className="flex gap-x-3 text-[12px] border-b border-line last:border-0 py-1.5">
-                  <span className="flex-1">{l.customerName || l.customerId}</span>
-                  <b>{l.points} poin</b>
-                  <span className="text-muted-foreground">≈ {rp(l.points * LOYALTY_POINT_VALUE)}</span>
-                </div>
-              ))}
-            </div>
           </div>
         )}
 

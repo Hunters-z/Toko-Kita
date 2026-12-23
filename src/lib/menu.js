@@ -8,7 +8,7 @@ import {
   Store, ShoppingBag, Clock, Building2, Layers, History, Tag, Landmark, Factory,
   Scale, PieChart, Timer, ScrollText, UserPlus, CalendarDays, FolderKanban,
   Wrench, Hammer, Car, LifeBuoy, MapPin, ShieldCheck, Code, ClipboardPen,
-  Armchair, ChefHat, KeyRound, BadgePercent,
+  Armchair, ChefHat, KeyRound, BadgePercent, TicketPercent,
 } from 'lucide-react'
 
 
@@ -94,6 +94,7 @@ export const MENU_GROUPS = [
       { label: 'Pengaturan Website', path: '/admin/website', icon: Globe },
       { label: 'Marketing', path: '/admin/marketing', icon: Megaphone },
       { label: 'Kampanye', path: '/admin/kampanye', icon: Megaphone },
+      { label: 'Kupon & Gift Card', path: '/admin/kupon', icon: TicketPercent },
       { label: 'Cabang', path: '/admin/outlet', icon: MapPin },
       { label: 'Proyek', path: '/admin/proyek', icon: FolderKanban },
       { label: 'Timesheet', path: '/admin/timesheet', icon: Clock },

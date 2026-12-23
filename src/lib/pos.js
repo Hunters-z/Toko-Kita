@@ -268,15 +268,26 @@ export function createGiftCard({ code, balance }) {
   if (!clean) return { ok: false, message: 'Kode gift card wajib diisi.' }
   if (getGiftCardByCode(clean)) return { ok: false, message: `Gift card ${clean} sudah ada.` }
   if (Number(balance) <= 0) return { ok: false, message: 'Saldo awal harus lebih dari 0.' }
-  const g = { id: uid('GC-'), code: clean, balance: Number(balance), createdAt: nowIso() }
+  const g = { id: uid('GC-'), code: clean, balance: Number(balance), active: true, createdAt: nowIso() }
   setStore(POS_KEYS.giftCards, [g, ...listGiftCards()])
   return { ok: true, giftCard: g }
+}
+
+// Aktif/nonaktif gift card (2026-12-23, menu admin Kupon & Gift Card).
+// Gift card lama tanpa field active dianggap aktif.
+export function setGiftCardActive(giftCardId, active) {
+  const all = listGiftCards()
+  const g = all.find(x => x.id === giftCardId)
+  if (!g) return
+  g.active = !!active
+  setStore(POS_KEYS.giftCards, all)
 }
 
 // Pakai sebagian / seluruh saldo. Mengembalikan jumlah yang benar-benar terpakai.
 export function useGiftCard(code, amount) {
   const g = getGiftCardByCode(code)
   if (!g) return { ok: false, message: 'Gift card tidak ditemukan.', used: 0 }
+  if (g.active === false) return { ok: false, message: 'Gift card sudah tidak aktif.', used: 0 }
   const used = Math.min(g.balance, Math.max(0, Number(amount) || 0))
   if (used <= 0) return { ok: false, message: 'Saldo gift card sudah habis.', used: 0 }
   const all = listGiftCards()
