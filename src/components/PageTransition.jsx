@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { motion, MotionConfig, useAnimationControls } from 'motion/react'
 import { kurangiGerak } from './AnimasiHalus.jsx'
+import { MOTION_EASE_OUT } from '../lib/motion.js'
 
 // Transisi halaman (Motion): halaman masuk bergeser dari kanan
-// (28px) sambil memudar, 0,3 detik, tiap pindah rute di shell
+// (20px) sambil memudar, 280ms ease-out, tiap pindah rute di shell
 // admin/karyawan. Diam total bila pengguna memilih
 // prefers-reduced-motion (MotionConfig reducedMotion="user"
 // ditambah cek kurangiGerak agar tidak ada geseran sama sekali).
@@ -19,11 +20,11 @@ export default function PageTransition({ children }) {
   useEffect(() => {
     if (kurangiGerak()) return undefined
     let batal = false
-    controls.set({ opacity: 0, x: 28 })
+    controls.set({ opacity: 0, x: 20 })
     controls.start({
       opacity: 1,
       x: 0,
-      transition: { duration: 0.3, ease: 'easeOut' },
+      transition: { duration: 0.28, ease: MOTION_EASE_OUT },
     }).then(() => {
       // Bersihkan transform sesudah selesai: transform yang
       // tertinggal menjadikan wrapper ini containing block,

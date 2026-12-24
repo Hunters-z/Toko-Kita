@@ -261,7 +261,10 @@ export async function migrateLegacyPins(db) {
       const base = emp.name.trim().split(/\s+/)[0].toLowerCase()
       let candidate = base
       let n = 2
-      while ((db.employees || []).some(x => x !== emp && x.username && x.username.toLowerCase() === candidate)) {
+      const taken = new Set((db.employees || [])
+        .filter(x => x !== emp && x.username)
+        .map(x => x.username.toLowerCase()))
+      while (taken.has(candidate)) {
         candidate = base + n++
       }
       emp.username = candidate

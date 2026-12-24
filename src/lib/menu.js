@@ -3,7 +3,7 @@
 // Dipindah dari AdminLayout.jsx (2026-11-29) tanpa mengubah isi/rute.
 import {
   BarChart2, Monitor, Globe, Boxes, Users, TrendingUp, Settings2,
-  ShoppingCart, FileText, Package, Truck, Wallet, Megaphone, Menu, Plane, Banknote,
+  ShoppingCart, FileText, Package, Truck, Wallet, Megaphone, Plane, Banknote,
   ClipboardList, ClipboardCheck, UserCog, Target, FileSignature, Receipt, Send,
   Store, ShoppingBag, Clock, Building2, Layers, History, Tag, Landmark, Factory,
   Scale, PieChart, Timer, ScrollText, UserPlus, CalendarDays, FolderKanban,

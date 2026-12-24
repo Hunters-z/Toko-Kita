@@ -11,6 +11,8 @@
 // 0,35 < 0,5 sehingga orang C tetap diterima sebagai A. Semua foto tes
 // AI-generated — uji foto orang nyata di HP tetap diperlukan sebelum ambang
 // ini dianggap final.
+import * as faceapi from '@vladmandic/face-api'
+
 export const FACE_MATCH_THRESHOLD = 0.45
 
 // Sisi terpanjang gambar sebelum deteksi (px). Tiny detector (inputSize 320)
@@ -19,8 +21,6 @@ export const FACE_MATCH_THRESHOLD = 0.45
 // wajah frontal jelas — setelah di-downscale ke 640px wajah terdeteksi dan
 // deskriptornya berjarak 0,03 dari foto jpg orang yang sama.
 const DETEKSI_MAKS_SISI = 640
-
-import * as faceapi from '@vladmandic/face-api'
 
 let loaded = false
 let loading = null

@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
+import { pasangPencatatAsalTombol } from '../lib/motion.js'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -27,13 +28,20 @@ function rutePublik(pathname) {
 //    Area gulir di dalam modal/laci ditandai data-lenis-prevent
 //    supaya tetap menggulir sendiri, tidak ikut digerakkan Lenis.
 // 2) GSAP + ScrollTrigger: elemen bertanda data-reveal muncul
-//    memudar + naik 16px saat masuk layar, sekali saja, lalu
+//    memudar + naik 12px saat masuk layar (280ms ease-out,
+//    stagger 50ms antar elemen), sekali saja, lalu
 //    transform dibersihkan (clearProps) supaya tidak tertinggal
 //    menjadi containing block bagi elemen position:fixed.
 // Keduanya mati total saat prefers-reduced-motion: reduce.
 export default function AnimasiHalus() {
   const { pathname } = useLocation()
   const publik = rutePublik(pathname)
+
+  // Catat tombol terakhir yang ditekan agar dialog/panel membuka
+  // dari tombolnya (src/lib/motion.js). Selalu dipasang; yang
+  // membaca origin hanya animasi pembuka, mati saat reduced-motion
+  // lewat CSS global.
+  useEffect(() => pasangPencatatAsalTombol(), [])
 
   useEffect(() => {
     if (!publik || kurangiGerak()) return undefined
@@ -54,15 +62,15 @@ export default function AnimasiHalus() {
       ctx = gsap.context(() => {
         gsap.utils.toArray('[data-reveal]').forEach((el, i) => {
           gsap.fromTo(el,
-            { opacity: 0, y: 16 },
+            { opacity: 0, y: 12 },
             {
               opacity: 1,
               y: 0,
-              duration: 0.5,
+              duration: 0.28,
               ease: 'power3.out',
-              // Stagger ringan berputar 0-3 langkah agar elemen
-              // yang jauh di bawah tidak menunggu terlalu lama.
-              delay: (i % 4) * 0.06,
+              // Stagger 50ms berputar 0-5 langkah agar elemen yang
+              // jauh di bawah tidak menunggu terlalu lama.
+              delay: (i % 6) * 0.05,
               clearProps: 'transform',
               scrollTrigger: { trigger: el, start: 'top 88%', once: true },
             })

@@ -1,8 +1,5 @@
 // Laporan ringkas: hitung on-render dari data transaksi & pengeluaran existing.
 // Periode "day" = hari ini, "week" = Senin-Minggu berjalan (lokal).
-const isSameDay = (d1, d2) =>
-  d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate()
-
 function startOfWeek(now) {
   const d = new Date(now)
   d.setHours(0, 0, 0, 0)

@@ -8,7 +8,7 @@ import { Textarea } from '../components/ui/textarea';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '../components/ui/sheet';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { toast } from '@/components/ui/use-toast.jsx';
-import { getTheme, applyTheme } from '../lib/theme.js';
+import { getTheme, applyTheme, gantiTemaDenganReveal } from '../lib/theme.js';
 import { t, getLang, productDescription } from '../lib/storefront-i18n.js';
 import { getStore, setStore } from '../lib/erpModulesStore';
 import { nextNumber } from '../lib/crm.js';
@@ -19,7 +19,7 @@ import { loadDB, effPrice } from '../lib/store.js';
 import { variantsOf, variantById, productStock, variantPriceRange, cartLineKey, lineName } from '../lib/variants.js';
 import { productPhotoSrc } from '../lib/productPhoto.js';
 import ProductPhoto from '../components/ProductPhoto.jsx';
-import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight , Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn } from 'lucide-react';
+import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight , Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn, ArrowUpDown } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
 const ONLINE_ORDERS_KEY = 'tk_online_orders';
@@ -107,15 +107,15 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
   return (
     <Card
       onClick={() => onQuickView(p)}
-      className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-slate-200 bg-white shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 ${featured ? 'ring-2 ring-blue-600/60 dark:ring-blue-600/60' : ''}`}
+      className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-slate-200 bg-white shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-[260ms] ease-premium hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 ${featured ? 'ring-2 ring-blue-600/60 dark:ring-blue-600/60' : ''}`}
     >
       {/* Area visual: foto produk bila ada (data URL di DB toko), gradasi + emoji besar bila tidak.
           Rasio 4:3 di HP supaya tombol Keranjang baris pertama naik ke atas lipatan (temuan uji #16:
           kartu aspect-square terlalu tinggi, tombol tertutup nav bawah); kotak penuh dari sm ke atas. */}
       <div className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden sm:aspect-square ${photo ? 'bg-slate-100 dark:bg-slate-800' : toneFor(p)}`}>
         <ProductPhoto product={p}
-          imgClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-          fallbackClassName="text-7xl leading-none transition-transform duration-300 group-hover:scale-105" />
+          imgClassName="h-full w-full object-cover transition-transform duration-300 ease-premium group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          fallbackClassName="text-7xl leading-none transition-transform duration-300 ease-premium group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
         <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
           {rank != null && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">#{rank} {t(lang, 'bestseller')}</Badge>}
           {disc && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">-{p.discount}%</Badge>}
@@ -309,10 +309,9 @@ export default function PublicStore() {
   const total = Math.max(0, subtotal - discount + shippingCost);
   const cartCount = cart.reduce((s, i) => s + i.qty, 0);
 
-  const toggleTheme = () => {
+  const toggleTheme = (e) => {
     const next = theme === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    setTheme(next);
+    gantiTemaDenganReveal(next, e, () => { applyTheme(next); setTheme(next); });
   };
 
   const openQuickView = (p) => {
@@ -744,8 +743,8 @@ export default function PublicStore() {
             dropdown urutkan. Pill memakai turunan data asli (Semua / Diskon /
             Stok menipis) karena produk tidak punya field kategori. */}
         <section id="katalog" data-reveal className="scroll-mt-20 space-y-5">
-          <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {[
                 { id: 'semua', label: t(lang, 'chipAll'), short: t(lang, 'chipAllShort'), count: chipCounts.semua },
                 { id: 'diskon', label: t(lang, 'chipDiscount'), short: t(lang, 'chipDiscount'), count: chipCounts.diskon },
@@ -766,10 +765,10 @@ export default function PublicStore() {
                 </Button>
               ))}
             </div>
-            <div className="flex shrink-0 items-center justify-start gap-3 sm:justify-end">
+            <div className="flex shrink-0 items-center justify-end">
               <Select value={sortBy} onValueChange={v => setSortBy(v)} open={sortOpen} onOpenChange={setSortOpen}>
-                <SelectTrigger className="h-9 w-[180px] text-xs font-medium sm:text-sm" aria-label={t(lang, 'sortAria')}>
-                  <SelectValue placeholder={t(lang, 'sortLabel')} />
+                <SelectTrigger className="h-9 w-9 justify-center px-0 [&>svg:nth-of-type(2)]:hidden" aria-label={t(lang, 'sortAria')} title={t(lang, 'sortAria')}>
+                  <ArrowUpDown className="h-4 w-4" aria-hidden="true" /><span className="sr-only"><SelectValue placeholder={t(lang, 'sortLabel')} /></span>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="default">{t(lang, 'sortDefault')}</SelectItem>
@@ -797,7 +796,7 @@ export default function PublicStore() {
                   </Button>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+                <div className="motion-stagger grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                   {sortedProducts.map(p => (
                     <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} lang={lang} />
                   ))}
@@ -817,7 +816,7 @@ export default function PublicStore() {
                     <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'bestSellersTitle')}</h2>
                   </div>
                   <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">{t(lang, 'bestSellersDesc')}</p>
-                  <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+                  <div className="motion-stagger grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                     {bestSellers.map(({ p, sold }, i) => (
                       <ProductCard key={p.id} p={p} sold={sold} rank={i + 1} onAdd={addToCart} onQuickView={openQuickView} lang={lang} />
                     ))}
@@ -830,7 +829,7 @@ export default function PublicStore() {
                     <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'featuredTitle')}</h2>
                   </div>
                   <p className="mb-4 -mt-2 text-xs text-muted-foreground sm:text-sm">{t(lang, 'featuredDesc')}</p>
-                  <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+                  <div className="motion-stagger grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                     {featured.map(p => (
                       <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} featured lang={lang} />
                     ))}
@@ -844,7 +843,7 @@ export default function PublicStore() {
                 {regularProducts.length === 0 && featured.length === 0 ? (
                   <Card><CardContent className="p-5 text-sm text-muted-foreground">{t(lang, 'catalogEmpty')}</CardContent></Card>
                 ) : (
-                  <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+                  <div className="motion-stagger grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                     {regularProducts.map(p => (
                       <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} lang={lang} />
                     ))}
@@ -861,7 +860,7 @@ export default function PublicStore() {
                 <h2 className="text-lg font-semibold tracking-tight">{t(lang, 'crossSellTitle')}</h2>
               </div>
               <p className="mb-4 text-xs text-muted-foreground sm:text-sm">{t(lang, 'crossSellDesc')}</p>
-              <div className="grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+              <div className="motion-stagger grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                 {crossSell.map(p => (
                   <ProductCard key={p.id} p={p} sold={soldById[p.id] || 0} onAdd={addToCart} onQuickView={openQuickView} actionLabel={t(lang, 'add')} outline lang={lang} />
                 ))}

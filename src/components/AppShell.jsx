@@ -7,7 +7,7 @@ import {
 import { Button } from '@/components/ui/button.jsx'
 import { loadDB } from '../lib/store.js'
 import { logout } from '../lib/session.js'
-import { getTheme, applyTheme } from '../lib/theme.js'
+import { getTheme, applyTheme, gantiTemaDenganReveal } from '../lib/theme.js'
 import { logAction } from '../lib/audit.js'
 import CommandPalette from './CommandPalette.jsx'
 import PageTransition from './PageTransition.jsx'
@@ -98,10 +98,9 @@ export default function AppShell({
     try { localStorage.setItem('tk_sidebar_collapsed', collapsed ? '1' : '0') } catch { /* abaikan */ }
   }, [collapsed])
 
-  const toggleTheme = () => {
+  const toggleTheme = (e) => {
     const next = theme === 'dark' ? 'light' : 'dark'
-    setTheme(next)
-    applyTheme(next)
+    gantiTemaDenganReveal(next, e, () => { setTheme(next); applyTheme(next) })
   }
 
   const shopName = (() => {
@@ -328,8 +327,8 @@ export default function AppShell({
       {/* Mobile: drawer ASLI (putih, overlay slate-900/30, header TK) */}
       {drawerOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-slate-900/30" onClick={() => setDrawerOpen(false)} />
-          <aside className="w-64 bg-white dark:bg-slate-900 h-full flex flex-col shadow-xl relative">
+          <div className="motion-fade fixed inset-0 bg-slate-900/30" onClick={() => setDrawerOpen(false)} />
+          <aside className="motion-slide-left w-64 bg-white dark:bg-slate-900 h-full flex flex-col shadow-xl relative">
             <div className="h-[52px] flex items-center justify-between px-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 {logo ? (

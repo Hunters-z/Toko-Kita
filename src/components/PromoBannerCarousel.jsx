@@ -105,7 +105,7 @@ export default function PromoBannerCarousel({ banners, labels }) {
       onKeyDown={onKeyDown}
     >
       <div
-        className={`flex ${reducedMotion ? '' : 'transition-transform duration-300'}`}
+        className={`flex ${reducedMotion ? '' : 'transition-transform duration-300 ease-premium'}`}
         style={{ transform: `translateX(-${current * 100}%)` }}
       >
         {list.map((banner, i) => {

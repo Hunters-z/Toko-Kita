@@ -8,6 +8,7 @@ import { Search, ScanBarcode } from 'lucide-react'
 import { loadDB, rp } from '../lib/store.js'
 import { MENU_FLAT } from '../lib/menu.js'
 import { BarcodeScannerModal } from './BarcodeScannerModal.jsx'
+import { terapkanAsalTombol } from '../lib/motion.js'
 import { toast } from '@/components/ui/use-toast.jsx'
 
 // SKU produk: pakai sku/code/barcode bila ada (produk baru), kalau tidak id.
@@ -120,8 +121,8 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
   return (
     <>
     <div className="fixed inset-0 z-[60] flex items-start justify-center pt-14 sm:pt-20 px-3 sm:px-4" role="dialog" aria-label="Pencarian global">
-      <div className="fixed inset-0 bg-slate-900/25 backdrop-blur-[1px]" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden text-xs">
+      <div className="motion-fade fixed inset-0 bg-slate-900/25 backdrop-blur-[1px]" onClick={onClose} />
+      <div ref={(node) => { if (node) terapkanAsalTombol(node) }} className="motion-pop relative z-10 w-full max-w-xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden text-xs">
         <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
           <Search className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
           <input
@@ -149,7 +150,7 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
           {results.menus.length > 0 && (
             <div>
               <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">Modul &amp; Menu</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-0.5">
+              <div className="motion-stagger grid grid-cols-1 sm:grid-cols-2 gap-1 mt-0.5">
                 {results.menus.map(m => {
                   const i = idxOf('m:' + m.path + m.label)
                   return (

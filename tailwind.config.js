@@ -1,4 +1,4 @@
-export default {
+const config = {
   darkMode: 'class',
   content: ['./index.html','./src/**/*.{js,jsx}'],
   theme: { extend: {
@@ -31,9 +31,10 @@ export default {
       mint:{DEFAULT:'#16A34A', soft:'#E8F7EE'},
     },
     fontFamily: { disp:['Sora','sans-serif'], display:['Sora','sans-serif'], body:['"Plus Jakarta Sans"','sans-serif'] },
-    transitionTimingFunction: { DEFAULT:'cubic-bezier(0.2,0,0,1)' },
+    transitionTimingFunction: { DEFAULT:'cubic-bezier(0.22,1,0.36,1)', premium:'cubic-bezier(0.22,1,0.36,1)', spring:'cubic-bezier(0.34,1.56,0.64,1)' }, // motion premium: ease-out + spring tombol (src/lib/motion.js)
     boxShadow: { soft:'0 1px 4px rgba(15,23,42,.06)', pop:'0 4px 16px rgba(15,23,42,.10)' },
     borderRadius: { xl2:'20px' },
   } },
   plugins: [require('tailwindcss-animate')]
 }
+export default config

@@ -61,6 +61,7 @@ export function safeBannerUrl(raw, { allowHash = false } = {}) {
   // (host luar) dan 'https:/\host' menjadi 'https://host', jadi URL
   // semacam itu bisa menyamar sebagai link internal tanpa rel noopener
   // (temuan audit toko-banner-1). Karakter kontrol juga ditolak.
+  // eslint-disable-next-line no-control-regex -- sengaja menolak karakter kontrol di URL
   if (url.includes('\\') || /[\u0000-\u0020\u007f]/.test(url)) return ''
   if (url.startsWith('//')) return ''
   if (url.startsWith('/')) return url

@@ -623,7 +623,7 @@ export async function syncNow() {
     try {
       adapter = await resolveAdapter(adapterId)
     } catch (e) {
-      const status = writeSyncStatus({
+      writeSyncStatus({
         adapter: adapterId,
         lastSyncAt: nowISO(),
         error: e.message,

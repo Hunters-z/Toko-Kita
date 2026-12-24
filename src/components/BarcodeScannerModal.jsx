@@ -3,6 +3,7 @@
 // Dipakai semua kolom pencarian: hasil scan masuk ke state pencarian halaman
 // lewat onScan — persis seperti ketikan manual.
 import { useState, useEffect, useRef } from 'react'
+import { terapkanAsalTombol } from '../lib/motion.js'
 import { createPortal } from 'react-dom'
 import { Html5Qrcode } from 'html5-qrcode'
 import { Button } from '@/components/ui/button.jsx'
@@ -114,8 +115,8 @@ export function BarcodeScannerModal({ onScan, onClose }) {
   // navbar bawah (z-40) serta command palette (z-[60]), tidak boleh
   // terjebak transform/overflow leluhur halaman.
   return createPortal(
-    <div className="fixed inset-0 bg-black/70 z-[80] flex items-center justify-center p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Scan Barcode Kamera">
-      <div className="card max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 space-y-4 bg-white relative rounded-xl shadow-pop">
+    <div className="motion-fade fixed inset-0 bg-black/70 z-[80] flex items-center justify-center p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Scan Barcode Kamera">
+      <div ref={(node) => { if (node) terapkanAsalTombol(node) }} className="motion-pop card max-w-sm w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 space-y-4 bg-white relative rounded-xl shadow-pop">
         <div className="flex justify-between items-center border-b border-line pb-3">
           <h3 className="font-disp font-semibold text-sm flex items-center gap-2 text-foreground">
             <Icon as={ScanBarcode} size="md" className="text-hero"/> Scan Barcode Kamera

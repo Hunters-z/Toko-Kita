@@ -64,6 +64,20 @@
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 }
 
+/* Circular reveal ganti tema (src/lib/theme.js): matikan cross-fade
+   bawaan View Transition, snapshot tema baru selalu di atas tema
+   lama dan di-clip circle() membesar dari tombol toggle lewat
+   WAAPI. Tanpa dukungan startViewTransition aturan ini tidak
+   berpengaruh apa-apa (ganti tema langsung). */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2147483646; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none !important; }
+}
+
 .card { background:hsl(var(--card)); color:hsl(var(--card-foreground)); border-radius:12px; border:1px solid hsl(var(--border)); }
 .card2 { background:hsl(var(--secondary)); border-radius:12px; }
 .btn-primary { background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); border-radius:8px; font-weight:500; transition:opacity 150ms cubic-bezier(0.2,0,0,1), transform 200ms cubic-bezier(0.34,1.56,0.64,1); }
@@ -417,6 +431,96 @@ td { padding:12px; font-size:13px; border-bottom:1px solid hsl(var(--border)); }
 textarea.inp { height:auto; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .store-hero-in { animation: store-hero-in .55s cubic-bezier(.2,0,0,1) both; }
+  .store-hero-in { animation: store-hero-in .3s cubic-bezier(0.22,1,0.36,1) both; }
     @keyframes store-hero-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+}
+
+/* ---- Motion premium (2026-12-24, token di src/lib/motion.js) ----
+   Ease-out bukan linear, durasi membuka 200-300ms, stagger 50ms,
+   tombol menyusut scale 0,96 lalu kembali dengan spring, elemen
+   membuka dari tombolnya (dropdown/select: transform-origin Radix
+   dari trigger; dialog/panel: terapkanAsalTombol). Circular reveal
+   ganti tema (0,7 dtk) dan CountUp (0,9 dtk) pengecualian sengaja.
+   Semua di dalam no-preference; aturan reduced-motion global di
+   atas tetap mematikan transisi/animasi apa pun di luar blok ini. */
+:root {
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Elemen membuka (dialog, sheet, dropdown, select, toast,
+     alert-dialog — semua animate-in/out tailwindcss-animate,
+     ditulis sebagai varian data-[state=open]:animate-in sehingga
+     dicocokkan lewat atribut class): masuk 260ms ease-out,
+     keluar 200ms ease-out, seragam untuk semua permukaan. */
+  /* [class][data-state] menaikkan spesifisitas di atas utilitas
+     varian Tailwind (.data-[state=open]:animate-in[data-state=open])
+     yang menetapkan durasi bawaan 150ms. */
+  [class*=":animate-in"][class][data-state="open"], .animate-in { animation-duration: 260ms; animation-timing-function: var(--motion-ease-out); }
+  [class*=":animate-out"][class][data-state="closed"], .animate-out { animation-duration: 200ms; animation-timing-function: var(--motion-ease-out); }
+
+  /* Tombol ditekan: scale 0,96 + spring saat kembali. Memakai
+     properti `scale` terpisah agar menyatu dengan translate
+     Tailwind (tombol -translate-y-1/2 tidak melompat). Daftar
+     transition-property adalah superset transition-colors +
+     transform, jadi transisi warna lama tidak hilang; tombol
+     Button shadcn/.btn-primary sudah punya spring sendiri lewat
+     transform dan ditandai data-motion-press agar tidak dobel.
+     Select (role=combobox) adalah field, bukan tombol aksi. */
+  :where(button, [role="button"]):not(:disabled):not([aria-disabled="true"]):not([data-motion-press]):not([role="combobox"]) {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, filter, transform, translate, rotate, scale;
+    transition-duration: 200ms, 200ms, 200ms, 200ms, 200ms, 200ms, 200ms, 200ms, 200ms, 200ms, 200ms, 200ms, 200ms;
+    transition-timing-function: var(--motion-ease-out), var(--motion-ease-out), var(--motion-ease-out), var(--motion-ease-out), var(--motion-ease-out), var(--motion-ease-out), var(--motion-ease-out), var(--motion-ease-out), var(--motion-ease-out), var(--motion-spring), var(--motion-spring), var(--motion-spring), var(--motion-spring);
+  }
+  :where(button, [role="button"]):not(:disabled):not([aria-disabled="true"]):not([data-motion-press]):not([role="combobox"]):active { scale: 0.96; }
+
+  /* Stagger 50ms: anak-anak daftar masuk berurutan (maks 5 langkah
+     agar daftar panjang tidak menunggu). Memakai properti
+     `translate` terpisah supaya hover:-translate-y kartu produk
+     tetap bekerja sesudah animasi selesai. */
+  .motion-stagger > * {
+    animation: motion-rise 260ms var(--motion-ease-out) both;
+    animation-delay: calc(var(--motion-i, 0) * 50ms);
+  }
+  .motion-stagger > :nth-child(1) { --motion-i: 0; }
+  .motion-stagger > :nth-child(2) { --motion-i: 1; }
+  .motion-stagger > :nth-child(3) { --motion-i: 2; }
+  .motion-stagger > :nth-child(4) { --motion-i: 3; }
+  .motion-stagger > :nth-child(5) { --motion-i: 4; }
+  .motion-stagger > :nth-child(n+6) { --motion-i: 5; }
+  @keyframes motion-rise {
+    from { opacity: 0; translate: 0 8px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  /* Item menu dropdown & select ikut stagger 50ms dari trigger. */
+  [role="menu"] > [role="menuitem"],
+  [role="menu"] > [role="menuitemcheckbox"],
+  [role="menu"] > [role="menuitemradio"],
+  [role="listbox"] [role="option"] {
+    animation: motion-rise 240ms var(--motion-ease-out) both;
+    animation-delay: calc(var(--motion-i, 0) * 50ms);
+  }
+  [role="menu"] > :nth-child(1), [role="listbox"] [role="option"]:nth-child(1) { --motion-i: 0; }
+  [role="menu"] > :nth-child(2), [role="listbox"] [role="option"]:nth-child(2) { --motion-i: 1; }
+  [role="menu"] > :nth-child(3), [role="listbox"] [role="option"]:nth-child(3) { --motion-i: 2; }
+  [role="menu"] > :nth-child(4), [role="listbox"] [role="option"]:nth-child(4) { --motion-i: 3; }
+  [role="menu"] > :nth-child(5), [role="listbox"] [role="option"]:nth-child(5) { --motion-i: 4; }
+  [role="menu"] > :nth-child(n+6), [role="listbox"] [role="option"]:nth-child(n+6) { --motion-i: 5; }
+
+  /* Panel kustom (command palette, modal scan): membuka dari
+     tombolnya — origin diatur terapkanAsalTombol saat terpasang. */
+  .motion-pop { animation: motion-pop 260ms var(--motion-ease-out) both; }
+  @keyframes motion-pop {
+    from { opacity: 0; scale: 0.97; translate: 0 6px; }
+    to { opacity: 1; scale: 1; translate: 0 0; }
+  }
+  .motion-fade { animation: motion-fade 200ms var(--motion-ease-out) both; }
+  @keyframes motion-fade { from { opacity: 0; } to { opacity: 1; } }
+  /* Laci menu mobile masuk dari tepi kiri (sisi tombol hamburger). */
+  .motion-slide-left { animation: motion-slide-left 260ms var(--motion-ease-out) both; }
+  @keyframes motion-slide-left {
+    from { opacity: 0; translate: -24px 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
 }

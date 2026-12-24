@@ -13,7 +13,7 @@ import { Link } from 'react-router-dom'
 import { Sun, Moon } from 'lucide-react'
 import { loadDB } from '../lib/store.js'
 import { getPegawaiSession, changePegawaiPin } from '../lib/session.js'
-import { getTheme, applyTheme } from '../lib/theme.js'
+import { getTheme, applyTheme, gantiTemaDenganReveal } from '../lib/theme.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Button } from '../components/ui/button.jsx'
 import { Input } from '../components/ui/input.jsx'
@@ -47,9 +47,8 @@ export default function KaryawanPengaturan() {
     } finally { setPinBusy(false) }
   }
 
-  const gantiTema = mode => {
-    setTheme(mode)
-    applyTheme(mode)
+  const gantiTema = (mode, e) => {
+    gantiTemaDenganReveal(mode, e, () => { setTheme(mode); applyTheme(mode) })
   }
 
   return (
@@ -88,8 +87,8 @@ export default function KaryawanPengaturan() {
         <CardHeader><CardTitle className="text-base">Tampilan</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           <div className="flex gap-2">
-            <Button type="button" variant={theme === 'light' ? 'default' : 'outline'} onClick={() => gantiTema('light')} className="flex-1 gap-2"><Sun size={16} /> Terang</Button>
-            <Button type="button" variant={theme === 'dark' ? 'default' : 'outline'} onClick={() => gantiTema('dark')} className="flex-1 gap-2"><Moon size={16} /> Gelap</Button>
+            <Button type="button" variant={theme === 'light' ? 'default' : 'outline'} onClick={e => gantiTema('light', e)} className="flex-1 gap-2"><Sun size={16} /> Terang</Button>
+            <Button type="button" variant={theme === 'dark' ? 'default' : 'outline'} onClick={e => gantiTema('dark', e)} className="flex-1 gap-2"><Moon size={16} /> Gelap</Button>
           </div>
           <p className="text-[12px] text-muted-foreground">Mode tampilan hanya berlaku di perangkat ini.</p>
         </CardContent>

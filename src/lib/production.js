@@ -347,7 +347,6 @@ export function completeMo(moId, qtyProduced) {
   let db = loadDB()
   const ensured = ensureFinishedProduct(db, mo, unitCost)
   db = ensured.db
-  const stockBefore = Number(ensured.product.stock) || 0
   db = applySharedStockChanges(db, [{
     productId: ensured.product.id, qty: produced, type: 'production', ref: mo.code,
     note: `Hasil produksi ${mo.code} (${mo.productName})`,
