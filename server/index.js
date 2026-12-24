@@ -10,9 +10,11 @@
 //   GET  /api/health  -> publik {ok:true} saja; dengan token sah ->
 //                        {ok:true, db:'ok'|'error'}
 //   GET  /api/db      -> tanpa token: subset etalase publik saja;
-//                        token admin/karyawan: data utuh;
+//                        token admin: data utuh; token karyawan: data
+//                        tanpa hash PIN orang lain (TKS-C1-F1);
 //                        token pelanggan: data portal miliknya
-//   POST /api/login   {username, pin} -> data utuh + token 12 jam
+//   POST /api/login   {username, pin} -> data (karyawan teredaksi)
+//                        + token 12 jam
 //                        (404 bila database masih kosong)
 //   POST /api/db      {db} + Bearer token -> dorong data. Token
 //                        karyawan tidak boleh mengubah settings/
@@ -22,14 +24,19 @@
 //                        sesudah terisi, terkunci token. Lakukan seed
 //                        segera sesudah server jalan, sebelum URL API
 //                        dibagikan ke siapa pun.
-//   POST /api/refresh + token -> token baru 12 jam
+//   POST /api/refresh + token -> token baru 12 jam (token terikat
+//                        versi kredensial: karyawan dihapus/PIN diganti
+//                        = token mati; batas absolut sesi 7 hari)
 //   POST /api/test    + token -> uji baca database
 //   POST /api/portal  {action:'portal-login'|'portal-data'|
 //                      'portal-profile'|'portal-confirm'|'refresh'}
 //                        portal pelanggan, sama seperti api/cloud.js
 //
 // Env: MYSQL_HOST/PORT/USER/PASSWORD/DATABASE, SESSION_SECRET (atau
-// API_KEY lama) WAJIB, ALLOWED_ORIGIN, HOST, PORT. Lihat README.md.
+// API_KEY lama) WAJIB, ALLOWED_ORIGIN, HOST, PORT, TRUST_PROXY (hanya
+// =1 bila di belakang reverse proxy tepercaya yang menimpa/menambah
+// x-forwarded-for dan port server tidak terekspos langsung).
+// Lihat README.md.
 //
 // Logika subset publik/portal/guard karyawan adalah cerminan
 // api/_cloud-core.js (server ini berdiri sendiri tanpa folder api/,
@@ -43,6 +50,7 @@ import mysql from 'mysql2/promise'
 const DB_KEY = 'toko_kita_db_v1'
 const MAX_BODY_BYTES = 10 * 1024 * 1024
 const TOKEN_MS = 12 * 60 * 60 * 1000
+const SESI_MAKS_MS = 7 * 24 * 60 * 60 * 1000 // batas absolut sejak login awal
 
 const {
   MYSQL_HOST = '127.0.0.1',
@@ -53,6 +61,7 @@ const {
   SESSION_SECRET,
   API_KEY,
   ALLOWED_ORIGIN = '',
+  TRUST_PROXY = '',
   HOST = '127.0.0.1',
   PORT = '3001',
 } = process.env
@@ -73,11 +82,35 @@ export function pinCocok(stored, pin, salt) {
   const a = Buffer.from(kandidat), b = Buffer.from(String(stored))
   return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
-export function buatToken(peran, id, rahasia = rahasiaSesi()) {
-  const exp = Date.now() + TOKEN_MS
-  const payload = Buffer.from(JSON.stringify({ peran, id, exp })).toString('base64url')
+// Versi kredensial pemilik token (TKS-C1-F2): HMAC dari hash PIN
+// tersimpan. PIN diganti / karyawan dihapus -> token lama mati di
+// semua aksi, termasuk refresh. undefined = pemilik tidak ada.
+export function kredensialPemilik(db, peran, id) {
+  if (!db) return undefined
+  if (peran === 'admin') return String(db.settings?.adminPinHash || db.settings?.adminPin || '')
+  if (peran === 'pelanggan') {
+    const cust = (db.customers || []).find(c => String(c.id) === String(id))
+    return cust ? String(cust.portalPinHash || '') : undefined
+  }
+  if ((db.deletedEmployees || []).some(e => String(e?.id) === String(id))) return undefined
+  const emp = (db.employees || []).find(e => String(e.id) === String(id))
+  return emp ? String(emp.pin || '') : undefined
+}
+const versiKredensial = (rahasia, nilai) =>
+  crypto.createHmac('sha256', rahasia).update('cv:' + String(nilai ?? '')).digest('base64url').slice(0, 22)
+export function buatToken(peran, id, rahasia = rahasiaSesi(), db = null, iat = Date.now()) {
+  const exp = Math.min(Date.now() + TOKEN_MS, iat + SESI_MAKS_MS)
+  const cv = versiKredensial(rahasia, kredensialPemilik(db, peran, id) ?? '')
+  const payload = Buffer.from(JSON.stringify({ peran, id, exp, iat, cv })).toString('base64url')
   const sig = crypto.createHmac('sha256', rahasia).update(payload).digest('base64url')
   return `${payload}.${sig}`
+}
+export function tokenSahUntukDb(isi, db, rahasia = rahasiaSesi()) {
+  if (!isi || !db || !rahasia) return false
+  const kred = kredensialPemilik(db, isi.peran, isi.id)
+  if (kred === undefined) return false
+  const a = Buffer.from(String(isi.cv || '')), b = Buffer.from(versiKredensial(rahasia, kred))
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 export function isiToken(req, rahasia = rahasiaSesi()) {
   const mentah = typeof req === 'string' ? req : String(req?.headers?.authorization || '')
@@ -89,7 +122,11 @@ export function isiToken(req, rahasia = rahasiaSesi()) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null
   try {
     const isi = JSON.parse(Buffer.from(payload, 'base64url').toString())
-    return isi.exp > Date.now() ? isi : null
+    // Token format lama (tanpa iat/cv) tidak diterima: itulah token
+    // yang tidak bisa dicabut. Pemiliknya login ulang sekali.
+    if (!(isi.exp > Date.now()) || !isi.iat || !isi.cv) return null
+    if (Date.now() - isi.iat > SESI_MAKS_MS) return null
+    return isi
   } catch { return null }
 }
 
@@ -132,8 +169,20 @@ export function dataPortal(db, cust) {
 }
 // Guard dorong karyawan: settings/employees/deletedEmployees tidak
 // boleh berubah, kecuali PIN barisnya sendiri. true = boleh.
+// Perbandingan JSON kanonik (urutan kunci diabaikan): db yang
+// round-trip lewat klien + pemulihan kredensial mengubah urutan
+// kunci, isinya sama harus tetap dianggap sama oleh guard.
+export function samaKanonik(a, b) {
+  const norm = v => {
+    if (Array.isArray(v)) return v.map(norm)
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.keys(v).sort().map(k => [k, norm(v[k])]))
+    return v ?? null
+  }
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b))
+}
 export function dorongKaryawanSah(dbBaru, dbLama, idKaryawan) {
-  const sama = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+  const sama = samaKanonik
   if (!sama(dbBaru.settings, dbLama.settings)) return false
   if (!sama(dbBaru.deletedEmployees, dbLama.deletedEmployees)) return false
   const a = Array.isArray(dbBaru.employees) ? dbBaru.employees : []
@@ -144,18 +193,74 @@ export function dorongKaryawanSah(dbBaru, dbLama, idKaryawan) {
     if (!baru) return false
     if (sama(baru, row)) return true
     if (String(row.id) !== String(idKaryawan)) return false
-    const { pin: _p1, ...sisaBaru } = baru; const { pin: _p2, ...sisaLama } = row
+    const { pin: _p1, mustChangePin: _m1, ...sisaBaru } = baru
+    const { pin: _p2, mustChangePin: _m2, ...sisaLama } = row
     return sama(sisaBaru, sisaLama)
   })
 }
 
-// --- rate limit: umum 120/menit/IP + gagal login 5x/15 menit/IP+user ---
+// --- Redaksi kredensial untuk karyawan (TKS-C1-F1, cerminan
+// api/_cloud-core.js) --- Karyawan menerima db operasional TANPA
+// hash PIN admin, hash PIN karyawan lain, dan hash PIN portal
+// pelanggan. pinSalt + hash PIN sendiri dipertahankan (salt bukan
+// rahasia; PIN sendiri perlu verifikasi lokal/ganti PIN).
+export function dbUntukPegawai(db, idSendiri) {
+  if (!db) return db
+  const out = JSON.parse(JSON.stringify(db))
+  if (out.settings) { delete out.settings.adminPinHash; delete out.settings.adminPin }
+  if (Array.isArray(out.employees)) for (const e of out.employees) {
+    if (e && String(e.id) !== String(idSendiri)) { delete e.pin; delete e.credId }
+  }
+  if (Array.isArray(out.customers)) for (const c of out.customers) if (c) delete c.portalPinHash
+  return out
+}
+// Pasangan redaksi di arah push: kredensial teredaksi dipulihkan
+// dari db tersimpan sebelum guard + simpan. PIN sendiri boleh
+// berubah. Admin: hanya field yang ABSEN dipulihkan.
+export function pulihkanKredensial(dbBaru, dbLama, isi) {
+  if (!dbBaru || !dbLama) return dbBaru
+  const pegawai = isi?.peran !== 'admin'
+  if (dbLama.settings) {
+    if (!dbBaru.settings || typeof dbBaru.settings !== 'object') dbBaru.settings = {}
+    for (const k of ['adminPinHash', 'adminPin']) {
+      if (dbLama.settings[k] === undefined) continue
+      if (pegawai || dbBaru.settings[k] === undefined) dbBaru.settings[k] = dbLama.settings[k]
+    }
+  }
+  const pulihkanBaris = (baru, lama, kunci, lewatiId) => {
+    if (!Array.isArray(baru) || !Array.isArray(lama)) return
+    const lamaById = new Map(lama.filter(r => r?.id != null).map(r => [String(r.id), r]))
+    for (const row of baru) {
+      const src = row?.id != null ? lamaById.get(String(row.id)) : null
+      if (!src) continue
+      for (const k of kunci) {
+        if (src[k] === undefined) continue
+        if (lewatiId != null && String(row.id) === String(lewatiId)) continue
+        if (pegawai || row[k] === undefined) row[k] = src[k]
+      }
+    }
+  }
+  pulihkanBaris(dbBaru.employees, dbLama.employees, ['pin', 'credId'], pegawai ? isi.id : null)
+  pulihkanBaris(dbBaru.customers, dbLama.customers, ['portalPinHash'], null)
+  return dbBaru
+}
+
+// --- rate limit: umum 120/menit/IP + kunci login per IP+user dan
+// global per user (TKS-C1-F3) ---
 const rateBuckets = new Map()
 const gagalLogin = new Map()
 function clientIp(req) {
-  const fwd = req.headers['x-forwarded-for']
-  const first = typeof fwd === 'string' ? fwd.split(',')[0].trim() : ''
-  return first || req.socket?.remoteAddress || 'unknown'
+  // x-forwarded-for hanya dipercaya bila TRUST_PROXY=1 (di belakang
+  // reverse proxy tepercaya yang menimpa/menambah header itu dan
+  // port server tidak terekspos langsung); yang diambil entri
+  // TERAKHIR (ditambahkan proxy), bukan entri pertama yang bisa
+  // ditulis klien. Tanpa itu IP = alamat socket langsung.
+  if (TRUST_PROXY === '1' || TRUST_PROXY === 'true') {
+    const fwd = req.headers['x-forwarded-for']
+    const parts = typeof fwd === 'string' ? fwd.split(',').map(x => x.trim()).filter(Boolean) : []
+    if (parts.length) return parts[parts.length - 1]
+  }
+  return req.socket?.remoteAddress || 'unknown'
 }
 function hitBucket(ip) {
   const now = Date.now(), windowMs = 60 * 1000
@@ -165,19 +270,28 @@ function hitBucket(ip) {
   b.n += 1
   return b.n <= 120
 }
-const kunciLogin = (req, u) => `${clientIp(req)}|${u}`
-function loginTerkunci(req, u) {
-  const rec = gagalLogin.get(kunciLogin(req, u))
-  return Boolean(rec && rec.sampai > Date.now())
+const kunciIp = (req, u) => `${clientIp(req)}|${u}`
+const kunciGlobal = u => `global|${u}`
+const terkunci = k => { const r = gagalLogin.get(k); return Boolean(r && r.sampai > Date.now()) }
+// Per IP+username 5 gagal = kunci 15 menit; global per username
+// 10 gagal = kunci 30 menit, supaya rotasi IP/header tidak membuka
+// tebak PIN tanpa batas.
+const loginTerkunci = (req, u) => terkunci(kunciIp(req, u)) || terkunci(kunciGlobal(u))
+function catatSatu(k, ambang, kunciMs) {
+  const rec = gagalLogin.get(k) || { n: 0, sampai: 0, mulai: Date.now() }
+  if (Date.now() - rec.mulai > 15 * 60 * 1000 && rec.sampai <= Date.now()) { rec.n = 0; rec.mulai = Date.now() }
+  rec.n += 1
+  if (rec.n >= ambang) rec.sampai = Date.now() + kunciMs
+  gagalLogin.set(k, rec)
 }
 function catatGagalLogin(req, u) {
-  const k = kunciLogin(req, u)
-  const rec = gagalLogin.get(k) || { n: 0, sampai: 0, mulai: Date.now() }
-  if (Date.now() - rec.mulai > 15 * 60 * 1000) { rec.n = 0; rec.mulai = Date.now() }
-  rec.n += 1
-  if (rec.n >= 5) rec.sampai = Date.now() + 15 * 60 * 1000
-  gagalLogin.set(k, rec)
+  catatSatu(kunciIp(req, u), 5, 15 * 60 * 1000)
+  catatSatu(kunciGlobal(u), 10, 30 * 60 * 1000)
   if (gagalLogin.size > 5000) gagalLogin.clear()
+}
+function bersihkanGagalLogin(req, u) {
+  gagalLogin.delete(kunciIp(req, u))
+  gagalLogin.delete(kunciGlobal(u))
 }
 
 function readBody(req) {
@@ -279,7 +393,10 @@ export function buatServer(poolOverride) {
     try {
       if (method === 'GET' && path === '/api/health') {
         // Publik: hanya {ok:true}, status database tidak bocor.
-        if (!isiToken(req)) return kirim(200, { ok: true })
+        const isiHealth = isiToken(req)
+        if (!isiHealth) return kirim(200, { ok: true })
+        const dbHealth = await tarikDb().catch(() => null)
+        if (dbHealth && !tokenSahUntukDb(isiHealth, dbHealth)) return kirim(200, { ok: true })
         let db = 'error'
         try { await pool.query('SELECT 1'); db = 'ok' } catch { db = 'error' }
         return kirim(200, { ok: true, db })
@@ -289,9 +406,14 @@ export function buatServer(poolOverride) {
         const isi = isiToken(req)
         if (isi?.peran === 'pelanggan') {
           const cust = (db?.customers || []).find(c => c.id === isi.id)
-          return cust ? kirim(200, { portal: dataPortal(db, cust) }) : kirim(401, { error: 'Sesi portal tidak sah.' })
+          return cust && tokenSahUntukDb(isi, db)
+            ? kirim(200, { portal: dataPortal(db, cust) })
+            : kirim(401, { error: 'Sesi portal tidak sah.' })
         }
-        if (isi) return kirim(200, { db })
+        // Token yang pemiliknya sudah dihapus/PIN-nya diganti turun
+        // jadi subset publik, sama seperti token kedaluwarsa.
+        if (tokenSahUntukDb(isi, db))
+          return kirim(200, { db: isi.peran === 'admin' ? db : dbUntukPegawai(db, isi.id) })
         return kirim(200, { db: subsetPublik(db), publik: true })
       }
       if (method !== 'POST') return kirim(404, { error: 'Endpoint tidak ditemukan' })
@@ -314,16 +436,16 @@ export function buatServer(poolOverride) {
             catatGagalLogin(req, username)
             return kirim(401, { error: 'PIN admin salah.' })
           }
-          gagalLogin.delete(kunciLogin(req, username))
-          return kirim(200, { db, token: buatToken('admin', 'admin'), peran: 'admin' })
+          bersihkanGagalLogin(req, username)
+          return kirim(200, { db, token: buatToken('admin', 'admin', rahasiaSesi(), db), peran: 'admin' })
         }
         const emp = (db.employees || []).find(e => String(e.username || '').toLowerCase() === username)
         if (!emp || !pinCocok(emp.pin, body.pin, salt)) {
           catatGagalLogin(req, username)
           return kirim(401, { error: 'Username atau PIN tidak cocok.' })
         }
-        gagalLogin.delete(kunciLogin(req, username))
-        return kirim(200, { db, token: buatToken('pegawai', emp.id), peran: 'pegawai' })
+        bersihkanGagalLogin(req, username)
+        return kirim(200, { db: dbUntukPegawai(db, emp.id), token: buatToken('pegawai', emp.id, rahasiaSesi(), db), peran: 'pegawai' })
       }
 
       if (path === '/api/portal' && body.action === 'portal-login') {
@@ -337,8 +459,8 @@ export function buatServer(poolOverride) {
           catatGagalLogin(req, kunci)
           return kirim(401, { error: 'Nomor HP atau PIN salah.' })
         }
-        gagalLogin.delete(kunciLogin(req, kunci))
-        return kirim(200, { token: buatToken('pelanggan', cust.id), portal: dataPortal(db, cust) })
+        bersihkanGagalLogin(req, kunci)
+        return kirim(200, { token: buatToken('pelanggan', cust.id, rahasiaSesi(), db), portal: dataPortal(db, cust) })
       }
 
       if (path === '/api/db') {
@@ -353,23 +475,48 @@ export function buatServer(poolOverride) {
           return kirim(401, { error: 'Server sudah berisi data — masuk lewat portal untuk mendorong perubahan.' })
         }
         if (isi.peran === 'pelanggan') return kirim(403, { error: 'Akun pelanggan tidak boleh mendorong data.' })
-        if (isi.peran !== 'admin') {
-          const sekarang = await tarikDb()
-          if (sekarang && !dorongKaryawanSah(body.db, sekarang, isi.id))
-            return kirim(403, { error: 'Akun karyawan tidak boleh mengubah pengaturan toko atau daftar karyawan.' })
-        }
+        const sekarang = await tarikDb()
+        if (sekarang && Object.keys(sekarang).length && !tokenSahUntukDb(isi, sekarang))
+          return kirim(401, { error: 'Sesi tidak sah — masuk lewat portal.' })
+        // Token karyawan tidak boleh men-seed database kosong; hanya
+        // admin (pemulihan) atau seed pertama tanpa token di atas.
+        if ((!sekarang || !Object.keys(sekarang).length) && isi.peran !== 'admin')
+          return kirim(401, { error: 'Sesi tidak sah — masuk lewat portal.' })
+        // Kredensial teredaksi dipulihkan dari db tersimpan supaya
+        // push karyawan tidak menghapus/menetapkan hash PIN siapa pun.
+        pulihkanKredensial(body.db, sekarang, isi)
+        if (isi.peran !== 'admin' && !dorongKaryawanSah(body.db, sekarang, isi.id))
+          return kirim(403, { error: 'Akun karyawan tidak boleh mengubah pengaturan toko atau daftar karyawan.' })
         await simpanDb(body.db)
+        // PIN sendiri baru saja diganti lewat push ini: token lama
+        // langsung mati (cv berubah), kirim token pengganti.
+        const kredLama = sekarang ? kredensialPemilik(sekarang, isi.peran, isi.id) : undefined
+        const kredBaru = kredensialPemilik(body.db, isi.peran, isi.id)
+        if (kredLama !== undefined && kredBaru !== undefined && kredLama !== kredBaru)
+          return kirim(200, { ok: true, token: buatToken(isi.peran, isi.id, rahasiaSesi(), body.db, isi.iat) })
         return kirim(200, { ok: true })
       }
 
       const isi = isiToken(req)
       if (!isi) return kirim(401, { error: 'Sesi tidak sah — login ulang lewat portal.' })
-      if (path === '/api/refresh') return kirim(200, { token: buatToken(isi.peran || 'admin', isi.id || 'admin') })
+      if (path === '/api/refresh' || path === '/api/test') {
+        const db = await tarikDb()
+        // Refresh/test wajib pemilik token masih ada + PIN belum
+        // diganti. Pengecualian: admin saat database kosong
+        // (pemulihan) — batas absolut tetap berlaku.
+        const kosong = !db || !Object.keys(db).length
+        if (!tokenSahUntukDb(isi, db) && !(isi.peran === 'admin' && kosong))
+          return kirim(401, { error: 'Sesi tidak sah — login ulang lewat portal.' })
+        if (path === '/api/refresh')
+          return kirim(200, { token: buatToken(isi.peran, isi.id, rahasiaSesi(), db, isi.iat) })
+        await pool.query('SELECT 1')
+        return kirim(200, { pesan: 'Server MySQL hidup dan database bisa dibaca.' })
+      }
       if (isi.peran === 'pelanggan') {
         if (path !== '/api/portal') return kirim(403, { error: 'Akun pelanggan tidak boleh melakukan aksi ini.' })
         const db = await tarikDb()
         const cust = (db?.customers || []).find(c => c.id === isi.id)
-        if (!cust) return kirim(401, { error: 'Sesi portal tidak sah.' })
+        if (!cust || !tokenSahUntukDb(isi, db)) return kirim(401, { error: 'Sesi portal tidak sah.' })
         if (body.action === 'portal-data') return kirim(200, { portal: dataPortal(db, cust) })
         if (body.action === 'portal-profile') {
           const name = String(body.name || '').trim()
@@ -398,10 +545,6 @@ export function buatServer(poolOverride) {
           return kirim(200, { portal: dataPortal(db, cust) })
         }
         return kirim(400, { error: 'Aksi tidak dikenal.' })
-      }
-      if (path === '/api/test') {
-        await pool.query('SELECT 1')
-        return kirim(200, { pesan: 'Server MySQL hidup dan database bisa dibaca.' })
       }
       return kirim(404, { error: 'Endpoint tidak ditemukan' })
     } catch {

@@ -101,12 +101,16 @@ async function push(cfg, db) {
   // Token hampir kedaluwarsa (<1 jam): perpanjang dulu sebelum mendorong.
   if (rec && rec.exp - Date.now() < 60 * 60 * 1000) await refreshToken()
   try {
-    await panggil({ method: 'POST', body: { action: 'push', db } })
+    const hasil = await panggil({ method: 'POST', body: { action: 'push', db } })
+    // Push yang mengganti PIN sendiri mengembalikan token pengganti
+    // (token lama mati saat PIN berubah) — simpan supaya sesi lanjut.
+    if (hasil?.token) simpanTokenCloud(hasil.token)
   } catch (e) {
     // Token ditolak server tapi masih tercatat: coba refresh sekali,
     // lalu dorong ulang sekali. Gagal lagi -> error asli diteruskan.
     if (e.status === 401 && await refreshToken()) {
-      await panggil({ method: 'POST', body: { action: 'push', db } })
+      const hasil = await panggil({ method: 'POST', body: { action: 'push', db } })
+      if (hasil?.token) simpanTokenCloud(hasil.token)
       return
     }
     if (e.status === 401) hapusTokenCloud()

@@ -1,0 +1,254 @@
+// Tes regresi keamanan login server (TKS-C1-F1/F2/F3, 2026-12-24).
+// Jalankan: node scripts/test-keamanan-login.mjs
+// Tanpa jaringan keluar: api/_cloud-core.js dengan penyedia mock
+// in-memory + server/index.js HTTP asli di 127.0.0.1 dengan stub pool
+// MySQL. Membuktikan: karyawan tidak menerima hash PIN orang lain,
+// token mati saat karyawan dihapus/PIN diganti + batas absolut sesi,
+// rotasi x-forwarded-for tidak melewati kunci login, dan login
+// admin/karyawan/pelanggan normal tetap jalan.
+process.env.SESSION_SECRET = 'rahasia-tes-lokal-bukan-produksi'
+import { createHmac } from 'node:crypto'
+import { buatHandlerCloud, hashPin } from '../api/_cloud-core.js'
+
+let lulus = 0, gagal = 0
+const cek = (nama, kondisi) => {
+  if (kondisi) { lulus++; console.log('  ok  ', nama) }
+  else { gagal++; console.log('  GAGAL', nama) }
+}
+const SALT = 'salt-uji'
+const dbAwal = () => ({
+  settings: {
+    shopName: 'Toko Uji', adminUsername: 'admin', pinSalt: SALT,
+    adminPinHash: hashPin('135790', SALT), adminMustChangePin: false,
+  },
+  employees: [
+    { id: 'e-rina', name: 'Rina', username: 'rina', pin: hashPin('246810', SALT), mustChangePin: false },
+    { id: 'e-doni', name: 'Doni', username: 'doni', pin: hashPin('112233', SALT), mustChangePin: false },
+    { id: 'e-sari', name: 'Sari', username: 'sari', pin: hashPin('445566', SALT), mustChangePin: false },
+  ],
+  customers: [{ id: 'c-1', name: 'Budi', phone: '081234567890', portalPinHash: hashPin('998877', SALT) }],
+  products: [{ id: 'p-1', name: 'Mainan', price: 10000, buyPrice: 6000 }],
+  branches: [{ id: 'b-1', name: 'Pusat' }], txs: [], tables: [], deletedEmployees: [],
+})
+const clone = o => JSON.parse(JSON.stringify(o))
+
+// ---------- Jalur cloud (api/_cloud-core.js) ----------
+console.log('== cloud-core ==')
+let simpanan = dbAwal()
+const handler = buatHandlerCloud({
+  nama: 'Mock', configured: () => true, mode: () => 'mock',
+  pesanBelumKonfigurasi: '-', kunciToken: () => 'rahasia-token-mock',
+  tarik: async () => (simpanan ? clone(simpanan) : null),
+  simpan: async db => { simpanan = clone(db) },
+  ujiBaca: async () => 'ok',
+})
+async function panggil({ method = 'POST', body, token, headers = {}, url = '/' } = {}) {
+  const req = { method, url, body, headers: { ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}) } }
+  const res = { statusCode: 0, setHeader() {}, end(t) { this.teks = t } }
+  await handler(req, res)
+  return { status: res.statusCode, data: JSON.parse(res.teks || '{}') }
+}
+const login = (username, pin, headers) => panggil({ body: { action: 'login', username, pin }, headers })
+
+// F1: redaksi hash untuk karyawan, admin tetap utuh
+const adm = await login('admin', '135790')
+cek('login admin 200 + db utuh berisi adminPinHash', adm.status === 200 && adm.data.db.settings.adminPinHash === hashPin('135790', SALT))
+const rina = await login('rina', '246810')
+const dbRina = rina.data.db
+cek('login karyawan 200', rina.status === 200 && rina.data.peran === 'pegawai')
+cek('F1 db karyawan tanpa adminPinHash/adminPin', !('adminPinHash' in dbRina.settings) && !('adminPin' in dbRina.settings))
+cek('F1 db karyawan tanpa pin karyawan lain', dbRina.employees.find(e => e.id === 'e-doni').pin === undefined)
+cek('F1 db karyawan tanpa portalPinHash pelanggan', dbRina.customers[0].portalPinHash === undefined)
+cek('db karyawan tetap berisi pin sendiri + pinSalt (verifikasi lokal/ganti PIN)',
+  dbRina.employees.find(e => e.id === 'e-rina').pin === hashPin('246810', SALT) && dbRina.settings.pinSalt === SALT)
+cek('login PIN salah 401', (await login('rina', '000000')).status === 401)
+const getRina = await panggil({ method: 'GET', token: rina.data.token })
+cek('F1 GET token karyawan teredaksi', getRina.status === 200 && !('adminPinHash' in getRina.data.db.settings))
+const getPublik = await panggil({ method: 'GET' })
+cek('GET publik subset tanpa employees/hash', getPublik.status === 200 && !getPublik.data.db.employees
+  && !JSON.stringify(getPublik.data.db).includes('sha256:'))
+
+// Push karyawan: operasional jalan, kredensial tersimpan tidak terhapus/ditetapkan
+const dorong = clone(dbRina); dorong.products[0].price = 12000
+cek('push karyawan (db teredaksi) 200', (await panggil({ body: { action: 'push', db: dorong }, token: rina.data.token })).status === 200)
+cek('F1 sesudah push karyawan, hash admin/karyawan lain/portal tetap di server',
+  simpanan.settings.adminPinHash === hashPin('135790', SALT)
+  && simpanan.employees.find(e => e.id === 'e-doni').pin === hashPin('112233', SALT)
+  && simpanan.customers[0].portalPinHash === hashPin('998877', SALT))
+const jahat = clone(dbRina)
+jahat.settings.adminPinHash = hashPin('999999', SALT)
+jahat.employees.find(e => e.id === 'e-doni').pin = hashPin('999999', SALT)
+jahat.customers[0].portalPinHash = hashPin('999999', SALT)
+await panggil({ body: { action: 'push', db: jahat }, token: rina.data.token })
+cek('F1 karyawan tidak bisa menetapkan hash PIN admin/orang lain/portal lewat push',
+  simpanan.settings.adminPinHash === hashPin('135790', SALT)
+  && simpanan.employees.find(e => e.id === 'e-doni').pin === hashPin('112233', SALT)
+  && simpanan.customers[0].portalPinHash === hashPin('998877', SALT))
+const ubahSettings = clone(dbRina); ubahSettings.settings.shopName = 'Diganti Karyawan'
+cek('push karyawan ubah settings tetap 403',
+  (await panggil({ body: { action: 'push', db: ubahSettings }, token: rina.data.token })).status === 403)
+
+// F2: ganti PIN sendiri -> token lama mati, token pengganti dari push jalan
+const gantiSendiri = clone(dbRina)
+gantiSendiri.employees.find(e => e.id === 'e-rina').pin = hashPin('654321', SALT)
+const hasilGanti = await panggil({ body: { action: 'push', db: gantiSendiri }, token: rina.data.token })
+cek('ganti PIN sendiri 200 + token pengganti', hasilGanti.status === 200 && Boolean(hasilGanti.data.token))
+cek('F2 token lama sesudah ganti PIN: refresh 401',
+  (await panggil({ body: { action: 'refresh' }, token: rina.data.token })).status === 401)
+const getTokenLama = await panggil({ method: 'GET', token: rina.data.token })
+cek('F2 token lama sesudah ganti PIN: GET turun subset publik', !getTokenLama.data.db.employees)
+cek('token pengganti jalan (GET teredaksi)',
+  (await panggil({ method: 'GET', token: hasilGanti.data.token })).data.db.settings.adminPinHash === undefined)
+cek('login PIN baru karyawan 200, PIN lama 401',
+  (await login('rina', '654321')).status === 200 && (await login('rina', '246810')).status === 401)
+const tokenRina = hasilGanti.data.token
+
+// F2: admin menghapus karyawan -> tokennya mati total
+const dbAdmin = clone(simpanan)
+dbAdmin.employees = dbAdmin.employees.filter(e => e.id !== 'e-rina')
+dbAdmin.deletedEmployees = [{ id: 'e-rina' }]
+cek('push admin hapus karyawan 200', (await panggil({ body: { action: 'push', db: dbAdmin }, token: adm.data.token })).status === 200)
+cek('F2 token karyawan terhapus: refresh 401', (await panggil({ body: { action: 'refresh' }, token: tokenRina })).status === 401)
+cek('F2 token karyawan terhapus: push 401',
+  (await panggil({ body: { action: 'push', db: clone(dbRina) }, token: tokenRina })).status === 401)
+cek('F2 token karyawan terhapus: GET subset publik', !(await panggil({ method: 'GET', token: tokenRina })).data.db.employees)
+
+// F2: admin mengganti PIN karyawan -> token karyawan mati
+const doni = await login('doni', '112233')
+const dbAdmin2 = clone(simpanan)
+dbAdmin2.employees.find(e => e.id === 'e-doni').pin = hashPin('778899', SALT)
+await panggil({ body: { action: 'push', db: dbAdmin2 }, token: adm.data.token })
+cek('F2 PIN diganti admin: refresh token karyawan 401',
+  (await panggil({ body: { action: 'refresh' }, token: doni.data.token })).status === 401)
+cek('login karyawan dengan PIN baru dari admin 200', (await login('doni', '778899')).status === 200)
+
+// F2: admin ganti PIN sendiri -> token admin lama mati, pengganti jalan
+const dbAdmin3 = clone(simpanan); dbAdmin3.settings.adminPinHash = hashPin('102938', SALT)
+const hasilAdmin = await panggil({ body: { action: 'push', db: dbAdmin3 }, token: adm.data.token })
+cek('ganti PIN admin 200 + token pengganti', hasilAdmin.status === 200 && Boolean(hasilAdmin.data.token))
+cek('F2 token admin lama: refresh 401', (await panggil({ body: { action: 'refresh' }, token: adm.data.token })).status === 401)
+cek('login admin PIN baru 200', (await login('admin', '102938')).status === 200)
+const tokenAdmin = hasilAdmin.data.token
+
+// Portal pelanggan: normal jalan, PIN portal diganti admin -> token mati
+const portal = await panggil({ body: { action: 'portal-login', phone: '081234567890', pin: '998877' } })
+cek('portal-login pelanggan 200', portal.status === 200 && Boolean(portal.data.token))
+cek('portal-data token pelanggan 200',
+  (await panggil({ body: { action: 'portal-data' }, token: portal.data.token })).status === 200)
+const dbAdmin4 = clone(simpanan); dbAdmin4.customers[0].portalPinHash = hashPin('111222', SALT)
+await panggil({ body: { action: 'push', db: dbAdmin4 }, token: tokenAdmin })
+cek('F2 PIN portal diganti: portal-data 401 + refresh 401',
+  (await panggil({ body: { action: 'portal-data' }, token: portal.data.token })).status === 401
+  && (await panggil({ body: { action: 'refresh' }, token: portal.data.token })).status === 401)
+
+// F2: token format lama + batas absolut 7 hari
+const buatManual = payload => {
+  const p = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  return `${p}.${createHmac('sha256', 'rahasia-token-mock').update(p).digest('base64url')}`
+}
+const tokenLama = buatManual({ peran: 'admin', id: 'admin', exp: Date.now() + 3600e3 })
+cek('F2 token format lama (tanpa iat/cv): refresh 401',
+  (await panggil({ body: { action: 'refresh' }, token: tokenLama })).status === 401)
+const isiAdmin = JSON.parse(Buffer.from(tokenAdmin.split('.')[0], 'base64url').toString())
+const tokenTua = buatManual({ ...isiAdmin, iat: Date.now() - 8 * 24 * 3600e3, exp: Date.now() + 3600e3 })
+cek('F2 sesi >7 hari: refresh 401 walau exp belum lewat',
+  (await panggil({ body: { action: 'refresh' }, token: tokenTua })).status === 401)
+const tokenHampirTua = buatManual({ ...isiAdmin, iat: Date.now() - 6.9 * 24 * 3600e3, exp: Date.now() + 3600e3 })
+const refreshTua = await panggil({ body: { action: 'refresh' }, token: tokenHampirTua })
+const isiBaru = refreshTua.data.token
+  ? JSON.parse(Buffer.from(refreshTua.data.token.split('.')[0], 'base64url').toString()) : {}
+cek('refresh sesi 6,9 hari: iat dipertahankan, exp tidak melewati iat+7 hari',
+  refreshTua.status === 200 && Math.abs(isiBaru.iat - (Date.now() - 6.9 * 24 * 3600e3)) < 5000
+  && isiBaru.exp <= isiBaru.iat + 7 * 24 * 3600e3)
+
+// F3: rotasi header tidak melewati kunci
+// (a) x-real-ip tetap (ditulis platform), entri pertama XFF berganti-ganti
+for (let i = 0; i < 5; i++)
+  await login('sari', '000000', { 'x-real-ip': '203.0.113.7', 'x-forwarded-for': `10.0.0.${i}, 203.0.113.7` })
+cek('F3 5 gagal IP sama (XFF pertama berganti) -> PIN benar pun 429',
+  (await login('sari', '445566', { 'x-real-ip': '203.0.113.7', 'x-forwarded-for': '10.9.9.9, 203.0.113.7' })).status === 429)
+// (b) IP berganti total: kunci global per username menahan sesudah 10 gagal
+simpanan.employees.push({ id: 'e-tono', name: 'Tono', username: 'tono', pin: hashPin('135246', SALT), mustChangePin: false })
+for (let i = 0; i < 10; i++)
+  await login('tono', '000000', { 'x-forwarded-for': `198.51.100.${i}` })
+cek('F3 10 gagal IP berganti-ganti -> username terkunci global, PIN benar 429',
+  (await login('tono', '135246', { 'x-forwarded-for': '198.51.100.250' })).status === 429)
+
+// Token karyawan tidak men-seed cloud kosong
+const sariToken = buatManual({ peran: 'pegawai', id: 'e-sari', exp: Date.now() + 3600e3, iat: Date.now(), cv: 'x' })
+const simpananAsli = simpanan; simpanan = null
+cek('push token karyawan saat cloud kosong 401',
+  (await panggil({ body: { action: 'push', db: dbAwal() }, token: sariToken })).status === 401)
+simpanan = simpananAsli
+
+// ---------- Jalur server MySQL (server/index.js) ----------
+console.log('== server MySQL ==')
+const { buatServer } = await import('../server/index.js')
+let baris = clone(dbAwal())
+const poolStub = {
+  async query(sql, params = []) {
+    if (sql.startsWith('SELECT data')) return [baris ? [{ data: clone(baris) }] : []]
+    if (sql.startsWith('SELECT 1')) return [[{ 1: 1 }]]
+    if (sql.startsWith('INSERT IGNORE')) {
+      if (baris) return [{ affectedRows: 0 }]
+      baris = JSON.parse(params[1]); return [{ affectedRows: 1 }]
+    }
+    if (sql.startsWith('UPDATE kv_store')) {
+      if (baris && Object.keys(baris).length) return [{ affectedRows: 0 }]
+      baris = JSON.parse(params[0]); return [{ affectedRows: 1 }]
+    }
+    if (sql.startsWith('INSERT INTO kv_store')) { baris = JSON.parse(params[1]); return [{ affectedRows: 1 }] }
+    throw new Error('query tak dikenal: ' + sql)
+  },
+  async end() {},
+}
+const server = buatServer(poolStub)
+await new Promise(r => server.listen(0, '127.0.0.1', r))
+const basis = `http://127.0.0.1:${server.address().port}`
+async function http(path, { method = 'POST', body, token, headers = {} } = {}) {
+  const r = await fetch(basis + path, {
+    method, headers: { 'Content-Type': 'application/json', ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  return { status: r.status, data: await r.json().catch(() => ({})) }
+}
+const loginSrv = (username, pin, headers) => http('/api/login', { body: { username, pin }, headers })
+
+const admSrv = await loginSrv('admin', '135790')
+cek('MySQL login admin 200 db utuh', admSrv.status === 200 && admSrv.data.db.settings.adminPinHash)
+const rinaSrv = await loginSrv('rina', '246810')
+cek('F1 MySQL login karyawan tanpa hash admin/orang lain/portal',
+  rinaSrv.status === 200 && !('adminPinHash' in rinaSrv.data.db.settings)
+  && rinaSrv.data.db.employees.find(e => e.id === 'e-doni').pin === undefined
+  && rinaSrv.data.db.customers[0].portalPinHash === undefined)
+const dorongSrv = clone(rinaSrv.data.db); dorongSrv.products[0].price = 13000
+cek('MySQL push karyawan teredaksi 200 + hash server utuh',
+  (await http('/api/db', { body: { db: dorongSrv }, token: rinaSrv.data.token })).status === 200
+  && baris.settings.adminPinHash === hashPin('135790', SALT)
+  && baris.customers[0].portalPinHash === hashPin('998877', SALT))
+// ganti PIN sendiri -> token pengganti, token lama mati
+const gantiSrv = clone(rinaSrv.data.db)
+gantiSrv.employees.find(e => e.id === 'e-rina').pin = hashPin('654321', SALT)
+const hasilSrv = await http('/api/db', { body: { db: gantiSrv }, token: rinaSrv.data.token })
+cek('MySQL ganti PIN sendiri 200 + token pengganti', hasilSrv.status === 200 && Boolean(hasilSrv.data.token))
+cek('F2 MySQL token lama refresh 401',
+  (await http('/api/refresh', { body: {}, token: rinaSrv.data.token })).status === 401)
+cek('MySQL token pengganti refresh 200',
+  (await http('/api/refresh', { body: {}, token: hasilSrv.data.token })).status === 200)
+// admin hapus karyawan -> token mati
+const dbAdmSrv = clone(baris)
+dbAdmSrv.employees = dbAdmSrv.employees.filter(e => e.id !== 'e-rina')
+dbAdmSrv.deletedEmployees = [{ id: 'e-rina' }]
+await http('/api/db', { body: { db: dbAdmSrv }, token: admSrv.data.token })
+cek('F2 MySQL token karyawan terhapus: refresh 401 + GET subset',
+  (await http('/api/refresh', { body: {}, token: hasilSrv.data.token })).status === 401
+  && !(await http('/api/db', { method: 'GET', token: hasilSrv.data.token })).data.db.employees)
+// F3: tanpa TRUST_PROXY, x-forwarded-for berganti tidak melewati kunci (IP socket sama)
+for (let i = 0; i < 5; i++) await loginSrv('sari', '000000', { 'x-forwarded-for': `203.0.113.${i}` })
+cek('F3 MySQL 5 gagal XFF berganti-ganti -> PIN benar 429 (XFF tidak dipercaya)',
+  (await loginSrv('sari', '445566', { 'x-forwarded-for': '203.0.113.250' })).status === 429)
+cek('MySQL login admin normal tetap 200', (await loginSrv('admin', '135790')).status === 200)
+server.close()
+
+console.log(`\n${lulus} lulus, ${gagal} gagal`)
+process.exit(gagal ? 1 : 0)

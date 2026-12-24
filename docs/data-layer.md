@@ -197,9 +197,9 @@ framework) mengekspos:
 | Endpoint | Fungsi |
 |---|---|
 | `GET /api/health` | Cek server hidup (tanpa auth, tanpa data). Dipakai tombol Uji Koneksi sebagai langkah pertama. |
-| `GET /api/db` | Tanpa token: subset etalase publik. Token sesi (login PIN): seluruh isi DB. Dipakai sinkron (pull). |
+| `GET /api/db` | Tanpa token: subset etalase publik. Token admin: seluruh isi DB; token karyawan: isi DB tanpa hash PIN admin/karyawan lain/portal pelanggan. Dipakai sinkron (pull). |
 | `POST /api/db` | Simpan seluruh isi DB (token sesi; tanpa token hanya seed pertama saat kosong). Dipakai sinkron (push). |
-| `POST /api/login` | Login username + PIN terverifikasi server → data utuh + token sesi 12 jam. |
+| `POST /api/login` | Login username + PIN terverifikasi server → data (karyawan teredaksi hash PIN orang lain) + token sesi 12 jam. |
 | `POST /api/refresh`, `/api/test`, `/api/portal` | Perpanjang token, uji database (token), portal pelanggan. |
 
 Detail menjalankan server + env server (koneksi MySQL, `SESSION_SECRET`) ada di
@@ -246,10 +246,22 @@ sendiri) dan browser hanya bicara ke proxy itu dengan token sesi PIN.
   menemukan kunci apa pun. Browser hanya token sesi 12 jam sesudah
   login PIN terverifikasi server; tanpa token hanya subset etalase
   publik. Kunci lama yang pernah masuk browser wajib dirotasi.
-- **Hash PIN ikut tersinkron.** PIN pegawai/admin tidak disimpan plaintext
-  — yang tersimpan dan tersinkron adalah **hash SHA-256**-nya (lihat
-  `src/lib/session.js`). Mengganti PIN di satu perangkat akan tersinkron
-  ke perangkat lain lewat jalur yang sama dengan data lainnya.
+- **Hash PIN ikut tersinkron, tapi tidak ke karyawan.** PIN pegawai/admin
+  tidak disimpan plaintext — yang tersimpan adalah **hash SHA-256**-nya
+  (lihat `src/lib/session.js`). Server tidak mengirim hash PIN admin,
+  hash PIN karyawan lain, dan hash PIN portal pelanggan ke perangkat
+  karyawan (hanya hash PIN sendiri + salt); push karyawan memulihkan
+  kredensial teredaksi dari database tersimpan di server. Perangkat
+  admin tetap memegang semua hash untuk verifikasi lokal, jadi PIN
+  harus kuat (6 angka): hash satu putaran bisa ditebak offline bila
+  perangkat admin/database bocor.
+- **Token bisa dicabut lewat PIN.** Token sesi terikat versi kredensial
+  pemiliknya: karyawan dihapus atau PIN diganti membuat token lama
+  mati (termasuk refresh), dan sesi berakhir mutlak 7 hari sejak login
+  awal. Kunci login berlaku per IP+username dan global per username;
+  `x-forwarded-for` dari klien tidak dipercaya (server MySQL: IP
+  socket, kecuali `TRUST_PROXY=1` di belakang reverse proxy
+  tepercaya).
 - **Jangan pakai backend yang tidak dipercaya.** Backend jarak jauh
   menerima dan menyimpan **seluruh isi DB toko** — produk, transaksi,
   pelanggan, pegawai, sampai hash PIN. Pakai hanya Supabase project milik

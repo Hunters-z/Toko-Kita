@@ -164,11 +164,15 @@ export async function push(cfg, db) {
   if (rec && rec.exp - Date.now() < 60 * 60 * 1000) await refreshTokenMysql(cfg)
   const token = bacaTokenMysql(apiUrl)?.token
   try {
-    await requestJson(`${apiUrl}/api/db`, { token, method: 'POST', body: { db } })
+    const hasil = await requestJson(`${apiUrl}/api/db`, { token, method: 'POST', body: { db } })
+    // Push yang mengganti PIN sendiri mengembalikan token pengganti
+    // (token lama mati saat PIN berubah) — simpan supaya sesi lanjut.
+    if (hasil?.token) simpanTokenMysql(apiUrl, hasil.token)
     tandaiTerisi(apiUrl, true)
   } catch (e) {
     if (e.status === 401 && token && await refreshTokenMysql(cfg)) {
-      await requestJson(`${apiUrl}/api/db`, { token: bacaTokenMysql(apiUrl)?.token, method: 'POST', body: { db } })
+      const hasil = await requestJson(`${apiUrl}/api/db`, { token: bacaTokenMysql(apiUrl)?.token, method: 'POST', body: { db } })
+      if (hasil?.token) simpanTokenMysql(apiUrl, hasil.token)
       tandaiTerisi(apiUrl, true)
       return
     }

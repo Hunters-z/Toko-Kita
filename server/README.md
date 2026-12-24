@@ -9,7 +9,10 @@ objek DB toko ke SATU baris JSON di tabel `kv_store` (key
 **Kunci hanya di server.** Password MySQL dan `SESSION_SECRET` hanya di
 env server ini — tidak pernah dikirim ke/diminta dari browser, tidak ada
 kolom kunci di Pengaturan. Browser login username + PIN (diverifikasi
-server terhadap hash PIN di database), memegang token sesi 12 jam. API
+server terhadap hash PIN di database), memegang token sesi 12 jam.
+Perangkat karyawan menerima data tanpa hash PIN admin/karyawan
+lain/portal pelanggan; token mati bila karyawan dihapus/PIN diganti
+dan sesi berakhir mutlak 7 hari sejak login awal. API
 key lama yang pernah diisi di browser anggap terekspos: buat
 `SESSION_SECRET` baru.
 
@@ -41,6 +44,7 @@ cukup login portal.
 | `MYSQL_HOST` / `MYSQL_PORT` | Tidak | `127.0.0.1` / `3306` | Host/port MySQL |
 | `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` | Ya* | — | Kredensial MySQL, hanya di server |
 | `HOST` / `PORT` | Tidak | `127.0.0.1` / `3001` | Bind server |
+| `TRUST_PROXY` | Tidak | kosong | `1` hanya bila di belakang reverse proxy tepercaya yang menimpa/menambah `x-forwarded-for` dan port server tidak terekspos langsung; tanpa ini IP klien = alamat socket dan header `x-forwarded-for` dari klien diabaikan |
 
 \* Tanpa ketiganya server tetap start, health publik `{ok:true}`, tapi
 login/sinkron gagal 500 generik.
@@ -50,8 +54,8 @@ login/sinkron gagal 500 generik.
 | Method | Path | Auth | Keterangan |
 | --- | --- | --- | --- |
 | `GET` | `/api/health` | Publik/token | Publik `{ok:true}`; token `{ok:true, db:"ok"\|"error"}` |
-| `GET` | `/api/db` | Publik/token | Tanpa token subset etalase publik / `{db:null}`; token admin-karyawan data utuh; token pelanggan data portal |
-| `POST` | `/api/login` | PIN | `{username,pin}` → `{db,token,peran}`; kosong 404; 5 gagal = kunci 15 menit |
+| `GET` | `/api/db` | Publik/token | Tanpa token subset etalase publik / `{db:null}`; token admin data utuh; token karyawan data tanpa hash PIN orang lain; token pelanggan data portal |
+| `POST` | `/api/login` | PIN | `{username,pin}` → `{db,token,peran}` (db karyawan teredaksi); kosong 404; kunci 5 gagal/15 menit per IP+username dan 10 gagal = 30 menit per username dari IP mana pun |
 | `POST` | `/api/db` | Token | Dorong `{db}`; karyawan tak boleh ubah settings/employees; tanpa token hanya seed pertama |
 | `POST` | `/api/refresh` / `/api/test` | Token | Token baru / uji database |
 | `POST` | `/api/portal` | PIN/token | portal-login/data/profile/confirm |
@@ -86,4 +90,11 @@ systemctl enable --now toko-kita-mysql-server`.
 - Seed pertama segera; jangan bagikan URL API sebelum selesai.
 - User MySQL khusus hak minimal, bukan root:
   `GRANT SELECT, INSERT, UPDATE ON toko_kita.* TO 'toko_kita'@'127.0.0.1';`
-- Perangkat login menerima DB utuh (satu JSON) — PIN harus kuat.
+- Perangkat admin menerima DB utuh (satu JSON) termasuk hash PIN;
+  perangkat karyawan tidak menerima hash PIN orang lain. Hash masih
+  SHA-256 satu putaran — PIN harus kuat (6 angka).
+- Reverse proxy wajib menimpa/menambah `x-forwarded-for` sendiri
+  sebelum `TRUST_PROXY=1` dinyalakan; jangan expose port server
+  langsung bila `TRUST_PROXY=1`, kalau tidak klien bisa menulis
+  header itu sendiri dan melewati kunci per IP (kunci global per
+  username tetap menahan).
