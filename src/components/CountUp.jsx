@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { animate } from 'animejs'
+import gsap from 'gsap'
 import { rp } from '../lib/store.js'
+import { kurangiGerak } from './AnimasiHalus.jsx'
 
-// Angka statistik menghitung naik ke nilai NYATA (Anime.js), maks 900ms.
+// Angka statistik menghitung naik ke nilai NYATA (GSAP), maks 0,9 detik.
 // format: 'rp' = Rupiah (rp dari store), selain itu bilangan bulat id-ID.
 // Diam langsung di nilai akhir bila prefers-reduced-motion. Nilai negatif
 // dihitung dari 0 ke nilai aslinya (tidak dipalsukan jadi positif).
@@ -13,16 +14,16 @@ export default function CountUp({ value, format = 'int', suffix = '' }) {
   const shownRef = useRef(0)
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || shownRef.current === target) {
+    if (kurangiGerak() || shownRef.current === target) {
       shownRef.current = target
       setShown(target)
-      return
+      return undefined
     }
     const obj = { v: shownRef.current }
-    const anim = animate(obj, {
+    const anim = gsap.to(obj, {
       v: target,
-      duration: 900,
-      ease: 'outCubic',
+      duration: 0.9,
+      ease: 'power3.out',
       onUpdate: () => {
         shownRef.current = obj.v
         setShown(obj.v)
@@ -32,7 +33,7 @@ export default function CountUp({ value, format = 'int', suffix = '' }) {
         setShown(target)
       },
     })
-    return () => anim.cancel()
+    return () => anim.kill()
   }, [target])
 
   const fmt = (n) => (format === 'rp' ? rp(n) : Math.round(n).toLocaleString('id-ID')) + suffix

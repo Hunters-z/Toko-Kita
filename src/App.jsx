@@ -76,6 +76,7 @@ const MarketplaceReservations = lazy(() => import('./pages/MarketplaceReservatio
 const AuditTrail = lazy(() => import('./pages/AuditTrail.jsx'))
 const ApiDocs = lazy(() => import('./pages/ApiDocs.jsx'))
 import { Toaster } from './components/ui/use-toast.jsx'
+import AnimasiHalus from './components/AnimasiHalus.jsx'
 
 const Protected = ({ role, children }) => {
   const db = loadDB()
@@ -176,6 +177,9 @@ export default function App() {
   }, [])
   return (
     <>
+      {/* Gulir halus Lenis (rute publik) + reveal GSAP; mati saat
+          prefers-reduced-motion. Lihat components/AnimasiHalus.jsx. */}
+      <AnimasiHalus />
       <Suspense fallback={<div className="flex min-h-screen items-center justify-center p-8 text-sm text-muted-foreground">Memuat halaman…</div>}>
       <Routes>
         <Route path="/portal" element={<PortalRoute />} />

@@ -694,7 +694,7 @@ export default function PublicStore() {
             menempel tepi atas/bawah/kanan dengan tepi kiri memudar;
             mobile gambar lebih kecil di kanan, teks tetap di kiri.
             Tanpa grid/struk/hitam. */}
-        <section className="store-hero relative overflow-hidden rounded-xl" style={{ backgroundColor: website.heroBgColor, color: website.heroTextColor, '--hero-bg': website.heroBgColor }}>
+        <section data-reveal className="store-hero relative overflow-hidden rounded-xl" style={{ backgroundColor: website.heroBgColor, color: website.heroTextColor, '--hero-bg': website.heroBgColor }}>
           {website.heroImageMode === 'background' && (website.heroImageData || website.heroImageUrl) && (
             <>
               <img src={website.heroImageData || website.heroImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e=>{e.currentTarget.style.display='none'}} />
@@ -743,7 +743,7 @@ export default function PublicStore() {
         {/* Bar filter horizontal (referensi): pill filter + jumlah produk +
             dropdown urutkan. Pill memakai turunan data asli (Semua / Diskon /
             Stok menipis) karena produk tidak punya field kategori. */}
-        <section id="katalog" className="scroll-mt-20 space-y-5">
+        <section id="katalog" data-reveal className="scroll-mt-20 space-y-5">
           <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800 sm:flex-row sm:items-center">
             <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {[
@@ -872,7 +872,7 @@ export default function PublicStore() {
       </main>
 
       {/* Footer minimalis (referensi): logo, copyright, tautan nyata */}
-      <footer className="mt-16 border-t border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-950">
+      <footer data-reveal className="mt-16 border-t border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-950">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-xs font-semibold text-white">{brandInitials}</div>
@@ -940,7 +940,7 @@ export default function PublicStore() {
           ulasan/varian/spesifikasi/garansi — data produk tidak punya
           field itu. Foto tetap lewat productPhotoSrc (data URL DB toko). */}
       <Dialog open={!!quickView} onOpenChange={(open) => { if (!open) setQuickView(null); }}>
-        <DialogContent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-0 dark:bg-slate-950">
+        <DialogContent data-lenis-prevent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-0 dark:bg-slate-950">
           {quickView && (() => {
             const qv = quickView;
             const qvVariants = variantsOf(qv);
@@ -1110,7 +1110,7 @@ export default function PublicStore() {
             </SheetTitle>
             <SheetDescription>{t(lang, 'cartSummary', { n: cartCount, total: total.toLocaleString('id-ID') })}</SheetDescription>
           </SheetHeader>
-          <div className="flex-1 space-y-5 overflow-y-auto p-5">
+          <div data-lenis-prevent className="flex-1 space-y-5 overflow-y-auto p-5">
             {cart.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center space-y-3 py-12 text-center">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-900">

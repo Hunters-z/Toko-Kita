@@ -375,7 +375,10 @@ password MySQL + `SESSION_SECRET` tidak pernah keluar dari server.
 - **Recharts** (grafik)
 - **face-api.js** (pengenal wajah — model diunduh saat install)
 - **html5-qrcode** (scan barcode kamera)
-- **Anime.js** (halaman admin/karyawan masuk bergeser dari kanan sambil memudar; angka statistik dashboard menghitung naik ke nilai nyata; tombol memantul halus saat ditekan; semua diam bila `prefers-reduced-motion`; modal memakai animasi bawaan komponen UI)
+- **Motion** (halaman admin/karyawan masuk bergeser dari kanan sambil memudar 0,3 detik tiap pindah rute; transform dibersihkan sesudahnya agar modal `position:fixed` tetap relatif ke layar)
+- **GSAP + ScrollTrigger** (angka statistik dashboard menghitung naik ke nilai nyata; seksi etalase publik bertanda `data-reveal` — hero, katalog, footer — muncul memudar + naik sekali saat masuk layar)
+- **Lenis** (gulir halus hanya di rute publik, bukan `/admin` dan `/karyawan`; area gulir modal/laci keranjang ditandai `data-lenis-prevent` agar menggulir sendiri)
+- Semua animasi di atas mati total bila `prefers-reduced-motion: reduce` (elemen tetap terlihat); tombol memantul halus saat ditekan (CSS); modal memakai animasi bawaan komponen UI
 
 ---
 

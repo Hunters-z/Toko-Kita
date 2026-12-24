@@ -348,7 +348,10 @@ the MySQL password + `SESSION_SECRET` never leave the server.
 - **Recharts** (charts)
 - **face-api.js** (face recognition — models downloaded at install)
 - **html5-qrcode** (camera barcode scan)
-- **Anime.js** (admin/employee pages slide in from the right while fading; dashboard statistics count up to their real values; buttons bounce gently when pressed; all still under `prefers-reduced-motion`; modals use the UI components' built-in animation)
+- **Motion** (admin/employee pages slide in from the right while fading, 0.3s per route change; the transform is cleaned up afterwards so `position:fixed` modals stay relative to the screen)
+- **GSAP + ScrollTrigger** (dashboard statistics count up to their real values; public storefront sections marked `data-reveal` — hero, catalog, footer — fade/rise in once when they enter the viewport)
+- **Lenis** (smooth scrolling on public routes only, not `/admin` or `/karyawan`; modal/cart-drawer scroll areas are marked `data-lenis-prevent` so they scroll on their own)
+- All of the above are fully off under `prefers-reduced-motion: reduce` (elements stay visible); buttons bounce gently when pressed (CSS); modals use the UI components' built-in animation
 
 ---
 
