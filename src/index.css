@@ -66,13 +66,46 @@
 
 /* Circular reveal ganti tema (src/lib/theme.js): matikan cross-fade
    bawaan View Transition, snapshot tema baru selalu di atas tema
-   lama dan di-clip circle() membesar dari tombol toggle lewat
-   WAAPI. Tanpa dukungan startViewTransition aturan ini tidak
-   berpengaruh apa-apa (ganti tema langsung). */
+   lama dan di-clip circle() membesar dari tombol toggle. Titik
+   asal/radius/durasi/easing datang dari variabel --reveal-* yang
+   dipasang JS bersama class .tema-reveal sebelum transisi mulai,
+   jadi snapshot baru ter-clip circle(0) sejak frame pertama
+   (tanpa kedip selayar penuh) dan animasi CSS-nya berjalan di
+   compositor tanpa menunggu promise JS. will-change hanya pada
+   pseudo-element snapshot yang hidup selama transisi saja, tidak
+   permanen di halaman. Tanpa dukungan startViewTransition aturan
+   ini tidak berpengaruh apa-apa (ganti tema langsung). */
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-group(root) { animation: none; }
 ::view-transition-old(root) { z-index: 1; }
 ::view-transition-new(root) { z-index: 2147483646; }
+html.tema-reveal::view-transition-new(root) {
+  clip-path: circle(0px at var(--reveal-x, 50%) var(--reveal-y, 50%));
+  animation: tema-reveal var(--reveal-durasi, 700ms) var(--reveal-easing, cubic-bezier(0.22, 0.61, 0.36, 1)) both;
+  will-change: clip-path;
+}
+@keyframes tema-reveal {
+  from { clip-path: circle(0px at var(--reveal-x, 50%) var(--reveal-y, 50%)); }
+  to { clip-path: circle(var(--reveal-r, 150vmax) at var(--reveal-x, 50%) var(--reveal-y, 50%)); }
+}
+/* Mobile saja: selama lingkaran membesar, matikan transisi warna
+   elemen (tombol/input/chip ikut bertransisi 150-200ms saat class
+   .dark berganti — snapshot jadi repaint tiap frame dan warna
+   beranimasi ganda di bawah lingkaran) dan backdrop-blur header/
+   nav bawah/dock (blur seluas bar dihitung ulang tiap frame di
+   GPU HP; latar bar 90-95% pekat jadi bedanya nyaris tak terlihat
+   dan kembali sesudah reveal selesai). Bayangan besar dock juga
+   diringankan sesaat. Desktop tidak disentuh aturan ini. */
+@media (max-width: 767px) {
+  html.tema-reveal *, html.tema-reveal *::before, html.tema-reveal *::after {
+    transition: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html.tema-reveal .floating-dock { box-shadow: 0 0 0 1px rgba(226, 232, 240, 0.9); }
+  html.dark.tema-reveal .floating-dock { box-shadow: 0 0 0 1px rgba(51, 65, 85, 0.9); }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
   ::view-transition-new(root) { animation: none !important; }
@@ -440,7 +473,8 @@ textarea.inp { height:auto; }
    tombol menyusut scale 0,96 lalu kembali dengan spring, elemen
    membuka dari tombolnya (dropdown/select: transform-origin Radix
    dari trigger; dialog/panel: terapkanAsalTombol). Circular reveal
-   ganti tema (0,7 dtk) dan CountUp (0,9 dtk) pengecualian sengaja.
+   ganti tema (desktop 0,7 dtk, mobile 0,5 dtk) dan CountUp
+   (0,9 dtk) pengecualian sengaja.
    Semua di dalam no-preference; aturan reduced-motion global di
    atas tetap mematikan transisi/animasi apa pun di luar blok ini. */
 :root {

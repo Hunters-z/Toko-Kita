@@ -25,13 +25,27 @@ export function applyTheme(mode) {
   try { localStorage.setItem(THEME_KEY, mode) } catch { /* abaikan */ }
 }
 
-// Circular reveal saat ganti tema (2026-12-24): tema baru menyebar
-// sebagai lingkaran dari tengah tombol toggle, seperti animasi
-// mode gelap Flutter di video referensi paduka. Memakai View
-// Transitions API: snapshot tema baru (::view-transition-new(root),
-// diatur di index.css) di-clip circle() yang membesar sampai
-// menutupi sudut terjauh layar. Berlaku dua arah (terang->gelap
-// dan gelap->terang), di semua tombol toggle yang memanggil ini.
+// Circular reveal saat ganti tema: tema baru menyebar sebagai
+// lingkaran dari tengah tombol toggle, seperti animasi mode gelap
+// Flutter di video referensi paduka. Memakai View Transitions API:
+// snapshot tema baru (::view-transition-new(root), diatur di
+// index.css) di-clip circle() yang membesar sampai menutupi sudut
+// terjauh layar. Berlaku dua arah (terang->gelap dan
+// gelap->terang), di semua tombol toggle yang memanggil ini.
+//
+// Kelancaran: titik asal, radius, durasi, dan easing diteruskan
+// lewat variabel CSS (--reveal-*) dan class `tema-reveal` di
+// <html> SEBELUM transisi dimulai, lalu lingkaran digerakkan
+// animasi CSS pada pseudo-element snapshot (index.css). Snapshot
+// baru karena itu ter-clip circle(0) sejak frame pertama — tidak
+// ada kedip tema baru selayar penuh sebelum lingkaran mulai, dan
+// tidak ada jeda menunggu promise `ready` seperti WAAPI lama.
+// Di mobile (lebar < 768px) durasi lebih singkat dan easing lebih
+// rata, dan selama reveal transisi warna elemen + backdrop-blur
+// dimatikan sesaat (index.css) supaya snapshot tidak repaint tiap
+// frame dan lingkaran tidak beranimasi ganda dengan warna tombol/
+// input yang ikut bertransisi. Desktop tetap 700ms dengan easing
+// yang sama seperti sebelumnya.
 //
 // `update` menerapkan perubahan sebenarnya (setState ikon +
 // applyTheme) dan dijalankan di dalam callback transisi dengan
@@ -43,6 +57,12 @@ export function applyTheme(mode) {
 // mendukung startViewTransition (mis. Firefox/Safari lama), atau
 // titik asal tombol tidak diketahui. Logika tema tidak berubah:
 // pilihan tetap tersimpan di tk_theme lewat applyTheme.
+//
+// Nomor urut reveal terakhir: klik beruntun memulai reveal baru
+// (browser melewati transisi lama); hanya reveal terakhir yang
+// boleh membersihkan class/variabel, supaya pembersihan reveal
+// lama tidak memotong lingkaran reveal yang sedang berjalan.
+let revealTerakhir = 0
 export function gantiTemaDenganReveal(mode, event, update) {
   const terapkan = typeof update === 'function' ? update : () => applyTheme(mode)
   const sudahAktif = document.documentElement.classList.contains('dark') === (mode === 'dark')
@@ -65,24 +85,52 @@ export function gantiTemaDenganReveal(mode, event, update) {
     Math.max(asal.x, window.innerWidth - asal.x),
     Math.max(asal.y, window.innerHeight - asal.y),
   )
-  const transisi = document.startViewTransition(() => { flushSync(terapkan) })
-  transisi.ready.then(() => {
-    document.documentElement.animate(
-      {
-        clipPath: [
-          `circle(0px at ${asal.x}px ${asal.y}px)`,
-          `circle(${radius}px at ${asal.x}px ${asal.y}px)`,
-        ],
-      },
-      {
-        duration: 700,
-        easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
-        fill: 'both',
-        pseudoElement: '::view-transition-new(root)',
-      },
-    )
-  }).catch(() => { /* transisi dilewati browser — tema sudah terpasang */ })
+  // Mobile (< 768px, batas md Tailwind): 500ms dengan easing yang
+  // radiusnya membesar lebih rata — easing desktop mencapai 87%
+  // radius di tengah durasi sehingga 175ms terakhir tepi lingkaran
+  // merayap dan terasa patah di GPU HP. Desktop tidak diubah.
+  const mobile = (() => {
+    try { return window.matchMedia('(max-width: 767px)').matches } catch { return false }
+  })()
+  const durasi = mobile ? 500 : 700
+  const easing = mobile ? 'cubic-bezier(0.42, 0.2, 0.28, 1)' : 'cubic-bezier(0.22, 0.61, 0.36, 1)'
+  const html = document.documentElement
+  const nomor = ++revealTerakhir
+  html.style.setProperty('--reveal-x', `${asal.x}px`)
+  html.style.setProperty('--reveal-y', `${asal.y}px`)
+  html.style.setProperty('--reveal-r', `${Math.ceil(radius)}px`)
+  html.style.setProperty('--reveal-durasi', `${durasi}ms`)
+  html.style.setProperty('--reveal-easing', easing)
+  html.classList.add('tema-reveal')
+  let sudahTerapkan = false
+  const bersihkan = () => {
+    if (nomor !== revealTerakhir) return
+    html.classList.remove('tema-reveal')
+    for (const v of ['--reveal-x', '--reveal-y', '--reveal-r', '--reveal-durasi', '--reveal-easing']) {
+      html.style.removeProperty(v)
+    }
+  }
+  let transisi
+  try {
+    transisi = document.startViewTransition(() => {
+      sudahTerapkan = true
+      flushSync(terapkan)
+    })
+  } catch {
+    // Browser menolak memulai transisi: tema tetap diganti langsung.
+    bersihkan()
+    if (!sudahTerapkan) terapkan()
+    return
+  }
+  // Pengaman: class/variabel tidak boleh tertinggal bila promise
+  // transisi tidak pernah selesai (mis. tab disembunyikan).
+  const pengaman = setTimeout(bersihkan, durasi + 300)
+  const selesai = () => { clearTimeout(pengaman); bersihkan() }
   // Klik beruntun melewati transisi sebelumnya; penolakan ini
-  // normal dan bukan kegagalan ganti tema.
-  transisi.finished.catch(() => {})
+  // normal dan bukan kegagalan ganti tema. Bila callback belum
+  // sempat jalan saat transisi dilewati, terapkan temanya di sini.
+  transisi.finished.then(selesai, () => {
+    if (!sudahTerapkan) { sudahTerapkan = true; terapkan() }
+    selesai()
+  })
 }

@@ -5,8 +5,9 @@
 // - elemen membuka dari tombol yang menekannya (transform-origin
 //   diarahkan ke tombol terakhir yang ditekan; dropdown/select
 //   memakai transform-origin bawaan Radix dari trigger-nya).
-// Pengecualian yang disengaja: circular reveal ganti tema 0,7 detik
-// (src/lib/theme.js) dan angka CountUp 0,9 detik (menghitung nilai,
+// Pengecualian yang disengaja: circular reveal ganti tema
+// (src/lib/theme.js; desktop 0,7 detik, mobile 0,5 detik) dan
+// angka CountUp 0,9 detik (menghitung nilai,
 // bukan elemen membuka). Semua mati saat prefers-reduced-motion:
 // CSS global di index.css + cek kurangiGerak() di AnimasiHalus.
 export const MOTION_EASE_OUT = [0.22, 1, 0.36, 1]
