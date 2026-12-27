@@ -266,7 +266,7 @@ function gasPosReturn(token, txId, items, reason, method) {
         already[k] = (already[k] || 0) + num_(it.qty);
       }
       const retItems = [];
-      let retTotal = 0, retHpp = 0;
+      let retTotal = 0, retHpp = 0, retHppGood = 0, retHppDamaged = 0;
       for (const it of (items || [])) {
         const bought = (tx.items || []).filter(function (x) {
           return String(x.productId) === String(it.productId)
@@ -278,20 +278,24 @@ function gasPosReturn(token, txId, items, reason, method) {
         if (num_(it.qty) <= 0 || num_(it.qty) > maxQ) {
           return { ok: false, error: 'Qty retur ' + bought.name + ' maksimal ' + maxQ + '.' };
         }
+        const condition = it.condition === 'damaged' ? 'damaged' : 'good';
         retItems.push({ productId: bought.productId, name: bought.name, qty: num_(it.qty),
           price: num_(bought.price), variantId: bought.variantId || '',
-          variantName: bought.variantName || '' });
+          variantName: bought.variantName || '', condition: condition });
         retTotal += num_(bought.price) * num_(it.qty);
         retHpp += num_(bought.cost) * num_(it.qty);
+        if (condition === 'damaged') retHppDamaged += num_(bought.cost) * num_(it.qty);
+        else retHppGood += num_(bought.cost) * num_(it.qty);
       }
       if (!retItems.length) return { ok: false, error: 'Tidak ada item yang diretur.' };
       applyStockChanges_(ss, retItems.map(function (it) {
-          return { productId: it.productId, qty: it.qty, variantId: it.variantId || '' };
+          return { productId: it.productId, qty: it.qty, variantId: it.variantId || '', condition: it.condition };
         }),
         'return', txId, '', '', sessionUserName_(auth.session));
       const cashAcc = (method === 'transfer' || method === 'qris' || method === 'debit') ? '1110' : '1100';
       const lines = [journalLine_('4100', retTotal, 0), journalLine_(cashAcc, 0, retTotal)];
-      if (retHpp > 0) { lines.push(journalLine_('1300', Math.round(retHpp), 0)); lines.push(journalLine_('5100', 0, Math.round(retHpp))); }
+      if (retHppGood > 0) { lines.push(journalLine_('1300', Math.round(retHppGood), 0)); lines.push(journalLine_('5100', 0, Math.round(retHppGood))); }
+      if (retHppDamaged > 0) { lines.push(journalLine_('5220', Math.round(retHppDamaged), 0)); lines.push(journalLine_('5100', 0, Math.round(retHppDamaged))); }
       const jr = postJournal_({ memo: 'Retur POS ' + txId, ref: txId, source: 'pos', lines: lines });
       if (!jr.ok) throw new Error('Jurnal retur gagal: ' + jr.error);
       // Kurangi poin proporsional.
@@ -302,7 +306,7 @@ function gasPosReturn(token, txId, items, reason, method) {
       }
       const retId = 'RTN-' + pad_(nextNumber_('RTN'), 4);
       const retRecord = { id: retId, txId: txId, customerId: tx.customerId || '',
-        customerName: tx.customerName || '', items: retItems, total: retTotal, hpp: Math.round(retHpp),
+        customerName: tx.customerName || '', items: retItems, total: retTotal, hpp: Math.round(retHpp), hppGood: Math.round(retHppGood), hppDamaged: Math.round(retHppDamaged),
         reason: reason || '', cashier: sessionUserName_(auth.session), method: method || 'cash', date: nowIso_() };
       appendRow_(ss, 'tk_pos_returns', retRecord);
       if (method === 'cash' || !method) {

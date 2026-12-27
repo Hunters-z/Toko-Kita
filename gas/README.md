@@ -36,7 +36,9 @@ benar-benar inti saja.
   iframe. Login PIN + sesi tetap server GAS; token tidak lewat Blogger.
   Tanpa `embed`, perilaku lama tidak berubah.
 - **Penjualan & kasir (POS)** — sesi kasir, checkout tunai, bayar nanti,
-  retur, paket/bundle sebagai barang jualan; diskon % per produk tetap ada;
+  retur per item berkondisi Layak jual (stok jual) / Rusak-cacat
+  (stok rusak terpisah `damagedStock`, tidak dijual lagi; jurnal rusak
+  ke Beban Barang Rusak 5220), paket/bundle sebagai barang jualan; diskon % per produk tetap ada;
   tampilan kasir bersih seperti versi React (status sesi ringkas,
   Produk + Keranjang sebagai fokus, lalu tab Sesi Kasir / Order
   Tertahan / Retur / Hutang Pelanggan), tampilan

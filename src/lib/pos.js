@@ -38,6 +38,7 @@ export const ACCOUNTS = {
   hpp: { code: '5100', name: 'HPP' },
   bebanOperasional: { code: '5200', name: 'Beban Operasional' },
   biayaMarketplace: { code: '5210', name: 'Biaya Admin Marketplace' },
+  bebanRusak: { code: '5220', name: 'Beban Barang Rusak' },
   giftCard: { code: '2100', name: 'Utang Gift Card' },
 }
 
@@ -107,11 +108,11 @@ export const listReturns = () => getStore(POS_KEYS.returns, [])
 
 // items: [{ productId, name, qty, price }] — harga per item saat dijual.
 // total & hpp dihitung dari items; pemanggil yang mengembalikan stok.
-export function recordReturn({ txId, customerId = null, customerName = '', items, reason = '', cashier = '', method = 'cash', hpp = 0 }) {
+export function recordReturn({ txId, customerId = null, customerName = '', items, reason = '', cashier = '', method = 'cash', hpp = 0, hppGood = null, hppDamaged = 0 }) {
   const total = items.reduce((s, i) => s + (i.price || 0) * (i.qty || 0), 0)
   const r = {
     id: uid('RTN-'), txId, customerId, customerName,
-    items, total, hpp: Number(hpp) || 0,
+    items, total, hpp: Number(hpp) || 0, hppGood: hppGood == null ? (Number(hpp) || 0) : Number(hppGood) || 0, hppDamaged: Number(hppDamaged) || 0,
     reason, cashier, method, date: nowIso(),
   }
   setStore(POS_KEYS.returns, [r, ...listReturns()])
@@ -379,17 +380,24 @@ export function buildSaleJournal({ tx, pays = [], hpp = 0 }) {
   return { memo: `Penjualan POS ${tx.id} — ${tx.customerName || 'Umum'}`, ref: tx.id, source: 'pos', lines }
 }
 
-export function buildReturnJournal({ ret, hpp = 0 }) {
+export function buildReturnJournal({ ret, hpp = 0, hppGood = null, hppDamaged = 0 }) {
   const lines = []
   const taxPortion = 0 // PPN retur dicatat pekerja Keuangan bila diperlukan; di sini pokok saja
   void taxPortion
   if ((ret.total || 0) > 0) lines.push({ account: ACCOUNTS.pendapatan.code, accountName: ACCOUNTS.pendapatan.name, debit: ret.total, credit: 0 })
   const acct = ret.method === 'cash' ? ACCOUNTS.kas : ACCOUNTS.bank
   if ((ret.total || 0) > 0) lines.push({ account: acct.code, accountName: acct.name, debit: 0, credit: ret.total })
-  const hppTotal = Math.round(Number(hpp) || 0)
-  if (hppTotal > 0) {
-    lines.push({ account: ACCOUNTS.persediaan.code, accountName: ACCOUNTS.persediaan.name, debit: hppTotal, credit: 0 })
-    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: 0, credit: hppTotal })
+  // Layak jual: HPP kembali ke Persediaan. Rusak/cacat: nilai barang
+  // hilang, direklasifikasi ke Beban Barang Rusak (bukan Persediaan).
+  const good = Math.round(hppGood == null ? (Number(hpp) || 0) : Number(hppGood) || 0)
+  const damaged = Math.round(Number(hppDamaged) || 0)
+  if (good > 0) {
+    lines.push({ account: ACCOUNTS.persediaan.code, accountName: ACCOUNTS.persediaan.name, debit: good, credit: 0 })
+    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: 0, credit: good })
+  }
+  if (damaged > 0) {
+    lines.push({ account: ACCOUNTS.bebanRusak.code, accountName: ACCOUNTS.bebanRusak.name, debit: damaged, credit: 0 })
+    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: 0, credit: damaged })
   }
   return { memo: `Retur POS ${ret.id} (transaksi ${ret.txId})`, ref: ret.id, source: 'pos', lines }
 }

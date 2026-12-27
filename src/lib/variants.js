@@ -39,6 +39,8 @@ export function normalizeVariants(raw, fallbackPrice = 0) {
       price,
       ...(buyPrice > 0 ? { buyPrice } : {}),
       stock: Math.max(0, Math.floor(num(v.stock))),
+      ...(Math.floor(num(v.damagedStock)) > 0 ? { damagedStock: Math.floor(num(v.damagedStock)) } : {}),
+      ...(v.damagedBranchStock && typeof v.damagedBranchStock==='object' ? { damagedBranchStock: v.damagedBranchStock } : {}),
       ...(v.branchStock && typeof v.branchStock==='object' ? { branchStock: v.branchStock } : {}),
     })
   })
@@ -57,6 +59,13 @@ export function productStock(p) {
   const vs = variantsOf(p)
   if (vs.length) return vs.reduce((s, v) => s + v.stock, 0)
   return Math.max(0, num(p?.stock))
+}
+
+// Stok rusak/cacat terpisah: tidak pernah masuk stok jual/etalase/POS.
+export function damagedStockOf(p) {
+  const vs = variantsOf(p)
+  if (vs.length) return vs.reduce((s, v) => s + Math.max(0, Math.floor(num(v.damagedStock))), 0)
+  return Math.max(0, Math.floor(num(p?.damagedStock)))
 }
 
 // Stok yang bisa dijual untuk satu pilihan: varian terpilih, atau total.

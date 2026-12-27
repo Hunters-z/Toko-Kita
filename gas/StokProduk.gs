@@ -44,6 +44,7 @@ function normalizeVariants_(raw, fallbackPrice) {
     const sku = String(v.sku || '').trim();
     if (sku) row.sku = sku.slice(0, 64);
     if (num_(v.buyPrice) > 0) row.buyPrice = num_(v.buyPrice);
+    if (Math.floor(num_(v.damagedStock)) > 0) row.damagedStock = Math.floor(num_(v.damagedStock));
     out.push(row);
   });
   return out;
@@ -84,6 +85,7 @@ function syncProductVariants_(p) {
   if (vs.length) {
     p.variants = vs;
     p.stock = vs.reduce(function (s, v) { return s + v.stock; }, 0);
+    p.damagedStock = vs.reduce(function (s, v) { return s + num_(v.damagedStock); }, 0);
   } else {
     p.variants = '';
   }
@@ -135,10 +137,24 @@ function applyStockChanges_(ss, changes, type, ref, from, to, user) {
     if (!p) throw new Error('Produk tidak ditemukan: ' + ch.productId);
     const key = String(p.id);
     if (!sim[key]) {
-      sim[key] = { p: p, variants: variantsOf_(p), stock: num_(p.stock) };
+      sim[key] = { p: p, variants: variantsOf_(p), stock: num_(p.stock), damagedStock: num_(p.damagedStock) };
     }
     const s = sim[key];
     const qty = num_(ch.qty);
+    // Retur rusak/cacat: stok rusak terpisah, stok jual tidak berubah.
+    if (ch.condition === 'damaged') {
+      if (qty <= 0) throw new Error('Qty retur rusak harus lebih dari 0.');
+      if (s.variants.length) {
+        const v = ch.variantId ? s.variants.filter(function (x) { return String(x.id) === String(ch.variantId); })[0] : s.variants[0];
+        if (!v) throw new Error('Varian tidak ditemukan: ' + p.name + ' (' + ch.variantId + ').');
+        v.damagedStock = num_(v.damagedStock) + qty;
+        s.damagedStock = s.variants.reduce(function (a, x) { return a + num_(x.damagedStock); }, 0);
+      } else {
+        if (ch.variantId) throw new Error('Varian tidak ditemukan: ' + p.name + ' (' + ch.variantId + ').');
+        s.damagedStock += qty;
+      }
+      continue;
+    }
     if (s.variants.length) {
       if (ch.variantId) {
         const v = s.variants.filter(function (x) {
@@ -183,13 +199,14 @@ function applyStockChanges_(ss, changes, type, ref, from, to, user) {
       written[String(p.id)] = true;
       if (s.variants.length) p.variants = s.variants;
       p.stock = s.stock;
+      p.damagedStock = s.damagedStock;
       upsertRow_(ss, 'produk', p);
     }
     const v = ch.variantId ? variantById_(p, ch.variantId) : null;
     appendRow_(ss, 'tk_stock_moves', {
       id: uid_('mv_'), date: nowIso_(), productId: p.id,
       productName: v ? (p.name + ' — ' + v.name) : p.name,
-      qty: num_(ch.qty), type: type, ref: ref || '', from: from || '', to: to || '',
+      qty: num_(ch.qty), type: ch.condition === 'damaged' ? 'return-damaged' : type, ref: ref || '', from: from || '', to: to || '',
       lot: ch.lot || '', user: user || ''
     });
   }

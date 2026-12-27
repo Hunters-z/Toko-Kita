@@ -860,16 +860,16 @@ function renderReturnForm(){
   RETURNS.filter(function(r){return r.txId===txId;}).forEach(function(r){ (r.items||[]).forEach(function(it){ already[String(it.productId)]=(already[String(it.productId)]||0)+num(it.qty); }); });
   var rows=(tx.items||[]).filter(function(it){ return !it.isBundle; }).map(function(it){
     var maxQ=num(it.qty)-(already[String(it.productId)]||0);
-    return '<tr><td>'+esc(it.name)+'</td><td class="num">'+num(it.qty)+'</td><td class="num">'+maxQ+'</td><td>'+(maxQ<=0? '—' : '<input type="number" min="0" max="'+maxQ+'" value="0" data-ret="'+esc(it.productId)+'" style="margin:0">')+'</td></tr>';
+    return '<tr><td>'+esc(it.name)+'</td><td class="num">'+num(it.qty)+'</td><td class="num">'+maxQ+'</td><td>'+(maxQ<=0? '—' : '<input type="number" min="0" max="'+maxQ+'" value="0" data-ret="'+esc(it.productId)+'" data-variant="'+esc(it.variantId||'')+'" style="margin:0">')+'</td><td><select data-ret-cond="'+esc(it.productId)+'" aria-label="Kondisi retur"><option value="good">Layak jual</option><option value="damaged">Rusak / cacat</option></select></td></tr>';
   }).join('');
-  if((tx.items||[]).some(function(it){return it.isBundle;})) rows+='<tr><td colspan="4" class="muted">Paket (bundel) pada transaksi ini tidak bisa diretur per item.</td></tr>';
-  box.innerHTML='<table><thead><tr><th>Item</th><th>Dibeli</th><th>Sisa</th><th>Retur</th></tr></thead><tbody>'+rows+'</tbody></table><p class="muted">Total transaksi '+rp(tx.total)+' · Poin didapat '+num(tx.loyaltyEarned)+' (dikurangi proporsional).</p>';
+  if((tx.items||[]).some(function(it){return it.isBundle;})) rows+='<tr><td colspan="5" class="muted">Paket (bundel) pada transaksi ini tidak bisa diretur per item.</td></tr>';
+  box.innerHTML='<table><thead><tr><th>Item</th><th>Dibeli</th><th>Sisa</th><th>Retur</th><th>Kondisi</th></tr></thead><tbody>'+rows+'</tbody></table><p class="muted">Total transaksi '+rp(tx.total)+' · Poin didapat '+num(tx.loyaltyEarned)+' (dikurangi proporsional).</p>';
 }
 function submitReturn(){
   var txId=document.getElementById('ret-tx').value;
   if(!txId){ toast('Pilih transaksi dulu.'); return; }
   var items=[];
-  document.querySelectorAll('#ret-form input[data-ret]').forEach(function(inp){ var q=num(inp.value); if(q>0) items.push({productId:inp.getAttribute('data-ret'),qty:q}); });
+  document.querySelectorAll('#ret-form input[data-ret]').forEach(function(inp){ var q=num(inp.value); var sel=document.querySelector('#ret-form select[data-ret-cond="'+inp.getAttribute('data-ret')+'"]'); if(q>0) items.push({productId:inp.getAttribute('data-ret'),variantId:inp.getAttribute('data-variant')||'',qty:q,condition:sel?sel.value:'good'}); });
   if(!items.length){ toast('Isi jumlah retur dulu.'); return; }
   gas('gasPosReturn', TOKEN, txId, items, document.getElementById('ret-reason').value||'', document.getElementById('ret-method').value).then(function(res){
     if(!res||!res.ok){ toast(res&&res.error||'Retur gagal.'); return; }

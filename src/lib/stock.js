@@ -4,7 +4,7 @@ import { getStore, setStore } from './erpModulesStore.js'
 import { uid } from './store.js'
 import { logAction } from './audit.js'
 import { adjustRacksForDelta, applyRackAlloc, reconcileRacksToStock } from './racks.js'
-import { variantsOf, productStock, applyVariantDelta } from './variants.js'
+import { variantsOf, productStock, applyVariantDelta, damagedStockOf } from './variants.js'
 import { applyBranchDelta, branchStockOf, activeBranch } from './branches.js'
 
 // Aksi jejak audit untuk tiap tipe pergerakan stok (dipakai applyStockChanges).
@@ -45,6 +45,7 @@ export const MOVE_TYPE_LABELS = {
   opname: 'Opname',
   production: 'Produksi',
   return: 'Retur',
+  'return-damaged': 'Retur rusak/cacat',
   delivery: 'Pengiriman / Pindah Gudang',
   adjustment: 'Penyesuaian',
   reservation: 'Reservasi Marketplace',
@@ -160,6 +161,18 @@ export function applyStockChanges(db, changes = [], opts = {}) {
     let cur = { ...p, variants: variantsOf(p) }
     for (const c of mine) {
       const bid = branchOf(c); let qty = Number(c.qty)
+      // Retur rusak/cacat: masuk stok rusak terpisah, TIDAK stok jual/rak.
+      if (c.condition === 'damaged') {
+        if (cur.variants.length) {
+          let vs = cur.variants.map(v=>({...v}))
+          const i = c.variantId ? vs.findIndex(v=>v.id===c.variantId) : 0
+          if (i>=0 && qty>0) { vs[i].damagedStock=(vs[i].damagedStock||0)+qty; vs[i].damagedBranchStock={...(vs[i].damagedBranchStock||{}),[bid]:((vs[i].damagedBranchStock||{})[bid]||0)+qty} }
+          cur = { ...cur, variants: vs, damagedStock: vs.reduce((a,v)=>a+(v.damagedStock||0),0) }
+        } else if (qty>0) {
+          cur = { ...cur, damagedStock:(cur.damagedStock||0)+qty, damagedBranchStock:{...(cur.damagedBranchStock||{}),[bid]:((cur.damagedBranchStock||{})[bid]||0)+qty} }
+        }
+        continue
+      }
       if (cur.variants.length) {
         let vs = cur.variants.map(v=>({...v}))
         if (c.variantId) {
@@ -177,7 +190,7 @@ export function applyStockChanges(db, changes = [], opts = {}) {
       }
     }
     const newStock = productStock(cur)
-    const allocs = mine.filter(c => Array.isArray(c.rackAlloc)).flatMap(c => c.rackAlloc)
+    const allocs = mine.filter(c => c.condition !== 'damaged' && Array.isArray(c.rackAlloc)).flatMap(c => c.rackAlloc)
     const racks = allocs.length
       ? reconcileRacksToStock(applyRackAlloc(p.racks, allocs), newStock)
       : adjustRacksForDelta(p.racks, newStock - oldStock)
@@ -189,13 +202,14 @@ export function applyStockChanges(db, changes = [], opts = {}) {
   // berurutan per produk supaya transaksi multi-baris yang menyentuh produk
   // yang sama tetap benar.
   const running = {}
-  db.products.forEach(p => { running[p.id] = productStock(p) })
+  db.products.forEach(p => { running[p.id] = productStock(p); running[`damaged::${p.id}`] = damagedStockOf(p) })
   const who = { user: currentUserName(db), role: currentUserRole(db) }
   recordStockMoves(changes
     .filter(c => c?.productId && Number(c.qty))
     .map(c => {
       const prod = db.products.find(p => p.id === c.productId)
-      const old = running[c.productId] ?? 0
+      const isDamaged = c.condition === 'damaged'
+      const old = isDamaged ? (running[`damaged::${c.productId}`] ?? 0) : (running[c.productId] ?? 0)
       // Delta efektif varian (clamp per varian) — move mencatat yang
       // benar-benar terjadi, bukan yang diminta.
       const bid = c.branchId || defaultBranch
@@ -203,8 +217,8 @@ export function applyStockChanges(db, changes = [], opts = {}) {
         ? (c.variantId ? branchStockOf(variantsOf(prod).find(v=>v.id===c.variantId), bid) + (running[`${c.productId}::${c.variantId}`] ?? 0)
            : variantsOf(prod).reduce((a,v)=>a+branchStockOf(v,bid)+(running[`${c.productId}::${v.id}`] ?? 0),0))
         : branchStockOf(prod, bid) + ((running[c.productId] ?? old) - old)) : 0
-      const effective = Number(c.qty) > 0 ? Number(c.qty) : -Math.min(-Number(c.qty), Math.max(0, branchAvail))
-      if (prod && variantsOf(prod).length) {
+      const effective = isDamaged ? Math.max(0, Number(c.qty)) : (Number(c.qty) > 0 ? Number(c.qty) : -Math.min(-Number(c.qty), Math.max(0, branchAvail)))
+      if (!isDamaged && prod && variantsOf(prod).length) {
         // Lacak delta kumulatif per varian untuk change berikutnya.
         const key = c.variantId ? `${c.productId}::${c.variantId}` : null
         if (key) running[key] = (running[key] ?? 0) + effective
@@ -217,7 +231,7 @@ export function applyStockChanges(db, changes = [], opts = {}) {
         }
       }
       const nw = Math.max(0, old + effective)
-      running[c.productId] = nw
+      if (isDamaged) running[`damaged::${c.productId}`] = nw; else running[c.productId] = nw
       const variantName = c.variantName || (c.variantId ? variantsOf(prod).find(v => v.id === c.variantId)?.name || '' : '')
       return {
         ...c,
@@ -242,15 +256,17 @@ export function applyStockChanges(db, changes = [], opts = {}) {
   const audited = {}
   changes.forEach(c => {
     if (!c?.productId || !Number(c.qty)) return
-    const key = `${c.productId}::${c.variantId || ''}`
+    const key = `${c.productId}::${c.variantId || ''}::${c.condition || ''}`
     const cur = audited[key] || { qty: 0, first: c }
     cur.qty += Number(c.qty)
     audited[key] = cur
   })
   Object.values(audited).forEach(({ qty, first }) => {
     const product = db.products.find(p => p.id === first.productId)
-    const oldStock = productStock(product)
-    const newStock = products.find(p => p.id === first.productId)?.stock ?? oldStock
+    const isDamaged = first.condition === 'damaged'
+    const oldStock = isDamaged ? damagedStockOf(product) : productStock(product)
+    const newProd = products.find(p => p.id === first.productId)
+    const newStock = isDamaged ? damagedStockOf(newProd) : (newProd?.stock ?? oldStock)
     const variantName = first.variantName || (first.variantId ? variantsOf(product).find(v => v.id === first.variantId)?.name || '' : '')
     const name = (product?.name || first.productName || first.productId) + (variantName ? ` — ${variantName}` : '')
     const action = first.auditAction || STOCK_AUDIT_ACTION[first.type] || 'sesuaikan'
@@ -260,7 +276,7 @@ export function applyStockChanges(db, changes = [], opts = {}) {
       action,
       entity: first.auditEntity || 'produk',
       entityId: String(first.auditEntityId || first.ref || first.productId),
-      detail: `${name}: stok ${arah} ${Math.abs(qty)} · ${oldStock} → ${newStock}${first.ref ? ` · ref ${first.ref}` : ''}${first.rackNote ? ` · rak ${first.rackNote}` : ''}${rute ? ` · ${rute}` : ''}`,
+      detail: `${name}: stok ${isDamaged ? 'rusak ' : ''}${arah} ${Math.abs(qty)} · ${oldStock} → ${newStock}${first.ref ? ` · ref ${first.ref}` : ''}${first.rackNote ? ` · rak ${first.rackNote}` : ''}${rute ? ` · ${rute}` : ''}`,
       before: { produk: name, stok: oldStock },
       after: { produk: name, stok: newStock },
     })

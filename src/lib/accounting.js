@@ -40,6 +40,7 @@ export const DEFAULT_COA = [
   // Biaya Admin Marketplace (2026-12-09): fee marketplace saat konfirmasi
   // "Diterima" reservasi (persen dan/atau nominal per marketplace).
   { code: '5210', name: 'Biaya Admin Marketplace', type: 'beban', active: true },
+  { code: '5220', name: 'Beban Barang Rusak', type: 'beban', active: true },
   { code: '5300', name: 'Beban Gaji', type: 'beban', active: true },
 ]
 

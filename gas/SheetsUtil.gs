@@ -66,6 +66,12 @@ function ensureSeedData_(ss) {
   if (sh('tk_coa').getLastRow() < 2) {
     const rows = COA_DEFAULT.map(function (r) { return [r[0], r[1], r[2], true]; });
     sh('tk_coa').getRange(2, 1, rows.length, 4).setValues(rows);
+  } else {
+    // Akun bawaan baru (mis. 5220 Beban Barang Rusak) masuk ke CoA lama.
+    const have = readSheet_(ss, 'tk_coa').map(function (a) { return String(a.code); });
+    COA_DEFAULT.forEach(function (r) {
+      if (have.indexOf(String(r[0])) === -1) appendRow_(ss, 'tk_coa', { code: r[0], name: r[1], type: r[2], active: true });
+    });
   }
   if (sh('tk_pricelists').getLastRow() < 2) {
     sh('tk_pricelists').getRange(2, 1, 3, 3).setValues([

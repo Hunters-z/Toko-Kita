@@ -218,6 +218,7 @@ export default function POS({ mode } = {}) {
   const [returnTxId, setReturnTxId] = useState('')
   const [returnQty, setReturnQty] = useState({})
   const [returnReason, setReturnReason] = useState('')
+  const [returnCondition, setReturnCondition] = useState({}) // per item: 'good'|'damaged'
 
   const handleScan = (code) => {
     // SKU varian cocok persis = langsung varian itu; SKU produk bervarian
@@ -755,7 +756,7 @@ export default function POS({ mode } = {}) {
   const doReturn = () => {
     if (!returnTx) return
     const items = []
-    let hppRet = 0
+    let hppRet = 0, hppGood = 0, hppDamaged = 0
     for (const it of returnTx.items || []) {
       if (it.isBundle) continue // paket tidak bisa diretur per item di sini
       const rKey = it.variantId ? `${it.productId}::${it.variantId}` : it.productId
@@ -769,16 +770,18 @@ export default function POS({ mode } = {}) {
       // lama) — alokasi kosong berarti tanpa rackAlloc di bawah.
       // Unit yang sudah diretur sebelumnya dilewati dulu (TK1-C1-F1),
       // supaya retur bertahap kembali ke rak yang benar.
-      const retAlloc = allocateReturn(it.racks, qty, alreadyReturned[rKey] || 0)
-      items.push({ productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), name: it.name, qty, price: it.price, racks: retAlloc.length ? retAlloc : undefined })
+      const condition = returnCondition[rKey] === 'damaged' ? 'damaged' : 'good'
+      const retAlloc = condition === 'damaged' ? [] : allocateReturn(it.racks, qty, alreadyReturned[rKey] || 0)
+      items.push({ productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), name: it.name, qty, price: it.price, condition, racks: retAlloc.length ? retAlloc : undefined })
       hppRet += (it.cost || 0) * qty
+      if (condition === 'damaged') hppDamaged += (it.cost || 0) * qty; else hppGood += (it.cost || 0) * qty
     }
     if (!items.length) { toast({ title: 'Pilih item dan jumlah yang diretur', variant: 'destructive' }); return }
     const retTotal = items.reduce((s, i) => s + i.price * i.qty, 0)
     const ret = recordReturn({
       txId: returnTx.id, customerId: returnTx.customerId, customerName: returnTx.customerName,
       items, reason: returnReason, cashier: session?.cashier || returnTx.cashier || 'Kasir',
-      method: returnTx.method === 'split' || returnTx.method === 'later' ? 'cash' : returnTx.method, hpp: hppRet,
+      method: returnTx.method === 'split' || returnTx.method === 'later' ? 'cash' : returnTx.method, hpp: hppRet, hppGood, hppDamaged,
     })
     // Kembalikan stok lewat applyStockChanges agar jejak tercatat.
     // Re-base ke DB segar (lihat checkout): snapshot `db` bisa basi dan
@@ -793,7 +796,7 @@ export default function POS({ mode } = {}) {
       retProducts = applyStockChanges(freshRet, items.map(it => {
         const alloc = it.racks
         return {
-          productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), qty: it.qty, type: 'return', ref: ret.id,
+          productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), qty: it.qty, type: it.condition === 'damaged' ? 'return-damaged' : 'return', condition: it.condition, ref: ret.id,
           auditEntity: 'penjualan', auditEntityId: ret.id,
           ...(alloc?.length ? { rackAlloc: alloc.map(a => ({ name: a.name, qty: a.qty })), note: racksToText(alloc), rackNote: racksToText(alloc) } : {}),
         }
@@ -804,6 +807,10 @@ export default function POS({ mode } = {}) {
       items.forEach(it => {
         retProducts = retProducts?.map(p => {
           if (p.id !== it.productId) return p
+          if (it.condition === 'damaged') {
+            if (variantsOf(p).length) { const vs = variantsOf(p).map(v => (it.variantId ? v.id === it.variantId : v === variantsOf(p)[0]) ? { ...v, damagedStock: (v.damagedStock || 0) + it.qty } : v); return { ...p, variants: vs, damagedStock: vs.reduce((a,v)=>a+(v.damagedStock||0),0) } }
+            return { ...p, damagedStock: (p.damagedStock || 0) + it.qty }
+          }
           const before = productStock(p)
           let next = { ...p }
           if (variantsOf(p).length) {
@@ -825,7 +832,7 @@ export default function POS({ mode } = {}) {
           const bp = freshRet.products.find(p => p.id === it.productId)
           const ap = retProducts.find(p => p.id === it.productId)
           if (!bp || !ap) return null
-          return { productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), productName: ap.name, qty: it.qty, type: 'return', ref: ret.id, oldStock: productStock(bp), newStock: productStock(ap), ...(it.racks?.length ? { note: racksToText(it.racks) } : {}) }
+          return { productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), productName: ap.name, qty: it.qty, type: it.condition === 'damaged' ? 'return-damaged' : 'return', condition: it.condition, ref: ret.id, oldStock: it.condition === 'damaged' ? (bp.damagedStock || 0) : productStock(bp), newStock: it.condition === 'damaged' ? (ap.damagedStock || 0) : productStock(ap), ...(it.racks?.length ? { note: racksToText(it.racks) } : {}) }
         }).filter(Boolean))
       } catch { /* abaikan: ringkasan tetap tercatat */ }
     }
@@ -835,19 +842,19 @@ export default function POS({ mode } = {}) {
       action: 'retur', entity: 'penjualan', entityId: returnTx.id,
       detail: `Retur ${items.length} item dari transaksi ${returnTx.id} · total ${rp(retTotal)}${returnReason ? ` · alasan: ${returnReason}` : ''}`,
       before: { transaksi: returnTx.id, pelanggan: returnTx.customerName, totalTransaksi: returnTx.total },
-      after: { items: items.map(i => `${i.qty}× ${lineName(i.name, i.variantName)}`), totalRetur: retTotal, alasan: returnReason || '—' },
+      after: { items: items.map(i => `${i.qty}× ${lineName(i.name, i.variantName)} (${i.condition === 'damaged' ? 'rusak/cacat' : 'layak jual'})`), totalRetur: retTotal, alasan: returnReason || '—' },
     })
     try {
-      appendJournal(buildReturnJournal({ ret, hpp: hppRet }))
+      appendJournal(buildReturnJournal({ ret, hpp: hppRet, hppGood, hppDamaged }))
       if (ret.method === 'cash' && session) addSessionCashReturn(session.id, retTotal)
       if (returnTx.customerId && (returnTx.loyaltyEarned || 0) > 0 && (returnTx.total || 0) > 0) {
         adjustPoints(returnTx.customerId, -Math.floor(returnTx.loyaltyEarned * retTotal / returnTx.total))
       }
     } catch (e) { console.warn('Integrasi retur gagal:', e) }
-    setReturnQty({}); setReturnReason(''); setReturnTxId('')
+    setReturnQty({}); setReturnReason(''); setReturnCondition({}); setReturnTxId('')
     refreshPos()
     setReturnReceipt(ret)
-    toast({ title: 'Retur dicatat', description: `${items.length} item · ${rp(retTotal)} · stok dikembalikan` })
+    toast({ title: 'Retur dicatat', description: `${items.length} item · ${rp(retTotal)} · ${items.some(i=>i.condition==='damaged') ? 'rusak masuk stok rusak terpisah' : 'stok dikembalikan'}` })
   }
 
   const doPayReceivable = (r) => {
@@ -978,7 +985,7 @@ export default function POS({ mode } = {}) {
         <div className="card2 p-4 text-left text-[13px] space-y-1.5 mb-5">
           {(returnReceipt.items || []).map((i, idx) => (
             <div key={idx} className="flex justify-between gap-3">
-              <span>{i.qty}× {lineName(i.name, i.variantName)}<span className="text-muted-foreground"> @ {rp(i.price)}</span></span>
+              <span>{i.qty}× {lineName(i.name, i.variantName)}<span className="text-muted-foreground"> @ {rp(i.price)} · {i.condition === 'damaged' ? 'Rusak/cacat' : 'Layak jual'}</span></span>
               <b>{rp(i.price * i.qty)}</b>
             </div>
           ))}
@@ -1451,8 +1458,16 @@ export default function POS({ mode } = {}) {
                           value={returnQty[rKey] ?? ''} onChange={e => setReturnQty(q => ({ ...q, [rKey]: e.target.value }))}
                           className="w-20 text-[13px]" />
                         <span className="text-muted-foreground w-14 text-right">maks {max}</span>
+                        <Select value={returnCondition[rKey] || 'good'} onValueChange={v => setReturnCondition(c => ({ ...c, [rKey]: v }))}>
+                          <SelectTrigger className="w-36 text-[13px]" aria-label={`Kondisi retur ${lineName(it.name, it.variantName)}`}><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="good">Layak jual</SelectItem>
+                            <SelectItem value="damaged">Rusak / cacat</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
-                      {it.racks?.length > 0 && (
+                      {returnCondition[rKey] === 'damaged' && <p className="text-[11px] text-red-600 pl-1 mt-0.5">Masuk stok rusak terpisah, tidak dijual lagi.</p>}
+                      {returnCondition[rKey] !== 'damaged' && it.racks?.length > 0 && (
                         <p className="text-[11px] text-muted-foreground pl-1 mt-0.5">
                           {Number(returnQty[rKey]) > 0
                             ? `Kembali ke: ${racksToText(allocateReturn(it.racks, Math.floor(Number(returnQty[rKey]) || 0), alreadyReturned[rKey] || 0))}`
@@ -1462,7 +1477,7 @@ export default function POS({ mode } = {}) {
                     </div>
                   )
                 })}
-                <Button onClick={doReturn} className="gap-2"><Icon as={RotateCcw} size="md" /> Proses Retur (stok kembali)</Button>
+                <Button onClick={doReturn} className="gap-2"><Icon as={RotateCcw} size="md" /> Proses Retur</Button>
               </div>
             )}
             <h4 className="font-disp font-semibold text-[13px] pt-2">Riwayat Retur</h4>
@@ -1473,7 +1488,7 @@ export default function POS({ mode } = {}) {
                 <span>{new Date(r.date).toLocaleString('id-ID')}</span>
                 <span>{r.customerName || 'Umum'}</span>
                 <span>{r.items?.map(i => `${i.qty}× ${lineName(i.name, i.variantName)}`).join(', ')}</span>
-                {r.reason && <span className="text-muted-foreground">“{r.reason}”</span>}
+                {r.items?.some(i=>i.condition==='damaged') && <span className="text-red-600 font-semibold">ada rusak/cacat</span>}{r.reason && <span className="text-muted-foreground">“{r.reason}”</span>}
                 <b className="text-coral">{rp(r.total)}</b>
                 <button type="button" onClick={() => setReturnReceipt(r)} className="inline-flex items-center gap-1 text-hero font-medium"><Icon as={Printer} size="sm" /> Cetak ulang</button>
               </div>

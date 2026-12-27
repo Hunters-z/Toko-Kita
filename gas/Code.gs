@@ -132,7 +132,7 @@ var ALLOWED_IMAGE_MIME_ = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+x
 /* ------------------------------------------------------------------ */
 var SHEETS = {
   // --- 10 sheet sinkron gas-adapter.js (kolom awal BEKU) ---
-  produk:      ['id','name','emoji','price','stock','minStock','discount','barcode','code','sku','buyPrice','cost','photoUrl','racks','variants'],
+  produk:      ['id','name','emoji','price','stock','minStock','discount','barcode','code','sku','buyPrice','cost','photoUrl','racks','variants','damagedStock'],
   transaksi:   ['id','date','items','sub','disc','tax','total','method','customerId','customerName','cashier','sessionId','hpp','payLater','couponCode','couponDiscount','loyaltyDiscount','loyaltyPointsUsed','loyaltyEarned','giftCardCode','giftCardUsed','status','onlineOrderId','shippingCost'],
   pelanggan:   ['id','name','phone','note','email','pricelistId'],
   invoice:     ['id','customerId','date','due','total','status','number','customer','desc','at','dueDate','paidAmount','isDP','journalId','journalPosted','salesOrderId','source','payments','lines','subtotal','tax','dpAmount'],
@@ -241,7 +241,7 @@ var COA_DEFAULT = [
   ['2100','Hutang Usaha','kewajiban'], ['2200','PPN Keluaran','kewajiban'],
   ['2210','PPN Masukan','aset'], ['3100','Modal','modal'],
   ['4100','Pendapatan Penjualan','pendapatan'], ['4200','Pendapatan Jasa','pendapatan'],
-  ['5100','HPP','beban'], ['5200','Beban Operasional','beban'], ['5300','Beban Gaji','beban']
+  ['5100','HPP','beban'], ['5200','Beban Operasional','beban'], ['5220','Beban Barang Rusak','beban'], ['5300','Beban Gaji','beban']
 ];
 
 var COA_TYPES = ['aset','kewajiban','modal','pendapatan','beban'];

@@ -25,7 +25,7 @@ import {
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { normalizeRacks, rackTotal, racksToText, reconcileRacksToStock } from '../lib/racks.js'
 import { applyStockChanges, getStockMoves } from '../lib/stock.js'
-import { variantsOf, productStock, variantPriceRange } from '../lib/variants.js'
+import { variantsOf, productStock, variantPriceRange, damagedStockOf } from '../lib/variants.js'
 import { productBranchStock, applyBranchDelta, activeBranch } from '../lib/branches.js'
 // Palette v0.2: ocean/navy
 
@@ -187,7 +187,7 @@ export default function Inventory() {
       if (!cleanVariants.length) delete merged.variants
       // Stok per cabang dipertahankan; selisih edit masuk cabang aktif admin.
       const bid = activeBranch(fresh)?.id
-      if (cleanVariants.length) merged.variants = cleanVariants.map(v=>{const ov=variantsOf(old).find(x=>x.id===v.id);const base=ov?{...v,branchStock:ov.branchStock||{}}:{...v,branchStock:{}};return applyBranchDelta(base,bid,v.stock-(ov?.stock||0)).item})
+      if (cleanVariants.length) merged.variants = cleanVariants.map(v=>{const ov=variantsOf(old).find(x=>x.id===v.id);const base=ov?{...v,branchStock:ov.branchStock||{},...(ov.damagedStock?{damagedStock:ov.damagedStock}:{}),...(ov.damagedBranchStock?{damagedBranchStock:ov.damagedBranchStock}:{})}:{...v,branchStock:{}};return applyBranchDelta(base,bid,v.stock-(ov?.stock||0)).item})
       else merged.branchStock = applyBranchDelta({...old,branchStock:old.branchStock||{}},bid,stockNum-productStock(old)).item.branchStock
       // Perubahan stok edit dicatat sebagai move di Log Barang lewat
       // applyStockChanges (TK1-C1-F6) — sebelumnya stok ditulis langsung
@@ -406,6 +406,7 @@ export default function Inventory() {
                     <b>{pStockTotal}</b>{pVariants.length > 0 && <span className="text-[11px] text-muted-foreground"> total {pVariants.length} varian</span>}
                     <span className="block text-[11px] text-muted-foreground">{(db.branches||[]).map(b=>`${b.name}: ${productBranchStock(p,b.id)}`).join(' · ')}</span>
                     <span className="block text-[11px] text-muted-foreground">{racksToText(racks)}</span>
+                    {damagedStockOf(p) > 0 && <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">Stok rusak: {damagedStockOf(p)} (tidak dijual)</span>}
                     {rackDrift !== 0 && (
                       <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
                         <Icon as={TriangleAlert} size="sm" /> Selisih rak {rackDrift > 0 ? '+' : ''}{rackDrift}
