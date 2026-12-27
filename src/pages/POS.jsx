@@ -31,6 +31,7 @@ import {
   appendJournal, buildSaleJournal, buildReturnJournal,
   LOYALTY_EARN_PER, LOYALTY_POINT_VALUE,
 } from '../lib/pos.js'
+import { cekKuponServer, cekGiftServer, tebusKuponServer, adaSesiKuponServer } from '../lib/kuponServer.js'
 import {
   ShoppingCart, Package, Banknote, CreditCard, Smartphone, Landmark, Search,
   CheckCircle2, TriangleAlert, Ban, Plus, Minus, ScanBarcode, X, Clock3, RotateCcw,
@@ -193,7 +194,23 @@ export default function POS({ mode } = {}) {
   const [couponCode, setCouponCode] = useState('')
   const [appliedCoupon, setAppliedCoupon] = useState(null) // { coupon, discount }
   const [giftCode, setGiftCode] = useState('')
-  const giftCard = giftCode ? getGiftCardByCode(giftCode) : null
+  // Gift card dicek ke server (daftar kode tidak ada di perangkat
+  // karyawan); mode lokal tanpa sesi cloud jatuh ke data lokal.
+  const [giftServer, setGiftServer] = useState(null) // { code, balance } | { code, message }
+  useEffect(() => {
+    const code = giftCode.trim()
+    if (!code) { setGiftServer(null); return }
+    let batal = false
+    const t = setTimeout(async () => {
+      const hasil = await cekGiftServer(code)
+      if (!batal && hasil) setGiftServer(hasil.ok ? { code: hasil.code, balance: hasil.balance } : { code, message: hasil.message })
+    }, 600)
+    return () => { batal = true; clearTimeout(t) }
+  }, [giftCode])
+  const giftLokal = giftCode ? getGiftCardByCode(giftCode) : null
+  const giftCard = giftServer && giftServer.code === giftCode.trim()
+    ? (giftServer.message ? { code: giftCode.trim(), active: false, balance: 0, message: giftServer.message } : { code: giftServer.code, active: true, balance: giftServer.balance, dariServer: true })
+    : giftLokal
   const [redeemInput, setRedeemInput] = useState('')
   const [payLater, setPayLater] = useState(false)
 
@@ -387,8 +404,15 @@ export default function POS({ mode } = {}) {
     setCart(c => c?.map(l => cartLineKey(l.p.id, l.variant?.id) === key ? { ...l, qty } : l))
   }
 
-  const applyCoupon = () => {
-    const res = validateCoupon(couponCode, sub)
+  const applyCoupon = async () => {
+    // Server dulu: daftar kode tidak ada di perangkat karyawan.
+    // Null = tidak ada sesi cloud/server tak terjangkau -> lokal.
+    const server = await cekKuponServer(couponCode, sub)
+    const res = server
+      ? (server.ok
+        ? { ok: true, coupon: { code: server.code }, discount: server.discount, dariServer: true }
+        : { ok: false, message: server.message })
+      : validateCoupon(couponCode, sub)
     if (!res.ok) { toast({ title: 'Kupon tidak bisa dipakai', description: res.message, variant: 'destructive' }); return }
     setAppliedCoupon(res)
     toast({ title: `Kupon ${res.coupon.code} dipakai`, description: `Diskon ${rp(res.discount)}` })
@@ -439,7 +463,7 @@ export default function POS({ mode } = {}) {
       if (heldId) setStore(POS_KEYS.held, listHeld().map(h => h.id === heldId ? { ...h, businessMode } : h))
     } catch { /* abaikan */ }
     setCart([]); setHeldNote(''); setPaid(''); setSplitRows([]); setSplitOn(false)
-    setAppliedCoupon(null); setCouponCode(''); setGiftCode(''); setRedeemInput(''); setPayLater(false)
+    setAppliedCoupon(null); setCouponCode(''); setGiftCode(''); setGiftServer(null); setRedeemInput(''); setPayLater(false)
     refreshPos()
     toast({ title: 'Order ditahan', description: 'Panggil lagi dari panel Order Tertahan.' })
   }
@@ -722,8 +746,21 @@ export default function POS({ mode } = {}) {
       if (isRental) {
         appendJournal(buildSaleJournal({ tx, pays, hpp: 0 }))
       } else {
-        if (appliedCoupon) markCouponUsed(appliedCoupon.coupon.id)
-        if (giftPreview > 0 && giftCard) useGiftCard(giftCard.code, giftPreview)
+        if (appliedCoupon?.dariServer || giftCard?.dariServer) {
+          // Pemakaian dicatat server (usedCount/saldo) — perangkat
+          // karyawan tidak memegang daftar kode untuk diubah lokal.
+          const tebus = await tebusKuponServer({
+            couponCode: appliedCoupon?.dariServer ? appliedCoupon.coupon.code : '',
+            giftCode: giftCard?.dariServer && giftPreview > 0 ? giftCard.code : '',
+            giftAmount: giftPreview, subtotal: sub,
+          })
+          if (tebus && !tebus.ok) toast({ title: 'Kupon/gift card gagal ditebus di server', description: tebus.message, variant: 'destructive' })
+          if (!appliedCoupon?.dariServer && appliedCoupon) markCouponUsed(appliedCoupon.coupon.id)
+          if (!giftCard?.dariServer && giftPreview > 0 && giftCard) useGiftCard(giftCard.code, giftPreview)
+        } else {
+          if (appliedCoupon) markCouponUsed(appliedCoupon.coupon.id)
+          if (giftPreview > 0 && giftCard) useGiftCard(giftCard.code, giftPreview)
+        }
         if (redeemPts > 0 && customerId) redeemPoints(customerId, redeemPts)
         if (customerId) {
           const earned = earnPoints(customerId, customer?.name, totalAfterDisc)
@@ -1200,8 +1237,8 @@ export default function POS({ mode } = {}) {
                 <Input placeholder="Kode gift card" value={giftCode} onChange={e => setGiftCode(e.target.value.toUpperCase())} className="text-[12px]" />
                 {giftCard && giftCard.active !== false && <span className="text-[12px] self-center whitespace-nowrap">Saldo: <b>{rp(giftCard.balance)}</b></span>}
               </div>
-              {giftCode && !giftCard && <p className="text-[11px] text-coral">Gift card tidak ditemukan.</p>}
-              {giftCard && giftCard.active === false && <p className="text-[11px] text-coral">Gift card sudah tidak aktif.</p>}
+              {giftCode && !giftCard && !adaSesiKuponServer() && <p className="text-[11px] text-coral">Gift card tidak ditemukan.</p>}
+              {giftCard && giftCard.active === false && <p className="text-[11px] text-coral">{giftCard.message || 'Gift card sudah tidak aktif.'}</p>}
               {!cart.length && <p className="text-[11px] text-muted-foreground">Tambah produk dulu, lalu tekan Pakai kupon. Masukkan kode kupon/gift card dari pelanggan secara manual.</p>}
             </div>
           )}

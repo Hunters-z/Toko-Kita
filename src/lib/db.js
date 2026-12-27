@@ -683,7 +683,7 @@ export async function syncNow() {
     // 2. GABUNG — WAJIB re-base dari loadDB() segar di titik ini, jangan
     //    pakai snapshot DB yang dipegang dari sebelum pull (snapshot basi
     //    akan menimpa perubahan yang terjadi selama pull berjalan).
-    const merged = mergeDatabases(loadDB(), remote, { isiKredensialKosong: getDataMode() === 'cloud' })
+    const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), remote, { isiKredensialKosong: getDataMode() === 'cloud' }), peranDariTokenTersimpan())
     abaikanSchedulePushBerikutnya = true
     try {
       saveDB(merged)
@@ -889,6 +889,28 @@ export async function testBackend(cfg) {
   return adapter.test(config)
 }
 
+// Kupon/gift card hanya untuk admin (2026-12-27): server tidak lagi
+// mengirim daftar kode ke karyawan dan memvalidasi kode di server
+// (src/lib/kuponServer.js). Salinan lama di perangkat bersama harus
+// dibuang saat karyawan login/sinkron, kalau tidak merge lokal akan
+// menghidupkannya lagi di localStorage kasir.
+const KUNCI_KUPON = ['tk_coupons', 'tk_gift_cards', 'tk_deleted_coupons', 'tk_deleted_gift_cards']
+function buangKuponBilaPegawai(db, peran) {
+  if (peran && peran !== 'admin') for (const k of KUNCI_KUPON) delete db[k]
+  return db
+}
+function peranDariTokenTersimpan() {
+  for (const key of ['tk_cloud_token', 'tk_turso_token', 'tk_firebase_token', 'tk_mysql_token']) {
+    try {
+      const rec = JSON.parse(localStorage.getItem(key) || 'null')
+      if (!rec?.token) continue
+      const payload = JSON.parse(atob(String(rec.token).split('.')[0].replace(/-/g, '+').replace(/_/g, '/')))
+      if (payload.peran) return payload.peran
+    } catch {}
+  }
+  return null
+}
+
 // Login cloud perangkat baru (Supabase/Turso/Firebase): PIN diverifikasi proxy
 // server, data utuh diadopsi, token dorong disimpan 12 jam sejajar
 // sesi admin/karyawan. Mengembalikan null bila variabel server
@@ -907,7 +929,7 @@ async function loginProxyOtomatis(adapterId, username, pin) {
   const hasil = await login(username, pin)
   setBackendConfig({ ...getBackendConfig(), adapter: adapterId })
   setDataMode('cloud')
-  const merged = mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true })
+  const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true }), hasil.peran)
   abaikanSchedulePushBerikutnya = true
   try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
   writeSyncStatus({ adapter: adapterId, lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error: null })
@@ -927,7 +949,7 @@ export async function loginMysqlOtomatis(username, pin) {
   const { loginMysql } = await import('./adapters/mysql.js')
   const hasil = await loginMysql(cfg.mysql.apiUrl, username, pin)
   setDataMode('cloud')
-  const merged = mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true })
+  const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true }), hasil.peran)
   abaikanSchedulePushBerikutnya = true
   try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
   writeSyncStatus({ adapter: 'mysql', lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error: null })

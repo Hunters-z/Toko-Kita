@@ -29,6 +29,14 @@ const dbAwal = () => ({
   customers: [{ id: 'c-1', name: 'Budi', phone: '081234567890', portalPinHash: hashPin('998877', SALT) }],
   products: [{ id: 'p-1', name: 'Mainan', price: 10000, buyPrice: 6000 }],
   branches: [{ id: 'b-1', name: 'Pusat' }], txs: [], tables: [], deletedEmployees: [],
+  tk_coupons: [
+    { id: 'cpn-1', code: 'HEMAT10', type: 'percent', value: 10, minPurchase: 50000, expiresAt: null, usageLimit: 2, usedCount: 0, active: true },
+    { id: 'cpn-2', code: 'MATI', type: 'fixed', value: 5000, minPurchase: 0, expiresAt: null, usageLimit: null, usedCount: 0, active: false },
+    { id: 'cpn-3', code: 'HAPUS', type: 'fixed', value: 5000, minPurchase: 0, expiresAt: null, usageLimit: null, usedCount: 0, active: true },
+  ],
+  tk_deleted_coupons: [{ id: 'cpn-3', code: 'HAPUS' }],
+  tk_gift_cards: [{ id: 'gc-1', code: 'GIFT50', balance: 50000, active: true }],
+  tk_deleted_gift_cards: [],
 })
 const clone = o => JSON.parse(JSON.stringify(o))
 
@@ -181,6 +189,49 @@ cek('push token karyawan saat cloud kosong 401',
   (await panggil({ body: { action: 'push', db: dbAwal() }, token: sariToken })).status === 401)
 simpanan = simpananAsli
 
+// Kupon/gift card server (2026-12-27): karyawan tidak menerima daftar
+// kode, validasi + tebus di server, push karyawan tidak mengubahnya.
+console.log('== kupon server (cloud) ==')
+const doniKupon = await login('doni', '778899')
+cek('db karyawan tanpa tk_coupons/tk_gift_cards/penanda',
+  !('tk_coupons' in doniKupon.data.db) && !('tk_gift_cards' in doniKupon.data.db)
+  && !('tk_deleted_coupons' in doniKupon.data.db) && !JSON.stringify(doniKupon.data.db).includes('HEMAT10')
+  && !JSON.stringify(doniKupon.data.db).includes('GIFT50'))
+cek('db admin tetap berisi daftar kupon', Array.isArray((await login('admin', '102938')).data.db.tk_coupons))
+const cekOk = await panggil({ body: { action: 'coupon-check', code: 'hemat10', subtotal: 100000 }, token: doniKupon.data.token })
+cek('coupon-check karyawan: diskon benar, tanpa daftar kode lain',
+  cekOk.status === 200 && cekOk.data.ok && cekOk.data.discount === 10000 && !JSON.stringify(cekOk.data).includes('GIFT50'))
+cek('coupon-check di bawah minimal belanja ditolak',
+  (await panggil({ body: { action: 'coupon-check', code: 'HEMAT10', subtotal: 10000 }, token: doniKupon.data.token })).data.ok === false)
+cek('coupon-check kupon nonaktif + terhapus ditolak',
+  (await panggil({ body: { action: 'coupon-check', code: 'MATI', subtotal: 100000 }, token: doniKupon.data.token })).data.ok === false
+  && (await panggil({ body: { action: 'coupon-check', code: 'HAPUS', subtotal: 100000 }, token: doniKupon.data.token })).data.ok === false)
+cek('gift-check karyawan: saldo kode yang diketik saja',
+  (await panggil({ body: { action: 'gift-check', code: 'GIFT50' }, token: doniKupon.data.token })).data.balance === 50000)
+cek('coupon-check tanpa token 401 + token pelanggan 403/401',
+  (await panggil({ body: { action: 'coupon-check', code: 'HEMAT10', subtotal: 100000 } })).status === 401)
+const portalKupon = await panggil({ body: { action: 'portal-login', phone: '081234567890', pin: '111222' } })
+cek('coupon-check token pelanggan ditolak',
+  [401, 403].includes((await panggil({ body: { action: 'coupon-check', code: 'HEMAT10', subtotal: 100000 }, token: portalKupon.data.token })).status))
+const tebus = await panggil({ body: { action: 'coupon-redeem', couponCode: 'HEMAT10', giftCode: 'GIFT50', giftAmount: 30000, subtotal: 100000 }, token: doniKupon.data.token })
+cek('coupon-redeem karyawan: usedCount + saldo tercatat di server',
+  tebus.data.ok && tebus.data.giftUsed === 30000
+  && simpanan.tk_coupons.find(c => c.id === 'cpn-1').usedCount === 1
+  && simpanan.tk_gift_cards.find(g => g.id === 'gc-1').balance === 20000)
+const jahatKupon = clone(doniKupon.data.db)
+jahatKupon.tk_coupons = [{ id: 'cpn-x', code: 'GRATIS', type: 'percent', value: 100, active: true }]
+jahatKupon.tk_gift_cards = [{ id: 'gc-x', code: 'KAYA', balance: 999999999, active: true }]
+await panggil({ body: { action: 'push', db: jahatKupon }, token: doniKupon.data.token })
+cek('push karyawan tidak bisa membuat/mengubah kupon/gift card',
+  !simpanan.tk_coupons.some(c => c.code === 'GRATIS') && !simpanan.tk_gift_cards.some(g => g.code === 'KAYA')
+  && simpanan.tk_gift_cards.find(g => g.id === 'gc-1').balance === 20000)
+let batasKupon = 0
+for (let i = 0; i < 35; i++) {
+  const r = await panggil({ body: { action: 'coupon-check', code: 'TEBAK' + i, subtotal: 100000 }, token: doniKupon.data.token })
+  if (r.status === 429) batasKupon++
+}
+cek('tebak kode kupon dibatasi 30/menit per akun (429)', batasKupon > 0)
+
 // ---------- Jalur server MySQL (server/index.js) ----------
 console.log('== server MySQL ==')
 const { buatServer } = await import('../server/index.js')
@@ -248,7 +299,40 @@ for (let i = 0; i < 5; i++) await loginSrv('sari', '000000', { 'x-forwarded-for'
 cek('F3 MySQL 5 gagal XFF berganti-ganti -> PIN benar 429 (XFF tidak dipercaya)',
   (await loginSrv('sari', '445566', { 'x-forwarded-for': '203.0.113.250' })).status === 429)
 cek('MySQL login admin normal tetap 200', (await loginSrv('admin', '135790')).status === 200)
+
+// Kupon server jalur MySQL
+const doniSrv = await loginSrv('doni', '112233')
+cek('MySQL db karyawan tanpa daftar kupon/gift card',
+  doniSrv.status === 200 && !('tk_coupons' in doniSrv.data.db) && !JSON.stringify(doniSrv.data.db).includes('HEMAT10'))
+cek('MySQL coupon-check + gift-check karyawan',
+  (await http('/api/kupon', { body: { action: 'coupon-check', code: 'HEMAT10', subtotal: 100000 }, token: doniSrv.data.token })).data.discount === 10000
+  && (await http('/api/kupon', { body: { action: 'gift-check', code: 'GIFT50' }, token: doniSrv.data.token })).data.balance === 50000)
+const tebusSrv = await http('/api/kupon', { body: { action: 'coupon-redeem', couponCode: 'HEMAT10', giftCode: 'GIFT50', giftAmount: 50000, subtotal: 100000 }, token: doniSrv.data.token })
+cek('MySQL coupon-redeem tercatat di server',
+  tebusSrv.data.ok && baris.tk_coupons.find(c => c.id === 'cpn-1').usedCount === 1
+  && baris.tk_gift_cards.find(g => g.id === 'gc-1').balance === 0)
+cek('MySQL /api/kupon tanpa token 401',
+  (await http('/api/kupon', { body: { action: 'coupon-check', code: 'HEMAT10', subtotal: 100000 } })).status === 401)
 server.close()
+
+// CSP kamera (vercel.json): scan barcode + absensi wajah harus tetap
+// bisa jalan di bawah CSP ketat — kamera diizinkan same-origin,
+// wasm model, worker/blob pratinjau, model dari origin sendiri.
+console.log('== CSP kamera ==')
+import { readFileSync } from 'node:fs'
+const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+const headerSemua = vercel.headers.find(h => h.source === '/(.*)').headers
+const csp = headerSemua.find(h => h.key === 'Content-Security-Policy').value
+const izin = headerSemua.find(h => h.key === 'Permissions-Policy').value
+cek('CSP default-src self + object-src none + frame-ancestors none',
+  csp.includes("default-src 'self'") && csp.includes("object-src 'none'") && csp.includes("frame-ancestors 'none'"))
+cek('CSP kamera: wasm-unsafe-eval + worker blob + media blob (barcode/wajah)',
+  csp.includes("'wasm-unsafe-eval'") && csp.includes('worker-src') && csp.includes('blob:')
+  && csp.includes('media-src'))
+cek('Permissions-Policy camera=(self), mikrofon mati',
+  izin.includes('camera=(self)') && izin.includes('microphone=()'))
+cek('CSP tanpa unsafe-eval penuh / script inline',
+  !csp.includes("'unsafe-eval'") && !/script-src[^;]*'unsafe-inline'/.test(csp))
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`)
 process.exit(gagal ? 1 : 0)

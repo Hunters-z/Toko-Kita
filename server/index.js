@@ -204,6 +204,8 @@ export function dorongKaryawanSah(dbBaru, dbLama, idKaryawan) {
 // hash PIN admin, hash PIN karyawan lain, dan hash PIN portal
 // pelanggan. pinSalt + hash PIN sendiri dipertahankan (salt bukan
 // rahasia; PIN sendiri perlu verifikasi lokal/ganti PIN).
+export const KUNCI_KUPON = ['tk_coupons', 'tk_gift_cards', 'tk_deleted_coupons', 'tk_deleted_gift_cards']
+
 export function dbUntukPegawai(db, idSendiri) {
   if (!db) return db
   const out = JSON.parse(JSON.stringify(db))
@@ -212,6 +214,7 @@ export function dbUntukPegawai(db, idSendiri) {
     if (e && String(e.id) !== String(idSendiri)) { delete e.pin; delete e.credId }
   }
   if (Array.isArray(out.customers)) for (const c of out.customers) if (c) delete c.portalPinHash
+  for (const k of KUNCI_KUPON) delete out[k]
   return out
 }
 // Pasangan redaksi di arah push: kredensial teredaksi dipulihkan
@@ -242,8 +245,85 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
   }
   pulihkanBaris(dbBaru.employees, dbLama.employees, ['pin', 'credId'], pegawai ? isi.id : null)
   pulihkanBaris(dbBaru.customers, dbLama.customers, ['portalPinHash'], null)
+  // Kupon/gift card: push karyawan tidak bisa menghapus/membuat/
+  // mengubah kode/saldo (pemakaian lewat /api/kupon coupon-redeem);
+  // admin hanya kunci ABSEN yang dipulihkan.
+  for (const k of KUNCI_KUPON) {
+    if (pegawai) {
+      if (dbLama[k] === undefined) delete dbBaru[k]
+      else dbBaru[k] = JSON.parse(JSON.stringify(dbLama[k]))
+    } else if (dbBaru[k] === undefined && dbLama[k] !== undefined) {
+      dbBaru[k] = JSON.parse(JSON.stringify(dbLama[k]))
+    }
+  }
   return dbBaru
 }
+
+// --- Validasi kupon/gift card di server (cerminan server/index.js) ---
+// Logika sama dengan validateCoupon/useGiftCard di src/lib/pos.js,
+// termasuk menghormati penanda terhapus. Respons hanya memuat hasil
+// kode yang ditanyakan, tidak pernah daftar kode lain.
+const hariIniWib = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+function daftarAktif(db, dataKey, penandaKey) {
+  const terhapus = new Set((Array.isArray(db?.[penandaKey]) ? db[penandaKey] : [])
+    .filter(e => e?.id != null).map(e => String(e.id)))
+  return (Array.isArray(db?.[dataKey]) ? db[dataKey] : []).filter(r => r && !terhapus.has(String(r.id)))
+}
+export function cekKuponServer(db, code, subtotal) {
+  const clean = String(code || '').trim().toUpperCase()
+  const c = daftarAktif(db, 'tk_coupons', 'tk_deleted_coupons')
+    .find(x => String(x.code || '').trim().toUpperCase() === clean)
+  if (!clean || !c) return { ok: false, message: 'Kupon tidak ditemukan.' }
+  if (c.active === false) return { ok: false, message: 'Kupon sudah tidak aktif.' }
+  if (c.expiresAt && hariIniWib() > String(c.expiresAt).slice(0, 10)) return { ok: false, message: 'Kupon sudah kedaluwarsa.' }
+  if (c.usageLimit != null && (c.usedCount || 0) >= c.usageLimit) return { ok: false, message: 'Batas pakai kupon sudah habis.' }
+  const sub = Math.max(0, Number(subtotal) || 0)
+  if (sub < (c.minPurchase || 0)) return { ok: false, message: `Minimal belanja ${(c.minPurchase || 0).toLocaleString('id-ID')} untuk kupon ini.` }
+  const discount = c.type === 'percent'
+    ? Math.round(sub * (Number(c.value) || 0) / 100)
+    : Math.min(Number(c.value) || 0, sub)
+  if (discount <= 0) return { ok: false, message: 'Kupon tidak memberi potongan.' }
+  return { ok: true, code: c.code, discount }
+}
+export function cekGiftServer(db, code) {
+  const clean = String(code || '').trim().toUpperCase()
+  const g = daftarAktif(db, 'tk_gift_cards', 'tk_deleted_gift_cards')
+    .find(x => String(x.code || '').trim().toUpperCase() === clean)
+  if (!clean || !g) return { ok: false, message: 'Gift card tidak ditemukan.' }
+  if (g.active === false) return { ok: false, message: 'Gift card sudah tidak aktif.' }
+  return { ok: true, code: g.code, balance: Math.max(0, Number(g.balance) || 0) }
+}
+// Tebus saat checkout: validasi ulang di server lalu catat pemakaian
+// (usedCount +1, saldo gift berkurang) pada db yang akan disimpan
+// pemanggil. Gagal satu = tidak ada yang berubah.
+export function tebusKuponServer(db, { couponCode, giftCode, giftAmount, subtotal } = {}) {
+  let coupon = null, gift = null, giftUsed = 0
+  if (couponCode) {
+    const hasil = cekKuponServer(db, couponCode, subtotal)
+    if (!hasil.ok) return hasil
+    coupon = hasil
+  }
+  if (giftCode && Number(giftAmount) > 0) {
+    const hasil = cekGiftServer(db, giftCode)
+    if (!hasil.ok) return hasil
+    giftUsed = Math.min(hasil.balance, Math.round(Number(giftAmount)))
+    if (giftUsed <= 0) return { ok: false, message: 'Saldo gift card sudah habis.' }
+    gift = hasil
+  }
+  if (coupon) {
+    const row = daftarAktif(db, 'tk_coupons', 'tk_deleted_coupons')
+      .find(x => String(x.code || '').trim().toUpperCase() === String(couponCode).trim().toUpperCase())
+    row.usedCount = (row.usedCount || 0) + 1
+  }
+  if (gift) {
+    const row = daftarAktif(db, 'tk_gift_cards', 'tk_deleted_gift_cards')
+      .find(x => String(x.code || '').trim().toUpperCase() === String(giftCode).trim().toUpperCase())
+    row.balance = Math.max(0, (Number(row.balance) || 0) - giftUsed)
+  }
+  return { ok: true, couponDiscount: coupon?.discount || 0, giftUsed }
+}
+
+
 
 // --- rate limit: umum 120/menit/IP + kunci login per IP+user dan
 // global per user (TKS-C1-F3) ---
@@ -499,6 +579,23 @@ export function buatServer(poolOverride) {
 
       const isi = isiToken(req)
       if (!isi) return kirim(401, { error: 'Sesi tidak sah — login ulang lewat portal.' })
+      if (path === '/api/kupon') {
+        // Validasi kupon/gift card di server (cerminan _cloud-core):
+        // daftar kode tidak dikirim ke karyawan, hanya hasil kode yang
+        // diketik. Batas umum 120/menit/IP di atas ikut menahan tebak kode.
+        if (isi.peran === 'pelanggan') return kirim(403, { error: 'Akun pelanggan tidak boleh melakukan aksi ini.' })
+        const db = await tarikDb()
+        if (!db || !tokenSahUntukDb(isi, db)) return kirim(401, { error: 'Sesi tidak sah — login ulang lewat portal.' })
+        if (body.action === 'coupon-check') return kirim(200, cekKuponServer(db, body.code, body.subtotal))
+        if (body.action === 'gift-check') return kirim(200, cekGiftServer(db, body.code))
+        if (body.action === 'coupon-redeem') {
+          const hasil = tebusKuponServer(db, body)
+          if (!hasil.ok) return kirim(200, hasil)
+          await simpanDb(db)
+          return kirim(200, hasil)
+        }
+        return kirim(400, { error: 'Aksi tidak dikenal.' })
+      }
       if (path === '/api/refresh' || path === '/api/test') {
         const db = await tarikDb()
         // Refresh/test wajib pemilik token masih ada + PIN belum
