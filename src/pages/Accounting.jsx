@@ -208,7 +208,7 @@ export default function Accounting() {
                     <TableCell className="font-mono font-semibold">{a.code}</TableCell>
                     <TableCell>
                       {editCode === a.code
-                        ? <span className="flex gap-2"><ShadInput className="text-[13px]" value={editName} onChange={(e) => setEditName(e.target.value)} /><Button size="sm" onClick={() => saveEdit(a.code)}>Simpan</Button></span>
+                        ? <span className="flex gap-2 min-w-0"><ShadInput className="text-[13px] flex-1 min-w-0" value={editName} onChange={(e) => setEditName(e.target.value)} /><Button size="sm" onClick={() => saveEdit(a.code)}>Simpan</Button></span>
                         : a.name}
                     </TableCell>
                     <TableCell>{ACCOUNT_TYPE_LABEL[a.type] || a.type}</TableCell>

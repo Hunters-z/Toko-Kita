@@ -54,9 +54,9 @@ export default function SupplierPrices() {
           <div>
             <label className="form-label block mb-1.5">Pemasok</label>
             <Select value={(form.supplierId) || '__all__'} onValueChange={v => setForm({ ...form, supplierId: (v === '__all__' ? '' : v) })}>
-              <SelectTrigger className="w-48"><SelectValue placeholder="— Pilih pemasok —" /></SelectTrigger>
+              <SelectTrigger className="w-48"><SelectValue placeholder="Pilih pemasok" /></SelectTrigger>
               <SelectContent>
-              <SelectItem value="__all__">— Pilih pemasok —</SelectItem>
+              <SelectItem value="__all__">Pilih pemasok</SelectItem>
                 {db.suppliers.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
               </SelectContent>
             </Select>
@@ -64,9 +64,9 @@ export default function SupplierPrices() {
           <div>
             <label className="form-label block mb-1.5">Produk</label>
             <Select value={(form.productId) || '__all__'} onValueChange={v => setForm({ ...form, productId: (v === '__all__' ? '' : v) })}>
-              <SelectTrigger className="w-48"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
+              <SelectTrigger className="w-48"><SelectValue placeholder="Pilih produk" /></SelectTrigger>
               <SelectContent>
-              <SelectItem value="__all__">— Pilih produk —</SelectItem>
+              <SelectItem value="__all__">Pilih produk</SelectItem>
                 {db.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
               </SelectContent>
             </Select>

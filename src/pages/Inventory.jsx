@@ -495,7 +495,7 @@ export default function Inventory() {
           </div>
           {formVariants.length === 0 && <p className="text-[11px] text-muted-foreground mt-1">Tanpa varian — stok dan harga dari kolom produk di atas. Tambah varian bila produk punya ukuran/warna dengan harga atau stok berbeda.</p>}
           {formVariants.map((v, i) => (
-            <div key={v.id || i} className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-[1.4fr_1fr_1fr_1fr_0.8fr_auto] md:items-end">
+            <div key={v.id || i} className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] md:items-end">
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className="form-label">Nama varian</span>
                 <ShadInput value={v.name} placeholder="cth: Ukuran M / Biru" onChange={e => setFormVariants(vs => vs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} className="h-9 text-[13px]" />
@@ -524,7 +524,7 @@ export default function Inventory() {
         </div>
         {/* Stok per rak (2026-11-30): rincian letak stok. Stok global tetap
             sumber kebenaran; jumlah rak harus sama dengan Stok. */}
-        <div className="w-full rounded-xl border border-line bg-slate-50 dark:bg-slate-900 p-3">
+        <div className="w-full min-w-0 overflow-hidden rounded-xl border border-line bg-slate-50 dark:bg-slate-900 p-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <Label>Stok per rak</Label>
             <div className="flex items-center gap-2">
@@ -535,10 +535,10 @@ export default function Inventory() {
             </div>
           </div>
           {formRacks.map((r, i) => (
-            <div key={i} className="flex items-center gap-2 mt-2">
-              <ShadInput value={r.name} placeholder="Nama rak (cth: Rak A)" onChange={e => setFormRacks(rs => rs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} className="min-w-0 flex-1 h-9 text-[13px]" />
-              <ShadInput type="number" min="0" value={r.qty} placeholder="Qty" onChange={e => setFormRacks(rs => rs.map((x, j) => j === i ? { ...x, qty: e.target.value } : x))} className="w-28 shrink-0 h-9 text-[13px]" />
-              <Button type="button" variant="ghost" size="sm" className="h-9 w-9 p-0" disabled={Math.max(0, Math.floor(Number(r.qty) || 0)) > 0} title={Math.max(0, Math.floor(Number(r.qty) || 0)) > 0 ? 'Rak berisi stok tidak bisa dihapus — pindahkan dulu isinya ke rak lain' : 'Hapus rak'} onClick={() => setFormRacks(rs => rs.filter((_, j) => j !== i))}><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
+            <div key={i} className="mt-2 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_6rem_2.25rem] items-center gap-2">
+              <ShadInput value={r.name} placeholder="Nama rak (cth: Rak A)" aria-label="Nama rak" onChange={e => setFormRacks(rs => rs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} className="min-w-0 h-9 text-[13px]" />
+              <ShadInput type="number" min="0" value={r.qty} placeholder="Qty" aria-label="Qty rak" onChange={e => setFormRacks(rs => rs.map((x, j) => j === i ? { ...x, qty: e.target.value } : x))} className="min-w-0 h-9 text-[13px]" />
+              <Button type="button" variant="ghost" size="sm" className="h-9 w-9 shrink-0 p-0" disabled={Math.max(0, Math.floor(Number(r.qty) || 0)) > 0} title={Math.max(0, Math.floor(Number(r.qty) || 0)) > 0 ? 'Rak berisi stok tidak bisa dihapus — pindahkan dulu isinya ke rak lain' : 'Hapus rak'} aria-label="Hapus rak" onClick={() => setFormRacks(rs => rs.filter((_, j) => j !== i))}><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
             </div>
           ))}
           <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setFormRacks(rs => [...rs, { name: '', qty: '' }])}>+ Tambah rak</Button>

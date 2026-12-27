@@ -286,8 +286,8 @@ export default function OnlineOrders() {
                               {o.txId && <p><span className="font-semibold">Transaksi penjualan:</span> <span className="font-mono text-xs">{o.txId}</span></p>}
                               {o.salesOrderCreated === false && o.status === 'Selesai' && <p className="text-amber-700">Pencatatan sales order di CRM gagal saat penyelesaian.</p>}
                               {o.status === 'Dibayar' && (
-                                <div className="flex gap-2 pt-2">
-                                  <Input placeholder="Nomor resi pengiriman" value={resiInput} onChange={e => setResiInput(e.target.value)} />
+                                <div className="flex flex-wrap gap-2 pt-2">
+                                  <Input className="flex-1 min-w-[160px]" placeholder="Nomor resi pengiriman" value={resiInput} onChange={e => setResiInput(e.target.value)} />
                                   <Button size="sm" onClick={() => markShipped(o)}><Truck className="w-4 h-4 mr-1" /> Tandai Kirim</Button>
                                 </div>
                               )}

@@ -129,9 +129,9 @@ export default function Manufacturing() {
               <div>
                 <label className="form-label block mb-1.5">Produk jadi</label>
                 <Select value={(bomProduct) || '__all__'} onValueChange={v => setBomProduct((v === '__all__' ? '' : v))}>
-                  <SelectTrigger className="w-52"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
+                  <SelectTrigger className="w-52"><SelectValue placeholder="Pilih produk" /></SelectTrigger>
                   <SelectContent>
-                  <SelectItem value="__all__">— Pilih produk —</SelectItem>
+                  <SelectItem value="__all__">Pilih produk</SelectItem>
                     {db.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -205,9 +205,9 @@ export default function Manufacturing() {
               <div>
                 <label className="form-label block mb-1.5">BoM (produk jadi)</label>
                 <Select value={(moBom) || '__all__'} onValueChange={v => setMoBom((v === '__all__' ? '' : v))}>
-                  <SelectTrigger className="w-56"><SelectValue placeholder="— Pilih BoM aktif —" /></SelectTrigger>
+                  <SelectTrigger className="w-56"><SelectValue placeholder="Pilih BoM aktif" /></SelectTrigger>
                   <SelectContent>
-                  <SelectItem value="__all__">— Pilih BoM aktif —</SelectItem>
+                  <SelectItem value="__all__">Pilih BoM aktif</SelectItem>
                     {activeBoms.map(b => <SelectItem key={b.id} value={b.id}>{b.name} v{b.version} · {rp(bomUnitCost(b))}/unit</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -279,9 +279,9 @@ export default function Manufacturing() {
               <div>
                 <label className="form-label block mb-1.5">Manufacturing Order</label>
                 <Select value={(woMo) || '__all__'} onValueChange={v => setWoMo((v === '__all__' ? '' : v))}>
-                  <SelectTrigger className="w-56"><SelectValue placeholder="— Pilih MO —" /></SelectTrigger>
+                  <SelectTrigger className="w-56"><SelectValue placeholder="Pilih MO" /></SelectTrigger>
                   <SelectContent>
-                  <SelectItem value="__all__">— Pilih MO —</SelectItem>
+                  <SelectItem value="__all__">Pilih MO</SelectItem>
                     {mos.filter(m => m.status !== 'Dibatalkan').map(m => <SelectItem key={m.id} value={m.id}>{m.code} — {m.productName} ({m.status})</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -294,9 +294,9 @@ export default function Manufacturing() {
                   <div>
                     <label className="form-label block mb-1.5">Work center</label>
                     <Select value={(woForm.workCenterId) || '__all__'} onValueChange={v => setWoForm({ ...woForm, workCenterId: (v === '__all__' ? '' : v), hourlyRate: wcs.find(w => w.id === (v === '__all__' ? '' : v))?.hourlyRate ?? '' })}>
-                      <SelectTrigger className="w-44"><SelectValue placeholder="— Pilih —" /></SelectTrigger>
+                      <SelectTrigger className="w-44"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>
-                      <SelectItem value="__all__">— Pilih —</SelectItem>
+                      <SelectItem value="__all__">Pilih</SelectItem>
                         {wcs.map(w => <SelectItem key={w.id} value={w.id}>{w.name} ({rp(w.hourlyRate)}/jam)</SelectItem>)}
                       </SelectContent>
                     </Select>
@@ -304,9 +304,9 @@ export default function Manufacturing() {
                   <div>
                     <label className="form-label block mb-1.5">Penanggung jawab</label>
                     <Select value={(woForm.assignee) || '__all__'} onValueChange={v => setWoForm({ ...woForm, assignee: (v === '__all__' ? '' : v) })}>
-                      <SelectTrigger className="w-40"><SelectValue placeholder="— Pilih karyawan —" /></SelectTrigger>
+                      <SelectTrigger className="w-40"><SelectValue placeholder="Pilih karyawan" /></SelectTrigger>
                       <SelectContent>
-                      <SelectItem value="__all__">— Pilih karyawan —</SelectItem>
+                      <SelectItem value="__all__">Pilih karyawan</SelectItem>
                         {db.employees.map(p => <SelectItem key={p.id} value={p.name}>{p.name} ({p.role})</SelectItem>)}
                       </SelectContent>
                     </Select>
@@ -321,9 +321,9 @@ export default function Manufacturing() {
                       <div>
                         <label className="form-label block mb-1.5">Pemasok subkontrak</label>
                         <Select value={(woForm.supplierId) || '__all__'} onValueChange={v => setWoForm({ ...woForm, supplierId: (v === '__all__' ? '' : v) })}>
-                          <SelectTrigger className="w-44"><SelectValue placeholder="— Pilih pemasok —" /></SelectTrigger>
+                          <SelectTrigger className="w-44"><SelectValue placeholder="Pilih pemasok" /></SelectTrigger>
                           <SelectContent>
-                          <SelectItem value="__all__">— Pilih pemasok —</SelectItem>
+                          <SelectItem value="__all__">Pilih pemasok</SelectItem>
                             {db.suppliers.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                           </SelectContent>
                         </Select>

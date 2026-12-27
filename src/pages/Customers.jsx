@@ -49,7 +49,7 @@ export default function Customers() {
     logAction({
       action: 'buat', entity: 'pelanggan', entityId: pelanggan.id,
       detail: `Pelanggan "${pelanggan.name}" ditambah`,
-      before: null, after: { name: pelanggan.name, phone: pelanggan.phone || '—', note: pelanggan.note || '—' },
+      before: null, after: { name: pelanggan.name, phone: pelanggan.phone || '', note: pelanggan.note || '' },
     })
     toast({ title: 'Pelanggan ditambahkan' })
   }

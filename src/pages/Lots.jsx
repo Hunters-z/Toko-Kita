@@ -84,9 +84,9 @@ export default function Lots() {
           <label className="flex flex-col gap-1.5">
             <Label>Produk</Label>
             <Select value={(form.productId) || '__all__'} required onValueChange={v => setForm({ ...form, productId: (v === '__all__' ? '' : v) })}>
-              <SelectTrigger className="w-48 h-9 text-[13px]"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
+              <SelectTrigger className="w-48 h-9 text-[13px]"><SelectValue placeholder="Pilih produk" /></SelectTrigger>
               <SelectContent>
-              <SelectItem value="__all__">— Pilih produk —</SelectItem>
+              <SelectItem value="__all__">Pilih produk</SelectItem>
                 {db.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name} (stok {p.stock})</SelectItem>)}
               </SelectContent>
             </Select>
@@ -98,9 +98,9 @@ export default function Lots() {
           <label className="flex flex-col gap-1.5">
             <Label>Gudang</Label>
             <Select value={(form.warehouseId) || '__all__'} onValueChange={v => setForm({ ...form, warehouseId: (v === '__all__' ? '' : v), locationId: '' })}>
-              <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="— Pilih gudang —" /></SelectTrigger>
+              <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="Pilih gudang" /></SelectTrigger>
               <SelectContent>
-              <SelectItem value="__all__">— Pilih gudang —</SelectItem>
+              <SelectItem value="__all__">Pilih gudang</SelectItem>
                 {warehouses.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
               </SelectContent>
             </Select>
@@ -108,9 +108,9 @@ export default function Lots() {
           <label className="flex flex-col gap-1.5">
             <Label>Lokasi</Label>
             <Select value={(form.locationId) || '__all__'} onValueChange={v => setForm({ ...form, locationId: (v === '__all__' ? '' : v) })}>
-              <SelectTrigger className="w-36 h-9 text-[13px]"><SelectValue placeholder="— Tanpa lokasi —" /></SelectTrigger>
+              <SelectTrigger className="w-36 h-9 text-[13px]"><SelectValue placeholder="Tanpa lokasi" /></SelectTrigger>
               <SelectContent>
-              <SelectItem value="__all__">— Tanpa lokasi —</SelectItem>
+              <SelectItem value="__all__">Tanpa lokasi</SelectItem>
                 {locations.filter(l => l.warehouseId === form.warehouseId).map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
               </SelectContent>
             </Select>

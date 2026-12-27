@@ -89,7 +89,7 @@ export default function Coupons() {
               <Input placeholder="mis. HEMAT10" value={cpn.code}
                 onChange={e => setCpn({ ...cpn, code: e.target.value.toUpperCase() })} /></div>
             <div><label className={label}>Jenis diskon</label>
-              <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              <select className="flex h-11 w-full rounded-xl border border-input bg-card px-3.5 text-sm font-medium shadow-[0_1px_2px_rgb(15_23_42/0.06)]"
                 value={cpn.type} onChange={e => setCpn({ ...cpn, type: e.target.value })}>
                 <option value="percent">Persen (%)</option>
                 <option value="fixed">Nominal (Rp)</option>

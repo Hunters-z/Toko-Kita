@@ -169,7 +169,7 @@ export function BarcodeScannerModal({ onScan, onClose }) {
               placeholder="Atau ketik/scan manual..."
               value={manual}
               onChange={e => setManual(e.target.value)}
-              className="flex-1 text-xs bg-card2"
+              className="flex-1 min-w-0 text-xs bg-card2"
             />
             <Button type="submit" size="sm" className="rounded-xl text-xs px-3">OK</Button>
           </div>

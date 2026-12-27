@@ -11,14 +11,19 @@ const SelectTrigger = React.forwardRef(({ className, children, ...props }, ref) 
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "group flex h-10 w-full items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-input bg-card px-3.5 py-2 text-sm text-foreground transition-[border-color,box-shadow,background-color] duration-150 hover:border-muted-foreground/40 focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/20 data-[placeholder]:text-muted-foreground/70 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-[3px] aria-[invalid=true]:ring-destructive/20 disabled:cursor-not-allowed disabled:bg-muted/50 disabled:opacity-50 [&>span]:line-clamp-1",
+      // Dropdown menarik (2026-12-27): permukaan card bergradasi sangat
+      // halus, bayangan tipis, chevron dalam pill biru muda yang jadi
+      // biru penuh saat panel terbuka. Placeholder tetap redup.
+      "group flex h-11 w-full cursor-pointer items-center justify-between gap-2 whitespace-nowrap rounded-xl border border-input bg-gradient-to-b from-card to-muted/40 py-1 pl-3.5 pr-1 text-sm font-medium text-foreground shadow-[0_1px_2px_rgb(15_23_42/0.06)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-primary/40 hover:shadow-[0_2px_8px_-2px_rgb(37_99_235/0.25)] focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/20 data-[state=open]:border-primary data-[state=open]:ring-[3px] data-[state=open]:ring-primary/20 data-[placeholder]:font-normal data-[placeholder]:text-muted-foreground/80 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-[3px] aria-[invalid=true]:ring-destructive/20 disabled:cursor-not-allowed disabled:bg-muted/50 disabled:opacity-50 [&>span]:line-clamp-1",
       className
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-premium group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
+      <span className="grid w-8 shrink-0 self-stretch place-items-center rounded-lg bg-primary/10 text-primary transition-colors duration-150 group-hover:bg-primary/15 group-data-[state=open]:bg-primary group-data-[state=open]:text-primary-foreground">
+        <ChevronDown className="h-4 w-4 transition-transform duration-200 ease-premium group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
+      </span>
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ))
@@ -45,7 +50,7 @@ const SelectContent = React.forwardRef(({ className, children, position = "poppe
       className={cn(
         // Membuka dari trigger-nya: origin Radix + geser masuk per
         // sisi, 260ms ease-out (item di dalamnya stagger 50ms, CSS).
-        "relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-pop origin-[--radix-select-content-transform-origin] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        "relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-[0_16px_40px_-12px_rgb(15_23_42/0.35)] origin-[--radix-select-content-transform-origin] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         className
       )}
       position={position}
@@ -53,7 +58,7 @@ const SelectContent = React.forwardRef(({ className, children, position = "poppe
       {...props}
     >
       <SelectScrollUpButton />
-      <SelectPrimitive.Viewport className={cn("p-1", position === "popper" && "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]")}>
+      <SelectPrimitive.Viewport className={cn("p-1.5", position === "popper" && "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]")}>
         {children}
       </SelectPrimitive.Viewport>
       <SelectScrollDownButton />
@@ -63,7 +68,7 @@ const SelectContent = React.forwardRef(({ className, children, position = "poppe
 SelectContent.displayName = SelectPrimitive.Content.displayName
 
 const SelectLabel = React.forwardRef(({ className, ...props }, ref) => (
-  <SelectPrimitive.Label ref={ref} className={cn("px-2 py-1.5 text-xs font-medium text-muted-foreground", className)} {...props} />
+  <SelectPrimitive.Label ref={ref} className={cn("px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground", className)} {...props} />
 ))
 SelectLabel.displayName = SelectPrimitive.Label.displayName
 
@@ -71,14 +76,14 @@ const SelectItem = React.forwardRef(({ className, children, ...props }, ref) => 
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-md py-1.5 pl-2 pr-8 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-pointer select-none items-center rounded-lg py-2 pl-2.5 pr-9 text-sm outline-none transition-colors duration-100 focus:bg-primary/10 focus:text-foreground data-[state=checked]:bg-primary/10 data-[state=checked]:font-semibold data-[state=checked]:text-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}
   >
-    <span className="absolute right-2 flex h-4 w-4 items-center justify-center">
+    <span className="absolute right-2 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground empty:hidden">
       <SelectPrimitive.ItemIndicator>
-        <Check className="h-4 w-4 text-primary" />
+        <Check className="h-3 w-3" strokeWidth={3} />
       </SelectPrimitive.ItemIndicator>
     </span>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

@@ -766,7 +766,7 @@ export default function PublicStore() {
             </div>
             <div className="flex shrink-0 items-center justify-end">
               <Select value={sortBy} onValueChange={v => setSortBy(v)} open={sortOpen} onOpenChange={setSortOpen}>
-                <SelectTrigger className="h-9 w-9 justify-center px-0 [&>svg:nth-of-type(2)]:hidden" aria-label={t(lang, 'sortAria')} title={t(lang, 'sortAria')}>
+                <SelectTrigger className="h-9 w-9 justify-center px-0 [&>span:last-child]:hidden" aria-label={t(lang, 'sortAria')} title={t(lang, 'sortAria')}>
                   <ArrowUpDown className="h-4 w-4" aria-hidden="true" /><span className="sr-only"><SelectValue placeholder={t(lang, 'sortLabel')} /></span>
                 </SelectTrigger>
                 <SelectContent>

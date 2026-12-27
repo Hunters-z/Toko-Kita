@@ -466,7 +466,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                   <div className="space-y-1.5">
                     <Label>Karyawan</Label>
                     <Select value={izin.employeeId} onValueChange={v => setIzin({ ...izin, employeeId: v })}>
-                      <SelectTrigger><SelectValue placeholder="— pilih karyawan —" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder="Pilih karyawan" /></SelectTrigger>
                       <SelectContent>
                         {db.employees?.filter(e => e.active !== false).map(e => <SelectItem key={e.id} value={e.id}>{e.name} ({e.role})</SelectItem>)}
                       </SelectContent>
@@ -765,7 +765,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
         <FaceCaptureDialog
           open
           onOpenChange={o => { if (!o) setSelfie(null) }}
-          title={selfie.mode === 'in' ? `Verifikasi wajah — absen masuk ${selfie.emp.name}` : `Verifikasi wajah — absen pulang ${selfie.emp.name}`}
+          title={selfie.mode === 'in' ? `Verifikasi wajah Absen masuk ${selfie.emp.name}` : `Verifikasi wajah absen pulang ${selfie.emp.name}`}
           description="Arahkan wajah ke kamera langsung (tanpa unggah foto). Wajah dicocokkan dengan wajah yang didaftarkan di menu Karyawan, lalu lokasi dicek di dalam radius toko."
           cekWajah={photo => verifikasiWajah(photo, selfie.emp.faceDescriptor)}
           onSubmit={(photo, hasil) => simpanAbsen(selfie.mode, selfie.emp, photo, hasil?.distance)}

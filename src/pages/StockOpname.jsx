@@ -325,9 +325,9 @@ export default function StockOpname() {
             <label className="block">
               <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Gudang</span>
               <Select value={(opnameWarehouse) || '__all__'} onValueChange={v => { setOpnameWarehouse((v === '__all__' ? '' : v)); setOpnameLocation('') }}>
-                <SelectTrigger className="h-10 w-full text-[13px]"><SelectValue placeholder="— Semua gudang —" /></SelectTrigger>
+                <SelectTrigger className="h-10 w-full text-[13px]"><SelectValue placeholder="Semua gudang" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__all__">— Semua gudang —</SelectItem>
+                  <SelectItem value="__all__">Semua gudang</SelectItem>
                   {warehouses.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -335,9 +335,9 @@ export default function StockOpname() {
             <label className="block">
               <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Lokasi</span>
               <Select value={(opnameLocation) || '__all__'} disabled={!opnameWarehouse} onValueChange={v => setOpnameLocation((v === '__all__' ? '' : v))}>
-                <SelectTrigger className="h-10 w-full text-[13px]"><SelectValue placeholder="— Semua lokasi —" /></SelectTrigger>
+                <SelectTrigger className="h-10 w-full text-[13px]"><SelectValue placeholder="Semua lokasi" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__all__">— Semua lokasi —</SelectItem>
+                  <SelectItem value="__all__">Semua lokasi</SelectItem>
                   {locations.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -408,9 +408,9 @@ export default function StockOpname() {
                   <div className="flex items-end gap-2 sm:shrink-0">
                     {getLots(p.id).length > 0 && (
                       <Select value={(entry?.lotId || '') || '__all__'} onValueChange={v => handleEntry(p.id, entry?.physicalStock ?? '', activeZone, (v === '__all__' ? '' : v))}>
-                        <SelectTrigger className="h-10 w-32 text-[12px]"><SelectValue placeholder="— Lot —" /></SelectTrigger>
+                        <SelectTrigger className="h-10 w-32 text-[12px]"><SelectValue placeholder="Lot" /></SelectTrigger>
                         <SelectContent>
-                        <SelectItem value="__all__">— Lot —</SelectItem>
+                        <SelectItem value="__all__">Lot</SelectItem>
                           {getLots(p.id).map(l => <SelectItem key={l.id} value={l.id}>{l.lotNumber} ({l.qty})</SelectItem>)}
                         </SelectContent>
                       </Select>

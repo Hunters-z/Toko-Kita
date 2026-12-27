@@ -80,9 +80,9 @@ export default function Maintenance() {
                 <Button size="sm" variant="destructive" onClick={() => hapus(it.id)}>Hapus</Button>
               </div>
             </div>
-            <form onSubmit={e => tambahRiwayat(it.id, e)} className="flex gap-2 mt-3">
-              <ShadInput className="h-9 text-[13px] flex-1" placeholder="Catatan perawatan (misal: ganti oli, bersihkan filter)…" value={(historyForm[it.id] || {}).note || ''} onChange={e => setHistoryForm(f => ({ ...f, [it.id]: { ...(f[it.id] || {}), note: e.target.value } }))} />
-              <ShadInput className="h-9 text-[13px] w-36" type="date" value={(historyForm[it.id] || {}).date || ''} onChange={e => setHistoryForm(f => ({ ...f, [it.id]: { ...(f[it.id] || {}), date: e.target.value } }))} />
+            <form onSubmit={e => tambahRiwayat(it.id, e)} className="flex flex-wrap gap-2 mt-3">
+              <ShadInput className="h-9 text-[13px] flex-1 min-w-[180px]" placeholder="Catatan perawatan (misal: ganti oli, bersihkan filter)…" value={(historyForm[it.id] || {}).note || ''} onChange={e => setHistoryForm(f => ({ ...f, [it.id]: { ...(f[it.id] || {}), note: e.target.value } }))} />
+              <ShadInput className="h-9 text-[13px] w-36 shrink-0" type="date" value={(historyForm[it.id] || {}).date || ''} onChange={e => setHistoryForm(f => ({ ...f, [it.id]: { ...(f[it.id] || {}), date: e.target.value } }))} />
               <Button size="sm" type="submit">Catat perawatan</Button>
             </form>
             <div className="mt-2 space-y-1">

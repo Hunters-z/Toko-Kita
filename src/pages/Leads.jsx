@@ -148,9 +148,9 @@ export default function Leads() {
           <form onSubmit={submitAct} className="form-grid">
             <label className="form-label flex flex-col gap-1.5">Lead
               <Select value={(actForm.leadId) || '__all__'} onValueChange={v => setActForm({ ...actForm, leadId: (v === '__all__' ? '' : v) })}>
-                <SelectTrigger className="h-9 w-44 text-[13px]"><SelectValue placeholder="— Pilih lead —" /></SelectTrigger>
+                <SelectTrigger className="h-9 w-44 text-[13px]"><SelectValue placeholder="Pilih lead" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— Pilih lead —</SelectItem>
+                <SelectItem value="__all__">Pilih lead</SelectItem>
                   {leads.filter(l => l.stage !== 'Kalah' && l.stage !== 'Menang').map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
                 </SelectContent>
               </Select>

@@ -196,9 +196,9 @@ export default function Campaigns() {
             <div>
               <label className="form-label block">Template (opsional)</label>
               <Select value={(templateId) || '__all__'} onValueChange={v => { setTemplateId((v === '__all__' ? '' : v)); setCustomMsg(''); }}>
-                <SelectTrigger className="mt-1"><SelectValue placeholder="— tulis pesan sendiri —" /></SelectTrigger>
+                <SelectTrigger className="mt-1"><SelectValue placeholder="Tulis pesan sendiri" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— tulis pesan sendiri —</SelectItem>
+                <SelectItem value="__all__">Tulis pesan sendiri</SelectItem>
                   {templates.map(t => <SelectItem key={t.id} value={t.id}>{t.name} ({t.channel})</SelectItem>)}
                 </SelectContent>
               </Select>

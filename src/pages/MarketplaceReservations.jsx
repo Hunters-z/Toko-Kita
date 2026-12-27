@@ -457,9 +457,9 @@ export default function MarketplaceReservations() {
               <div className="space-y-1.5">
                 <Label>Marketplace</Label>
                 <Select value={form.marketplaceId} onValueChange={v => setForm(f => ({ ...f, marketplaceId: v }))}>
-                  <SelectTrigger><SelectValue placeholder="— Pilih marketplace —" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Pilih marketplace" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__" disabled>— Pilih marketplace —</SelectItem>
+                    <SelectItem value="__none__" disabled>Pilih marketplace</SelectItem>
                     {activeMarketplaces.map(mp => <SelectItem key={mp.id} value={mp.id}>{mp.name}{feeText(mp) !== '—' ? ` · fee ${feeText(mp)}` : ''}</SelectItem>)}
                   </SelectContent>
                 </Select>

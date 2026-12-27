@@ -40,9 +40,9 @@ export default function OwnerAssign({ customers, currentOwnerId, onAssign }) {
       <div className="form-grid">
         <label className="form-label flex flex-col gap-1.5">Tetapkan pemilik
           <Select value={selected || '__none__'} onValueChange={v => setSelected(v === '__none__' ? '' : v)}>
-            <SelectTrigger className="h-9 w-64 text-[13px]"><SelectValue placeholder="— Pilih pelanggan —" /></SelectTrigger>
+            <SelectTrigger className="h-9 w-64 text-[13px]"><SelectValue placeholder="Pilih pelanggan" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="__none__">— Pilih pelanggan —</SelectItem>
+              <SelectItem value="__none__">Pilih pelanggan</SelectItem>
               {(customers || []).map(c => <SelectItem key={c.id} value={c.id}>{c.name} ({c.phone || 'tanpa HP'})</SelectItem>)}
             </SelectContent>
           </Select>

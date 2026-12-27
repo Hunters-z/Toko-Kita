@@ -94,7 +94,7 @@ export default function Projects() {
               <div className="flex flex-wrap gap-2 items-center justify-between">
                 <div>
                   <b className="text-[14px]">{p.name}</b>
-                  <span className="text-muted-foreground text-[12px] block">{p.owner ? `Penanggung jawab: ${p.owner}` : 'Penanggung jawab: —'} · Tenggat: {p.deadline || '—'}</span>
+                  <span className="text-muted-foreground text-[12px] block">{p.owner ? `Penanggung jawab: ${p.owner}` : 'Penanggung jawab: '} · Tenggat: {p.deadline || ''}</span>
                   {p.description && <span className="text-[12px] block mt-0.5">{p.description}</span>}
                 </div>
                 <div className="flex gap-2 items-center">
@@ -104,7 +104,7 @@ export default function Projects() {
                 </div>
               </div>
               <form onSubmit={e => tambahTugas(p.id, e)} className="flex gap-2 mt-3">
-                <ShadInput className="h-9 text-[13px] flex-1" placeholder="Tulis tugas baru…" value={(taskForm[p.id] || {}).title || ''} onChange={e => setTaskForm(f => ({ ...f, [p.id]: { title: e.target.value } }))} />
+                <ShadInput className="h-9 text-[13px] flex-1 min-w-0" placeholder="Tulis tugas baru…" value={(taskForm[p.id] || {}).title || ''} onChange={e => setTaskForm(f => ({ ...f, [p.id]: { title: e.target.value } }))} />
                 <Button size="sm" type="submit">Tambah tugas</Button>
               </form>
               <div className="mt-2 space-y-1.5">

@@ -1240,7 +1240,7 @@ export default function POS({ mode } = {}) {
                 </div>
               )}
               {isPrint && isDimensional(l.p) && (
-                <div className="flex items-center gap-2 mt-1.5 pl-10">
+                <div className="flex flex-wrap items-center gap-2 mt-1.5 pl-10">
                   <label className="text-[11px] text-muted-foreground flex items-center gap-1">Pjg (m)
                     <Input type="text" inputMode="decimal" value={l.lengthM ?? ''} onChange={e => setCart(c => c.map(x => cartLineKey(x.p.id, x.variant?.id) === lineKey ? { ...x, lengthM: e.target.value } : x))} className="w-16 h-7 text-[12px]" />
                   </label>
@@ -1286,7 +1286,7 @@ export default function POS({ mode } = {}) {
               </div>
               {splitOn && <>
                 {splitRows.map((row, idx) => (
-                  <div key={row.key} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
+                  <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 items-center">
                     <Select value={row.method} onValueChange={v => setSplitRows(rows => rows.map(r => r.key === row.key ? { ...r, method: v } : r))}>
                       <SelectTrigger className="w-full text-[12px]"><SelectValue placeholder="Pilih" /></SelectTrigger>
                       <SelectContent>

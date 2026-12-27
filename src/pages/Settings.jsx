@@ -695,7 +695,7 @@ export default function Settings() {
             <div className="font-semibold">Status sinkronisasi backend</div>
             <div>Backend aktif: <b>{backendCfg.adapter === 'cloud' ? 'Supabase otomatis (server)' : backendCfg.adapter === 'turso' ? 'Turso otomatis (server)' : backendCfg.adapter === 'firebase' ? 'Firebase otomatis (server)' : backendCfg.adapter === 'mysql' ? 'MySQL (server sendiri)' : 'Lokal'}</b></div>
             {dbStatusRingkas.keadaan === 'belum' ? (
-              <div className="text-muted-foreground">Belum pernah sinkron untuk backend ini{backendCfg.adapter === 'local' ? ' — mode lokal tidak menyinkronkan data ke mana pun.' : ' — tekan "Sinkron Sekarang" untuk menarik data dari backend dan mendorong data lokal.'}</div>
+              <div className="text-muted-foreground">Belum pernah sinkron untuk backend ini{backendCfg.adapter === 'local' ? ' Mode lokal tidak menyinkronkan data ke mana pun.' : ' tekan "Sinkron Sekarang" untuk menarik data dari backend dan mendorong data lokal.'}</div>
             ) : (
               <>
                 <div>Terakhir sinkron: <b>{dbStatusRingkas.terakhirPada ? new Date(dbStatusRingkas.terakhirPada).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}</b></div>

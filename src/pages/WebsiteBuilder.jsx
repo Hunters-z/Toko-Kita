@@ -149,11 +149,11 @@ export default function WebsiteBuilder() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1"><label className="form-label block">Posisi gambar</label>
-                <select className="h-10 w-full rounded-lg border bg-transparent px-2 text-sm" value={data.heroImageMode||'right'} onChange={e=>set({heroImageMode:e.target.value})}>
+                <select className="h-11 w-full rounded-xl border border-input bg-card px-3.5 text-sm font-medium shadow-[0_1px_2px_rgb(15_23_42/0.06)]" value={data.heroImageMode||'right'} onChange={e=>set({heroImageMode:e.target.value})}>
                   <option value="right">Di kanan teks</option><option value="background">Latar belakang hero</option><option value="hidden">Sembunyikan gambar</option>
                 </select></div>
               <div className="space-y-1"><label className="form-label block">Rata teks</label>
-                <select className="h-10 w-full rounded-lg border bg-transparent px-2 text-sm" value={data.heroAlign||'left'} onChange={e=>set({heroAlign:e.target.value})}>
+                <select className="h-11 w-full rounded-xl border border-input bg-card px-3.5 text-sm font-medium shadow-[0_1px_2px_rgb(15_23_42/0.06)]" value={data.heroAlign||'left'} onChange={e=>set({heroAlign:e.target.value})}>
                   <option value="left">Kiri</option><option value="center">Tengah</option>
                 </select></div>
             </div>
@@ -194,7 +194,7 @@ export default function WebsiteBuilder() {
             <div className="rounded-xl border bg-slate-50 p-4 dark:bg-slate-900">
               <p className="mb-2 text-xs font-semibold text-muted-foreground">Tampil di hero seperti ini</p>
               {data.promoBannerActive && data.promoBanner ? <span className="pill">{data.promoBanner}</span> : <span className="pill opacity-60">{data.promoBanner || 'Teks promo kamu'}</span>}
-              <p className="mt-3 text-xs text-muted-foreground">{data.promoBannerActive && data.promoBanner ? 'Aktif — badge ini tampil di hero toko online.' : 'Belum tampil — isi teks lalu aktifkan toggle di atas.'}</p>
+              <p className="mt-3 text-xs text-muted-foreground">{data.promoBannerActive && data.promoBanner ? 'Aktif Badge ini tampil di hero toko online.' : 'Belum tampil isi teks lalu aktifkan toggle di atas.'}</p>
             </div>
             <p className="text-xs text-muted-foreground">Ini badge promo kecil di hero; banner geser besar diatur di kartu “Banner promo geser” di bawah.</p>
           </CardContent>

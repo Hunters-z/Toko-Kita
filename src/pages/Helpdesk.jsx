@@ -112,9 +112,9 @@ export default function Helpdesk() {
                 </div>
               ))}
             </div>
-            <form onSubmit={e => balas(t.id, e)} className="flex gap-2 mt-3">
-              <ShadInput className="h-9 text-[13px] w-32" placeholder="Nama penjawab" value={(replyForm[t.id] || {}).by || ''} onChange={e => setReplyForm(f => ({ ...f, [t.id]: { ...(f[t.id] || {}), by: e.target.value } }))} />
-              <ShadInput className="h-9 text-[13px] flex-1" placeholder="Tulis balasan…" value={(replyForm[t.id] || {}).text || ''} onChange={e => setReplyForm(f => ({ ...f, [t.id]: { ...(f[t.id] || {}), text: e.target.value } }))} />
+            <form onSubmit={e => balas(t.id, e)} className="flex flex-wrap gap-2 mt-3">
+              <ShadInput className="h-9 text-[13px] w-32 shrink-0" placeholder="Nama penjawab" value={(replyForm[t.id] || {}).by || ''} onChange={e => setReplyForm(f => ({ ...f, [t.id]: { ...(f[t.id] || {}), by: e.target.value } }))} />
+              <ShadInput className="h-9 text-[13px] flex-1 min-w-[160px]" placeholder="Tulis balasan…" value={(replyForm[t.id] || {}).text || ''} onChange={e => setReplyForm(f => ({ ...f, [t.id]: { ...(f[t.id] || {}), text: e.target.value } }))} />
               <Button size="sm" type="submit">Balas</Button>
             </form>
           </div>

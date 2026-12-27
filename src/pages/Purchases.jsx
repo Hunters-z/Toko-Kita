@@ -130,9 +130,9 @@ export default function Purchases() {
           <div>
             <label className="form-label block mb-1.5">Pemasok</label>
             <Select value={(supplierId) || '__all__'} onValueChange={v => setSupplierId((v === '__all__' ? '' : v))}>
-              <SelectTrigger className="w-52"><SelectValue placeholder="— Pilih pemasok —" /></SelectTrigger>
+              <SelectTrigger className="w-52"><SelectValue placeholder="Pilih pemasok" /></SelectTrigger>
               <SelectContent>
-              <SelectItem value="__all__">— Pilih pemasok —</SelectItem>
+              <SelectItem value="__all__">Pilih pemasok</SelectItem>
                 {db.suppliers.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
               </SelectContent>
             </Select>
@@ -145,31 +145,40 @@ export default function Purchases() {
             <div>
               <label className="form-label block mb-1.5">Sales Order pelanggan</label>
               <Select value={(salesOrderId) || '__all__'} onValueChange={v => setSalesOrderId((v === '__all__' ? '' : v))}>
-                <SelectTrigger className="w-64"><SelectValue placeholder="— Pilih sales order —" /></SelectTrigger>
+                <SelectTrigger className="w-64"><SelectValue placeholder="Pilih sales order" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— Pilih sales order —</SelectItem>
+                <SelectItem value="__all__">Pilih sales order</SelectItem>
                   {salesOrders.map(o => <SelectItem key={o.id} value={o.id}>{o.id} — {o.customer || o.name || ''}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
           )}
-          <Button size="sm" onClick={saveDraft} disabled={!lines.length}>Simpan sebagai Draft ({rp(lines.reduce((s, l) => s + l.qty * l.cost, 0))})</Button>
         </div>
         {isDropship && <p className="text-[12px] text-muted-foreground mb-2">PO dropship: saat diterima, barang langsung tercatat terkirim ke pelanggan dan tidak masuk stok.</p>}
         {lines.map((l, i) => (
-          <div key={i} className="form-grid mb-2">
-            <Select value={l.productId} onValueChange={v => setLine(i, 'productId', v)}>
-              <SelectTrigger className="w-48"><SelectValue placeholder="Pilih" /></SelectTrigger>
-              <SelectContent>
-              {db.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Input className="w-20" type="number" min="1" value={l.qty} onChange={e => setLine(i, 'qty', e.target.value)} placeholder="Qty" />
-            <Input className="w-32" type="number" value={l.cost} onChange={e => setLine(i, 'cost', e.target.value)} placeholder="Harga beli" />
-            <Button variant="ghost" size="icon" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Hapus baris" className="h-7 w-7 text-coral px-2"><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
-            {cheapestHint(l.productId) && <span className="text-[11px] text-muted-foreground w-full">{cheapestHint(l.productId)}</span>}
+          <div key={i} className="mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_2.5rem] items-end gap-3 rounded-xl border border-line p-3 sm:grid-cols-[minmax(0,1fr)_6rem_9rem_2.5rem]">
+            <div className="col-span-3 min-w-0 sm:col-span-1">
+              <label className="form-label mb-1.5 block">Barang</label>
+              <Select value={l.productId} onValueChange={v => setLine(i, 'productId', v)}>
+                <SelectTrigger className="w-full min-w-0"><SelectValue placeholder="Pilih barang" /></SelectTrigger>
+                <SelectContent>
+                {db.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="min-w-0">
+              <label className="form-label mb-1.5 block">Qty</label>
+              <Input className="w-full min-w-0" type="number" min="1" value={l.qty} onChange={e => setLine(i, 'qty', e.target.value)} placeholder="Qty" />
+            </div>
+            <div className="min-w-0">
+              <label className="form-label mb-1.5 block">Harga beli (Rp)</label>
+              <Input className="w-full min-w-0" type="number" min="0" value={l.cost} onChange={e => setLine(i, 'cost', e.target.value)} placeholder="Harga beli" />
+            </div>
+            <Button variant="ghost" size="icon" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Hapus baris" title="Hapus baris" className="h-10 w-10 shrink-0 justify-self-end text-coral"><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
+            {cheapestHint(l.productId) && <span className="col-span-3 text-[11px] text-muted-foreground sm:col-span-4">{cheapestHint(l.productId)}</span>}
           </div>
         ))}
+        <Button size="sm" onClick={saveDraft} disabled={!lines.length}>Simpan sebagai Draft ({rp(lines.reduce((s, l) => s + l.qty * l.cost, 0))})</Button>
       </Card>
       <Card title="Riwayat pembelian">
         {scanning && <BarcodeScannerModal onScan={handleScan} onClose={() => setScanning(false)} />}

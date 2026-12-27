@@ -90,9 +90,9 @@ export default function VendorBills() {
           <div>
             <label className="form-label block mb-1.5">PO yang diterima</label>
             <Select value={(poId) || '__all__'} onValueChange={v => setPoId((v === '__all__' ? '' : v))}>
-              <SelectTrigger className="w-72"><SelectValue placeholder="— Pilih PO —" /></SelectTrigger>
+              <SelectTrigger className="w-72"><SelectValue placeholder="Pilih PO" /></SelectTrigger>
               <SelectContent>
-              <SelectItem value="__all__">— Pilih PO —</SelectItem>
+              <SelectItem value="__all__">Pilih PO</SelectItem>
                 {billablePOs.map(po => (
                   <SelectItem key={po.id} value={po.id}>{po.id.slice(0, 10)} — {sname(po.supplierId)} ({po.status})</SelectItem>
                 ))}

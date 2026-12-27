@@ -133,7 +133,7 @@ export default function RFQ() {
               {db.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Input className="w-20" type="number" min="1" value={l.qty} onChange={e => setLine(i, 'qty', e.target.value)} placeholder="Qty" />
+            <Input className="!w-20 shrink-0" type="number" min="1" value={l.qty} onChange={e => setLine(i, 'qty', e.target.value)} placeholder="Qty" />
             <Button variant="ghost" size="icon" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Hapus baris" className="h-7 w-7 text-coral px-2"><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
             {cheapestPriceFor(l.productId) && <span className="text-[11px] text-muted-foreground w-full">Harga termurah tercatat: {rp(cheapestPriceFor(l.productId).price)} dari {sname(cheapestPriceFor(l.productId).supplierId)}</span>}
           </div>

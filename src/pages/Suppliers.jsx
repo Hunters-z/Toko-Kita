@@ -39,8 +39,8 @@ export default function Suppliers() {
     logAction({
       action: editingId ? 'ubah' : 'buat', entity: 'pemasok', entityId: supplier.id,
       detail: editingId ? `Pemasok "${supplier.name}" diubah` : `Pemasok "${supplier.name}" ditambah`,
-      before: before ? { name: before.name, phone: before.phone || '—', email: before.email || '—', termin: termLabel(before) } : null,
-      after: { name: supplier.name, phone: supplier.phone || '—', email: supplier.email || '—', termin: termLabel(supplier) },
+      before: before ? { name: before.name, phone: before.phone || '', email: before.email || '', termin: termLabel(before) } : null,
+      after: { name: supplier.name, phone: supplier.phone || '', email: supplier.email || '', termin: termLabel(supplier) },
     })
   }
   const edit = s => { setForm({ ...EMPTY, ...s }); setEditingId(s.id) }

@@ -123,9 +123,9 @@ export default function Aging() {
           <form onSubmit={addFollowup} className="form-grid">
             <label className="form-label flex flex-col gap-1.5">Invoice
               <Select value={(followForm.invoiceId) || '__all__'} onValueChange={v => setFollowForm({ ...followForm, invoiceId: (v === '__all__' ? '' : v) })}>
-                <SelectTrigger className="text-[13px]"><SelectValue placeholder="— pilih invoice —" /></SelectTrigger>
+                <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih invoice" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— pilih invoice —</SelectItem>
+                <SelectItem value="__all__">Pilih invoice</SelectItem>
                   {open.map((i) => <SelectItem key={i.id} value={i.id}>{i.id} — {i.customer} (sisa {rp(i.remaining)})</SelectItem>)}
                 </SelectContent>
               </Select></label>

@@ -131,9 +131,9 @@ export default function Warehouses() {
             <label className="flex flex-col gap-1.5">
               <Label>Gudang</Label>
               <Select value={(locForm.warehouseId) || '__all__'} required onValueChange={v => setLocForm({ ...locForm, warehouseId: (v === '__all__' ? '' : v) })}>
-                <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="— Pilih gudang —" /></SelectTrigger>
+                <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="Pilih gudang" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— Pilih gudang —</SelectItem>
+                <SelectItem value="__all__">Pilih gudang</SelectItem>
                   {warehouses.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -151,9 +151,9 @@ export default function Warehouses() {
             <label className="flex flex-col gap-1.5">
               <Label>Produk</Label>
               <Select value={(transfer.productId) || '__all__'} required onValueChange={v => setTransfer({ ...transfer, productId: (v === '__all__' ? '' : v) })}>
-                <SelectTrigger className="w-48 h-9 text-[13px]"><SelectValue placeholder="— Pilih produk —" /></SelectTrigger>
+                <SelectTrigger className="w-48 h-9 text-[13px]"><SelectValue placeholder="Pilih produk" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— Pilih produk —</SelectItem>
+                <SelectItem value="__all__">Pilih produk</SelectItem>
                   {db.products.map(p => <SelectItem key={p.id} value={p.id}>{p.name} (stok {p.stock})</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -162,9 +162,9 @@ export default function Warehouses() {
             <label className="flex flex-col gap-1.5">
               <Label>Dari gudang</Label>
               <Select value={(transfer.fromWarehouseId) || '__all__'} required onValueChange={v => setTransfer({ ...transfer, fromWarehouseId: (v === '__all__' ? '' : v), fromLocationId: '' })}>
-                <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="— Asal —" /></SelectTrigger>
+                <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="Asal" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— Asal —</SelectItem>
+                <SelectItem value="__all__">Asal</SelectItem>
                   {warehouses.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -172,9 +172,9 @@ export default function Warehouses() {
             <label className="flex flex-col gap-1.5">
               <Label>Dari lokasi</Label>
               <Select value={(transfer.fromLocationId) || '__all__'} onValueChange={v => setTransfer({ ...transfer, fromLocationId: (v === '__all__' ? '' : v) })}>
-                <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="— Semua —" /></SelectTrigger>
+                <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="Semua" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— Semua —</SelectItem>
+                <SelectItem value="__all__">Semua</SelectItem>
                   {locations.filter(l => l.warehouseId === transfer.fromWarehouseId).map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -182,9 +182,9 @@ export default function Warehouses() {
             <label className="flex flex-col gap-1.5">
               <Label>Ke gudang</Label>
               <Select value={(transfer.toWarehouseId) || '__all__'} required onValueChange={v => setTransfer({ ...transfer, toWarehouseId: (v === '__all__' ? '' : v), toLocationId: '' })}>
-                <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="— Tujuan —" /></SelectTrigger>
+                <SelectTrigger className="w-44 h-9 text-[13px]"><SelectValue placeholder="Tujuan" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— Tujuan —</SelectItem>
+                <SelectItem value="__all__">Tujuan</SelectItem>
                   {warehouses.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -192,9 +192,9 @@ export default function Warehouses() {
             <label className="flex flex-col gap-1.5">
               <Label>Ke lokasi</Label>
               <Select value={(transfer.toLocationId) || '__all__'} onValueChange={v => setTransfer({ ...transfer, toLocationId: (v === '__all__' ? '' : v) })}>
-                <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="— Tanpa lokasi —" /></SelectTrigger>
+                <SelectTrigger className="w-40 h-9 text-[13px]"><SelectValue placeholder="Tanpa lokasi" /></SelectTrigger>
                 <SelectContent>
-                <SelectItem value="__all__">— Tanpa lokasi —</SelectItem>
+                <SelectItem value="__all__">Tanpa lokasi</SelectItem>
                   {locations.filter(l => l.warehouseId === transfer.toWarehouseId).map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
                 </SelectContent>
               </Select>

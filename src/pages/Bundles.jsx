@@ -94,9 +94,9 @@ export default function Bundles() {
             </SelectContent>
           </Select>
           {items.map((it,i)=>(
-            <span key={i} className="pill bg-card2 text-muted-foreground flex items-center gap-1.5">
+            <span key={i} className="pill bg-card2 text-muted-foreground flex min-w-0 items-center gap-1.5">
               {db.products.find(p=>p.id===it.productId)?.name}
-              <ShadInput type="number" min="1" value={it.qty} onChange={e=>setItems(items.map((x,j)=>j===i?{...x,qty:+e.target.value}:x))} className="w-12 bg-transparent text-center" />
+              <ShadInput type="number" min="1" value={it.qty} onChange={e=>setItems(items.map((x,j)=>j===i?{...x,qty:+e.target.value}:x))} className="w-12 shrink-0 bg-transparent text-center" />
               <Button variant="ghost" size="icon" onClick={()=>setItems(items.filter((_,j)=>j!==i))} aria-label="Hapus komponen" className="h-7 w-7 text-coral"><Icon as={X} size="sm" strokeWidth={1.5}/></Button>
             </span>
           ))}

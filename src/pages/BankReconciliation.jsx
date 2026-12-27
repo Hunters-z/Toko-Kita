@@ -184,9 +184,9 @@ export default function BankReconciliation() {
               <div className="form-grid mt-2">
                 <label className="form-label flex flex-col gap-1.5">Cocok dengan jurnal Bank
                   <Select value={(matchSel[s.id] || '') || '__all__'} onValueChange={v => setMatchSel({ ...matchSel, [s.id]: (v === '__all__' ? '' : v) })}>
-                    <SelectTrigger className="text-[13px]"><SelectValue placeholder="— pilih baris jurnal —" /></SelectTrigger>
+                    <SelectTrigger className="text-[13px]"><SelectValue placeholder="Pilih baris jurnal" /></SelectTrigger>
                     <SelectContent>
-                    <SelectItem value="__all__">— pilih baris jurnal —</SelectItem>
+                    <SelectItem value="__all__">Pilih baris jurnal</SelectItem>
                       {unmatchedLines.map((l) => (
                         <SelectItem key={l.journalId} value={l.journalId}>{l.date} · {l.journalId} · {l.memo} · {l.debit > 0 ? `+${rp(l.debit)}` : `−${rp(l.credit)}`}</SelectItem>
                       ))}
