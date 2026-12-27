@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart2, Monitor, Boxes, ShoppingBag, Menu, X,
-  ChevronsLeft, LogOut, Store as StoreIcon, Sun, Moon, Search,
+  ChevronsLeft, LogOut, Sun, Moon, Search,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button.jsx'
 import { loadDB } from '../lib/store.js'
@@ -107,7 +107,7 @@ export default function AppShell({
     try { return loadDB().settings?.shopName || 'Toko Kita' } catch { return 'Toko Kita' }
   })()
 
-  // Logo usaha (2026-11-30): dari db.settings.logo; kosong = ikon Store / "TK".
+  // Logo usaha (2026-11-30): dari db.settings.logo; kosong = logo /favicon.svg.
   // AdminLayout me-render ulang saat event 'tk:settings', jadi logo ikut
   // berubah tepat setelah disimpan di Pengaturan tanpa reload halaman.
   const logo = (() => {
@@ -157,9 +157,7 @@ export default function AppShell({
       {logo ? (
         <img src={logo} alt="Logo usaha" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 border border-slate-200 dark:border-slate-700 shrink-0" />
       ) : (
-        <div className="w-9 h-9 rounded-xl bg-blue-600 text-white grid place-items-center shrink-0">
-          <StoreIcon className="w-4 h-4" />
-        </div>
+<img src="/favicon.svg" alt="Logo Toko-Kita" className="w-9 h-9 rounded-xl shrink-0" />
       )}
       {!collapsed && (
         <div className="min-w-0 leading-tight">
@@ -334,7 +332,7 @@ export default function AppShell({
                 {logo ? (
                   <img src={logo} alt="Logo usaha" className="w-7 h-7 rounded-lg bg-white object-contain p-0.5 border border-slate-200 dark:border-slate-700" />
                 ) : (
-                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white font-semibold text-xs flex items-center justify-center">TK</div>
+                  <img src="/favicon.svg" alt="Logo Toko-Kita" className="w-7 h-7 rounded-lg" />
                 )}
                 <span className="font-semibold text-sm text-slate-900 dark:text-white">Toko Kita</span>
               </div>

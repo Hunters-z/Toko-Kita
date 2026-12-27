@@ -549,7 +549,6 @@ export default function PublicStore() {
   const nameWords = storeName.trim().split(/\s+/);
   const brandFirst = nameWords.slice(0, -1).join(' ') || storeName;
   const brandLast = nameWords.length > 1 ? nameWords[nameWords.length - 1] : '';
-  const brandInitials = nameWords.slice(0, 2).map(w => w[0] || '').join('').toLowerCase() || 'tk';
   const featured = (website.featuredProductIds || [])
     .map(id => products.find(p => p.id === id))
     .filter(p => p && productStock(p) > 0);
@@ -593,7 +592,7 @@ export default function PublicStore() {
             {logo ? (
               <img src={logo} alt={storeName} className="h-8 w-8 rounded-lg border border-slate-200 bg-white object-contain p-0.5 shadow-sm dark:border-slate-800" />
             ) : (
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-sm font-semibold text-white shadow-sm">{brandInitials}</div>
+              <img src="/favicon.svg" alt={storeName} className="h-8 w-8 rounded-lg shadow-sm" />
             )}
             <span className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white sm:text-xl">
               {brandFirst}{brandLast ? <span className="text-blue-600 dark:text-blue-600"> {brandLast}</span> : ''}
@@ -874,7 +873,7 @@ export default function PublicStore() {
       <footer data-reveal className="mt-16 border-t border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-950">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-xs font-semibold text-white">{brandInitials}</div>
+            <img src={logo || '/favicon.svg'} alt={storeName} className="h-6 w-6 rounded-md object-contain" />
             <span className="font-semibold text-slate-900 dark:text-slate-100">
               {brandFirst}{brandLast ? <span className="text-blue-600"> {brandLast}</span> : ''}
             </span>

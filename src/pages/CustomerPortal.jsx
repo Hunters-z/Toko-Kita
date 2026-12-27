@@ -25,7 +25,7 @@ import { invoicePaidAmount, invoiceRemaining, invoiceStatus, invoiceDueDate, tod
 import { logAction } from '../lib/audit.js'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog.jsx'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
-import { Store, User, LogOut, Star, ShoppingBag, Truck, Receipt, FileText, ArrowLeft, ShieldCheck, Pencil, Globe, Settings } from 'lucide-react'
+import { User, LogOut, Star, ShoppingBag, Truck, Receipt, FileText, ArrowLeft, ShieldCheck, Pencil, Globe, Settings } from 'lucide-react'
 import { getLang, setLang as simpanBahasa, LANGS, LANG_LABEL } from '../lib/storefront-i18n.js'
 import { getBackendConfig } from '../lib/db.js'
 
@@ -270,7 +270,7 @@ export default function CustomerPortal() {
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4 sm:px-6">
         <a href="/" className="flex items-center gap-2.5">
           {portal?.logo ? <img src={portal.logo} alt={shopName} className="h-8 w-8 rounded-lg border border-slate-200 object-contain p-0.5" />
-            : <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white"><Store className="h-4 w-4" /></span>}
+            : <img src="/favicon.svg" alt={shopName} className="h-8 w-8 rounded-lg" />}
           <span className="text-lg font-semibold tracking-tight">{shopName}</span>
         </a>
         <span className="hidden rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 dark:bg-slate-900 dark:text-blue-400 sm:inline">{L.portal}</span>

@@ -202,22 +202,22 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4">
+    <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md text-center mb-6">
-        <div className="w-14 h-14 rounded-xl bg-blue-600 grid place-items-center text-xl text-white font-semibold mx-auto mb-3 shadow-lg">T</div>
-        <h1 className="font-disp text-2xl font-semibold text-slate-900">Toko-<span className="text-blue-600">Kita</span></h1>
-        <p className="text-[13px] text-slate-500 mt-1">Masuk lewat satu pintu — admin dan karyawan terdeteksi otomatis.</p>
+        <img src={db.settings?.logo || '/favicon.svg'} alt="Logo Toko-Kita" className="w-14 h-14 rounded-xl object-contain mx-auto mb-3 shadow-lg" />
+        <h1 className="font-disp text-2xl font-semibold text-foreground">Toko-<span className="text-blue-600 dark:text-blue-400">Kita</span></h1>
+        <p className="text-[13px] text-muted-foreground mt-1">Masuk lewat satu pintu — admin dan karyawan terdeteksi otomatis.</p>
       </div>
 
       <div className="w-full max-w-md">
 {needsSetup ? (
-        <form onSubmit={doSetupPin} className="bg-white rounded-xl border border-blue-300 p-6 shadow-sm">
-          <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-blue-600" /> Pengaturan awal — buat PIN admin</h2>
-          <p className="text-[12px] text-slate-500 mb-4">
+        <form onSubmit={doSetupPin} className="bg-card text-card-foreground rounded-xl border border-blue-300 dark:border-blue-800 p-6 shadow-sm">
+          <h2 className="font-disp font-semibold text-[14px] mb-1 text-foreground flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-blue-600 dark:text-blue-400" /> Pengaturan awal — buat PIN admin</h2>
+          <p className="text-[12px] text-muted-foreground mb-4">
             {mode === 'cloud' ? 'Cloud belum punya PIN admin. Buat PIN admin (4–6 angka) — hash-nya tersimpan di cloud dan berlaku di semua perangkat yang terhubung.' : 'Belum ada PIN admin di perangkat ini. Buat PIN admin Anda sendiri (4–6 angka). Menghubungkan cloud dilakukan sesudah masuk, di Pengaturan admin → Backend Data.'}
           </p>
-          {pinErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
-          {err && <p className="text-[12px] text-amber-700 font-semibold mb-3">{err}</p>}
+          {pinErr && <p className="text-[12px] text-red-600 dark:text-red-400 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
+          {err && <p className="text-[12px] text-amber-700 dark:text-amber-400 font-semibold mb-3">{err}</p>}
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>PIN admin baru (4–6 angka)</Label>
@@ -231,14 +231,14 @@ export default function Login() {
           </div>
         </form>
       ) : forceChange ? (
-        <form onSubmit={doGantiPinWajib} className="bg-white rounded-xl border border-amber-300 p-6 shadow-sm">
-          <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-amber-600" /> Ganti PIN Anda</h2>
-          <p className="text-[12px] text-slate-500 mb-4">
+        <form onSubmit={doGantiPinWajib} className="bg-card text-card-foreground rounded-xl border border-amber-300 dark:border-amber-800 p-6 shadow-sm">
+          <h2 className="font-disp font-semibold text-[14px] mb-1 text-foreground flex items-center gap-2"><Icon as={KeyRound} size="md" className="text-amber-600" /> Ganti PIN Anda</h2>
+          <p className="text-[12px] text-muted-foreground mb-4">
             {forceChange.role === 'admin'
               ? 'Anda diminta mengganti PIN admin sebelum bisa masuk.'
               : `PIN Anda (${forceChange.emp.name}) masih PIN awal dari admin. Demi keamanan, Anda wajib menggantinya sebelum bisa masuk.`}
           </p>
-          {pinErr && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
+          {pinErr && <p className="text-[12px] text-red-600 dark:text-red-400 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{pinErr}</p>}
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>PIN baru (4–6 angka)</Label>
@@ -253,15 +253,15 @@ export default function Login() {
         </form>
       ) : (
       <>
-      <form onSubmit={doPortal} className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-        <h2 className="font-disp font-semibold text-[14px] mb-1 text-slate-900 flex items-center gap-2"><Icon as={ShieldCheck} size="md" className="text-blue-600" /> Masuk ke Toko-Kita</h2>
-        <p className="text-[12px] text-slate-500 mb-4">Admin membuka menu admin, karyawan membuka menu karyawan — terdeteksi otomatis dari akun Anda.</p>
-        {err && <p className="text-[12px] text-red-600 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{err}</p>}
+      <form onSubmit={doPortal} className="bg-card text-card-foreground rounded-xl border border-border p-6 shadow-sm">
+        <h2 className="font-disp font-semibold text-[14px] mb-1 text-foreground flex items-center gap-2"><Icon as={ShieldCheck} size="md" className="text-blue-600 dark:text-blue-400" /> Masuk ke Toko-Kita</h2>
+        <p className="text-[12px] text-muted-foreground mb-4">Admin membuka menu admin, karyawan membuka menu karyawan — terdeteksi otomatis dari akun Anda.</p>
+        {err && <p className="text-[12px] text-red-600 dark:text-red-400 font-semibold mb-3 flex items-start gap-1.5"><Icon as={CircleAlert} size="sm" className="mt-0.5 shrink-0"/>{err}</p>}
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Username</Label>
             <Input value={form.username} onChange={e => { setForm({ ...form, username: e.target.value }); setErr('') }} placeholder="admin atau username karyawan" autoFocus autoComplete="username"/>
-            <p className="text-[11px] text-slate-400">Admin: isi username admin (bawaan <b>admin</b>, bisa diganti di menu Karyawan). Karyawan: isi username dari admin.</p>
+            <p className="text-[11px] text-muted-foreground">Admin: isi username admin (bawaan <b>admin</b>, bisa diganti di menu Karyawan). Karyawan: isi username dari admin.</p>
           </div>
           <div className="space-y-1.5">
             <Label>PIN</Label>
@@ -269,10 +269,10 @@ export default function Login() {
           </div>
           <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Masuk</Button>
         </div>
-        <p className="text-[11px] text-slate-400 mt-3">Belum punya akses login karyawan? Minta admin mengaturnya di menu Karyawan.</p>
-        <p className="text-[11px] mt-2 font-semibold " >{mode === 'cloud' ? <span className="text-emerald-700">Mode cloud — lokal hanya cache offline.</span> : <span className="text-amber-700">Mode lokal — data hanya di perangkat ini. Cloud dihubungkan di Pengaturan admin → Backend Data.</span>}</p>
+        <p className="text-[11px] text-muted-foreground mt-3">Belum punya akses login karyawan? Minta admin mengaturnya di menu Karyawan.</p>
+        <p className="text-[11px] mt-2 font-semibold " >{mode === 'cloud' ? <span className="text-emerald-700 dark:text-emerald-400">Mode cloud — lokal hanya cache offline.</span> : <span className="text-amber-700 dark:text-amber-400">Mode lokal — data hanya di perangkat ini. Cloud dihubungkan di Pengaturan admin → Backend Data.</span>}</p>
       </form>
-      <p className="text-center mt-4"><a href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 hover:underline"><Icon as={Store} size="sm"/> Kembali ke toko online</a></p>
+      <p className="text-center mt-4"><a href="/" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"><Icon as={Store} size="sm"/> Kembali ke toko online</a></p>
       </>
       )}
       </div>
