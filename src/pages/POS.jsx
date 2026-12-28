@@ -189,7 +189,36 @@ export default function POS({ mode } = {}) {
 
   // --- pelanggan & promo di keranjang ---
   const [customerId, setCustomerId] = useState('')
+  const [customerQuery, setCustomerQuery] = useState('')
+  const [customerOpen, setCustomerOpen] = useState(false)
+  const [customerHighlight, setCustomerHighlight] = useState(0)
   const customer = db.customers?.find(c => c.id === customerId) || null
+  // Pencarian pelanggan kasir: nama, nomor HP (0812… / +62812… sama),
+  // email, dan ID. Hasil terdekat (awalan nama/HP) naik duluan.
+  const customerMatches = useMemo(() => {
+    const q = customerQuery.trim().toLowerCase()
+    const qDigits = q.replace(/\D/g, '').replace(/^62/, '0')
+    const rows = (db.customers || []).map(c => {
+      const name = String(c.name || '').toLowerCase()
+      const phone = String(c.phone || '').replace(/\D/g, '').replace(/^62/, '0')
+      const hay = `${name} ${String(c.email || '').toLowerCase()} ${String(c.id || '').toLowerCase()}`
+      let score = -1
+      if (!q) score = 2
+      else if (name.startsWith(q) || (qDigits && phone.startsWith(qDigits))) score = 0
+      else if (hay.includes(q) || (qDigits && phone.includes(qDigits))) score = 1
+      return { c, score }
+    }).filter(r => r.score >= 0)
+    rows.sort((a, b) => a.score - b.score || String(a.c.name || '').localeCompare(String(b.c.name || ''), 'id'))
+    return rows.map(r => r.c)
+  }, [db.customers, customerQuery])
+  const pickCustomer = id => {
+    setCustomerId(id || '')
+    setCustomerQuery('')
+    setCustomerOpen(false)
+    setCustomerHighlight(0)
+    setRedeemInput('')
+    setPayLater(false)
+  }
   const loyaltyRow = customerId ? getLoyalty(customerId) : null
   const [couponCode, setCouponCode] = useState('')
   const [appliedCoupon, setAppliedCoupon] = useState(null) // { coupon, discount }
@@ -1203,13 +1232,75 @@ export default function POS({ mode } = {}) {
           )}
           {/* pelanggan & loyalitas */}
           <div className="mb-3 space-y-2">
-            <Select value={(customerId) || '__all__'} onValueChange={v => { setCustomerId((v === '__all__' ? '' : v)); setRedeemInput(''); setPayLater(false) }}>
-              <SelectTrigger className="w-full text-[12px]"><SelectValue placeholder="Pelanggan: Umum (tanpa nama)" /></SelectTrigger>
-              <SelectContent>
-              <SelectItem value="__all__">Pelanggan: Umum (tanpa nama)</SelectItem>
-                {db.customers?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <div className="relative">
+              <label className="form-label block mb-1.5" htmlFor="pos-cari-pelanggan">Pelanggan</label>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="pos-cari-pelanggan"
+                  role="combobox"
+                  aria-expanded={customerOpen}
+                  aria-controls="pos-daftar-pelanggan"
+                  aria-activedescendant={customerOpen && customerMatches[customerHighlight] ? `pos-pelanggan-${customerMatches[customerHighlight].id}` : undefined}
+                  autoComplete="off"
+                  placeholder={customer ? `${customer.name}${customer.phone ? ` · ${customer.phone}` : ''}` : 'Cari nama atau nomor HP pelanggan…'}
+                  value={customerQuery}
+                  onFocus={() => setCustomerOpen(true)}
+                  onBlur={() => setTimeout(() => setCustomerOpen(false), 120)}
+                  onChange={e => { setCustomerQuery(e.target.value); setCustomerOpen(true); setCustomerHighlight(0) }}
+                  onKeyDown={e => {
+                    if (e.key === 'ArrowDown') { e.preventDefault(); setCustomerOpen(true); setCustomerHighlight(h => Math.min(h + 1, Math.max(customerMatches.length - 1, 0))) }
+                    else if (e.key === 'ArrowUp') { e.preventDefault(); setCustomerHighlight(h => Math.max(h - 1, 0)) }
+                    else if (e.key === 'Enter' && customerOpen && customerMatches[customerHighlight]) { e.preventDefault(); pickCustomer(customerMatches[customerHighlight].id) }
+                    else if (e.key === 'Escape') setCustomerOpen(false)
+                  }}
+                  className="h-11 pl-9 pr-9 text-[13px]"
+                />
+                {(customer || customerQuery) && (
+                  <button type="button" aria-label="Kembali ke pelanggan Umum" title="Kembali ke pelanggan Umum"
+                    onMouseDown={e => e.preventDefault()} onClick={() => pickCustomer('')}
+                    className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-card2 hover:text-foreground">
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              {customer && !customerQuery && (
+                <p className="mt-1.5 text-[11px] text-muted-foreground">Terpilih: <b className="text-foreground">{customer.name}</b>{customer.phone ? ` · ${customer.phone}` : ''} — ketik untuk mengganti, × untuk Umum.</p>
+              )}
+              {customerOpen && (
+                <div id="pos-daftar-pelanggan" role="listbox" className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-line bg-card shadow-lg">
+                  <button type="button" role="option" aria-selected={!customerId}
+                    onMouseDown={e => e.preventDefault()} onClick={() => pickCustomer('')}
+                    className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[13px] hover:bg-card2">
+                    <span>Umum <span className="text-muted-foreground">(tanpa nama)</span></span>
+                    {!customerId && <CheckCircle2 className="h-4 w-4 text-hero" />}
+                  </button>
+                  <div className="max-h-64 overflow-y-auto border-t border-line">
+                    {customerMatches.slice(0, 8).map((c, i) => (
+                      <button key={c.id} id={`pos-pelanggan-${c.id}`} type="button" role="option" aria-selected={c.id === customerId}
+                        onMouseDown={e => e.preventDefault()} onClick={() => pickCustomer(c.id)}
+                        onMouseEnter={() => setCustomerHighlight(i)}
+                        className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left ${i === customerHighlight ? 'bg-card2' : ''}`}>
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-hero/10 text-[12px] font-bold text-hero">{String(c.name || '?').trim().slice(0, 1).toUpperCase()}</span>
+                        <span className="min-w-0 flex-1">
+                          <b className="block truncate text-[13px]">{c.name}</b>
+                          <span className="block truncate text-[11px] text-muted-foreground">{[c.phone, c.email].filter(Boolean).join(' · ') || 'Tanpa nomor HP'}</span>
+                        </span>
+                        {c.id === customerId && <CheckCircle2 className="h-4 w-4 shrink-0 text-hero" />}
+                      </button>
+                    ))}
+                    {customerMatches.length === 0 && (
+                      <p className="px-3 py-3 text-[12px] text-muted-foreground">Tidak ada pelanggan cocok dengan “{customerQuery}”. Coba nama atau nomor HP lain.</p>
+                    )}
+                  </div>
+                  {customerMatches.length > 0 && (
+                    <p className="border-t border-line px-3 py-1.5 text-[11px] text-muted-foreground">
+                      {customerMatches.length} pelanggan cocok{customerMatches.length > 8 ? ' — menampilkan 8 teratas, ketik lebih spesifik' : ''} · ↑↓ lalu Enter untuk memilih
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
             {customer && (
               <div className="flex items-center justify-between text-[12px] bg-card2 rounded-lg px-3 py-2">
                 <span className="flex items-center gap-1.5"><Icon as={Star} size="sm" className="text-hero" /> Poin {customer.name}: <b>{loyaltyRow?.points || 0} poin</b></span>
