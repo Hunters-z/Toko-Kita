@@ -1,6 +1,9 @@
 // Panel Absensi bersama — dipakai halaman admin (/absen) & karyawan (/karyawan/absen, riwayat).
-// Data: db.attendance di DB utama (ikut sinkron cloud, 2026-12-28);
-// rekaman lama kunci tk_attendance dimigrasi loadDB(). Rekaman: {id, employeeId, date, checkIn,
+// Data (koreksi paduka 2026-12-28): riwayat lengkap + foto hanya lokal
+// di perangkat ini ('tk_attendance'); db.attendance yang ikut cloud
+// hanya rekaman terakhir tiap karyawan TANPA foto. Tampilan menggabung
+// keduanya (absensiTampil), jadi perangkat lain hanya melihat absensi
+// terakhir dan tidak menerima foto. Rekaman: {id, employeeId, date, checkIn,
 // checkOut, status, note, lateMinutes, photoIn, photoOut, latIn, lngIn, distIn, distOut,
 // method:'wajah', faceDistance, faceMatch, faceDistanceOut, faceMatchOut, needsReview,
 // checkoutFailedAt (jam percobaan check-out yang ditolak; check-in sah TIDAK diubah).
@@ -19,7 +22,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { loadDB, saveDB, uid } from '../lib/store.js'
 import { loadSchedules, shiftForEmployeeOn, overtimeHoursForRecord, loadOvertimeRules } from '../lib/hr.js'
 import { ambilLokasi, jarakMeter, fmtJarak, linkMaps, kompresFoto } from '../lib/absen.js'
-import { TARGET_FOTO_BYTES, buangFotoAbsensiLama, gabungPenandaAbsensi } from '../lib/absensiData.js'
+import { TARGET_FOTO_BYTES, buangFotoAbsensiLama, gabungPenandaAbsensi, absensiTampil, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal } from '../lib/absensiData.js'
 import { verifikasiWajah } from '../lib/face.js'
 import { daftarkanSidikJari, verifikasiSidikJari, adaSensorPerangkat } from '../lib/sidikJari.js'
 import FaceCaptureDialog from './FaceCaptureDialog.jsx'
@@ -52,7 +55,7 @@ const todayKey = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 }
-const loadAtt = () => loadDB().attendance || []
+const loadAtt = () => absensiTampil(loadDB())
 const jamFmt = iso => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 const durasi = (a) => {
   if (!a?.checkIn) return ''
@@ -122,10 +125,12 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       .catch(() => setGeoStatus('Lokasi belum terdeteksi. Pastikan GPS aktif.'))
   }, [office?.lat, office?.lng, radius])
 
-  // Simpan ke DB utama -> saveDB memicu push cloud (debounce). Rekaman
-  // yang berubah/baru dicap updatedAt (merge cloud: terbaru menang),
-  // rekaman yang hilang dari daftar jadi penanda deletedAttendance
-  // supaya tidak hidup lagi dari salinan cloud perangkat lain.
+  // Simpan: riwayat lengkap + foto ke penyimpanan lokal perangkat ini;
+  // ke DB utama (yang didorong ke cloud) hanya rekaman terakhir tiap
+  // karyawan tanpa foto. Rekaman berubah/baru dicap updatedAt, yang
+  // hilang jadi penanda deletedAttendance supaya tidak hidup lagi
+  // dari salinan cloud perangkat lain. Rekaman cloud yang tidak
+  // berubah di sini tidak diserap ke riwayat lokal perangkat ini.
   const persist = next => {
     const sekarang = new Date().toISOString()
     const lamaById = new Map(att.map(a => [String(a.id), a]))
@@ -137,17 +142,28 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
     const idBaru = new Set(bersih.map(a => String(a.id)))
     const terhapus = att.filter(a => !idBaru.has(String(a.id)))
       .map(a => ({ id: a.id, employeeId: a.employeeId, at: sekarang }))
+    const idTerhapus = new Set(terhapus.map(a => String(a.id)))
+    const berubah = bersih.filter(a => {
+      const lama = lamaById.get(String(a.id))
+      return !lama || JSON.stringify(lama) !== JSON.stringify(a)
+    })
+    const riwayatLokal = bacaRiwayatAbsensiLokal()
+      .filter(a => !idTerhapus.has(String(a.id)))
+    const lokalById = new Map(riwayatLokal.map(a => [String(a.id), a]))
+    for (const a of berubah) lokalById.set(String(a.id), a)
+    tulisRiwayatAbsensiLokal([...lokalById.values()])
     const fresh = loadDB()
+    const penanda = gabungPenandaAbsensi(fresh.deletedAttendance, terhapus)
     saveDB({
       ...fresh,
-      attendance: bersih,
-      deletedAttendance: gabungPenandaAbsensi(fresh.deletedAttendance, terhapus),
+      attendance: absensiTerakhirCloud(bersih, penanda),
+      deletedAttendance: penanda,
     })
     setAtt(bersih)
   }
-  // Foto yang disimpan thumbnail kecil saja (verifikasi wajah sudah
-  // jalan di foto yang lebih besar sebelum sampai sini): DB utuh
-  // didorong tiap perubahan, foto besar cepat memenuhi batas push.
+  // Foto yang disimpan thumbnail kecil saja dan hanya lokal
+  // (verifikasi wajah sudah jalan di foto yang lebih besar sebelum
+  // sampai sini); foto tidak pernah masuk cloud.
   const fotoSimpan = async photo => {
     if (!photo) return photo
     try { return await kompresFoto(photo, TARGET_FOTO_BYTES) } catch { return photo }
@@ -330,7 +346,10 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   //    (photoOut dkk. dibersihkan); check-in sah tetap utuh dan karyawan bisa
   //    check-out ulang dengan wajah benar.
   const statusSahUntuk = rec => lateMinutes(rec.checkIn, shiftStartFor(rec.employeeId, rec.date)) > 0 ? 'terlambat' : 'hadir'
-  const isCheckoutGagal = a => !!a && !!a.photoOut && a.faceMatchOut === false && !a.checkOut
+  // Foto hanya ada di perangkat karyawan; di perangkat admin lain
+  // rekaman terakhir dari cloud tidak berfoto, jadi gagal check-out
+  // dikenali dari checkoutFailedAt/faceMatchOut, bukan photoOut.
+  const isCheckoutGagal = a => !!a && (!!a.photoOut || !!a.checkoutFailedAt) && a.faceMatchOut === false && !a.checkOut
   const putuskanVerifikasi = (rec, keputusan) => {
     if (!admin) return
     if (!rec || (rec.status !== 'verifikasi' && !rec.needsReview)) return
@@ -592,7 +611,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
             <div className="w-9 h-9 rounded-xl bg-amber-500 text-white grid place-items-center shrink-0"><Icon as={ShieldCheck} size="md" /></div>
             <h2 className="font-disp font-semibold text-[14px]">Perlu Verifikasi</h2>
             <Badge className="bg-amber-500 text-white border-0">{antreVerifikasi.length} menunggu</Badge>
-            <span className="text-[12px] text-muted-foreground ml-auto">Wajah tidak cocok — selfie disimpan untuk diperiksa manual.</span>
+            <span className="text-[12px] text-muted-foreground ml-auto">Wajah tidak cocok — foto selfie hanya tersimpan di perangkat karyawan, tidak ikut ke perangkat ini.</span>
           </div>
           <div className="space-y-2">
             {antreVerifikasi.map(a => {

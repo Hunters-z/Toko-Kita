@@ -55,7 +55,7 @@
 // CATATAN KEAMANAN: jangan pernah menambah kolom kunci database ke
 //   konfigurasi browser ini — semua kunci tinggal di server.
 import { loadDB, saveDB } from './store.js'
-import { gabungAbsensi, gabungPenandaAbsensi } from './absensiData.js'
+import { gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal } from './absensiData.js'
 
 export const BACKEND_CONFIG_KEY = 'tk_db_backend'
 export const DATA_MODE_KEY = 'tk_data_mode' // 'cloud' | 'local' (pilihan eksplisit)
@@ -504,9 +504,9 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
       .filter(e => e?.id != null).map(e => String(e.id)),
   )
   const out = {}
-  // Absensi: gabung per id dengan updatedAt terbaru menang (check-out
-  // lokal tidak tertimpa salinan cloud yang masih check-in saja) +
-  // penanda terhapus dari kedua sisi dihormati.
+  // Absensi cloud: gabung per id (updatedAt terbaru menang) lalu
+  // pangkas jadi rekaman terakhir per karyawan tanpa foto — riwayat
+  // lengkap + foto tidak pernah ikut merge/push cloud.
   const penandaAbsensi = gabungPenandaAbsensi(local.deletedAttendance, remote.deletedAttendance)
   const keys = new Set([...Object.keys(local), ...Object.keys(remote), 'attendance', 'deletedAttendance'])
   for (const key of keys) {
@@ -545,7 +545,7 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
       continue
     }
     if (key === 'attendance') {
-      out[key] = gabungAbsensi(l, r, penandaAbsensi)
+      out[key] = absensiTerakhirCloud(gabungAbsensi(l, r, penandaAbsensi), penandaAbsensi)
       continue
     }
     if (key === 'deletedAttendance') {
@@ -913,13 +913,19 @@ function buangKuponBilaPegawai(db, identitas) {
   const idSendiri = typeof identitas === 'object' ? identitas?.id : null
   if (peran && peran !== 'admin') {
     for (const k of KUNCI_KUPON) delete db[k]
-    // Absensi karyawan lain (termasuk foto selfie) tidak tinggal di
-    // perangkat karyawan — server hanya mengirim absensinya sendiri,
-    // salinan lama perangkat bersama dibuang di sini. Push karyawan
-    // digabung server dengan absensi karyawan lain yang tersimpan,
-    // jadi membuang salinan lokal ini tidak menghapus data cloud.
+    // Absensi karyawan lain tidak tinggal di perangkat karyawan —
+    // server hanya mengirim rekaman terakhir miliknya sendiri tanpa
+    // foto, salinan lama perangkat bersama dibuang di sini (termasuk
+    // riwayat lokal + foto karyawan lain). Push karyawan digabung
+    // server dengan absensi karyawan lain yang tersimpan, jadi
+    // membuang salinan lokal ini tidak menghapus data cloud.
     if (idSendiri != null && Array.isArray(db.attendance))
       db.attendance = db.attendance.filter(a => String(a?.employeeId ?? a?.empId) === String(idSendiri))
+    if (idSendiri != null) {
+      const riwayat = bacaRiwayatAbsensiLokal()
+      const milikSendiri = riwayat.filter(a => String(a?.employeeId ?? a?.empId) === String(idSendiri))
+      if (milikSendiri.length !== riwayat.length) tulisRiwayatAbsensiLokal(milikSendiri)
+    }
     if (idSendiri != null && Array.isArray(db.deletedAttendance))
       db.deletedAttendance = db.deletedAttendance.filter(a => String(a?.employeeId) === String(idSendiri))
   }

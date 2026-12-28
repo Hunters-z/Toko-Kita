@@ -104,15 +104,48 @@ export function pinCocok(stored, pin, salt) {
 // dibaca dari DevTools/localStorage perangkat kasir.
 export const KUNCI_KUPON = ['tk_coupons', 'tk_gift_cards', 'tk_deleted_coupons', 'tk_deleted_gift_cards']
 
-// --- Absensi ikut cloud (2026-12-28) ---
-// Rekaman absensi hidup di db.attendance. Karyawan hanya menerima
-// absensinya sendiri (foto selfie karyawan lain tidak ikut ke
-// perangkat kasir); push karyawan digabung dengan absensi tersimpan
-// supaya absensi karyawan lain tidak terhapus oleh salinan teredaksi,
-// dan karyawan tidak bisa memalsukan/menghapus absensi orang lain.
-// Merge per id: updatedAt terbaru menang; penanda deletedAttendance
-// digabung dan dihormati (rekaman ditolak admin tidak hidup lagi).
+// --- Absensi cloud: terakhir per karyawan, tanpa foto (2026-12-28) ---
+// Riwayat lengkap + foto hanya lokal di perangkat asal. db.attendance
+// di cloud hanya rekaman terakhir tiap karyawan tanpa photoIn/photoOut,
+// jadi perangkat lain hanya melihat absensi terakhir dan tidak pernah
+// menerima foto. Karyawan hanya menerima rekaman terakhirnya sendiri;
+// push karyawan digabung dengan yang tersimpan supaya absensi karyawan
+// lain tidak terhapus salinan teredaksi dan tidak bisa dipalsukan.
+// Merge per id: updatedAt terbaru menang, lalu dipangkas terakhir per
+// karyawan tanpa foto; penanda deletedAttendance dihormati. (Cerminan
+// di server/index.js — ubah bersamaan.)
 const idPemilikAbsensi = a => a?.employeeId ?? a?.empId
+
+// Bentuk cloud absensi (koreksi paduka 2026-12-28): hanya rekaman
+// TERAKHIR tiap karyawan dan TANPA foto. Riwayat lengkap + foto hanya
+// lokal di perangkat asal; server memangkas data lama yang terlanjur
+// tersimpan dan menolak mengembalikan riwayat/foto dari klien lama.
+export function absensiTerakhirServer(records, penandaTerhapus = []) {
+  const terhapus = new Set((penandaTerhapus || []).filter(e => e?.id != null).map(e => String(e.id)))
+  const perKaryawan = new Map()
+  const kunci = a => [Date.parse(a?.checkIn || a?.date) || 0, Date.parse(a?.updatedAt) || 0, Date.parse(a?.checkOut) || 0]
+  for (const r of records || []) {
+    if (!r || r.id == null || terhapus.has(String(r.id))) continue
+    const id = String(idPemilikAbsensi(r) ?? '')
+    const ada = perKaryawan.get(id)
+    if (!ada) { perKaryawan.set(id, r); continue }
+    const ka = kunci(ada), kr = kunci(r)
+    if (kr[0] > ka[0] || (kr[0] === ka[0] && (kr[1] > ka[1] || (kr[1] === ka[1] && kr[2] >= ka[2]))))
+      perKaryawan.set(id, r)
+  }
+  return [...perKaryawan.values()].map(r => {
+    const c = { ...r }
+    delete c.photoIn; delete c.photoOut
+    return c
+  })
+}
+export function dbAbsensiCloudSaja(db) {
+  if (!db || typeof db !== 'object') return db
+  const out = JSON.parse(JSON.stringify(db))
+  if (Array.isArray(out.attendance))
+    out.attendance = absensiTerakhirServer(out.attendance, out.deletedAttendance)
+  return out
+}
 export function gabungAbsensiServer(lama, baru, idSendiri) {
   const penanda = new Map()
   for (const e of [...(Array.isArray(lama?.deletedAttendance) ? lama.deletedAttendance : []),
@@ -135,7 +168,7 @@ export function gabungAbsensiServer(lama, baru, idSendiri) {
   }
   for (const r of Array.isArray(lama?.attendance) ? lama.attendance : []) masukkan(r, false)
   for (const r of Array.isArray(baru?.attendance) ? baru.attendance : []) masukkan(r, true)
-  return { attendance: [...byId.values()], deletedAttendance: [...penanda.values()] }
+  return { attendance: absensiTerakhirServer([...byId.values()], [...penanda.values()]), deletedAttendance: [...penanda.values()] }
 }
 // Bentuk sidikJariCreds yang sah untuk didaftarkan karyawan sendiri:
 // daftar kunci publik WebAuthn, dibatasi jumlah + ukuran supaya kolom
@@ -159,7 +192,9 @@ export function dbUntukPegawai(db, idSendiri) {
   if (Array.isArray(out.customers)) for (const c of out.customers) if (c) delete c.portalPinHash
   for (const k of KUNCI_KUPON) delete out[k]
   if (Array.isArray(out.attendance))
-    out.attendance = out.attendance.filter(a => String(idPemilikAbsensi(a)) === String(idSendiri))
+    out.attendance = absensiTerakhirServer(
+      out.attendance.filter(a => String(idPemilikAbsensi(a)) === String(idSendiri)),
+      out.deletedAttendance)
   if (Array.isArray(out.deletedAttendance))
     out.deletedAttendance = out.deletedAttendance.filter(a => String(a?.employeeId) === String(idSendiri))
   if (Array.isArray(out.tk_leaves))
@@ -176,7 +211,14 @@ export function dbUntukPegawai(db, idSendiri) {
 // teredaksi tidak mengosongkan hash); nilai yang sengaja dikosongkan
 // admin (pin:'') tetap dihormati.
 export function pulihkanKredensial(dbBaru, dbLama, isi) {
-  if (!dbBaru || !dbLama) return dbBaru
+  if (!dbBaru) return dbBaru
+  if (!dbLama) {
+    // Push pemulihan/seed admin: absensi tetap dipangkas terakhir
+    // per karyawan tanpa foto sebelum disimpan.
+    if (Array.isArray(dbBaru.attendance))
+      dbBaru.attendance = absensiTerakhirServer(dbBaru.attendance, dbBaru.deletedAttendance)
+    return dbBaru
+  }
   const pegawai = isi?.peran !== 'admin'
   if (dbLama.settings) {
     if (!dbBaru.settings || typeof dbBaru.settings !== 'object') dbBaru.settings = {}
@@ -445,7 +487,7 @@ export function buatHandlerCloud(penyedia) {
         // Token yang pemiliknya sudah dihapus/PIN-nya diganti turun
         // jadi subset publik, sama seperti token kedaluwarsa.
         if (!tokenSahUntukDb(isiGet, db)) return kirim(res, 200, { db: subsetPublik(db) })
-        return kirim(res, 200, { db: isiGet.peran === 'admin' ? db : dbUntukPegawai(db, isiGet.id) })
+        return kirim(res, 200, { db: isiGet.peran === 'admin' ? dbAbsensiCloudSaja(db) : dbUntukPegawai(db, isiGet.id) })
       }
       if (req.method !== 'POST') return kirim(res, 405, { error: 'Metode tidak didukung.' })
       const body = await bacaBody(req)
@@ -463,7 +505,7 @@ export function buatHandlerCloud(penyedia) {
             return kirim(res, 401, { error: 'PIN admin salah.' })
           }
           bersihkanGagalLogin(req, username)
-          return kirim(res, 200, { db, token: buatToken('admin', 'admin', db), peran: 'admin' })
+          return kirim(res, 200, { db: dbAbsensiCloudSaja(db), token: buatToken('admin', 'admin', db), peran: 'admin' })
         }
         const emp = (db.employees || []).find(e => String(e.username || '').toLowerCase() === username)
         if (!emp || !pinCocok(emp.pin, body.pin, salt)) {
@@ -499,7 +541,7 @@ export function buatHandlerCloud(penyedia) {
           && body.db.settings?.adminPinHash
           && JSON.stringify(body.db).length <= MAKS_DB_BYTES
           && (await penyedia.tarik()) == null) {
-          await penyedia.simpan(body.db)
+          await penyedia.simpan(dbAbsensiCloudSaja(body.db))
           return kirim(res, 200, { ok: true, seed: true })
         }
         return kirim(res, 401, { error: 'Sesi cloud tidak sah — login ulang lewat portal.' })
@@ -517,7 +559,7 @@ export function buatHandlerCloud(penyedia) {
           if ((db.customers || []).some(c => c.id !== cust.id && digitHp(c.phone) === digitHp(phone)))
             return kirim(res, 400, { error: 'Nomor HP sudah dipakai pelanggan lain.' })
           Object.assign(cust, { name, phone, address: String(body.address || '').trim(), note: String(body.note || '').trim() })
-          await penyedia.simpan(db)
+          await penyedia.simpan(dbAbsensiCloudSaja(db))
           return kirim(res, 200, { portal: dataPortal(db, cust) })
         }
         if (body.action === 'portal-confirm') {
@@ -533,7 +575,7 @@ export function buatHandlerCloud(penyedia) {
           inv.paymentConfirmations = [...(Array.isArray(inv.paymentConfirmations) ? inv.paymentConfirmations : []),
             { date: String(body.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10), amount, method,
               note: String(body.note || '').trim().slice(0, 300), status: 'Menunggu verifikasi', createdAt: new Date().toISOString() }]
-          await penyedia.simpan(db)
+          await penyedia.simpan(dbAbsensiCloudSaja(db))
           return kirim(res, 200, { portal: dataPortal(db, cust) })
         }
         return kirim(res, 403, { error: 'Akun pelanggan tidak boleh melakukan aksi ini.' })
@@ -551,7 +593,7 @@ export function buatHandlerCloud(penyedia) {
           return kirim(res, 200, cekGiftServer(db, body.code))
         const hasil = tebusKuponServer(db, body)
         if (!hasil.ok) return kirim(res, 200, hasil)
-        await penyedia.simpan(db)
+        await penyedia.simpan(dbAbsensiCloudSaja(db))
         return kirim(res, 200, hasil)
       }
       if (body.action === 'refresh' || body.action === 'test') {

@@ -8,6 +8,7 @@
 // Denda telat dan tarif lembur mengikuti tk_overtime_rules (bukan hardcode).
 import { useState, useMemo } from 'react'
 import { loadDB, rp } from '../lib/store.js'
+import { absensiTampil } from '../lib/absensiData.js'
 import { getStore, setStore } from '../lib/erpModulesStore.js'
 import { getAdminSession, getPegawaiSession } from '../lib/session.js'
 import {
@@ -48,7 +49,7 @@ export default function SlipGaji() {
   const [month, setMonth] = useState(CUR)
   const [edits, setEdits] = useState({}) // {empId: {bonus, potongan}}
 
-  const att = db.attendance || [] // DB utama, ikut sinkron cloud
+  const att = absensiTampil(db) // riwayat lokal perangkat ini + rekaman terakhir cloud (tanpa foto)
   const contracts = useMemo(loadContracts, [])
   const schedules = useMemo(loadSchedules, [])
 

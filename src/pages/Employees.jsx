@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { loadDB, saveDB, rp } from '../lib/store.js'
+import { absensiTampil } from '../lib/absensiData.js'
 import { activeContract, effectivePay, fmtDate } from '../lib/hr.js'
 import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -280,7 +281,8 @@ export default function Employees() {
 
   // rekap hari ini
   const today = new Date().toDateString()
-  const todayAtt = db.attendance.filter(a => a.checkIn && new Date(a.checkIn).toDateString() === today && a.status !== 'verifikasi')
+  const absensi = absensiTampil(db) // riwayat lokal + terakhir cloud (tanpa foto)
+  const todayAtt = absensi.filter(a => a.checkIn && new Date(a.checkIn).toDateString() === today && a.status !== 'verifikasi')
 
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
@@ -515,8 +517,8 @@ export default function Employees() {
 
       <div className="mt-4 card p-5">
         <h3 className="font-disp font-semibold text-[14px] mb-3">Riwayat absensi terbaru</h3>
-        {db.attendance.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada absensi. Karyawan absen lewat menu Absen.</p>}
-        {[...db.attendance].sort((x, y) => String(y.checkIn || y.date).localeCompare(String(x.checkIn || x.date))).slice(0, 15).map(a => (
+        {absensi.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada absensi. Karyawan absen lewat menu Absen.</p>}
+        {[...absensi].sort((x, y) => String(y.checkIn || y.date).localeCompare(String(x.checkIn || x.date))).slice(0, 15).map(a => (
           <div key={a.id} className="flex gap-3 py-2 text-[13px] border-b border-line last:border-0">
             <b>{db.employees.find(e => e.id === a.employeeId)?.name || db.deletedEmployees?.find(e => String(e.id) === String(a.employeeId))?.name || '?'}</b>
             <span className="text-muted-foreground">{a.status === 'izin' ? `izin ${a.date}` : `masuk ${new Date(a.checkIn).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</span>

@@ -1,8 +1,14 @@
-// Data absensi di DB utama (2026-12-28, perintah paduka "semua ikut
-// cloud"): rekaman absensi hidup di db.attendance supaya ikut
-// push/pull sinkron cloud seperti data lain. Sebelumnya rekaman
-// disimpan di localStorage terpisah 'tk_attendance' yang tidak pernah
-// ikut sinkron — admin di perangkat lain tidak melihat absensi.
+// Data absensi (2026-12-28, koreksi paduka sesudah "semua ikut cloud"):
+// yang masuk cloud HANYA rekaman TERAKHIR tiap karyawan dan TANPA foto.
+// db.attendance (DB utama yang didorong ke cloud) hanya memuat satu
+// rekaman terakhir per karyawan, photoIn/photoOut selalu dibuang.
+// Riwayat lengkap + foto selfie tetap lokal di perangkat asal
+// (localStorage 'tk_attendance'), tidak pernah didorong. Perangkat lain
+// yang membuka aplikasi karena itu hanya melihat absensi terakhir tiap
+// karyawan dan tidak menerima foto apa pun. Server (api/_cloud-core.js
+// + server/index.js) menegakkan aturan yang sama pada data tersimpan
+// dan setiap respons, jadi klien lama pun tidak bisa mengembalikan
+// riwayat/foto ke cloud.
 //
 // Bentuk rekaman kanonis: {id, employeeId, date, checkIn, checkOut,
 // status, ...} (lihat AbsensiPanel.jsx). Rekaman lama DB utama memakai
@@ -10,12 +16,10 @@
 // menolak antrean verifikasi) memakai penanda db.deletedAttendance
 // supaya rekaman tidak hidup lagi dari merge cloud perangkat lain.
 //
-// FOTO SELFIE: DB utuh didorong tiap perubahan dan server membatasi
-// ukuran push (8 MB), jadi foto yang disimpan adalah thumbnail kecil
-// (target ±14 KB, dikompres di AbsensiPanel sesudah verifikasi wajah)
-// dan foto rekaman yang lebih tua dari 30 hari dibuang (rekamannya
-// tetap ada) — kalau tidak, foto harian semua karyawan cepat memenuhi
-// batas push dan sinkron berhenti total.
+// FOTO SELFIE: hanya lokal. Yang disimpan thumbnail kecil (target
+// ±14 KB, dikompres di AbsensiPanel sesudah verifikasi wajah) dan foto
+// rekaman lokal yang lebih tua dari 30 hari dibuang (rekamannya tetap
+// ada) supaya localStorage perangkat tidak membengkak.
 
 export const RETENSI_FOTO_HARI = 30
 export const TARGET_FOTO_BYTES = 14 * 1024
@@ -79,7 +83,15 @@ export function gabungAbsensi(lokal, remote, penandaTerhapus = []) {
     const n = normalkanRekamanAbsensi(r && typeof r === 'object' ? { ...r } : r)
     if (n?.id == null || terhapus.has(String(n.id))) continue
     const lama = byId.get(String(n.id))
-    byId.set(String(n.id), lama ? pemenang(lama, n) : n)
+    if (!lama) { byId.set(String(n.id), n); continue }
+    const menang = pemenang(lama, n)
+    const kalah = menang === lama ? n : lama
+    // Salinan cloud tidak berfoto; foto lokal perangkat ini jangan
+    // hilang hanya karena versi cloud rekaman yang sama lebih baru
+    // (mis. check-out dari perangkat lain).
+    if (!menang.photoIn && kalah.photoIn) menang.photoIn = kalah.photoIn
+    if (!menang.photoOut && kalah.photoOut) menang.photoOut = kalah.photoOut
+    byId.set(String(n.id), menang)
   }
   return [...byId.values()]
 }
@@ -92,4 +104,49 @@ export function gabungPenandaAbsensi(...daftar) {
     if (e?.id != null && !byId.has(String(e.id))) byId.set(String(e.id), e)
   }
   return [...byId.values()]
+}
+
+// --- Bentuk cloud: terakhir per karyawan, tanpa foto ---
+const kunciTerakhir = a => [waktu(a?.checkIn) || waktu(a?.date), waktu(a?.updatedAt), waktu(a?.checkOut)]
+export function tanpaFotoAbsensi(records) {
+  return (records || []).map(r => {
+    if (!r || typeof r !== 'object') return r
+    const c = { ...r }
+    delete c.photoIn; delete c.photoOut
+    return c
+  })
+}
+// Satu rekaman terakhir per karyawan (tanggal/check-in terbaru; seri
+// -> updatedAt terbaru), foto dibuang. Inilah satu-satunya bentuk
+// absensi yang boleh masuk db.attendance / cloud.
+export function absensiTerakhirCloud(records, penandaTerhapus = []) {
+  const bersih = gabungAbsensi([], records, penandaTerhapus)
+  const perKaryawan = new Map()
+  for (const r of bersih) {
+    const id = String(r.employeeId ?? '')
+    const ada = perKaryawan.get(id)
+    if (!ada) { perKaryawan.set(id, r); continue }
+    const ka = kunciTerakhir(ada), kr = kunciTerakhir(r)
+    if (kr[0] > ka[0] || (kr[0] === ka[0] && (kr[1] > ka[1] || (kr[1] === ka[1] && kr[2] >= ka[2]))))
+      perKaryawan.set(id, r)
+  }
+  return tanpaFotoAbsensi([...perKaryawan.values()])
+}
+
+// --- Riwayat lokal perangkat ini (lengkap + foto, tidak ke cloud) ---
+export const KUNCI_RIWAYAT_ABSENSI_LOKAL = 'tk_attendance'
+export function bacaRiwayatAbsensiLokal() {
+  try {
+    const v = JSON.parse(localStorage.getItem(KUNCI_RIWAYAT_ABSENSI_LOKAL) || '[]')
+    return Array.isArray(v) ? v : []
+  } catch { return [] }
+}
+export function tulisRiwayatAbsensiLokal(records) {
+  try { localStorage.setItem(KUNCI_RIWAYAT_ABSENSI_LOKAL, JSON.stringify(records || [])) } catch {}
+}
+// Yang ditampilkan di perangkat ini: riwayat lokal lengkap digabung
+// rekaman terakhir dari cloud (tanpa foto). Di perangkat lain yang
+// tidak punya riwayat lokal, hasilnya hanya rekaman terakhir.
+export function absensiTampil(db) {
+  return gabungAbsensi(bacaRiwayatAbsensiLokal(), db?.attendance || [], db?.deletedAttendance || [])
 }

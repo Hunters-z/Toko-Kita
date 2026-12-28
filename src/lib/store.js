@@ -15,7 +15,7 @@
 // perubahan lokal akhirnya terdorong ke remote tanpa pernah memblokir UI.
 // Sinkron penuh (pull+merge+push) dijalankan initSync() dari main.jsx.
 import { schedulePush } from './db.js'
-import { normalkanRekamanAbsensi, buangFotoAbsensiLama, gabungAbsensi, gabungPenandaAbsensi } from './absensiData.js'
+import { normalkanRekamanAbsensi, buangFotoAbsensiLama, gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal } from './absensiData.js'
 import { normalizeRacks } from './racks.js'
 import { normalizeVariants } from './variants.js'
 import { migrateBranches } from './branches.js'
@@ -93,21 +93,34 @@ export function loadDB() {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return migrate(structuredClone(seed))
-    const db = migrate(JSON.parse(raw))
-    // Absensi lama di kunci terpisah 'tk_attendance' (tidak pernah ikut
-    // sinkron) sekali jalan digabung ke db.attendance lalu kuncinya
-    // dihapus — sesudah ini absensi ikut cloud seperti data lain.
+    const parsed = JSON.parse(raw)
+    const attMentah = Array.isArray(parsed?.attendance) ? structuredClone(parsed.attendance) : []
+    const db = migrate(parsed)
+    // Absensi: riwayat lengkap + foto hanya lokal ('tk_attendance');
+    // db.attendance yang ikut cloud hanya rekaman terakhir tiap
+    // karyawan tanpa foto (koreksi paduka 2026-12-28). Riwayat/foto
+    // yang terlanjur ada di db.attendance versi sebelumnya dipindah
+    // ke riwayat lokal perangkat ini, lalu db.attendance dipangkas —
+    // push berikutnya membersihkan riwayat + foto dari cloud.
     try {
-      const rawAtt = localStorage.getItem('tk_attendance')
-      if (rawAtt != null) {
-        let lama = []
-        try { lama = JSON.parse(rawAtt) || [] } catch { /* korup: buang */ }
-        db.attendance = gabungAbsensi(db.attendance, lama, db.deletedAttendance)
-        localStorage.removeItem('tk_attendance')
+      const riwayatLokal = bacaRiwayatAbsensiLokal()
+      // Hanya data bentuk lama (berfoto / lebih dari satu rekaman per
+      // karyawan di DB utama) yang dipindah ke riwayat lokal. Bentuk
+      // cloud yang sudah benar (terakhir per karyawan, tanpa foto)
+      // TIDAK diserap ke riwayat lokal — kalau diserap, perangkat lain
+      // lama-lama menumpuk riwayat padahal harusnya hanya terakhir.
+      const perKaryawan = {}
+      for (const a of attMentah) perKaryawan[String(a?.employeeId ?? a?.empId)] = (perKaryawan[String(a?.employeeId ?? a?.empId)] || 0) + 1
+      const bentukLama = attMentah.some(a => a?.photoIn || a?.photoOut) || Object.values(perKaryawan).some(n => n > 1)
+      const riwayat = gabungAbsensi(riwayatLokal, bentukLama ? attMentah : [], db.deletedAttendance)
+      buangFotoAbsensiLama(riwayat)
+      if (JSON.stringify(riwayat) !== JSON.stringify(riwayatLokal)) tulisRiwayatAbsensiLokal(riwayat)
+      const cloud = absensiTerakhirCloud(gabungAbsensi(riwayat, db.attendance, db.deletedAttendance), db.deletedAttendance)
+      if (JSON.stringify(cloud) !== JSON.stringify(db.attendance || [])) {
+        db.attendance = cloud
         db._absensiDimigrasi = true
       }
     } catch {}
-    if (buangFotoAbsensiLama(db.attendance)) db._absensiDimigrasi = true
     // Kunci lokal lama lain yang isinya data toko (pengajuan izin/cuti,
     // tarif gaji per jabatan) sekali jalan masuk DB utama supaya ikut
     // sinkron cloud juga ("semua ikut cloud", 2026-12-28).
@@ -180,7 +193,8 @@ function migrate(db) {
   // terhapus selalu array; rekaman terhapus tidak ditampilkan lagi.
   if (!Array.isArray(db.deletedAttendance)) db.deletedAttendance = []
   db.deletedAttendance = gabungPenandaAbsensi(db.deletedAttendance)
-  db.attendance = gabungAbsensi([], db.attendance, db.deletedAttendance)
+  // db.attendance = bentuk cloud saja: terakhir per karyawan, tanpa foto.
+  db.attendance = absensiTerakhirCloud(db.attendance, db.deletedAttendance)
   db.attendance.forEach(normalkanRekamanAbsensi)
   // BACKFILL customerId (2026-12-10, audit toko-7 TK7-C7-F1): record lawas
   // yang hanya menyimpan nama pelanggan di-stamp id-nya BILA namanya cocok

@@ -1,4 +1,5 @@
 import { loadDB, rp } from '../lib/store.js'
+import { absensiTampil } from '../lib/absensiData.js'
 import { useMemo, useState } from 'react'
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import {
@@ -41,7 +42,7 @@ export default function Reports() {
     const expenses = db?.expenses || []
     const invoices = db?.invoices || []
     const employees = db?.employees || []
-    const attendance = db?.attendance || []
+    const attendance = absensiTampil(db) // riwayat lokal + terakhir cloud
     return {
       summary: summarizeRange(txs, expenses, startDate, endDate),
       best: salesByProduct(txs, startDate, endDate).slice(0, 6),
