@@ -1,7 +1,7 @@
-// Autentikasi: PIN karyawan (login) + verifikasi wajah saat absen (lihat lib/face.js).
-// Sidik jari DIHAPUS dari alur absen atas aturan toko: absensi
-// karyawan memakai WAJAH + LOKASI. PIN hanya untuk login pegawai, bukan
-// untuk verifikasi absen.
+// Autentikasi: PIN karyawan (login) + verifikasi wajah/sidik jari saat absen
+// (lihat lib/face.js dan lib/sidikJari.js). Absensi karyawan memakai
+// WAJAH atau SIDIK JARI perangkat terdaftar, selalu + LOKASI GPS.
+// PIN hanya untuk login pegawai, bukan untuk verifikasi absen.
 import { hashPin, isHashedPin } from './session.js'
 
 // Verifikasi PIN karyawan (async karena PIN tersimpan sebagai hash SHA-256).

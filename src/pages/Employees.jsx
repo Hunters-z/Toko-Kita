@@ -11,7 +11,7 @@ import { logAction } from '../lib/audit.js'
 import { descriptorFromImage } from '../lib/face.js'
 import FaceCaptureDialog from '../components/FaceCaptureDialog.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
-import { Briefcase, Hash, ScanFace, UserRound, Pencil, Ban, CheckCircle2, Trash2 } from 'lucide-react'
+import { Briefcase, Hash, ScanFace, Fingerprint, UserRound, Pencil, Ban, CheckCircle2, Trash2 } from 'lucide-react'
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog.jsx'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Label } from '@/components/ui/label.jsx'
@@ -368,6 +368,10 @@ export default function Employees() {
                     ? <span className="pill bg-mint-soft text-emerald-700 flex items-center gap-1"><Icon as={ScanFace} size="sm" strokeWidth={1.5} /> Wajah terdaftar</span>
                     : <span className="pill bg-amber-soft text-amber-700">Wajah belum terdaftar</span>}
                   <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => setEnrollEmp(emp)}>{emp.faceDescriptor?.length ? 'Ubah wajah' : 'Daftar wajah'}</Button>
+                  {emp.sidikJariCreds?.length > 0 && (<>
+                    <span className="pill bg-mint-soft text-emerald-700 flex items-center gap-1"><Icon as={Fingerprint} size="sm" strokeWidth={1.5} /> Sidik jari {emp.sidikJariCreds.length} perangkat</span>
+                    <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => { if (confirm(`Hapus semua sidik jari terdaftar ${emp.name}? Ia harus mendaftarkan ulang perangkatnya untuk absen sidik jari.`)) { const fresh = loadDB(); persist({ employees: fresh.employees.map(x => x.id === emp.id ? { ...x, sidikJariCreds: [] } : x) }) } }}>Reset sidik jari</Button>
+                  </>)}
                   <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => mulaiEdit(emp)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button>
                   <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => mulaiLogin(emp)}><Icon as={UserRound} size="sm" strokeWidth={1.5} /> Akses login</Button>
                   <Button size="sm" variant={inactive ? 'default' : 'destructive'} className="rounded-lg text-[11px] h-7 gap-1" onClick={() => toggleActive(emp)}>
@@ -507,7 +511,7 @@ export default function Employees() {
           <Button size="sm" type="submit">Tambah karyawan</Button>
         </div>
       </form>
-      <p className="text-[11px] text-muted-foreground mt-2">Isi username dan PIN agar karyawan bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap karyawan lewat tombol "Daftar wajah" — absen memakai verifikasi wajah + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Karyawan nonaktif tidak muncul di daftar absen dan gaji.</p>
+      <p className="text-[11px] text-muted-foreground mt-2">Isi username dan PIN agar karyawan bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap karyawan lewat tombol "Daftar wajah" — absen memakai verifikasi wajah atau sidik jari perangkat yang didaftarkan karyawan sendiri di halaman Absensi, selalu + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Karyawan nonaktif tidak muncul di daftar absen dan gaji.</p>
 
       <div className="mt-4 card p-5">
         <h3 className="font-disp font-semibold text-[14px] mb-3">Riwayat absensi terbaru</h3>

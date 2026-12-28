@@ -35,7 +35,7 @@ const MAX_ENTRIES = 500
 
 // Field yang TIDAK PERNAH masuk log (rahasia / terlalu besar).
 const HIDDEN_FIELDS = new Set([
-  'pin', 'adminPin', 'adminPinHash', 'pinSalt', 'faceDescriptor',
+  'pin', 'adminPin', 'adminPinHash', 'pinSalt', 'faceDescriptor', 'sidikJariCreds',
   'photoIn', 'photoOut', 'photo', 'password', 'token',
 ])
 

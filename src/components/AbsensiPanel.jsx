@@ -19,6 +19,7 @@ import { loadDB, saveDB, uid } from '../lib/store.js'
 import { loadSchedules, shiftForEmployeeOn, overtimeHoursForRecord, loadOvertimeRules } from '../lib/hr.js'
 import { ambilLokasi, jarakMeter, fmtJarak, linkMaps } from '../lib/absen.js'
 import { verifikasiWajah } from '../lib/face.js'
+import { daftarkanSidikJari, verifikasiSidikJari, adaSensorPerangkat } from '../lib/sidikJari.js'
 import FaceCaptureDialog from './FaceCaptureDialog.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -35,7 +36,7 @@ import { getAdminSession, getPegawaiSession } from '../lib/session.js'
 import { employeeBranch } from '../lib/branches.js'
 import {
   CalendarCheck, Plus, CheckCircle2, Clock, CalendarOff, LogIn, LogOut,
-  MapPin, CircleAlert, Camera, ShieldCheck, Timer, UserCheck, Users, History,
+  MapPin, CircleAlert, Camera, ShieldCheck, Timer, UserCheck, Users, History, Fingerprint,
 } from 'lucide-react'
 
 const KEY = 'tk_attendance'
@@ -77,6 +78,9 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   const [selfie, setSelfie] = useState(null) // {mode:'in'|'out', emp}
   const [geoStatus, setGeoStatus] = useState('') // status lokasi saat halaman dibuka
   const [izinOpen, setIzinOpen] = useState(false)
+  const [adaSensor, setAdaSensor] = useState(false)
+  const [sidikSibuk, setSidikSibuk] = useState(false)
+  useEffect(() => { adaSensorPerangkat().then(setAdaSensor) }, [])
   const [izin, setIzin] = useState({ employeeId: '', date: todayKey(), note: '' })
   const db = loadDB()
   const schedules = useMemo(loadSchedules, [])
@@ -156,7 +160,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   // Simpan absen yang SUDAH lolos verifikasi wajah (foto dicek di dialog
   // sebelum sampai ke sini) + lokasi dalam radius. Bentuk rekaman lama
   // dipertahankan; ditambah method:'wajah', faceDistance, faceMatch.
-  const simpanAbsen = async (jenis, emp, photo, faceDistance) => {
+  const simpanAbsen = async (jenis, emp, photo, faceDistance, method = 'wajah') => {
     try {
       const loc = await cekLokasi(emp)
       const nowISO = new Date().toISOString()
@@ -172,7 +176,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
           status: late > 0 ? 'terlambat' : 'hadir',
           note: '', lateMinutes: late,
           photoIn: photo, latIn: loc.lat, lngIn: loc.lng, distIn: loc.dist, branchId: loc.branchId, branchName: loc.branchName,
-          method: 'wajah', faceDistance: faceDistance ?? null, faceMatch: true,
+          method, faceDistance: faceDistance ?? null, faceMatch: method === 'wajah' ? true : null,
         }
         persist([...att.filter(a => !(a.employeeId === emp.id && a.date === today && a.status === 'verifikasi')), rec])
         logAction({
@@ -200,7 +204,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
         persist(att?.map(a => a.id === rec.id ? {
           ...a, status: statusPulih, checkOut: nowISO,
           photoOut: photo, latOut: loc.lat, lngOut: loc.lng, distOut: loc.dist,
-          faceDistanceOut: faceDistance ?? null, faceMatchOut: true,
+          faceDistanceOut: faceDistance ?? null, faceMatchOut: method === 'wajah' ? true : null, methodOut: method,
           needsReview: false, checkoutFailedAt: null, note: '',
         } : a))
         logAction({
@@ -383,6 +387,43 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
     setSelfie({ mode, emp })
   }
 
+  // Absen sidik jari: verifikasi biometrik perangkat (WebAuthn) dulu,
+  // lalu simpanAbsen tetap mengecek GPS radius cabang. Tanpa foto.
+  const mintaAbsenSidikJari = async (jenis, emp) => {
+    if (!office) {
+      toast({ title: 'Lokasi toko belum diatur. Minta admin atur di Pengaturan → Lokasi absensi sebelum absen.' })
+      return
+    }
+    setSidikSibuk(true)
+    try {
+      await verifikasiSidikJari(emp)
+      await simpanAbsen(jenis, emp, null, null, 'sidik-jari')
+    } catch (err) {
+      toast({ title: err.message })
+    } finally { setSidikSibuk(false) }
+  }
+
+  // Daftarkan sidik jari perangkat ini untuk karyawan yang sedang login
+  // (atau karyawan pada kartu admin bila perangkat toko yang dipakai).
+  // Kunci publik disimpan di data karyawan dan ikut sinkron cloud.
+  const daftarSidikJari = async (emp) => {
+    setSidikSibuk(true)
+    try {
+      const cred = await daftarkanSidikJari(emp)
+      const fresh = loadDB()
+      saveDB({ ...fresh, employees: fresh.employees.map(x => x.id === emp.id
+        ? { ...x, sidikJariCreds: [...(x.sidikJariCreds || []), cred] } : x) })
+      logAction({
+        action: 'absen', entity: 'karyawan', entityId: emp.id,
+        detail: `Sidik jari perangkat didaftarkan untuk absensi ${emp.name} (${cred.label})`,
+        before: null, after: { pegawai: emp.name, perangkat: cred.label },
+      })
+      toast({ title: `Sidik jari perangkat ini terdaftar untuk ${emp.name}. Sekarang bisa absen dengan sidik jari.` })
+    } catch (err) {
+      toast({ title: err.message })
+    } finally { setSidikSibuk(false) }
+  }
+
   const catatIzin = () => {
     if (!izin.employeeId) return
     const rec = {
@@ -446,7 +487,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
           </div>
           <div>
             <h1 className="font-disp text-lg md:text-xl font-semibold leading-tight">{admin ? 'Absensi Karyawan' : 'Absensi Saya'}</h1>
-            <p className="text-[12px] text-muted-foreground">{admin ? 'Kehadiran hari ini, antrean verifikasi & riwayat lengkap' : 'Verifikasi wajah + GPS untuk absen masuk dan pulang'}</p>
+            <p className="text-[12px] text-muted-foreground">{admin ? 'Kehadiran hari ini, antrean verifikasi & riwayat lengkap' : 'Verifikasi wajah atau sidik jari + GPS untuk absen masuk dan pulang'}</p>
           </div>
           {!admin && me && <span className="pill bg-hero-soft text-hero">{me.name}</span>}
         </div>
@@ -566,6 +607,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"><Icon as={Clock} size="sm" strokeWidth={1.5} /> Shift mulai {shiftStartFor(me.id, today)}</span>
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"><Icon as={MapPin} size="sm" strokeWidth={1.5} /> Radius {fmtJarak(radius)}</span>
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"><Icon as={ShieldCheck} size="sm" strokeWidth={1.5} /> Verifikasi wajah · jarak &lt; 0,45</span>
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"><Icon as={Fingerprint} size="sm" strokeWidth={1.5} /> Sidik jari {me.sidikJariCreds?.length ? `terdaftar (${me.sidikJariCreds.length} perangkat)` : 'belum terdaftar'}</span>
               </div>
             </div>
             <div className="shrink-0 md:border-l md:border-line md:pl-6 md:text-right">
@@ -635,16 +677,25 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                   <p className="text-[11px] text-amber-700 bg-amber-soft rounded-lg px-2.5 py-1.5 mb-3">Percobaan check-out terakhir ditolak (wajah tidak cocok). Check-in Anda tetap tercatat — silakan coba check-out lagi, atau tunggu verifikasi admin.</p>
                 )}
                 <div className="mt-auto space-y-2">
-                  {(!recSaya || (recSaya.status === 'verifikasi' && !isCheckoutGagal(recSaya))) && (
-                    <Button onClick={() => mintaAbsen('in', me)} className="w-full h-12 rounded-lg gap-2 text-[14px] font-semibold shadow-pop"><Icon as={LogIn} size="md" /> Check-in</Button>
-                  )}
-                  {recSaya && recSaya.status !== 'izin' && (recSaya.status !== 'verifikasi' || isCheckoutGagal(recSaya)) && !recSaya.checkOut && (
-                    <Button onClick={() => mintaAbsen('out', me)} variant="outline" className="w-full h-12 rounded-lg gap-2 text-[14px] font-semibold"><Icon as={LogOut} size="md" /> Check-out</Button>
+                  {(!recSaya || (recSaya.status === 'verifikasi' && !isCheckoutGagal(recSaya))) && (<>
+                    <Button onClick={() => mintaAbsen('in', me)} className="w-full h-12 rounded-lg gap-2 text-[14px] font-semibold shadow-pop"><Icon as={LogIn} size="md" /> Check-in wajah</Button>
+                    {me.sidikJariCreds?.length > 0 && (
+                      <Button onClick={() => mintaAbsenSidikJari('in', me)} disabled={sidikSibuk} variant="outline" className="w-full h-12 rounded-lg gap-2 text-[14px] font-semibold"><Icon as={Fingerprint} size="md" /> Check-in sidik jari</Button>
+                    )}
+                  </>)}
+                  {recSaya && recSaya.status !== 'izin' && (recSaya.status !== 'verifikasi' || isCheckoutGagal(recSaya)) && !recSaya.checkOut && (<>
+                    <Button onClick={() => mintaAbsen('out', me)} variant="outline" className="w-full h-12 rounded-lg gap-2 text-[14px] font-semibold"><Icon as={LogOut} size="md" /> Check-out wajah</Button>
+                    {me.sidikJariCreds?.length > 0 && (
+                      <Button onClick={() => mintaAbsenSidikJari('out', me)} disabled={sidikSibuk} variant="outline" className="w-full h-12 rounded-lg gap-2 text-[14px] font-semibold"><Icon as={Fingerprint} size="md" /> Check-out sidik jari</Button>
+                    )}
+                  </>)}
+                  {adaSensor && (
+                    <Button onClick={() => daftarSidikJari(me)} disabled={sidikSibuk} variant="ghost" className="w-full rounded-lg gap-2 text-[12px] font-semibold text-hero"><Icon as={Fingerprint} size="sm" strokeWidth={1.5} /> {me.sidikJariCreds?.length ? 'Daftarkan sidik jari perangkat lain' : 'Daftarkan sidik jari perangkat ini'}</Button>
                   )}
                   {recSaya?.checkOut && <p className="text-[13px] text-muted-foreground text-center py-2">Pulang {jamFmt(recSaya.checkOut)} · total kerja <b className="text-foreground">{durasi(recSaya)}</b></p>}
                   {recSaya?.status === 'izin' && recSaya.note && <p className="text-[12px] text-muted-foreground italic text-center">{recSaya.note}</p>}
                 </div>
-                <p className="text-[11px] text-muted-foreground text-center mt-3">Wajah dicocokkan dengan data terdaftar, lokasi dicek di dalam radius toko.</p>
+                <p className="text-[11px] text-muted-foreground text-center mt-3">Wajah dicocokkan dengan data terdaftar, atau sidik jari perangkat yang terdaftar; lokasi tetap dicek di dalam radius toko.</p>
               </div>
             </div>
           )}
@@ -680,12 +731,18 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                     <p className="text-[11px] text-amber-700 bg-amber-soft rounded-lg px-2.5 py-1.5 mt-3">Percobaan check-out ditolak (wajah tidak cocok) — check-in tetap sah. Karyawan bisa check-out ulang, atau admin memutuskan di antrean verifikasi.</p>
                   )}
                   <div className="mt-4 flex items-center gap-2">
-                    {(!rec || (rec.status === 'verifikasi' && !isCheckoutGagal(rec))) && (
+                    {(!rec || (rec.status === 'verifikasi' && !isCheckoutGagal(rec))) && (<>
                       <Button onClick={() => mintaAbsen('in', emp)} className="flex-1 gap-2 rounded-lg h-11"><Icon as={LogIn} size="md" /> Check-in</Button>
-                    )}
-                    {rec && rec.status !== 'izin' && (rec.status !== 'verifikasi' || isCheckoutGagal(rec)) && !rec.checkOut && (
+                      {emp.sidikJariCreds?.length > 0 && (
+                        <Button onClick={() => mintaAbsenSidikJari('in', emp)} disabled={sidikSibuk} variant="outline" className="gap-2 rounded-lg h-11" title="Check-in sidik jari"><Icon as={Fingerprint} size="md" /></Button>
+                      )}
+                    </>)}
+                    {rec && rec.status !== 'izin' && (rec.status !== 'verifikasi' || isCheckoutGagal(rec)) && !rec.checkOut && (<>
                       <Button onClick={() => mintaAbsen('out', emp)} variant="outline" className="flex-1 gap-2 rounded-lg h-11"><Icon as={LogOut} size="md" /> Check-out</Button>
-                    )}
+                      {emp.sidikJariCreds?.length > 0 && (
+                        <Button onClick={() => mintaAbsenSidikJari('out', emp)} disabled={sidikSibuk} variant="outline" className="gap-2 rounded-lg h-11" title="Check-out sidik jari"><Icon as={Fingerprint} size="md" /></Button>
+                      )}
+                    </>)}
                     {rec?.checkOut && <span className="text-[12px] text-muted-foreground">Pulang {jamFmt(rec.checkOut)} · <b className="text-foreground">{durasi(rec)}</b></span>}
                     {rec?.status === 'izin' && rec.note && <span className="text-[12px] text-muted-foreground italic truncate">{rec.note}</span>}
                   </div>
@@ -696,7 +753,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
               )}
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground mt-4">Terlambat otomatis jika check-in lewat jam mulai shift karyawan hari itu (diatur di menu Jadwal Kerja; bila karyawan tidak punya shift, pakai jam global {shiftStart} dari Pengaturan). Lembur dihitung dari durasi kerja di atas jam normal shift/aturan lembur. Setiap absen wajib verifikasi wajah (cocok dengan wajah yang didaftarkan di menu Karyawan, jarak &lt; 0,45) dan posisi di dalam radius toko ({fmtJarak(radius)}{office ? '' : ', radius belum diatur'}). Wajah yang tidak cocok membuat absen ditolak dan selfie disimpan dengan status "Perlu verifikasi" untuk diperiksa manual oleh admin.</p>
+          <p className="text-[11px] text-muted-foreground mt-4">Terlambat otomatis jika check-in lewat jam mulai shift karyawan hari itu (diatur di menu Jadwal Kerja; bila karyawan tidak punya shift, pakai jam global {shiftStart} dari Pengaturan). Lembur dihitung dari durasi kerja di atas jam normal shift/aturan lembur. Setiap absen wajib verifikasi wajah (cocok dengan wajah yang didaftarkan di menu Karyawan, jarak &lt; 0,45) atau sidik jari perangkat yang didaftarkan karyawan di halaman Absensi, dan posisi di dalam radius toko ({fmtJarak(radius)}{office ? '' : ', radius belum diatur'}). Wajah yang tidak cocok membuat absen ditolak dan selfie disimpan dengan status "Perlu verifikasi" untuk diperiksa manual oleh admin.</p>
         </TabsContent>}
 
         <TabsContent value="riwayat">
@@ -748,6 +805,8 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
                       {a.latIn != null && <a href={linkMaps(a.latIn, a.lngIn)} target="_blank" rel="noreferrer" className="text-[11px] text-hero underline">Peta masuk</a>}
                       {a.latOut != null && <a href={linkMaps(a.latOut, a.lngOut)} target="_blank" rel="noreferrer" className="text-[11px] text-hero underline">Peta pulang</a>}
                       {a.method === 'wajah' && <span className="text-[11px] text-muted-foreground">Wajah{a.faceDistance != null ? ` · jarak ${a.faceDistance}` : ''}{a.faceMatch === false ? ' · tidak cocok' : ''}</span>}
+                      {a.method === 'sidik-jari' && <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1"><Icon as={Fingerprint} size="sm" strokeWidth={1.5} /> Sidik jari</span>}
+                      {a.methodOut === 'sidik-jari' && a.method !== 'sidik-jari' && <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1"><Icon as={Fingerprint} size="sm" strokeWidth={1.5} /> Pulang sidik jari</span>}
                     </div>
                     {a.note && a.status !== 'izin' && <p className="text-[11px] text-muted-foreground mt-2">{a.note}</p>}
                   </div>
