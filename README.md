@@ -341,6 +341,29 @@ password MySQL + `SESSION_SECRET` tidak pernah keluar dari server.
 
 ---
 
+## 📱 PWA — install & offline
+
+Toko-Kita bisa di-install ke layar utama HP/desktop sebagai aplikasi (PWA):
+
+- **Tombol Install** ada di header etalase (di samping tombol tema/Akun Saya)
+  dan di topbar admin/karyawan (di samping tombol tema/Buka Kasir). Tombol
+  hanya muncul bila browser menawarkan install dan aplikasi belum
+  terinstall; di iPhone/iPad tombol membuka petunjuk
+  **Bagikan → Tambah ke Layar Utama**.
+- **Offline dari cache hasil build**: saat build, service worker
+  (`scripts/pwa.mjs`) digenerate dengan daftar precache tampilan aplikasi
+  (index, JS/CSS/font ber-hash, manifest, ikon 192/512/maskable dari logo
+  yang ada). Sesudah kunjungan pertama, aplikasi bisa dibuka tanpa
+  internet. Chunk besar yang jarang dipakai (wajah/grafik) dan model wajah
+  ter-cache saat pertama dibuka online.
+- **Data tidak ikut cache**: permintaan `/api/` dan data cloud selalu lewat
+  jaringan, tidak pernah disimpan service worker. Data lokal tetap di
+  penyimpanan perangkat seperti sebelumnya.
+- **Update tidak memaksa**: versi baru menunggu; muncul pemberitahuan
+  "Versi baru Toko-Kita tersedia" dan aplikasi baru dimuat ulang saat
+  pengguna menekan **Muat ulang**, jadi tab kasir yang sedang terbuka tidak
+  terganggu di tengah transaksi.
+
 ## 🗺️ Roadmap
 
 - [x] **Toko online** — katalog + keranjang + checkout, "Sering dibeli bersama", kupon, self-order meja (mode Cafe/Restoran), deskripsi asli per produk, baris aksi Quick View menempel, keranjang tersimpan (`tk_cart_v1`), instalasi baru mulai kosong tanpa data dummy dan dummy seed lama dibersihkan otomatis (persis id+nama seed, data asli aman), bahasa ID/EN, banner promo geser yang diatur dari admin

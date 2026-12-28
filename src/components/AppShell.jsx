@@ -11,6 +11,7 @@ import { getTheme, applyTheme, gantiTemaDenganReveal } from '../lib/theme.js'
 import { logAction } from '../lib/audit.js'
 import CommandPalette from './CommandPalette.jsx'
 import PageTransition from './PageTransition.jsx'
+import InstallPwaButton from './InstallPwaButton.jsx'
 
 // Shell bersama admin & karyawan (2026-11-29): sidebar putih, topbar
 // (pil cari Ctrl+K + toggle mode gelap), floating dock mobile expanding
@@ -385,6 +386,7 @@ export default function AppShell({
               className="h-9 w-9 grid place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
               {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
+            <InstallPwaButton labelClassName="hidden lg:inline" />
             {kasirPath && (
               <NavLink to={kasirPath} className="h-9 w-9 sm:w-auto px-0 sm:px-3 flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition shrink-0" title="Buka Kasir">
                 <Monitor className="w-4 h-4" />

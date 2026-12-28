@@ -14,6 +14,7 @@ import '@fontsource/sora/700.css'
 import '@fontsource/sora/800.css'
 import './index.css'
 import { initSync } from './lib/db.js'
+import { initPwa } from './lib/pwa.js'
 createRoot(document.getElementById('root')).render(
   <React.StrictMode><BrowserRouter><App/></BrowserRouter></React.StrictMode>
 )
@@ -22,3 +23,5 @@ createRoot(document.getElementById('root')).render(
 // mengulang tiap 5 menit, dan tidak pernah throw. Bila adapter lokal
 // (default), ini no-op.
 initSync()
+// PWA: prompt install + service worker (produksi saja).
+initPwa()

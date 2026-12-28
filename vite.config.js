@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { pwaPlugin } from './scripts/pwa.mjs'
 import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -45,7 +46,7 @@ function faceModelsCheck() {
 }
 
 export default defineConfig({
-  plugins: [react(), faceModelsCheck()],
+  plugins: [react(), faceModelsCheck(), pwaPlugin()],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
   build: { rollupOptions: { output: { manualChunks: { charts: ['recharts'], vendor: ['react','react-dom','react-router-dom'] } } } }
 })

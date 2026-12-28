@@ -314,6 +314,28 @@ the MySQL password + `SESSION_SECRET` never leave the server.
 
 ---
 
+## 📱 PWA — install & offline
+
+Toko-Kita can be installed to a phone/desktop home screen as an app (PWA):
+
+- **Install button** lives in the storefront header (next to the
+  theme/Account buttons) and in the admin/employee topbar (next to the
+  theme/Open Cashier buttons). It only appears when the browser offers
+  installation and the app is not installed yet; on iPhone/iPad it opens
+  **Share → Add to Home Screen** instructions.
+- **Offline from the build cache**: at build time the service worker
+  (`scripts/pwa.mjs`) is generated with a precache list of the app shell
+  (index, hashed JS/CSS/fonts, manifest, 192/512/maskable icons drawn from
+  the existing logo). After the first visit the app opens without internet.
+  Large rarely-used chunks (face/charts) and face models are cached when
+  first opened online.
+- **Data is never cached**: `/api/` requests and cloud data always go to
+  the network and are never stored by the service worker. Local data stays
+  in device storage as before.
+- **Updates never force a reload**: a new version waits and shows a
+  "new version available" notice; the app reloads only when the user taps
+  **Reload**, so an open cashier tab is not interrupted mid-transaction.
+
 ## 🗺️ Roadmap
 
 - [x] **Online store** — catalog + cart + checkout, "Frequently bought together", coupons, table self-order (Cafe/Restaurant mode), real per-product descriptions, sticky Quick View action row, saved cart (`tk_cart_v1`), 12 built-in products (6 groceries + 6 toys; `public/products/` photos still local, production emoji fallback), ID/EN language, sliding promo banner managed from admin

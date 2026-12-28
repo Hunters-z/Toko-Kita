@@ -9,6 +9,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHe
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { toast } from '@/components/ui/use-toast.jsx';
 import { getTheme, applyTheme, gantiTemaDenganReveal } from '../lib/theme.js';
+import InstallPwaButton from '../components/InstallPwaButton.jsx';
 import { t, getLang, productDescription } from '../lib/storefront-i18n.js';
 import { getStore, setStore } from '../lib/erpModulesStore';
 import { nextNumber } from '../lib/crm.js';
@@ -616,7 +617,7 @@ export default function PublicStore() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Button
               variant="outline"
               size="icon"
@@ -636,10 +637,11 @@ export default function PublicStore() {
             >
               {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
             </Button>
-            <Button asChild variant="outline" className="h-9 gap-2 px-3 text-sm font-medium" aria-label={t(lang, 'accountAria')}>
-              <a href="/pelanggan"><User className="h-4 w-4" /><span className="sm:hidden">{t(lang, 'navAccountShort')}</span><span className="hidden sm:inline">{t(lang, 'navAccount')}</span></a>
+            <InstallPwaButton />
+            <Button asChild variant="outline" className="h-9 shrink-0 gap-2 px-2.5 text-sm font-medium sm:px-3" aria-label={t(lang, 'accountAria')}>
+              <a href="/pelanggan"><User className="h-4 w-4" /><span className="hidden sm:inline">{t(lang, 'navAccount')}</span></a>
             </Button>
-            <Button onClick={() => setCartOpen(true)} className="h-9 gap-2 bg-blue-600 px-3.5 text-sm font-medium hover:bg-blue-700" aria-label={t(lang, 'cartAria')}>
+            <Button onClick={() => setCartOpen(true)} className="h-9 shrink-0 gap-2 bg-blue-600 px-2.5 text-sm font-medium hover:bg-blue-700 sm:px-3.5" aria-label={t(lang, 'cartAria')}>
               <ShoppingBag className="h-4 w-4" />
               <span className="hidden sm:inline">{t(lang, 'navCart')}</span>
               {cartCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-semibold">{cartCount}</span>}
