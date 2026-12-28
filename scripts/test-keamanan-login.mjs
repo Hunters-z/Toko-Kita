@@ -37,6 +37,11 @@ const dbAwal = () => ({
   tk_deleted_coupons: [{ id: 'cpn-3', code: 'HAPUS' }],
   tk_gift_cards: [{ id: 'gc-1', code: 'GIFT50', balance: 50000, active: true }],
   tk_deleted_gift_cards: [],
+  attendance: [
+    { id: 'att-rina', employeeId: 'e-rina', date: '2026-12-28', checkIn: '2026-12-28T01:00:00.000Z', checkOut: null, status: 'hadir', method: 'wajah', photoIn: 'data:image/jpeg;base64,RINA', updatedAt: '2026-12-28T01:00:00.000Z' },
+    { id: 'att-doni', employeeId: 'e-doni', date: '2026-12-28', checkIn: '2026-12-28T01:05:00.000Z', checkOut: null, status: 'hadir', method: 'sidik-jari', updatedAt: '2026-12-28T01:05:00.000Z' },
+  ],
+  deletedAttendance: [],
 })
 const clone = o => JSON.parse(JSON.stringify(o))
 
@@ -232,6 +237,47 @@ for (let i = 0; i < 35; i++) {
 }
 cek('tebak kode kupon dibatasi 30/menit per akun (429)', batasKupon > 0)
 
+
+// Absensi ikut cloud + sidik jari sendiri (2026-12-28)
+console.log('== absensi cloud + sidik jari ==')
+const doniAbsen = await login('doni', '778899')
+cek('db karyawan hanya absensinya sendiri (foto orang lain tidak ikut)',
+  doniAbsen.data.db.attendance.length === 1
+  && doniAbsen.data.db.attendance[0].employeeId === 'e-doni'
+  && !JSON.stringify(doniAbsen.data.db).includes('RINA'))
+const daftarSidik = clone(doniAbsen.data.db)
+daftarSidik.employees.find(e => e.id === 'e-doni').sidikJariCreds =
+  [{ id: 'cred-doni-1', publicKey: 'kunci-publik-doni', alg: -7, label: 'HP Doni', createdAt: '2026-12-28T02:00:00.000Z' }]
+daftarSidik.attendance = daftarSidik.attendance.map(a => ({ ...a, checkOut: '2026-12-28T10:00:00.000Z', updatedAt: '2026-12-28T10:00:00.000Z' }))
+// percobaan memalsukan absensi orang lain + menghapus absensinya
+daftarSidik.attendance.push({ id: 'att-palsu', employeeId: 'e-rina', date: '2026-12-28', checkIn: '2026-12-28T01:00:00.000Z', status: 'hadir', updatedAt: '2026-12-28T11:00:00.000Z' })
+cek('daftar sidik jari sendiri + check-out push karyawan 200 (tidak 403)',
+  (await panggil({ body: { action: 'push', db: daftarSidik }, token: doniAbsen.data.token })).status === 200)
+cek('sidik jari sendiri tersimpan di server',
+  simpanan.employees.find(e => e.id === 'e-doni').sidikJariCreds?.[0]?.id === 'cred-doni-1')
+cek('check-out karyawan tercatat, absensi orang lain utuh, palsu ditolak',
+  simpanan.attendance.find(a => a.id === 'att-doni').checkOut === '2026-12-28T10:00:00.000Z'
+  && simpanan.attendance.some(a => a.id === 'att-rina')
+  && !simpanan.attendance.some(a => a.id === 'att-palsu'))
+const jahatSidik = clone(doniAbsen.data.db)
+jahatSidik.employees.find(e => e.id === 'e-sari').sidikJariCreds =
+  [{ id: 'cred-jahat', publicKey: 'x', alg: -7, label: 'jahat', createdAt: '2026-12-28T02:00:00.000Z' }]
+cek('ubah sidik jari karyawan lain tetap 403',
+  (await panggil({ body: { action: 'push', db: jahatSidik }, token: doniAbsen.data.token })).status === 403)
+const sidikRaksasa = clone(doniAbsen.data.db)
+sidikRaksasa.employees.find(e => e.id === 'e-doni').sidikJariCreds =
+  [{ id: 'cred-x', publicKey: 'x'.repeat(5000), alg: -7, label: 'x', createdAt: '2026-12-28T02:00:00.000Z' }]
+cek('sidikJariCreds raksasa/bentuk salah 403',
+  (await panggil({ body: { action: 'push', db: sidikRaksasa }, token: doniAbsen.data.token })).status === 403)
+// Admin menolak rekaman (penanda) -> push karyawan basi tidak menghidupkan
+const dbAdminAbsen = clone(simpanan)
+dbAdminAbsen.attendance = dbAdminAbsen.attendance.filter(a => a.id !== 'att-doni')
+dbAdminAbsen.deletedAttendance = [{ id: 'att-doni', employeeId: 'e-doni', at: '2026-12-28T12:00:00.000Z' }]
+await panggil({ body: { action: 'push', db: dbAdminAbsen }, token: tokenAdmin })
+await panggil({ body: { action: 'push', db: daftarSidik }, token: doniAbsen.data.token })
+cek('rekaman ditolak admin tidak hidup lagi dari push karyawan basi',
+  !simpanan.attendance.some(a => a.id === 'att-doni'))
+
 // ---------- Jalur server MySQL (server/index.js) ----------
 console.log('== server MySQL ==')
 const { buatServer } = await import('../server/index.js')
@@ -313,6 +359,19 @@ cek('MySQL coupon-redeem tercatat di server',
   && baris.tk_gift_cards.find(g => g.id === 'gc-1').balance === 0)
 cek('MySQL /api/kupon tanpa token 401',
   (await http('/api/kupon', { body: { action: 'coupon-check', code: 'HEMAT10', subtotal: 100000 } })).status === 401)
+
+// Absensi + sidik jari jalur MySQL
+const doniAbsenSrv = await loginSrv('doni', '112233')
+cek('MySQL db karyawan hanya absensinya sendiri',
+  doniAbsenSrv.data.db.attendance.length === 1 && doniAbsenSrv.data.db.attendance[0].employeeId === 'e-doni')
+const daftarSidikSrv = clone(doniAbsenSrv.data.db)
+daftarSidikSrv.employees.find(e => e.id === 'e-doni').sidikJariCreds =
+  [{ id: 'cred-doni-srv', publicKey: 'kunci-publik', alg: -7, label: 'HP', createdAt: '2026-12-28T02:00:00.000Z' }]
+daftarSidikSrv.attendance.push({ id: 'att-doni-2', employeeId: 'e-doni', date: '2026-12-29', checkIn: '2026-12-29T01:00:00.000Z', checkOut: null, status: 'hadir', method: 'sidik-jari', updatedAt: '2026-12-29T01:00:00.000Z' })
+cek('MySQL daftar sidik jari sendiri + absen push 200, absensi lain utuh',
+  (await http('/api/db', { body: { db: daftarSidikSrv }, token: doniAbsenSrv.data.token })).status === 200
+  && baris.employees.find(e => e.id === 'e-doni').sidikJariCreds?.[0]?.id === 'cred-doni-srv'
+  && baris.attendance.some(a => a.id === 'att-doni-2') && baris.attendance.some(a => a.id === 'att-rina'))
 server.close()
 
 // CSP kamera (vercel.json): scan barcode + absensi wajah harus tetap

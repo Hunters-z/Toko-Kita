@@ -153,18 +153,22 @@ export function receivablesReport(invoices = [], startDate = '', endDate = '') {
 }
 
 // Kehadiran per karyawan pada rentang tanggal: [{ empId, name, hadir }].
-// attendance memakai field `in` (ISO) seperti di DB utama.
+// Rekaman absensi DB utama: {employeeId, checkIn, status}; hanya
+// hadir/terlambat yang dihitung (izin/verifikasi bukan kehadiran).
 export function attendanceInRange(attendance = [], employees = [], startDate = '', endDate = '') {
   const from = parseDateInput(startDate)
   const to = endOfDateInput(endDate)
   const counts = {}
   attendance.forEach(a => {
-    if (!a?.in) return
-    const d = new Date(a.in)
+    const masuk = a?.checkIn || a?.in
+    if (!masuk) return
+    if (a.status && a.status !== 'hadir' && a.status !== 'terlambat') return
+    const d = new Date(masuk)
     if (isNaN(d)) return
     if (from && d < from) return
     if (to && d > to) return
-    counts[a.empId] = (counts[a.empId] || 0) + 1
+    const empId = a.employeeId ?? a.empId
+    counts[empId] = (counts[empId] || 0) + 1
   })
   return employees.map(e => ({ empId: e.id, name: e.name || '', hadir: counts[e.id] || 0 }))
 }

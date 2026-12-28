@@ -15,6 +15,7 @@
 // perubahan lokal akhirnya terdorong ke remote tanpa pernah memblokir UI.
 // Sinkron penuh (pull+merge+push) dijalankan initSync() dari main.jsx.
 import { schedulePush } from './db.js'
+import { normalkanRekamanAbsensi, buangFotoAbsensiLama, gabungAbsensi, gabungPenandaAbsensi } from './absensiData.js'
 import { normalizeRacks } from './racks.js'
 import { normalizeVariants } from './variants.js'
 import { migrateBranches } from './branches.js'
@@ -93,9 +94,46 @@ export function loadDB() {
     const raw = localStorage.getItem(KEY)
     if (!raw) return migrate(structuredClone(seed))
     const db = migrate(JSON.parse(raw))
+    // Absensi lama di kunci terpisah 'tk_attendance' (tidak pernah ikut
+    // sinkron) sekali jalan digabung ke db.attendance lalu kuncinya
+    // dihapus — sesudah ini absensi ikut cloud seperti data lain.
+    try {
+      const rawAtt = localStorage.getItem('tk_attendance')
+      if (rawAtt != null) {
+        let lama = []
+        try { lama = JSON.parse(rawAtt) || [] } catch { /* korup: buang */ }
+        db.attendance = gabungAbsensi(db.attendance, lama, db.deletedAttendance)
+        localStorage.removeItem('tk_attendance')
+        db._absensiDimigrasi = true
+      }
+    } catch {}
+    if (buangFotoAbsensiLama(db.attendance)) db._absensiDimigrasi = true
+    // Kunci lokal lama lain yang isinya data toko (pengajuan izin/cuti,
+    // tarif gaji per jabatan) sekali jalan masuk DB utama supaya ikut
+    // sinkron cloud juga ("semua ikut cloud", 2026-12-28).
+    try {
+      for (const key of ['tk_leaves', 'tk_salaries']) {
+        const rawLama = localStorage.getItem(key)
+        if (rawLama == null) continue
+        let lama = null
+        try { lama = JSON.parse(rawLama) } catch { /* korup: buang */ }
+        if (Array.isArray(lama)) {
+          const byId = new Map((Array.isArray(db[key]) ? db[key] : []).filter(r => r?.id != null).map(r => [String(r.id), r]))
+          for (const r of lama) if (r?.id != null && !byId.has(String(r.id))) byId.set(String(r.id), r)
+          db[key] = [...byId.values()]
+        } else if (lama && typeof lama === 'object') {
+          db[key] = { ...lama, ...(db[key] && typeof db[key] === 'object' ? db[key] : {}) }
+        }
+        localStorage.removeItem(key)
+        db._absensiDimigrasi = true
+      }
+    } catch {}
     // Dummy lama yang dibersihkan migrate disimpan permanen + terdorong
     // ke cloud lewat saveDB, supaya tidak muncul lagi di perangkat lain.
-    if (db._dummyDibersihkan) { delete db._dummyDibersihkan; try { saveDB(db) } catch {} }
+    if (db._dummyDibersihkan || db._absensiDimigrasi) {
+      delete db._dummyDibersihkan; delete db._absensiDimigrasi
+      try { saveDB(db) } catch {}
+    }
     return db
   } catch { return migrate(structuredClone(seed)) }
 }
@@ -138,6 +176,12 @@ function migrate(db) {
   for (const k of ['products','purchases','bundles','payments','suppliers','expenses','invoices','txs','attendance','opname','rentals','reservations','employees','customers']) {
     if (!Array.isArray(db[k])) db[k] = []
   }
+  // Absensi bentuk kanonis (employeeId/checkIn/checkOut) + penanda
+  // terhapus selalu array; rekaman terhapus tidak ditampilkan lagi.
+  if (!Array.isArray(db.deletedAttendance)) db.deletedAttendance = []
+  db.deletedAttendance = gabungPenandaAbsensi(db.deletedAttendance)
+  db.attendance = gabungAbsensi([], db.attendance, db.deletedAttendance)
+  db.attendance.forEach(normalkanRekamanAbsensi)
   // BACKFILL customerId (2026-12-10, audit toko-7 TK7-C7-F1): record lawas
   // yang hanya menyimpan nama pelanggan di-stamp id-nya BILA namanya cocok
   // PERSIS SATU pelanggan (pola issue() di Invoices.jsx). Bila 0 atau >1

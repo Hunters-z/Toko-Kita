@@ -280,7 +280,7 @@ export default function Employees() {
 
   // rekap hari ini
   const today = new Date().toDateString()
-  const todayAtt = db.attendance.filter(a => new Date(a.in).toDateString() === today)
+  const todayAtt = db.attendance.filter(a => a.checkIn && new Date(a.checkIn).toDateString() === today && a.status !== 'verifikasi')
 
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">
@@ -342,7 +342,7 @@ export default function Employees() {
         </div>
         {db.employees?.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada karyawan. Tambahkan karyawan pertama lewat formulir di bawah.</p>}
         {db.employees?.map(emp => {
-          const att = todayAtt.find(a => a.empId === emp.id)
+          const att = todayAtt.find(a => a.employeeId === emp.id)
           const inactive = emp.active === false
           const contract = activeContract(emp.id)
           const pay = effectivePay(emp)
@@ -362,7 +362,7 @@ export default function Employees() {
                 <div className="ml-auto flex items-center gap-2 flex-wrap">
                   {inactive
                     ? <Badge variant="outline">Nonaktif</Badge>
-                    : att ? <span className="pill bg-mint-soft text-emerald-700">Hadir {new Date(att.in).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
+                    : att ? <span className="pill bg-mint-soft text-emerald-700">Hadir {new Date(att.checkIn).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
                       : <span className="pill bg-amber-soft text-amber-700">Belum absen</span>}
                   {emp.faceDescriptor?.length
                     ? <span className="pill bg-mint-soft text-emerald-700 flex items-center gap-1"><Icon as={ScanFace} size="sm" strokeWidth={1.5} /> Wajah terdaftar</span>
@@ -516,12 +516,12 @@ export default function Employees() {
       <div className="mt-4 card p-5">
         <h3 className="font-disp font-semibold text-[14px] mb-3">Riwayat absensi terbaru</h3>
         {db.attendance.length === 0 && <p className="text-muted-foreground text-[13px]">Belum ada absensi. Karyawan absen lewat menu Absen.</p>}
-        {[...db.attendance].reverse().slice(0, 15)?.map((a, i) => (
-          <div key={i} className="flex gap-3 py-2 text-[13px] border-b border-line last:border-0">
-            <b>{db.employees.find(e => e.id === a.empId)?.name || db.deletedEmployees?.find(e => String(e.id) === String(a.empId))?.name || '?'}</b>
-            <span className="text-muted-foreground">masuk {new Date(a.in).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-            {a.out && <span className="text-muted-foreground">· pulang {new Date(a.out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>}
-            <span className="ml-auto text-[11px] pill bg-ocean-soft text-ocean-ink flex items-center gap-1">{a.method === 'wajah' ? <><Icon as={ScanFace} size="sm" strokeWidth={1.5} /> Wajah</> : <><Icon as={Hash} size="sm" strokeWidth={1.5} /> PIN</>}</span>
+        {[...db.attendance].sort((x, y) => String(y.checkIn || y.date).localeCompare(String(x.checkIn || x.date))).slice(0, 15).map(a => (
+          <div key={a.id} className="flex gap-3 py-2 text-[13px] border-b border-line last:border-0">
+            <b>{db.employees.find(e => e.id === a.employeeId)?.name || db.deletedEmployees?.find(e => String(e.id) === String(a.employeeId))?.name || '?'}</b>
+            <span className="text-muted-foreground">{a.status === 'izin' ? `izin ${a.date}` : `masuk ${new Date(a.checkIn).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</span>
+            {a.checkOut && <span className="text-muted-foreground">· pulang {new Date(a.checkOut).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>}
+            <span className="ml-auto text-[11px] pill bg-ocean-soft text-ocean-ink flex items-center gap-1">{a.method === 'sidik-jari' ? <><Icon as={Fingerprint} size="sm" strokeWidth={1.5} /> Sidik jari</> : a.status === 'izin' ? 'Izin' : a.status === 'verifikasi' ? 'Perlu verifikasi' : <><Icon as={ScanFace} size="sm" strokeWidth={1.5} /> Wajah</>}</span>
           </div>
         ))}
       </div>

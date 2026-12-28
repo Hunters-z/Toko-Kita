@@ -1,5 +1,5 @@
 // Izin / Cuti — karyawan ajukan, admin approve/reject.
-// Data: localStorage 'tk_leaves' = [{id, employeeId, type, startDate, endDate, days, reason, status, createdAt, decidedAt, decidedBy}]
+// Data: db.tk_leaves di DB utama (ikut sinkron cloud); dulu localStorage 'tk_leaves' = [{id, employeeId, type, startDate, endDate, days, reason, status, createdAt, decidedAt, decidedBy}]
 // SALDO CUTI: localStorage 'tk_leave_balances' = {rules: {accrualPerMonth, annualTotal},
 //   balances: [{employeeId, year, totalDays, usedDays, remainingDays}]} (src/lib/hr.js).
 // Saldo bertambah per bulan masa kerja (accrual) sampai batas tahunan; cuti tahunan
@@ -7,6 +7,7 @@
 // disetujui agar selalu cocok dengan riwayat. Izin/sakit/dinas tidak memotong saldo.
 import { useState, useEffect, useMemo } from 'react'
 import { loadDB, uid } from '../lib/store.js'
+import { getStore, setStore } from '../lib/erpModulesStore.js'
 import { getAdminSession, getPegawaiSession } from '../lib/session.js'
 import { isAdminSession } from '../lib/permissions.js'
 import {
@@ -21,9 +22,17 @@ import { toast } from '@/components/ui/use-toast.jsx'
 import { CalendarClock, CheckCircle2, XCircle, Clock, Send, Plane, FileText } from 'lucide-react'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
-const KEY = 'tk_leaves'
-const loadLeaves = () => { try { return JSON.parse(localStorage.getItem(KEY)) || [] } catch { return [] } }
-const persist = next => localStorage.setItem(KEY, JSON.stringify(next))
+const loadLeaves = () => getStore('tk_leaves', [])
+// Cap updatedAt pada rekaman yang berubah supaya merge cloud memilih
+// keputusan admin terbaru, bukan salinan basi perangkat karyawan.
+const persist = next => {
+  const lama = new Map(loadLeaves().map(l => [String(l.id), l]))
+  const sekarang = new Date().toISOString()
+  setStore('tk_leaves', next.map(l => {
+    const sblm = lama.get(String(l.id))
+    return (!sblm || JSON.stringify(sblm) !== JSON.stringify(l)) ? { ...l, updatedAt: sekarang } : l
+  }))
+}
 
 const TYPES = [
   ['izin', 'Izin Pribadi'],

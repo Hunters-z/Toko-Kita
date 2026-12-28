@@ -55,6 +55,7 @@
 // CATATAN KEAMANAN: jangan pernah menambah kolom kunci database ke
 //   konfigurasi browser ini — semua kunci tinggal di server.
 import { loadDB, saveDB } from './store.js'
+import { gabungAbsensi, gabungPenandaAbsensi } from './absensiData.js'
 
 export const BACKEND_CONFIG_KEY = 'tk_db_backend'
 export const DATA_MODE_KEY = 'tk_data_mode' // 'cloud' | 'local' (pilihan eksplisit)
@@ -503,7 +504,11 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
       .filter(e => e?.id != null).map(e => String(e.id)),
   )
   const out = {}
-  const keys = new Set([...Object.keys(local), ...Object.keys(remote)])
+  // Absensi: gabung per id dengan updatedAt terbaru menang (check-out
+  // lokal tidak tertimpa salinan cloud yang masih check-in saja) +
+  // penanda terhapus dari kedua sisi dihormati.
+  const penandaAbsensi = gabungPenandaAbsensi(local.deletedAttendance, remote.deletedAttendance)
+  const keys = new Set([...Object.keys(local), ...Object.keys(remote), 'attendance', 'deletedAttendance'])
   for (const key of keys) {
     const l = local[key]
     const r = remote[key]
@@ -537,6 +542,14 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
         })
       }
       if (karyawanTerhapus.size) out[key] = out[key].filter(row => !karyawanTerhapus.has(String(row?.id)))
+      continue
+    }
+    if (key === 'attendance') {
+      out[key] = gabungAbsensi(l, r, penandaAbsensi)
+      continue
+    }
+    if (key === 'deletedAttendance') {
+      out[key] = penandaAbsensi
       continue
     }
     if (l === undefined) {
@@ -683,7 +696,7 @@ export async function syncNow() {
     // 2. GABUNG — WAJIB re-base dari loadDB() segar di titik ini, jangan
     //    pakai snapshot DB yang dipegang dari sebelum pull (snapshot basi
     //    akan menimpa perubahan yang terjadi selama pull berjalan).
-    const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), remote, { isiKredensialKosong: getDataMode() === 'cloud' }), peranDariTokenTersimpan())
+    const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), remote, { isiKredensialKosong: getDataMode() === 'cloud' }), identitasDariTokenTersimpan())
     abaikanSchedulePushBerikutnya = true
     try {
       saveDB(merged)
@@ -895,17 +908,30 @@ export async function testBackend(cfg) {
 // dibuang saat karyawan login/sinkron, kalau tidak merge lokal akan
 // menghidupkannya lagi di localStorage kasir.
 const KUNCI_KUPON = ['tk_coupons', 'tk_gift_cards', 'tk_deleted_coupons', 'tk_deleted_gift_cards']
-function buangKuponBilaPegawai(db, peran) {
-  if (peran && peran !== 'admin') for (const k of KUNCI_KUPON) delete db[k]
+function buangKuponBilaPegawai(db, identitas) {
+  const peran = typeof identitas === 'string' ? identitas : identitas?.peran
+  const idSendiri = typeof identitas === 'object' ? identitas?.id : null
+  if (peran && peran !== 'admin') {
+    for (const k of KUNCI_KUPON) delete db[k]
+    // Absensi karyawan lain (termasuk foto selfie) tidak tinggal di
+    // perangkat karyawan — server hanya mengirim absensinya sendiri,
+    // salinan lama perangkat bersama dibuang di sini. Push karyawan
+    // digabung server dengan absensi karyawan lain yang tersimpan,
+    // jadi membuang salinan lokal ini tidak menghapus data cloud.
+    if (idSendiri != null && Array.isArray(db.attendance))
+      db.attendance = db.attendance.filter(a => String(a?.employeeId ?? a?.empId) === String(idSendiri))
+    if (idSendiri != null && Array.isArray(db.deletedAttendance))
+      db.deletedAttendance = db.deletedAttendance.filter(a => String(a?.employeeId) === String(idSendiri))
+  }
   return db
 }
-function peranDariTokenTersimpan() {
+function identitasDariTokenTersimpan() {
   for (const key of ['tk_cloud_token', 'tk_turso_token', 'tk_firebase_token', 'tk_mysql_token']) {
     try {
       const rec = JSON.parse(localStorage.getItem(key) || 'null')
       if (!rec?.token) continue
       const payload = JSON.parse(atob(String(rec.token).split('.')[0].replace(/-/g, '+').replace(/_/g, '/')))
-      if (payload.peran) return payload.peran
+      if (payload.peran) return { peran: payload.peran, id: payload.id }
     } catch {}
   }
   return null
@@ -929,7 +955,7 @@ async function loginProxyOtomatis(adapterId, username, pin) {
   const hasil = await login(username, pin)
   setBackendConfig({ ...getBackendConfig(), adapter: adapterId })
   setDataMode('cloud')
-  const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true }), hasil.peran)
+  const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true }), identitasDariTokenTersimpan() || hasil.peran)
   abaikanSchedulePushBerikutnya = true
   try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
   writeSyncStatus({ adapter: adapterId, lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error: null })
@@ -949,7 +975,7 @@ export async function loginMysqlOtomatis(username, pin) {
   const { loginMysql } = await import('./adapters/mysql.js')
   const hasil = await loginMysql(cfg.mysql.apiUrl, username, pin)
   setDataMode('cloud')
-  const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true }), hasil.peran)
+  const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true }), identitasDariTokenTersimpan() || hasil.peran)
   abaikanSchedulePushBerikutnya = true
   try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
   writeSyncStatus({ adapter: 'mysql', lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error: null })

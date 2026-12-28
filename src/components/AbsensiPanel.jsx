@@ -1,5 +1,6 @@
 // Panel Absensi bersama — dipakai halaman admin (/absen) & karyawan (/karyawan/absen, riwayat).
-// Data: localStorage key tk_attendance; rekaman: {id, employeeId, date, checkIn,
+// Data: db.attendance di DB utama (ikut sinkron cloud, 2026-12-28);
+// rekaman lama kunci tk_attendance dimigrasi loadDB(). Rekaman: {id, employeeId, date, checkIn,
 // checkOut, status, note, lateMinutes, photoIn, photoOut, latIn, lngIn, distIn, distOut,
 // method:'wajah', faceDistance, faceMatch, faceDistanceOut, faceMatchOut, needsReview,
 // checkoutFailedAt (jam percobaan check-out yang ditolak; check-in sah TIDAK diubah).
@@ -17,7 +18,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadDB, saveDB, uid } from '../lib/store.js'
 import { loadSchedules, shiftForEmployeeOn, overtimeHoursForRecord, loadOvertimeRules } from '../lib/hr.js'
-import { ambilLokasi, jarakMeter, fmtJarak, linkMaps } from '../lib/absen.js'
+import { ambilLokasi, jarakMeter, fmtJarak, linkMaps, kompresFoto } from '../lib/absen.js'
+import { TARGET_FOTO_BYTES, buangFotoAbsensiLama, gabungPenandaAbsensi } from '../lib/absensiData.js'
 import { verifikasiWajah } from '../lib/face.js'
 import { daftarkanSidikJari, verifikasiSidikJari, adaSensorPerangkat } from '../lib/sidikJari.js'
 import FaceCaptureDialog from './FaceCaptureDialog.jsx'
@@ -39,7 +41,6 @@ import {
   MapPin, CircleAlert, Camera, ShieldCheck, Timer, UserCheck, Users, History, Fingerprint,
 } from 'lucide-react'
 
-const KEY = 'tk_attendance'
 const DEFAULT_SHIFT = '08:00'
 const lateMinutes = (dateISO, shiftStart) => {
   const [h, m] = (shiftStart || DEFAULT_SHIFT).split(':')?.map(Number)
@@ -51,7 +52,7 @@ const todayKey = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 }
-const loadAtt = () => { try { return JSON.parse(localStorage.getItem(KEY)) || [] } catch { return [] } }
+const loadAtt = () => loadDB().attendance || []
 const jamFmt = iso => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 const durasi = (a) => {
   if (!a?.checkIn) return ''
@@ -121,7 +122,36 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       .catch(() => setGeoStatus('Lokasi belum terdeteksi. Pastikan GPS aktif.'))
   }, [office?.lat, office?.lng, radius])
 
-  const persist = next => { localStorage.setItem(KEY, JSON.stringify(next)); setAtt(next) }
+  // Simpan ke DB utama -> saveDB memicu push cloud (debounce). Rekaman
+  // yang berubah/baru dicap updatedAt (merge cloud: terbaru menang),
+  // rekaman yang hilang dari daftar jadi penanda deletedAttendance
+  // supaya tidak hidup lagi dari salinan cloud perangkat lain.
+  const persist = next => {
+    const sekarang = new Date().toISOString()
+    const lamaById = new Map(att.map(a => [String(a.id), a]))
+    const bersih = next.map(a => {
+      const lama = lamaById.get(String(a.id))
+      return (!lama || JSON.stringify(lama) !== JSON.stringify(a)) ? { ...a, updatedAt: sekarang } : a
+    })
+    buangFotoAbsensiLama(bersih)
+    const idBaru = new Set(bersih.map(a => String(a.id)))
+    const terhapus = att.filter(a => !idBaru.has(String(a.id)))
+      .map(a => ({ id: a.id, employeeId: a.employeeId, at: sekarang }))
+    const fresh = loadDB()
+    saveDB({
+      ...fresh,
+      attendance: bersih,
+      deletedAttendance: gabungPenandaAbsensi(fresh.deletedAttendance, terhapus),
+    })
+    setAtt(bersih)
+  }
+  // Foto yang disimpan thumbnail kecil saja (verifikasi wajah sudah
+  // jalan di foto yang lebih besar sebelum sampai sini): DB utuh
+  // didorong tiap perubahan, foto besar cepat memenuhi batas push.
+  const fotoSimpan = async photo => {
+    if (!photo) return photo
+    try { return await kompresFoto(photo, TARGET_FOTO_BYTES) } catch { return photo }
+  }
 
   const admin = mode === 'admin'
   const me = !admin && (session || JSON.parse(localStorage.getItem('tk_session') || 'null')) ? db.employees.find(e => e.id === (session?.employeeId || JSON.parse(localStorage.getItem('tk_session') || '{}').employeeId)) : null
@@ -161,6 +191,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   // sebelum sampai ke sini) + lokasi dalam radius. Bentuk rekaman lama
   // dipertahankan; ditambah method:'wajah', faceDistance, faceMatch.
   const simpanAbsen = async (jenis, emp, photo, faceDistance, method = 'wajah') => {
+    photo = await fotoSimpan(photo)
     try {
       const loc = await cekLokasi(emp)
       const nowISO = new Date().toISOString()
@@ -239,6 +270,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   // (photoOut) di simpanAbsen 'out' hanya untuk data yang sudah terlanjur
   // rusak sebelum perbaikan ini.
   const simpanGagalAbsen = async (jenis, emp, photo, hasil) => {
+    photo = await fotoSimpan(photo)
     const nowISO = new Date().toISOString()
     const pesan = hasil?.pesan || 'Wajah tidak cocok.'
     if (jenis === 'out') {

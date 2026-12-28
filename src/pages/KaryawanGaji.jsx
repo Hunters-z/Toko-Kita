@@ -8,6 +8,7 @@
 // Denda telat dan tarif lembur mengikuti tk_overtime_rules (bukan hardcode).
 import { useState, useMemo } from 'react'
 import { loadDB, rp } from '../lib/store.js'
+import { getStore, setStore } from '../lib/erpModulesStore.js'
 import { getAdminSession, getPegawaiSession } from '../lib/session.js'
 import {
   loadContracts, effectivePay, loadOvertimeRules, saveOvertimeRules,
@@ -23,11 +24,10 @@ import { toast } from '@/components/ui/use-toast.jsx'
 import { Banknote, CalendarCheck, Clock, Plane, Download, Timer, Printer, MessageCircle } from 'lucide-react'
 import { buatSlipGajiPdf, buatSlipGajiPng, cetakSlipGaji, nomorWhatsApp } from '../lib/slipGajiPdf.js'
 
-const KEY = 'tk_salaries'
-const loadRates = () => {
-  try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} }
-}
-const saveRates = r => localStorage.setItem(KEY, JSON.stringify(r))
+// Tarif gaji di DB utama (ikut sinkron cloud); server memulihkan
+// nilai tersimpan pada push karyawan supaya hanya admin yang mengubah.
+const loadRates = () => getStore('tk_salaries', {})
+const saveRates = r => setStore('tk_salaries', r)
 
 // gaji harian default per jabatan (rupiah) — hanya dipakai bila karyawan TANPA kontrak
 const DEFAULT_RATE = { Kasir: 120000, Gudang: 110000, Manager: 220000 }
@@ -48,9 +48,7 @@ export default function SlipGaji() {
   const [month, setMonth] = useState(CUR)
   const [edits, setEdits] = useState({}) // {empId: {bonus, potongan}}
 
-  const att = useMemo(() => {
-    try { return JSON.parse(localStorage.getItem('tk_attendance')) || [] } catch { return [] }
-  }, [month])
+  const att = db.attendance || [] // DB utama, ikut sinkron cloud
   const contracts = useMemo(loadContracts, [])
   const schedules = useMemo(loadSchedules, [])
 

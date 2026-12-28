@@ -193,8 +193,9 @@ export function dorongKaryawanSah(dbBaru, dbLama, idKaryawan) {
     if (!baru) return false
     if (sama(baru, row)) return true
     if (String(row.id) !== String(idKaryawan)) return false
-    const { pin: _p1, mustChangePin: _m1, ...sisaBaru } = baru
-    const { pin: _p2, mustChangePin: _m2, ...sisaLama } = row
+    if (!sidikJariCredsSah(baru.sidikJariCreds)) return false
+    const { pin: _p1, mustChangePin: _m1, sidikJariCreds: _s1, ...sisaBaru } = baru
+    const { pin: _p2, mustChangePin: _m2, sidikJariCreds: _s2, ...sisaLama } = row
     return sama(sisaBaru, sisaLama)
   })
 }
@@ -206,6 +207,51 @@ export function dorongKaryawanSah(dbBaru, dbLama, idKaryawan) {
 // rahasia; PIN sendiri perlu verifikasi lokal/ganti PIN).
 export const KUNCI_KUPON = ['tk_coupons', 'tk_gift_cards', 'tk_deleted_coupons', 'tk_deleted_gift_cards']
 
+// --- Absensi ikut cloud (2026-12-28) ---
+// Rekaman absensi hidup di db.attendance. Karyawan hanya menerima
+// absensinya sendiri (foto selfie karyawan lain tidak ikut ke
+// perangkat kasir); push karyawan digabung dengan absensi tersimpan
+// supaya absensi karyawan lain tidak terhapus oleh salinan teredaksi,
+// dan karyawan tidak bisa memalsukan/menghapus absensi orang lain.
+// Merge per id: updatedAt terbaru menang; penanda deletedAttendance
+// digabung dan dihormati (rekaman ditolak admin tidak hidup lagi).
+const idPemilikAbsensi = a => a?.employeeId ?? a?.empId
+export function gabungAbsensiServer(lama, baru, idSendiri) {
+  const penanda = new Map()
+  for (const e of [...(Array.isArray(lama?.deletedAttendance) ? lama.deletedAttendance : []),
+                   ...(Array.isArray(baru?.deletedAttendance) ? baru.deletedAttendance : [])]) {
+    if (e?.id == null) continue
+    // Karyawan hanya boleh menambah penanda untuk absensinya sendiri.
+    if (idSendiri != null && String(e.employeeId) !== String(idSendiri)
+        && !(Array.isArray(lama?.deletedAttendance) && lama.deletedAttendance.some(x => String(x?.id) === String(e.id)))) continue
+    if (!penanda.has(String(e.id))) penanda.set(String(e.id), e)
+  }
+  const terhapus = new Set(penanda.keys())
+  const byId = new Map()
+  const masukkan = (r, dariPush) => {
+    if (!r || r.id == null || terhapus.has(String(r.id))) return
+    if (dariPush && idSendiri != null && String(idPemilikAbsensi(r)) !== String(idSendiri)) return
+    const ada = byId.get(String(r.id))
+    if (!ada) { byId.set(String(r.id), r); return }
+    const tAda = Date.parse(ada.updatedAt) || 0, tBaru = Date.parse(r.updatedAt) || 0
+    if (tBaru > tAda || (tBaru === tAda && dariPush)) byId.set(String(r.id), r)
+  }
+  for (const r of Array.isArray(lama?.attendance) ? lama.attendance : []) masukkan(r, false)
+  for (const r of Array.isArray(baru?.attendance) ? baru.attendance : []) masukkan(r, true)
+  return { attendance: [...byId.values()], deletedAttendance: [...penanda.values()] }
+}
+// Bentuk sidikJariCreds yang sah untuk didaftarkan karyawan sendiri:
+// daftar kunci publik WebAuthn, dibatasi jumlah + ukuran supaya kolom
+// ini tidak dipakai menyelundupkan data besar ke daftar karyawan.
+export function sidikJariCredsSah(v) {
+  if (v === undefined) return true
+  if (!Array.isArray(v) || v.length > 5) return false
+  return v.every(c => c && typeof c === 'object'
+    && typeof c.id === 'string' && c.id.length > 0 && c.id.length <= 200
+    && typeof c.publicKey === 'string' && c.publicKey.length > 0 && c.publicKey.length <= 2000
+    && Object.keys(c).every(k => ['id', 'publicKey', 'alg', 'label', 'createdAt'].includes(k)))
+}
+
 export function dbUntukPegawai(db, idSendiri) {
   if (!db) return db
   const out = JSON.parse(JSON.stringify(db))
@@ -215,6 +261,12 @@ export function dbUntukPegawai(db, idSendiri) {
   }
   if (Array.isArray(out.customers)) for (const c of out.customers) if (c) delete c.portalPinHash
   for (const k of KUNCI_KUPON) delete out[k]
+  if (Array.isArray(out.attendance))
+    out.attendance = out.attendance.filter(a => String(idPemilikAbsensi(a)) === String(idSendiri))
+  if (Array.isArray(out.deletedAttendance))
+    out.deletedAttendance = out.deletedAttendance.filter(a => String(a?.employeeId) === String(idSendiri))
+  if (Array.isArray(out.tk_leaves))
+    out.tk_leaves = out.tk_leaves.filter(a => String(a?.employeeId) === String(idSendiri))
   return out
 }
 // Pasangan redaksi di arah push: kredensial teredaksi dipulihkan
@@ -255,6 +307,34 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
     } else if (dbBaru[k] === undefined && dbLama[k] !== undefined) {
       dbBaru[k] = JSON.parse(JSON.stringify(dbLama[k]))
     }
+  }
+  // Absensi: gabung dengan yang tersimpan (lihat gabungAbsensiServer).
+  // Admin pun digabung, bukan ditimpa utuh, supaya push dari perangkat
+  // admin yang basi tidak menghapus check-in karyawan yang baru masuk.
+  const gabung = gabungAbsensiServer(dbLama, dbBaru, pegawai ? isi.id : null)
+  dbBaru.attendance = gabung.attendance
+  dbBaru.deletedAttendance = gabung.deletedAttendance
+  // Pengajuan izin/cuti sama polanya: karyawan hanya menerima +
+  // mendorong miliknya, keputusan admin (updatedAt terbaru) menang.
+  {
+    const byId = new Map()
+    const waktu = r => Date.parse(r?.updatedAt || r?.decidedAt || r?.createdAt) || 0
+    const masukkan = (r, dariPush) => {
+      if (!r || r.id == null) return
+      if (dariPush && pegawai && String(r.employeeId) !== String(isi.id)) return
+      const ada = byId.get(String(r.id))
+      if (!ada || waktu(r) > waktu(ada) || (waktu(r) === waktu(ada) && dariPush)) byId.set(String(r.id), r)
+    }
+    for (const r of Array.isArray(dbLama.tk_leaves) ? dbLama.tk_leaves : []) masukkan(r, false)
+    for (const r of Array.isArray(dbBaru.tk_leaves) ? dbBaru.tk_leaves : []) masukkan(r, true)
+    if (byId.size || Array.isArray(dbLama.tk_leaves)) dbBaru.tk_leaves = [...byId.values()]
+  }
+  // Tarif gaji per jabatan hanya admin yang mengubah.
+  if (pegawai) {
+    if (dbLama.tk_salaries === undefined) delete dbBaru.tk_salaries
+    else dbBaru.tk_salaries = JSON.parse(JSON.stringify(dbLama.tk_salaries))
+  } else if (dbBaru.tk_salaries === undefined && dbLama.tk_salaries !== undefined) {
+    dbBaru.tk_salaries = JSON.parse(JSON.stringify(dbLama.tk_salaries))
   }
   return dbBaru
 }
