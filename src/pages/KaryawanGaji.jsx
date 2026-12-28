@@ -20,7 +20,8 @@ import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { toast } from '@/components/ui/use-toast.jsx'
-import { Banknote, CalendarCheck, Clock, Plane, Download, Timer } from 'lucide-react'
+import { Banknote, CalendarCheck, Clock, Plane, Download, Timer, Printer, MessageCircle } from 'lucide-react'
+import { buatSlipGajiPdf, buatSlipGajiPng, cetakSlipGaji, nomorWhatsApp } from '../lib/slipGajiPdf.js'
 
 const KEY = 'tk_salaries'
 const loadRates = () => {
@@ -89,35 +90,68 @@ export default function SlipGaji() {
     setRules(next); saveOvertimeRules(next)
   }
 
-  const downloadSlip = emp => {
+  const slipData = emp => {
     const c = calc(emp)
-    const txt = [
-      `SLIP GAJI — ${db.settings?.shopName || 'Toko Kita'}`,
-      `Periode: ${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`,
-      `Karyawan: ${emp.name} (${emp.role})`,
-      c.hasContract ? `Kontrak: ${c.pay.type} aktif` : 'Tanpa kontrak aktif (tarif harian)',
-      '',
-      c.hasContract
-        ? `Gaji pokok: ${rp(c.base)}`
-        : `Hadir: ${c.hadir} hari × ${rp(c.rate)} = ${rp(c.base)}`,
-      `Tunjangan: ${rp(c.allowance)}`,
-      `Lembur: ${c.otHours} jam × ${rp(c.otRate)} = ${rp(c.otPay)}`,
-      `Terlambat: ${c.telat} kali (denda ${rp(c.dendaTelat)})`,
-      `Izin: ${c.izin} hari (unpaid)`,
-      `Bonus: ${rp(c.bonus)}`,
-      `Potongan lain: ${rp(c.potonganLain)}`,
-      '',
-      `TOTAL GAJI: ${rp(c.total)}`,
-    ].join('\n')
-    const blob = new Blob([txt], { type: 'text/plain' })
+    return {
+      shopName: db.settings?.shopName || 'Toko Kita',
+      period: `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`,
+      employee: emp.name,
+      role: emp.role,
+      contractLabel: c.hasContract ? `Kontrak ${c.pay.type} aktif` : 'Tanpa kontrak aktif (tarif harian)',
+      stats: [
+        ['Hadir', `${c.hadir} hari`, 'termasuk terlambat', 'hijau'],
+        ['Terlambat', `${c.telat} kali`, c.telat ? `denda ${rp(c.dendaTelat)}` : 'tidak ada denda', 'kuning'],
+        ['Lembur', `${c.otHours} jam`, c.otHours ? `upah ${rp(c.otPay)}` : 'tidak ada lembur', 'biru'],
+        ['Izin', `${c.izin} hari`, c.izin ? 'tidak dibayar' : 'tidak ada izin', 'abu'],
+      ],
+      rows: [
+        [c.hasContract ? 'Gaji pokok' : `Gaji pokok (${c.hadir} hari x ${rp(c.rate)})`, rp(c.base)],
+        ['Tunjangan', rp(c.allowance)],
+        [`Upah lembur (${c.otHours} jam x ${rp(c.otRate)})`, rp(c.otPay)],
+        ['Bonus', rp(c.bonus)],
+        [`Denda telat (${c.telat} kali)`, `-${rp(c.dendaTelat)}`, true],
+        ['Potongan lain', `-${rp(c.potonganLain)}`, true],
+      ],
+      totalLabel: 'Total diterima',
+      totalValue: rp(c.total),
+    }
+  }
+  const namaFileSlip = (emp, ext) => `slip-gaji-${emp.name.replace(/\s+/g, '-').toLowerCase()}-${month}.${ext}`
+  const unduhBlob = (blob, nama) => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `slip-gaji-${emp.name.replace(/\s+/g, '-').toLowerCase()}-${month}.txt`
+    a.download = nama
     a.click()
-    URL.revokeObjectURL(a.href)
-    toast({ title: 'Slip diunduh' })
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
-
+  const downloadSlip = emp => {
+    unduhBlob(buatSlipGajiPdf(slipData(emp)), namaFileSlip(emp, 'pdf'))
+    toast({ title: 'Slip PDF diunduh' })
+  }
+  const printSlip = emp => {
+    if (!cetakSlipGaji(slipData(emp))) toast({ title: 'Jendela cetak diblokir browser', description: 'Izinkan pop-up untuk situs ini, lalu coba lagi.' })
+  }
+  const kirimWhatsApp = async emp => {
+    const data = slipData(emp)
+    const blob = await buatSlipGajiPng(data)
+    const file = new File([blob], namaFileSlip(emp, 'png'), { type: 'image/png' })
+    const teks = `Halo ${emp.name}, ini slip gaji ${data.period} dari ${data.shopName}. Total diterima ${data.totalValue}.`
+    // Di HP, menu bagikan bisa mengirim gambar langsung ke WhatsApp.
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: `Slip gaji ${data.period}`, text: teks })
+        return
+      } catch (e) {
+        if (e?.name === 'AbortError') return
+      }
+    }
+    // Browser desktop tidak bisa melampirkan gambar lewat tautan WhatsApp:
+    // gambar diunduh, lalu chat karyawan dibuka untuk dilampirkan manual.
+    unduhBlob(blob, file.name)
+    const nomor = nomorWhatsApp(emp.phone)
+    window.open(nomor ? `https://wa.me/${nomor}?text=${encodeURIComponent(teks)}` : `https://wa.me/?text=${encodeURIComponent(teks)}`, '_blank', 'noopener')
+    toast({ title: 'Gambar slip diunduh', description: nomor ? 'Lampirkan gambar itu di chat WhatsApp yang terbuka.' : 'Nomor HP karyawan belum diisi; lampirkan gambar di WhatsApp.' })
+  }
   const monthLabel = `${MONTHS[Number(month.slice(5)) - 1] || ''} ${month.slice(0, 4)}`
 
   return (
@@ -128,7 +162,7 @@ export default function SlipGaji() {
           <h1 className="font-disp text-lg md:text-xl font-semibold text-slate-900">Slip Gaji</h1>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Input type="month" value={month} onChange={e => setMonth(e.target.value)} className="w-40 h-9" />
+          <Input type="month" aria-label="Pilih bulan slip gaji" value={month} onChange={e => setMonth(e.target.value)} className="month-picker w-[11.5rem] max-w-[calc(100vw-2rem)] h-10 shrink-0" />
         </div>
       </div>
       <p className="text-[12px] text-slate-500 -mt-3">
@@ -197,10 +231,16 @@ export default function SlipGaji() {
                 </span>
                 {c.hasContract && <Badge variant="success" className="ml-2">Kontrak aktif</Badge>}
               </div>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 <span className="font-disp font-semibold text-lg text-blue-600">{rp(c.total)}</span>
                 <Button size="sm" variant="outline" className="h-8 rounded-lg gap-1.5" onClick={() => downloadSlip(emp)}>
-                  <Icon as={Download} size="sm" /> Unduh
+                  <Icon as={Download} size="sm" /> PDF
+                </Button>
+                <Button size="sm" variant="outline" className="h-8 rounded-lg gap-1.5" onClick={() => printSlip(emp)}>
+                  <Icon as={Printer} size="sm" /> Cetak
+                </Button>
+                <Button size="sm" variant="outline" className="h-8 rounded-lg gap-1.5" onClick={() => kirimWhatsApp(emp)}>
+                  <Icon as={MessageCircle} size="sm" /> WhatsApp
                 </Button>
               </div>
             </div>

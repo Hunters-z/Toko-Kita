@@ -579,3 +579,11 @@ select:not([multiple]) {
 }
 select:not([multiple]):hover { border-color:hsl(var(--primary) / 0.4); }
 select:not([multiple]):focus-visible { border-color:hsl(var(--primary)); box-shadow:0 0 0 3px hsl(var(--primary) / 0.2); outline:none; }
+
+/* Pemilih bulan (slip gaji): ikon kalender bawaan tidak boleh terpotong
+   tepi kanan di mobile (2026-12-28). Ruang kanan dan indikator diberi
+   jarak aman; kolom tetap di dalam frame. */
+input[type="month"].month-picker { padding-right:0.65rem; }
+input[type="month"].month-picker::-webkit-calendar-picker-indicator {
+  margin:0 0 0 0.5rem; padding:0.3rem; flex:none; cursor:pointer;
+}
