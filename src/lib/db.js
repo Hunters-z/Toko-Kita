@@ -55,7 +55,7 @@
 // CATATAN KEAMANAN: jangan pernah menambah kolom kunci database ke
 //   konfigurasi browser ini — semua kunci tinggal di server.
 import { loadDB, saveDB } from './store.js'
-import { gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal } from './absensiData.js'
+import { gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, gabungRekapAbsensi } from './absensiData.js'
 
 export const BACKEND_CONFIG_KEY = 'tk_db_backend'
 export const DATA_MODE_KEY = 'tk_data_mode' // 'cloud' | 'local' (pilihan eksplisit)
@@ -508,7 +508,7 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
   // pangkas jadi rekaman terakhir per karyawan tanpa foto — riwayat
   // lengkap + foto tidak pernah ikut merge/push cloud.
   const penandaAbsensi = gabungPenandaAbsensi(local.deletedAttendance, remote.deletedAttendance)
-  const keys = new Set([...Object.keys(local), ...Object.keys(remote), 'attendance', 'deletedAttendance'])
+  const keys = new Set([...Object.keys(local), ...Object.keys(remote), 'attendance', 'deletedAttendance', 'attendanceRekap'])
   for (const key of keys) {
     const l = local[key]
     const r = remote[key]
@@ -550,6 +550,12 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
     }
     if (key === 'deletedAttendance') {
       out[key] = penandaAbsensi
+      continue
+    }
+    if (key === 'attendanceRekap') {
+      // Rekap bulanan angka saja: gabung per karyawan-bulan, angka
+      // terbesar menang (riwayat lengkap perangkat asal >= sebagian).
+      out[key] = gabungRekapAbsensi(l, r)
       continue
     }
     if (l === undefined) {
@@ -928,6 +934,8 @@ function buangKuponBilaPegawai(db, identitas) {
     }
     if (idSendiri != null && Array.isArray(db.deletedAttendance))
       db.deletedAttendance = db.deletedAttendance.filter(a => String(a?.employeeId) === String(idSendiri))
+    if (idSendiri != null && Array.isArray(db.attendanceRekap))
+      db.attendanceRekap = db.attendanceRekap.filter(a => String(a?.employeeId) === String(idSendiri))
   }
   return db
 }

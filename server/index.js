@@ -242,11 +242,60 @@ export function absensiTerakhirServer(records, penandaTerhapus = []) {
     return c
   })
 }
+// Rekap bulanan absensi angka saja (2026-12-28, "Gas rekap bulanan"):
+// db.attendanceRekap hanya baris {id, employeeId, bulan, hadir, telat,
+// izin, lemburJam, jumlah, updatedAt} — tanpa foto, tanpa tanggal
+// harian, tanpa riwayat. Server memangkas field lain + membatasi
+// angka, karyawan hanya menerima/mendorong rekapnya sendiri, gabung
+// per karyawan-bulan angka terbesar menang. (Cerminan di file server
+// satunya — ubah bersamaan.)
+export function bersihkanRekapServer(rows) {
+  const angka = (v, maks) => {
+    const n = Number(v)
+    return Number.isFinite(n) ? Math.min(maks, Math.max(0, n)) : 0
+  }
+  const byId = new Map()
+  for (const r of rows || []) {
+    if (!r || typeof r !== 'object' || r.employeeId == null) continue
+    const bulan = String(r.bulan || '')
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan)) continue
+    const b = {
+      id: `${r.employeeId}:${bulan}`, employeeId: r.employeeId, bulan,
+      hadir: Math.round(angka(r.hadir, 31)), telat: Math.round(angka(r.telat, 31)),
+      izin: Math.round(angka(r.izin, 31)),
+      lemburJam: Math.round(angka(r.lemburJam, 744) * 2) / 2,
+      jumlah: Math.round(angka(r.jumlah, 93)),
+      updatedAt: r.updatedAt && Number.isFinite(Date.parse(r.updatedAt)) ? String(r.updatedAt) : null,
+    }
+    byId.set(b.id, b)
+  }
+  return [...byId.values()]
+}
+export function gabungRekapServer(lama, baru, idSendiri) {
+  const byId = new Map()
+  const masukkan = (r, dariPush) => {
+    if (dariPush && idSendiri != null && String(r.employeeId) !== String(idSendiri)) return
+    const ada = byId.get(r.id)
+    if (!ada) { byId.set(r.id, r); return }
+    byId.set(r.id, {
+      ...ada,
+      hadir: Math.max(ada.hadir, r.hadir), telat: Math.max(ada.telat, r.telat),
+      izin: Math.max(ada.izin, r.izin), lemburJam: Math.max(ada.lemburJam, r.lemburJam),
+      jumlah: Math.max(ada.jumlah, r.jumlah),
+      updatedAt: (Date.parse(r.updatedAt) || 0) > (Date.parse(ada.updatedAt) || 0) ? r.updatedAt : ada.updatedAt,
+    })
+  }
+  for (const r of bersihkanRekapServer(lama)) masukkan(r, false)
+  for (const r of bersihkanRekapServer(baru)) masukkan(r, true)
+  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))
+}
 export function dbAbsensiCloudSaja(db) {
   if (!db || typeof db !== 'object') return db
   const out = JSON.parse(JSON.stringify(db))
   if (Array.isArray(out.attendance))
     out.attendance = absensiTerakhirServer(out.attendance, out.deletedAttendance)
+  if (Array.isArray(out.attendanceRekap))
+    out.attendanceRekap = bersihkanRekapServer(out.attendanceRekap)
   return out
 }
 export function gabungAbsensiServer(lama, baru, idSendiri) {
@@ -302,6 +351,9 @@ export function dbUntukPegawai(db, idSendiri) {
     out.deletedAttendance = out.deletedAttendance.filter(a => String(a?.employeeId) === String(idSendiri))
   if (Array.isArray(out.tk_leaves))
     out.tk_leaves = out.tk_leaves.filter(a => String(a?.employeeId) === String(idSendiri))
+  if (Array.isArray(out.attendanceRekap))
+    out.attendanceRekap = bersihkanRekapServer(out.attendanceRekap)
+      .filter(a => String(a.employeeId) === String(idSendiri))
   return out
 }
 // Pasangan redaksi di arah push: kredensial teredaksi dipulihkan
@@ -314,6 +366,8 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
     // per karyawan tanpa foto sebelum disimpan.
     if (Array.isArray(dbBaru.attendance))
       dbBaru.attendance = absensiTerakhirServer(dbBaru.attendance, dbBaru.deletedAttendance)
+    if (Array.isArray(dbBaru.attendanceRekap))
+      dbBaru.attendanceRekap = bersihkanRekapServer(dbBaru.attendanceRekap)
     return dbBaru
   }
   const pegawai = isi?.peran !== 'admin'
@@ -356,6 +410,10 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
   const gabung = gabungAbsensiServer(dbLama, dbBaru, pegawai ? isi.id : null)
   dbBaru.attendance = gabung.attendance
   dbBaru.deletedAttendance = gabung.deletedAttendance
+  // Rekap bulanan angka saja digabung sama polanya: karyawan hanya
+  // mendorong rekapnya sendiri, rekap orang lain dari server utuh.
+  if (Array.isArray(dbLama.attendanceRekap) || Array.isArray(dbBaru.attendanceRekap))
+    dbBaru.attendanceRekap = gabungRekapServer(dbLama.attendanceRekap, dbBaru.attendanceRekap, pegawai ? isi.id : null)
   // Pengajuan izin/cuti sama polanya: karyawan hanya menerima +
   // mendorong miliknya, keputusan admin (updatedAt terbaru) menang.
   {

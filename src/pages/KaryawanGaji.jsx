@@ -8,7 +8,7 @@
 // Denda telat dan tarif lembur mengikuti tk_overtime_rules (bukan hardcode).
 import { useState, useMemo } from 'react'
 import { loadDB, rp } from '../lib/store.js'
-import { absensiTampil } from '../lib/absensiData.js'
+import { absensiTampil, rekapBulanKaryawan } from '../lib/absensiData.js'
 import { getStore, setStore } from '../lib/erpModulesStore.js'
 import { getAdminSession, getPegawaiSession } from '../lib/session.js'
 import {
@@ -57,16 +57,26 @@ export default function SlipGaji() {
 
   const calc = emp => {
     const monthAtt = att.filter(a => a.employeeId === emp.id && (a.date || '').startsWith(month))
-    const hadir = monthAtt.filter(a => a.status === 'hadir' || a.status === 'terlambat').length
-    const telat = monthAtt.filter(a => a.status === 'terlambat').length
-    const izin = monthAtt.filter(a => a.status === 'izin').length
+    // Rekap bulanan angka saja dari cloud (2026-12-28): di perangkat
+    // lain riwayat lokal hanya absensi terakhir, jadi angka sebulan
+    // penuh diambil dari rekap yang didorong perangkat asal. Angka
+    // terbesar menang per metrik; di perangkat asal keduanya sama.
+    const rekap = rekapBulanKaryawan(db, emp.id, month)
+    const hadirLokal = monthAtt.filter(a => a.status === 'hadir' || a.status === 'terlambat').length
+    const telatLokal = monthAtt.filter(a => a.status === 'terlambat').length
+    const izinLokal = monthAtt.filter(a => a.status === 'izin').length
+    const hadir = Math.max(hadirLokal, rekap?.hadir || 0)
+    const telat = Math.max(telatLokal, rekap?.telat || 0)
+    const izin = Math.max(izinLokal, rekap?.izin || 0)
+    const dariRekap = Boolean(rekap) && (hadir > hadirLokal || telat > telatLokal || izin > izinLokal)
     const pay = effectivePay(emp, contracts)
     const hasContract = pay.source === 'kontrak'
     // Jam lembur bulan ini (per rekaman absensi, vs shift / aturan).
-    const otHours = monthAtt.reduce((s, a) => {
+    const otHoursLokal = monthAtt.reduce((s, a) => {
       const shift = shiftForEmployeeOn(emp.id, a.date, schedules)
       return s + overtimeHoursForRecord(a, shift, rules)
     }, 0)
+    const otHours = Math.max(otHoursLokal, rekap?.lemburJam || 0)
     const otRate = overtimeHourlyRate(pay.baseSalary, rules)
     const otPay = Math.round(otHours * otRate)
     const dailyRate = rateOf(emp, rates)
@@ -77,7 +87,7 @@ export default function SlipGaji() {
     const dendaTelat = telat * Number(rules.lateFine || 0)
     const potongan = potonganLain + dendaTelat
     const total = base + allowance + otPay + bonus - potongan
-    return { hadir, telat, izin, rate: dailyRate, hasContract, pay, base, allowance, otHours, otRate, otPay, bonus, potonganLain, dendaTelat, potongan, total }
+    return { hadir, telat, izin, dariRekap, rate: dailyRate, hasContract, pay, base, allowance, otHours, otRate, otPay, bonus, potonganLain, dendaTelat, potongan, total }
   }
 
   const setRate = (role, val) => {
@@ -229,6 +239,7 @@ export default function SlipGaji() {
                   {emp.role} · {c.hasContract ? `kontrak ${c.pay.type} · ${rp(c.base)}/bulan` : `${rp(c.rate)}/hari`}
                 </span>
                 {c.hasContract && <Badge variant="success" className="ml-2">Kontrak aktif</Badge>}
+                {c.dariRekap && <Badge variant="outline" className="ml-2">Rekap bulanan cloud</Badge>}
               </div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 <span className="font-disp font-semibold text-lg text-blue-600">{rp(c.total)}</span>

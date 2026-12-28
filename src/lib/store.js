@@ -15,7 +15,7 @@
 // perubahan lokal akhirnya terdorong ke remote tanpa pernah memblokir UI.
 // Sinkron penuh (pull+merge+push) dijalankan initSync() dari main.jsx.
 import { schedulePush } from './db.js'
-import { normalkanRekamanAbsensi, buangFotoAbsensiLama, gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal } from './absensiData.js'
+import { normalkanRekamanAbsensi, buangFotoAbsensiLama, gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, hitungRekapBulanan, gabungRekapAbsensi, bersihkanRekapAbsensi } from './absensiData.js'
 import { normalizeRacks } from './racks.js'
 import { normalizeVariants } from './variants.js'
 import { migrateBranches } from './branches.js'
@@ -71,7 +71,7 @@ const seed = {
   products: [],
   customers: [],
   invoices: [], txs: [], employees: [],
-  attendance: [], suppliers: [], expenses: [],
+  attendance: [], attendanceRekap: [], suppliers: [], expenses: [],
   purchases: [], bundles: [], payments: [],
   opname: [], rentals: [],
   reservations: [],
@@ -118,6 +118,19 @@ export function loadDB() {
       const cloud = absensiTerakhirCloud(gabungAbsensi(riwayat, db.attendance, db.deletedAttendance), db.deletedAttendance)
       if (JSON.stringify(cloud) !== JSON.stringify(db.attendance || [])) {
         db.attendance = cloud
+        db._absensiDimigrasi = true
+      }
+      // Rekap bulanan angka saja (2026-12-28): dihitung dari riwayat
+      // lokal perangkat ini (perangkat asal) dan digabung dengan rekap
+      // cloud yang sudah ada (angka terbesar menang), supaya slip gaji
+      // benar dibuka dari perangkat mana pun. Tanpa foto/tanggal harian.
+      const rekap = gabungRekapAbsensi(db.attendanceRekap, hitungRekapBulanan(riwayat, {
+        schedules: db.tk_schedules || null,
+        rules: db.tk_overtime_rules || null,
+        penandaTerhapus: db.deletedAttendance,
+      }))
+      if (JSON.stringify(rekap) !== JSON.stringify(db.attendanceRekap || [])) {
+        db.attendanceRekap = rekap
         db._absensiDimigrasi = true
       }
     } catch {}
@@ -196,6 +209,8 @@ function migrate(db) {
   // db.attendance = bentuk cloud saja: terakhir per karyawan, tanpa foto.
   db.attendance = absensiTerakhirCloud(db.attendance, db.deletedAttendance)
   db.attendance.forEach(normalkanRekamanAbsensi)
+  // Rekap bulanan: hanya baris angka sah yang dipertahankan.
+  db.attendanceRekap = bersihkanRekapAbsensi(db.attendanceRekap)
   // BACKFILL customerId (2026-12-10, audit toko-7 TK7-C7-F1): record lawas
   // yang hanya menyimpan nama pelanggan di-stamp id-nya BILA namanya cocok
   // PERSIS SATU pelanggan (pola issue() di Invoices.jsx). Bila 0 atau >1

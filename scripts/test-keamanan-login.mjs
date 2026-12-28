@@ -44,6 +44,12 @@ const dbAwal = () => ({
     { id: 'att-doni', employeeId: 'e-doni', date: '2026-12-28', checkIn: '2026-12-28T01:05:00.000Z', checkOut: null, status: 'hadir', method: 'sidik-jari', updatedAt: '2026-12-28T01:05:00.000Z' },
   ],
   deletedAttendance: [],
+  // Rekap bulanan angka saja + field kotor yang harus dipangkas server
+  attendanceRekap: [
+    { id: 'e-rina:2026-12', employeeId: 'e-rina', bulan: '2026-12', hadir: 24, telat: 3, izin: 1, lemburJam: 6.5, jumlah: 25, updatedAt: '2026-12-28T10:00:00.000Z', photoIn: 'data:image/jpeg;base64,REKAPFOTO', date: '2026-12-01', note: 'rahasia-harian' },
+    { id: 'e-doni:2026-12', employeeId: 'e-doni', bulan: '2026-12', hadir: 20, telat: 1, izin: 0, lemburJam: 2, jumlah: 20, updatedAt: '2026-12-28T10:05:00.000Z' },
+    { id: 'jahat', employeeId: 'e-sari', bulan: 'bukan-bulan', hadir: 99 },
+  ],
 })
 const clone = o => JSON.parse(JSON.stringify(o))
 
@@ -292,6 +298,26 @@ await panggil({ body: { action: 'push', db: dbAdminAbsen }, token: tokenAdmin })
 await panggil({ body: { action: 'push', db: daftarSidik }, token: doniAbsen.data.token })
 cek('rekaman ditolak admin tidak hidup lagi dari push karyawan basi',
   !simpanan.attendance.some(a => a.id === 'att-doni'))
+// Rekap bulanan angka saja (2026-12-28)
+cek('db karyawan hanya rekap bulanannya sendiri, angka saja tanpa foto/tanggal harian',
+  doniAbsen.data.db.attendanceRekap.length === 1
+  && doniAbsen.data.db.attendanceRekap[0].hadir === 20
+  && !JSON.stringify(doniAbsen.data.db.attendanceRekap).includes('REKAPFOTO'))
+cek('perangkat admin lain: rekap semua karyawan angka saja, baris bulan tidak sah dibuang',
+  getAdmAbsen.data.db.attendanceRekap.length === 2
+  && getAdmAbsen.data.db.attendanceRekap.find(r => r.employeeId === 'e-rina').hadir === 24
+  && !JSON.stringify(getAdmAbsen.data.db.attendanceRekap).includes('REKAPFOTO')
+  && !JSON.stringify(getAdmAbsen.data.db.attendanceRekap).includes('rahasia-harian'))
+const pushRekap = clone(doniAbsen.data.db)
+pushRekap.attendanceRekap = [
+  { employeeId: 'e-doni', bulan: '2026-12', hadir: 21, telat: 1, izin: 0, lemburJam: 3, jumlah: 21, updatedAt: '2026-12-29T10:00:00.000Z', photoIn: 'data:x' },
+  { employeeId: 'e-rina', bulan: '2026-12', hadir: 0, telat: 0, izin: 0, lemburJam: 0, jumlah: 0, updatedAt: '2026-12-29T10:00:00.000Z' },
+]
+await panggil({ body: { action: 'push', db: pushRekap }, token: doniAbsen.data.token })
+cek('push rekap karyawan: miliknya naik, rekap orang lain tidak bisa diubah/diturunkan',
+  simpanan.attendanceRekap.find(r => r.employeeId === 'e-doni').hadir === 21
+  && simpanan.attendanceRekap.find(r => r.employeeId === 'e-rina').hadir === 24
+  && !JSON.stringify(simpanan.attendanceRekap).includes('photoIn'))
 
 // ---------- Jalur server MySQL (server/index.js) ----------
 console.log('== server MySQL ==')
@@ -380,9 +406,14 @@ const doniAbsenSrv = await loginSrv('doni', '112233')
 cek('MySQL db karyawan hanya absensi terakhirnya sendiri tanpa foto/riwayat',
   doniAbsenSrv.data.db.attendance.length === 1 && doniAbsenSrv.data.db.attendance[0].id === 'att-doni'
   && !JSON.stringify(doniAbsenSrv.data.db).includes('DONILAMA'))
+cek('MySQL db karyawan hanya rekap bulanannya sendiri angka saja',
+  doniAbsenSrv.data.db.attendanceRekap.length === 1
+  && doniAbsenSrv.data.db.attendanceRekap[0].employeeId === 'e-doni'
+  && !JSON.stringify(doniAbsenSrv.data.db.attendanceRekap).includes('REKAPFOTO'))
 const daftarSidikSrv = clone(doniAbsenSrv.data.db)
 daftarSidikSrv.employees.find(e => e.id === 'e-doni').sidikJariCreds =
   [{ id: 'cred-doni-srv', publicKey: 'kunci-publik', alg: -7, label: 'HP', createdAt: '2026-12-28T02:00:00.000Z' }]
+daftarSidikSrv.attendanceRekap.push({ employeeId: 'e-rina', bulan: '2026-12', hadir: 0, telat: 0, izin: 0, lemburJam: 0, jumlah: 0 })
 daftarSidikSrv.attendance.push({ id: 'att-doni-2', employeeId: 'e-doni', date: '2026-12-29', checkIn: '2026-12-29T01:00:00.000Z', checkOut: null, status: 'hadir', method: 'sidik-jari', updatedAt: '2026-12-29T01:00:00.000Z' })
 cek('MySQL daftar sidik jari sendiri + absen push 200, absensi lain utuh',
   (await http('/api/db', { body: { db: daftarSidikSrv }, token: doniAbsenSrv.data.token })).status === 200
@@ -390,6 +421,9 @@ cek('MySQL daftar sidik jari sendiri + absen push 200, absensi lain utuh',
   && baris.attendance.some(a => a.id === 'att-doni-2') && baris.attendance.some(a => a.id === 'att-rina')
   && baris.attendance.length === 2
   && baris.attendance.every(a => !('photoIn' in a) && !('photoOut' in a)))
+cek('MySQL push karyawan tidak mengubah rekap orang lain',
+  baris.attendanceRekap.find(r => r.employeeId === 'e-rina').hadir === 24
+  && !JSON.stringify(baris.attendanceRekap).includes('REKAPFOTO'))
 server.close()
 
 // CSP kamera (vercel.json): scan barcode + absensi wajah harus tetap

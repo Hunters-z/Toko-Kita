@@ -22,7 +22,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { loadDB, saveDB, uid } from '../lib/store.js'
 import { loadSchedules, shiftForEmployeeOn, overtimeHoursForRecord, loadOvertimeRules } from '../lib/hr.js'
 import { ambilLokasi, jarakMeter, fmtJarak, linkMaps, kompresFoto } from '../lib/absen.js'
-import { TARGET_FOTO_BYTES, buangFotoAbsensiLama, gabungPenandaAbsensi, absensiTampil, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal } from '../lib/absensiData.js'
+import { TARGET_FOTO_BYTES, buangFotoAbsensiLama, gabungPenandaAbsensi, absensiTampil, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, hitungRekapBulanan, gabungRekapAbsensi } from '../lib/absensiData.js'
 import { verifikasiWajah } from '../lib/face.js'
 import { daftarkanSidikJari, verifikasiSidikJari, adaSensorPerangkat } from '../lib/sidikJari.js'
 import FaceCaptureDialog from './FaceCaptureDialog.jsx'
@@ -158,6 +158,14 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       ...fresh,
       attendance: absensiTerakhirCloud(bersih, penanda),
       deletedAttendance: penanda,
+      // Rekap bulanan angka saja ikut cloud (tanpa foto/riwayat harian)
+      // supaya slip gaji benar dari perangkat lain; dihitung dari
+      // riwayat lokal perangkat asal ini.
+      attendanceRekap: gabungRekapAbsensi(fresh.attendanceRekap, hitungRekapBulanan([...lokalById.values()], {
+        schedules: fresh.tk_schedules || schedules,
+        rules: fresh.tk_overtime_rules || otRules,
+        penandaTerhapus: penanda,
+      })),
     })
     setAtt(bersih)
   }

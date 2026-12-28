@@ -6,6 +6,7 @@
 // Data karyawan tetap di koleksi employees database utama (loadDB/saveDB).
 
 import { getStore, setStore } from './erpModulesStore.js'
+import { lemburJamRekaman, shiftAbsensiPada } from './absensiData.js'
 import { uid } from './store.js'
 
 export const HR_KEYS = {
@@ -151,17 +152,10 @@ export const overtimeHourlyRate = (monthlySalary, rules) =>
 // Jam lembur dari satu rekaman absensi: durasi kerja (checkIn->checkOut) dikurangi
 // jam normal. Jam normal = durasi shift karyawan hari itu bila ada, jika tidak
 // mengikuti aturan lembur (normalHoursPerDay). Hasil dibulatkan ke 0,5 jam.
-export const overtimeHoursForRecord = (rec, shift, rules = loadOvertimeRules()) => {
-  if (!rec?.checkIn || !rec?.checkOut || rec.status === 'izin') return 0
-  const mins = Math.max(0, (new Date(rec.checkOut) - new Date(rec.checkIn)) / 60000)
-  let normalMins = Number(rules.normalHoursPerDay || 8) * 60
-  if (shift) {
-    const s = toMinutes(shift.start), e = toMinutes(shift.end)
-    if (s != null && e != null && e > s) normalMins = e - s
-  }
-  const ot = Math.max(0, mins - normalMins) / 60
-  return Math.round(ot * 2) / 2
-}
+// Satu kebenaran dengan rekap bulanan cloud: logika jam lembur ada di
+// absensiData.js (lemburJamRekaman) supaya angka rekap = angka slip.
+export const overtimeHoursForRecord = (rec, shift, rules = loadOvertimeRules()) =>
+  lemburJamRekaman(rec, shift, rules)
 
 // ---------------- Jadwal / Shift ----------------
 // tk_schedules: {shifts: [{id, name, start, end, days:[0..6]}],
@@ -182,16 +176,8 @@ export const addDaysStr = (dateStr, n) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 // Shift karyawan pada tanggal tertentu (dari penugasan minggu itu); null bila tidak ada.
-export const shiftForEmployeeOn = (employeeId, dateStr, data = loadSchedules()) => {
-  const weekStart = mondayOf(dateStr)
-  const asg = data.assignments.find(a => a.employeeId === employeeId && a.weekStart === weekStart)
-  if (!asg) return null
-  const shift = data.shifts.find(s => s.id === asg.shiftId)
-  if (!shift) return null
-  const dow = (new Date(dateStr + 'T00:00:00').getDay() + 6) % 7
-  if (shift.days && !shift.days.includes(dow)) return null
-  return shift
-}
+export const shiftForEmployeeOn = (employeeId, dateStr, data = loadSchedules()) =>
+  shiftAbsensiPada(employeeId, dateStr, data)
 
 // ---------------- Klaim Pengeluaran ----------------
 // Klaim: {id, employeeId, date, desc, amount, note, status, createdAt, decidedAt, paidAt}
