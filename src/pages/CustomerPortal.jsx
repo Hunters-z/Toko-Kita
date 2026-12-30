@@ -332,6 +332,7 @@ export default function CustomerPortal() {
               <Input label={L.pinPortal} type="password" inputMode="numeric" maxLength={6} value={pin} onChange={e => setPin(e.target.value)} autoComplete="current-password" required />
               <Button type="submit" disabled={sibuk} className="h-11 bg-blue-600 text-[14px] hover:bg-blue-700">{sibuk ? L.memeriksa : L.masuk}</Button>
             </form>
+            <a href="/?tour=pelanggan" className="mt-4 inline-flex h-9 items-center rounded-lg border border-slate-200 px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Lihat tour lagi</a>
             <p className="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[12px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
               {L.belumPin}
@@ -400,7 +401,10 @@ export default function CustomerPortal() {
               <h1 className="font-disp text-xl font-semibold sm:text-2xl">{L.halo}, {customer.name}</h1>
               <p className="truncate text-[13px] text-slate-500 dark:text-slate-400">{customer.phone}{customer.address ? ` · ${customer.address}` : ''}</p>
             </div>
-            <Button size="sm" variant="outline" className="ml-auto" onClick={() => document.getElementById('pengaturan-profil')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            <Button size="sm" variant="outline" className="ml-auto" asChild>
+              <a href="/?tour=pelanggan">Lihat tour lagi</a>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => document.getElementById('pengaturan-profil')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
               <Pencil className="h-4 w-4" /> {L.ubahProfil}
             </Button>
           </div>

@@ -9,6 +9,7 @@ import { getPegawaiSession } from '../lib/session.js'
 import { getCurrentRole, canAccess, moduleForPath, ROLE_LABELS } from '../lib/permissions.js'
 import { MENU_GROUPS, MENU_FLAT, filterGroupsByMode, menuVisibleForMode } from '../lib/menu.js'
 import { getBusinessMode } from '../lib/businessMode.js'
+import TourPeran from './Tour.jsx'
 
 // Bottom nav mobile — 5 item. 'Menu' membuka drawer (bukan rute).
 const BOTTOM_NAV = [
@@ -52,6 +53,8 @@ export default function AdminLayout() {
   const bottomNav = BOTTOM_NAV.filter(b => !b.path || canAccess(role, moduleForPath(b.path), 'lihat'))
 
   return (
+    <>
+    <TourPeran peran="admin" />
     <AppShell
       groups={groups}
       bottomNav={bottomNav}
@@ -63,5 +66,6 @@ export default function AdminLayout() {
       paletteCanViewInventory={canAccess(role, 'inventori', 'lihat')}
       showEmployeesInPalette={canAccess(role, 'hr', 'lihat')}
     />
+    </>
   )
 }

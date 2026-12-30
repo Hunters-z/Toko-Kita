@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/
 import { toast } from '@/components/ui/use-toast.jsx';
 import { getTheme, applyTheme, gantiTemaDenganReveal } from '../lib/theme.js';
 import InstallPwaButton from '../components/InstallPwaButton.jsx';
+import TourPeran from '../components/Tour.jsx';
 import { t, getLang, productDescription } from '../lib/storefront-i18n.js';
 import { getStore, setStore } from '../lib/erpModulesStore';
 import { nextNumber } from '../lib/crm.js';
@@ -639,9 +640,9 @@ export default function PublicStore() {
             </Button>
             <InstallPwaButton />
             <Button asChild variant="outline" className="h-9 shrink-0 gap-2 px-2.5 text-sm font-medium sm:px-3" aria-label={t(lang, 'accountAria')}>
-              <a href="/pelanggan"><User className="h-4 w-4" /><span className="hidden sm:inline">{t(lang, 'navAccount')}</span></a>
+              <a href="/pelanggan" data-tour="pelanggan:akun"><User className="h-4 w-4" /><span className="hidden sm:inline">{t(lang, 'navAccount')}</span></a>
             </Button>
-            <Button onClick={() => setCartOpen(true)} className="h-9 shrink-0 gap-2 bg-blue-600 px-2.5 text-sm font-medium hover:bg-blue-700 sm:px-3.5" aria-label={t(lang, 'cartAria')}>
+            <Button onClick={() => setCartOpen(true)} data-tour="pelanggan:keranjang" className="h-9 shrink-0 gap-2 bg-blue-600 px-2.5 text-sm font-medium hover:bg-blue-700 sm:px-3.5" aria-label={t(lang, 'cartAria')}>
               <ShoppingBag className="h-4 w-4" />
               <span className="hidden sm:inline">{t(lang, 'navCart')}</span>
               {cartCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-semibold">{cartCount}</span>}
@@ -744,7 +745,7 @@ export default function PublicStore() {
             dropdown urutkan. Pill memakai turunan data asli (Semua / Diskon /
             Stok menipis) karena produk tidak punya field kategori. */}
         <section id="katalog" data-reveal className="scroll-mt-20 space-y-5">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+          <div data-tour="pelanggan:katalog" className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {[
                 { id: 'semua', label: t(lang, 'chipAll'), short: t(lang, 'chipAllShort'), count: chipCounts.semua },
@@ -887,6 +888,9 @@ export default function PublicStore() {
           </div>
         </div>
       </footer>
+
+      {/* Tour pelanggan: muncul sekali (penanda lokal), ulang dari Akun Saya. */}
+      <TourPeran peran="pelanggan" />
 
       {/* Bottom nav mobile (referensi): Beranda / Cari / Keranjang */}
       <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-4 py-1.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/95 md:hidden">

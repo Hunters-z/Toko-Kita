@@ -14,6 +14,7 @@ import { Badge } from '../components/ui/badge.jsx'
 import { ambilLokasi, fmtJarak } from '../lib/absen.js'
 import { processLogoFile } from '../lib/logo.js'
 import { toast } from '../components/ui/use-toast.jsx'
+import { TombolLihatTour } from '../components/Tour.jsx'
 // Isi supabase/schema.sql (SQL skema) sebagai teks
 // (Vite ?raw) untuk tombol "Salin SQL skema".
 import schemaSql from '../../supabase/schema.sql?raw'
@@ -335,6 +336,13 @@ export default function Settings() {
         <h1 className="font-disp text-lg md:text-xl font-semibold">Pengaturan</h1>
       </div>
       {msg && <Badge variant="success" className="mb-3">{msg}</Badge>}
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">Tour Admin</p>
+          <p className="text-[13px] text-muted-foreground">Pengenalan singkat menu Toko Online, Kasir, Inventori, Stock Opname, dan HR &amp; Absensi. Tour baca-saja, tidak mengubah data.</p>
+        </div>
+        <TombolLihatTour peran="admin" />
+      </div>
       <Card className="card">
         <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Store} size="md" className="text-hero" /> Toko</CardTitle></CardHeader>
         <CardContent>

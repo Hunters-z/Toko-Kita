@@ -40,6 +40,19 @@ export default function AppShell({
   })
   const [theme, setTheme] = useState(() => getTheme())
 
+  // Tour per peran (Tour.jsx): di HP menu ada di drawer, tour meminta
+  // drawer dibuka supaya sorotan menunjuk menu asli, lalu ditutup lagi.
+  useEffect(() => {
+    const buka = () => setDrawerOpen(true)
+    const tutup = () => setDrawerOpen(false)
+    window.addEventListener('tk:tour-buka-drawer', buka)
+    window.addEventListener('tk:tour-tutup-drawer', tutup)
+    return () => {
+      window.removeEventListener('tk:tour-buka-drawer', buka)
+      window.removeEventListener('tk:tour-tutup-drawer', tutup)
+    }
+  }, [])
+
   // Tutup drawer saat pindah halaman
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
 
@@ -199,7 +212,7 @@ export default function AppShell({
     <nav className={`flex-1 px-3 py-4 space-y-5 overflow-y-auto overflow-x-hidden ${isCollapsed ? 'px-2.5' : ''}`}
       style={{ scrollbarWidth: 'thin', scrollbarColor: '#cbd5e1 transparent' }}>
       {filteredGroups.map(g => (
-        <div key={g.label}>
+        <div key={g.label} data-tour-group={g.label}>
           {isCollapsed ? (
             <div className="mx-2 mb-2 h-px bg-slate-200 dark:bg-slate-800" title={g.label} />
           ) : (
@@ -209,7 +222,7 @@ export default function AppShell({
           )}
           <div className="space-y-0.5">
             {g.items.map(m => (
-              <NavLink key={m.path + m.label} to={m.path} end={m.path === '/admin'}
+              <NavLink key={m.path + m.label} to={m.path} end={m.path === '/admin'} data-tour={`menu:${m.label}`}
                 title={isCollapsed ? m.label : undefined}
                 className={({ isActive }) => `group relative flex items-center gap-2.5 rounded-xl text-[13px] font-medium transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-150 ${isCollapsed ? 'justify-center px-0 py-2.5' : 'px-2.5 py-2'} ${isActive
                   ? 'bg-blue-600 text-white'
@@ -240,11 +253,11 @@ export default function AppShell({
   const navDrawer = (
     <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
       {groups.map(g => (
-        <div key={g.label}>
+        <div key={g.label} data-tour-group={g.label}>
           <p className="px-2 mb-1.5 text-[11px] font-semibold text-slate-400">{g.label}</p>
           <div className="space-y-0.5">
             {g.items.map(m => (
-              <NavLink key={m.path + m.label} to={m.path} end={m.path === '/admin'}
+              <NavLink key={m.path + m.label} to={m.path} end={m.path === '/admin'} data-tour={`menu:${m.label}`}
                 className={({ isActive }) => `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition ${isActive ? 'bg-blue-50 text-blue-600 dark:bg-blue-600/15 dark:text-blue-300' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'}`}>
                 {({ isActive }) => (
                   <>
@@ -406,7 +419,7 @@ export default function AppShell({
       {/* Mobile: floating dock (pola referensi) — mengambang di bawah tengah,
           pil aktif biru solid BERGESER mengikuti tombol aktif (.nav-spring) */}
       <div className="md:hidden fixed bottom-3 inset-x-0 z-40 flex justify-center px-2 pointer-events-none" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <nav ref={dockRef} className="floating-dock pointer-events-auto relative max-w-full overflow-x-auto rounded-full px-2 py-1.5 flex items-center gap-1" aria-label="Navigasi bawah">
+        <nav ref={dockRef} data-tour="navigasi-bawah" className="floating-dock pointer-events-auto relative max-w-full overflow-x-auto rounded-full px-2 py-1.5 flex items-center gap-1" aria-label="Navigasi bawah">
           <span aria-hidden
             className="nav-spring absolute rounded-full bg-blue-600 shadow-sm pointer-events-none"
             style={{
@@ -431,7 +444,7 @@ export default function AppShell({
             )
             const cls = `relative z-10 h-11 min-w-11 rounded-full text-xs font-semibold flex items-center justify-center shrink-0 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${active ? 'px-3.5 text-white' : 'px-0 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400'}`
             return item.path ? (
-              <NavLink key={item.label} to={item.path} end={item.path === '/admin'} data-nav-active={active} aria-label={item.label} title={item.label} className={cls}>{inner}</NavLink>
+              <NavLink key={item.label} to={item.path} end={item.path === '/admin'} data-tour={`menu:${item.tourLabel || item.label}`} data-nav-active={active} aria-label={item.label} title={item.label} className={cls}>{inner}</NavLink>
             ) : (
               <button key={item.label} onClick={() => setDrawerOpen(true)} aria-label="Buka menu" title="Menu" data-nav-active={active} className={cls}>{inner}</button>
             )

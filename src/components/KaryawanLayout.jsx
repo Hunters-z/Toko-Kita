@@ -13,6 +13,7 @@ import AppShell from './AppShell.jsx'
 import { loadDB } from '../lib/store.js'
 import { getPegawaiSession } from '../lib/session.js'
 import { getCurrentRole, canAccess, ROLE_LABELS } from '../lib/permissions.js'
+import TourPeran from './Tour.jsx'
 
 export default function KaryawanLayout() {
   const db = loadDB()
@@ -51,7 +52,7 @@ export default function KaryawanLayout() {
     : ['Absen', 'Slip Gaji', 'Izin / Cuti', 'Klaim Pengeluaran']
   const bottomNav = [
     ...bottomNames.map(n => personal.find(p => p.name === n)).filter(Boolean)
-      .map(p => ({ label: SHORT[p.name] || p.name, path: p.to, icon: p.icon })),
+      .map(p => ({ label: SHORT[p.name] || p.name, tourLabel: p.name, path: p.to, icon: p.icon })),
     { label: 'Menu', path: null, icon: Menu },
   ]
 
@@ -59,6 +60,8 @@ export default function KaryawanLayout() {
   const flat = groups.flatMap(g => g.items.map(m => ({ ...m, group: g.label })))
 
   return (
+    <>
+    <TourPeran peran="karyawan" subPeran={role} />
     <AppShell
       groups={groups}
       bottomNav={bottomNav}
@@ -70,5 +73,6 @@ export default function KaryawanLayout() {
       paletteCanViewInventory={false}
       showEmployeesInPalette={false}
     />
+    </>
   )
 }

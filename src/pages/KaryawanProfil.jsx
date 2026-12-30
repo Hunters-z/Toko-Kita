@@ -10,6 +10,7 @@ import { getPegawaiSession } from '../lib/session.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
 import { Input } from '../components/ui/input.jsx'
 import { Label } from '../components/ui/label.jsx'
+import { TombolLihatTour } from '../components/Tour.jsx'
 
 export default function KaryawanProfil() {
   const db = loadDB()
@@ -36,6 +37,10 @@ export default function KaryawanProfil() {
           <div>
             <Label>Jabatan</Label>
             <Input value={emp.role || ''} disabled className="bg-muted/30" />
+          </div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+            <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">Mau mengulang pengenalan menu karyawan?</p>
+            <TombolLihatTour peran="karyawan" />
           </div>
           <p className="text-[12px] text-muted-foreground pt-2 border-t border-border">
             Untuk mengganti PIN akses atau tampilan, buka{' '}
