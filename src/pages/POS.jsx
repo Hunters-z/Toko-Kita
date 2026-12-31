@@ -16,6 +16,7 @@ import { logAction } from '../lib/audit.js'
 import { getBusinessMode, getTables, lineUnitPrice, lineDimDetail, isDimensional, calcPrintPricing, BUSINESS_MODE_LABELS, rentalRateOf, rentalDepositOf, isRentable, rentalDaysOf, rentalDueDate } from '../lib/businessMode.js'
 import { nextNumber, createSalesOrder, updateSalesOrder } from '../lib/crm.js'
 import { waLink } from '../lib/marketing.js'
+import { formatRibuan, digitSaja } from '../lib/formFormat.js'
 import { getAverageCost } from '../lib/inventory.js'
 import ProductPhoto from '../components/ProductPhoto.jsx'
 import { variantsOf, variantById, productStock, stockFor, basePriceFor, cartLineKey, applyVariantDelta, lineName } from '../lib/variants.js'
@@ -35,7 +36,7 @@ import { cekKuponServer, cekGiftServer, tebusKuponServer, adaSesiKuponServer } f
 import {
   ShoppingCart, Package, Banknote, CreditCard, Smartphone, Landmark, Search,
   CheckCircle2, TriangleAlert, Ban, Plus, Minus, ScanBarcode, X, Clock3, RotateCcw,
-  Ticket, Star, Pause, Play, Wallet, Printer, History,
+  Ticket, Star, Pause, Play, Wallet, Printer, History, Loader2, Check,
 } from 'lucide-react'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
@@ -146,6 +147,11 @@ export default function POS({ mode } = {}) {
   const [cart, setCart] = useState([])
   const [method, setMethod] = useState('cash')
   const [paid, setPaid] = useState('')
+  // Anti klik dobel tombol Bayar + spinner/centang; uang diterima tampil
+  // berkelompok ribuan, state mentah digit (Number(paid) tetap benar).
+  const [payState, setPayState] = useState('') // '' | 'proses' | 'sukses'
+  const payGuard = useRef(false)
+  const [paidTersentuh, setPaidTersentuh] = useState(false)
   const [done, setDone] = useState(null)
   // Struk penutup sesi (2026-11-29): ditampilkan setelah tutup sesi berhasil.
   const [closedSession, setClosedSession] = useState(null)
@@ -526,6 +532,13 @@ export default function POS({ mode } = {}) {
   }
 
   const checkout = async () => {
+    if (payGuard.current) return
+    payGuard.current = true
+    setPayState('proses')
+    try { return await checkoutInner() }
+    finally { payGuard.current = false; setPayState('') }
+  }
+  const checkoutInner = async () => {
     if (!cart.length) return
     if (!session) { toast({ title: 'Buka sesi kasir dulu', description: 'Kasir tidak bisa jualan sebelum sesi dibuka.', variant: 'destructive' }); return }
     if (payLater && !customerId) { toast({ title: 'Pilih pelanggan dulu', description: 'Bayar nanti hanya untuk pelanggan yang dipilih.', variant: 'destructive' }); return }
@@ -803,6 +816,9 @@ export default function POS({ mode } = {}) {
     try { addSessionSale(session.id, { cash: cashIn, nonCash: (isRental ? total : totalAfterDisc) - cashIn, total: isRental ? total : totalAfterDisc }) } catch { /* abaikan */ }
     refreshPos()
 
+    // Centang hijau hanya sesudah transaksi tercatat; struk tampil sesudahnya.
+    setPayState('sukses')
+    await new Promise(r => setTimeout(r, 700))
     setDone({
       tx, change, paid: payLater ? 0 : (splitOn ? total : (Number(paid) || total)),
       pays, cashier, giftUsed: giftPreview,
@@ -1400,7 +1416,8 @@ export default function POS({ mode } = {}) {
               ))}
             </div>
             {method === 'cash' && !splitOn && !payLater && <>
-              <Input className="mt-2.5" type="number" placeholder="Uang diterima" value={paid} onChange={e => setPaid(e.target.value)} />
+              <Input className="mt-2.5" type="text" inputMode="numeric" autoComplete="off" placeholder="Uang diterima" value={formatRibuan(paid)} onChange={e => setPaid(digitSaja(e.target.value))} onBlur={() => setPaidTersentuh(true)} aria-invalid={paidTersentuh && paid !== '' && Number(paid) < total ? true : undefined} aria-describedby={paidTersentuh && paid !== '' && Number(paid) < total ? 'err-paid' : undefined} />
+              {paidTersentuh && paid !== '' && Number(paid) < total && <p id="err-paid" className="text-[12px] font-medium text-red-600 mt-1">Uang diterima kurang {rp(total - Number(paid))}.</p>}
               {Number(paid) > 0 && <div className="text-right text-[12px] mt-1">Kembalian: <b className={(change >= 0 ? 'text-lime' : 'text-coral')}>{rp(Math.abs(change))}{change < 0 ? ' kurang' : ''}</b></div>}
             </>}
             {/* Split payment fleksibel: N metode, nominal bebas */}
@@ -1422,7 +1439,7 @@ export default function POS({ mode } = {}) {
                           <SelectItem key={k} value={k}>{label}</SelectItem>)}
                       </SelectContent>
                     </Select>
-                    <Input type="number" min="0" placeholder="Nominal" value={row.amount} onChange={e => setSplitRows(rows => rows.map(r => r.key === row.key ? { ...r, amount: e.target.value } : r))} className="text-[12px]" />
+                    <Input type="text" inputMode="numeric" autoComplete="off" placeholder="Nominal" value={formatRibuan(row.amount)} onChange={e => setSplitRows(rows => rows.map(r => r.key === row.key ? { ...r, amount: digitSaja(e.target.value) } : r))} className="text-[12px]" />
                     <Button variant="ghost" size="icon" onClick={() => setSplitRows(rows => rows.filter(r => r.key !== row.key))} disabled={splitRows.length <= 1} className="h-8 w-8" title="Hapus baris ini" aria-label={`Hapus baris ${idx + 1}`}>
                       <Icon as={X} size="sm" />
                     </Button>
@@ -1433,7 +1450,8 @@ export default function POS({ mode } = {}) {
                   <Icon as={Plus} size="sm" /> Tambah metode
                 </Button>
                 {splitHasCash && <>
-                  <Input type="number" placeholder="Uang tunai diterima" value={paid} onChange={e => setPaid(e.target.value)} />
+                  <Input type="text" inputMode="numeric" autoComplete="off" placeholder="Uang tunai diterima" value={formatRibuan(paid)} onChange={e => setPaid(digitSaja(e.target.value))} onBlur={() => setPaidTersentuh(true)} aria-invalid={paidTersentuh && paid !== '' && Number(paid) < splitAppliedCash ? true : undefined} aria-describedby={paidTersentuh && paid !== '' && Number(paid) < splitAppliedCash ? 'err-paid-split' : undefined} />
+                  {paidTersentuh && paid !== '' && Number(paid) < splitAppliedCash && <p id="err-paid-split" className="text-[12px] font-medium text-red-600">Uang tunai kurang {rp(splitAppliedCash - Number(paid))}.</p>}
                   {Number(paid) > 0 && <div className="text-right text-[12px]">Kembalian: <b className={change >= 0 ? 'text-lime' : 'text-coral'}>{rp(change)}</b></div>}
                 </>}
               </>}
@@ -1447,9 +1465,11 @@ export default function POS({ mode } = {}) {
             {!customerId && <p className="text-[11px] text-muted-foreground">Pilih pelanggan di atas untuk mengaktifkan bayar nanti.</p>}
             </>}
             <div className="flex gap-2 mt-3">
-              <Button onClick={checkout} disabled={!paidValid || !session}
-                className="flex-1 h-12 text-[14px] gap-2">
-                <Icon as={CreditCard} size="md" /> {isRental ? `Sewa & Bayar ${rp(total)}` : payLater ? `Catat Hutang ${rp(total)}` : `Bayar ${rp(total)}`}
+              <Button onClick={checkout} disabled={!paidValid || !session || payState !== ''} aria-busy={payState === 'proses'}
+                className={`flex-1 h-12 text-[14px] gap-2 ${payState === 'sukses' ? 'bg-emerald-700 text-white hover:bg-emerald-700' : ''}`}>
+                {payState === 'sukses' ? <><Icon as={Check} size="md" /> Transaksi tercatat</>
+                  : payState === 'proses' ? <><Icon as={Loader2} size="md" className="animate-spin" /> Memproses…</>
+                  : <><Icon as={CreditCard} size="md" /> {isRental ? `Sewa & Bayar ${rp(total)}` : payLater ? `Catat Hutang ${rp(total)}` : `Bayar ${rp(total)}`}</>}
               </Button>
               <Button onClick={doHoldOrder} variant="outline" className="h-12 gap-1" title={isRental ? 'Sewa tidak bisa ditahan' : 'Tahan order ini sementara'} disabled={isRental}>
                 <Icon as={Pause} size="md" /> Tahan
@@ -1658,7 +1678,7 @@ export default function POS({ mode } = {}) {
             </div>
             <div>
               <label className="form-label block mb-1.5">Kas awal (Rp)</label>
-              <Input type="number" value={openingCash} onChange={e => setOpeningCash(e.target.value)} placeholder="0" />
+                <Input type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(openingCash)} onChange={e => setOpeningCash(digitSaja(e.target.value))} placeholder="0" />
             </div>
             <Button onClick={doOpenSession} className="w-full h-11">Buka Sesi</Button>
           </div>
@@ -1685,7 +1705,7 @@ export default function POS({ mode } = {}) {
               </div>
               <div>
                 <label className="form-label block mb-1.5">Kas akhir dihitung (Rp)</label>
-                <Input type="number" value={closingCash} onChange={e => setClosingCash(e.target.value)} placeholder="0" />
+                <Input type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(closingCash)} onChange={e => setClosingCash(digitSaja(e.target.value))} placeholder="0" />
                 {closingCash !== '' && (
                   <p className={'text-[13px] mt-1 font-semibold ' + (closingDiff === 0 ? 'text-lime' : 'text-coral')}>
                     Selisih: {closingDiff > 0 ? '+' : ''}{rp(closingDiff)} {closingDiff === 0 ? '(pas)' : closingDiff > 0 ? '(lebih)' : '(kurang)'}

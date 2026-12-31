@@ -14,7 +14,7 @@ import { Input as ShadInput } from '@/components/ui/input.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { cn } from '@/lib/utils.js'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table.jsx'
-import { Package, PackagePlus, TriangleAlert, CheckCircle2, ScanBarcode, Warehouse, Clock, ArrowLeftRight, Upload, X, Pencil } from 'lucide-react'
+import { Package, PackagePlus, TriangleAlert, CheckCircle2, ScanBarcode, Warehouse, Clock, ArrowLeftRight, Upload, X, Pencil, Loader2, Check } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs.jsx'
 import StockMovesList from '../components/StockMovesList.jsx'
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx'
@@ -27,12 +27,23 @@ import { normalizeRacks, rackTotal, racksToText, reconcileRacksToStock } from '.
 import { applyStockChanges, getStockMoves } from '../lib/stock.js'
 import { variantsOf, productStock, variantPriceRange, damagedStockOf } from '../lib/variants.js'
 import { productBranchStock, applyBranchDelta, activeBranch } from '../lib/branches.js'
+import { formatRibuan, digitSaja } from '../lib/formFormat.js'
 // Palette v0.2: ocean/navy
 
 export default function Inventory() {
   const [db, setDb] = useState(loadDB())
   const emptyForm = { name: '', price: '', buyPrice: '', discount: '', wholesalePrice: '', stock: '', minStock: '', lengthM: '', widthM: '', rentalRate: '', rentalDeposit: '', photo: '', barcode: '', sku: '', category: '', description: '', unit: 'pcs' }
   const [form, setForm] = useState(emptyForm)
+  // Validasi per-field nama/harga + anti klik dobel tombol simpan.
+  // Harga tampil berkelompok ribuan; state mentah digit, simpan Number().
+  const [formTersentuh, setFormTersentuh] = useState({})
+  const [saveState, setSaveState] = useState('') // '' | 'proses' | 'sukses'
+  const saveGuard = useRef(false)
+  const formGalat = {
+    name: !form.name.trim() ? 'Nama produk wajib diisi.' : '',
+    price: form.price === '' ? 'Harga jual wajib diisi.' : '',
+  }
+  const formGalatTampil = k => (formTersentuh[k] ? formGalat[k] : '')
   // Edit produk: null = tambah baru; berisi id produk = ubah produk itu.
   // Foto lama tetap dipakai bila tidak diganti (form.photo sudah berisi
   // data URL lama saat edit dimulai; tombol Hapus foto mengosongkannya).
@@ -82,6 +93,16 @@ export default function Inventory() {
   // Tambah produk baru, atau simpan perubahan bila editingId terisi.
   const save = async e => {
     e.preventDefault()
+    if (saveGuard.current) return
+    setFormTersentuh({ name: true, price: true })
+    const buruk = ['name', 'price'].find(k => formGalat[k])
+    if (buruk) { document.getElementById('produk-' + buruk)?.focus(); return }
+    saveGuard.current = true
+    setSaveState('proses')
+    try { return await saveInner(e) }
+    finally { saveGuard.current = false; setSaveState('') }
+  }
+  const saveInner = async e => {
     // Dimensi opsional (mode percetakan): kosong = produk biasa, tanpa
     // dimensi tidak berubah apa-apa. Harga produk berdimensi dibaca per m².
     const lengthM = Number(String(form.lengthM || '').replace(',', '.')) || 0
@@ -217,6 +238,7 @@ export default function Inventory() {
         after: { name: fields.name, price: fields.price, stock: fields.stock },
       })
       toast({ title: 'Produk diubah', description: fields.name })
+      setSaveState('sukses'); await new Promise(r => setTimeout(r, 700))
       return
     }
     const bidNew = activeBranch(fresh)?.id
@@ -230,6 +252,7 @@ export default function Inventory() {
       before: null, after: { name: produk.name, price: produk.price, stock: produk.stock, minStock: produk.minStock },
     })
     toast({ title: 'Produk ditambah', description: produk.name })
+    setSaveState('sukses'); await new Promise(r => setTimeout(r, 700))
   }
   const startEdit = p => {
     setEditingId(p.id)
@@ -448,7 +471,7 @@ export default function Inventory() {
           </TableBody>
         </Table>
       </Card>
-      <form onSubmit={save} className="mt-4 bg-white border border-line rounded-xl p-5">
+      <form onSubmit={save} className="mt-4 bg-white border border-line rounded-xl p-5" noValidate>
         <div className="text-[13px] font-semibold mb-3">{editingId ? `Ubah produk: ${form.name || ''}` : 'Tambah produk'}</div>
         <div className="form-grid">
         <div className="field-row">
@@ -468,11 +491,11 @@ export default function Inventory() {
           <span className="text-[11px] text-muted-foreground">Maks 2 MB, dikecilkan otomatis (&lt; ~200 KB). Tanpa foto memakai emoji.</span>
           </div>
         </div>
-        <Input label="Nama" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required/>
-        <Input label="Harga Jual (Rp)" type="number" min="0" value={form.price} onChange={e => setForm({...form, price: e.target.value})} required/>
-        <Input label="Harga Beli (Rp)" type="number" min="0" value={form.buyPrice} onChange={e => setForm({...form, buyPrice: e.target.value})} placeholder="Untuk HPP / laba"/>
+        <Input id="produk-name" label="Nama" value={form.name} onChange={e => setForm({...form, name: e.target.value})} onBlur={() => setFormTersentuh(t => ({ ...t, name: true }))} error={formGalatTampil('name')}/>
+        <Input id="produk-price" label="Harga Jual (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.price)} onChange={e => setForm({...form, price: digitSaja(e.target.value)})} onBlur={() => setFormTersentuh(t => ({ ...t, price: true }))} error={formGalatTampil('price')} placeholder="cth: 25.000"/>
+        <Input label="Harga Beli (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.buyPrice)} onChange={e => setForm({...form, buyPrice: digitSaja(e.target.value)})} placeholder="Untuk HPP / laba"/>
         <Input label="Diskon (%)" type="number" min="0" max="100" value={form.discount} onChange={e => setForm({...form, discount: e.target.value})} placeholder="0"/>
-        <Input label="Harga Grosir (Rp)" type="number" min="0" value={form.wholesalePrice} onChange={e => setForm({...form, wholesalePrice: e.target.value})} placeholder="Kosong = ikut pricelist Grosir"/>
+        <Input label="Harga Grosir (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.wholesalePrice)} onChange={e => setForm({...form, wholesalePrice: digitSaja(e.target.value)})} placeholder="Kosong = ikut pricelist Grosir"/>
         <Input label={variantRowsFilled.length ? 'Stok total (gabungan varian)' : 'Stok'} type="number" min="0" value={variantRowsFilled.length ? formVariantStock : form.stock} onChange={e => setForm({...form, stock: e.target.value})} disabled={variantRowsFilled.length > 0} required/>
         <Input label="Min. stok" type="number" value={form.minStock} onChange={e => setForm({...form, minStock: e.target.value})}/>
         <Input label="Barcode" value={form.barcode} onChange={e => setForm({...form, barcode: e.target.value})} placeholder="Scan / ketik barcode"/>
@@ -506,11 +529,11 @@ export default function Inventory() {
               </label>
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className="form-label">Harga (Rp)</span>
-                <ShadInput type="number" min="0" value={v.price} placeholder="Kosong = harga produk" onChange={e => setFormVariants(vs => vs.map((x, j) => j === i ? { ...x, price: e.target.value } : x))} className="h-9 text-[13px]" />
+                <ShadInput type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(v.price)} placeholder="Kosong = harga produk" onChange={e => setFormVariants(vs => vs.map((x, j) => j === i ? { ...x, price: digitSaja(e.target.value) } : x))} className="h-9 text-[13px]" />
               </label>
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className="form-label">Harga beli (Rp)</span>
-                <ShadInput type="number" min="0" value={v.buyPrice} placeholder="Untuk HPP" onChange={e => setFormVariants(vs => vs.map((x, j) => j === i ? { ...x, buyPrice: e.target.value } : x))} className="h-9 text-[13px]" />
+                <ShadInput type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(v.buyPrice)} placeholder="Untuk HPP" onChange={e => setFormVariants(vs => vs.map((x, j) => j === i ? { ...x, buyPrice: digitSaja(e.target.value) } : x))} className="h-9 text-[13px]" />
               </label>
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className="form-label">Stok varian</span>
@@ -550,11 +573,11 @@ export default function Inventory() {
           <Input label="Lebar (m)" type="text" inputMode="decimal" value={form.widthM} onChange={e => setForm({...form, widthM: e.target.value})} />
         </>}
         {isRental && <>
-          <Input label="Tarif sewa /hari (Rp)" type="number" min="0" value={form.rentalRate} onChange={e => setForm({...form, rentalRate: e.target.value})} />
-          <Input label="Deposit (Rp)" type="number" min="0" value={form.rentalDeposit} onChange={e => setForm({...form, rentalDeposit: e.target.value})} />
+          <Input label="Tarif sewa /hari (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.rentalRate)} onChange={e => setForm({...form, rentalRate: digitSaja(e.target.value)})} />
+          <Input label="Deposit (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.rentalDeposit)} onChange={e => setForm({...form, rentalDeposit: digitSaja(e.target.value)})} />
         </>}
         <div className="w-full flex flex-wrap gap-2">
-          <Button size="sm" type="submit" className="gap-1.5"><Icon as={PackagePlus} size="sm" strokeWidth={1.5}/> {editingId ? 'Simpan perubahan' : 'Tambah produk'}</Button>
+          <Button size="sm" type="submit" disabled={saveState !== ''} aria-busy={saveState === 'proses'} className={`gap-1.5 ${saveState === 'sukses' ? 'bg-emerald-700 text-white hover:bg-emerald-700' : ''}`}>{saveState === 'sukses' ? <><Icon as={Check} size="sm" strokeWidth={2}/> Tersimpan</> : saveState === 'proses' ? <><Icon as={Loader2} size="sm" strokeWidth={1.5} className="animate-spin"/> Menyimpan…</> : <><Icon as={PackagePlus} size="sm" strokeWidth={1.5}/> {editingId ? 'Simpan perubahan' : 'Tambah produk'}</>}</Button>
           {editingId && <Button size="sm" type="button" variant="outline" onClick={cancelEdit}>Batal</Button>}
         </div>
         </div>
@@ -574,12 +597,17 @@ export default function Inventory() {
 // Field form berlabel bersama (dipakai 26 halaman): lebar 176px, tinggi
 // 40px — sama dengan SelectTrigger. className pemanggil digabung (cn),
 // bukan menimpa, supaya ukuran/warna dasar tidak hilang.
-export function Input({label, className, ...props}) {
-  if (!label) return <ShadInput className={cn("w-full max-w-full", className)} {...props}/>
+export function Input({label, className, error, id, ...props}) {
+  // error opsional: pesan merah per-field + aria-invalid/describedby.
+  // Tanpa error perilaku lama persis (dipakai banyak halaman).
+  const errId = id && error ? `err-${id}` : undefined
+  const aria = error ? { 'aria-invalid': true, 'aria-describedby': errId } : {}
+  if (!label) return <ShadInput id={id} className={cn("w-full max-w-full", className)} {...aria} {...props}/>
   return (
     <label className="field-row">
-      <Label className="field-label">{label}</Label>
-      <ShadInput className={cn("w-full max-w-full", className)} {...props}/>
+      <Label className="field-label" htmlFor={id}>{label}</Label>
+      <ShadInput id={id} className={cn("w-full max-w-full", className)} {...aria} {...props}/>
+      {error && <p id={errId} className="mt-1 text-[12px] font-medium text-red-600">{error}</p>}
     </label>
   )
 }

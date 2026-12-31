@@ -17,11 +17,12 @@ import { nextNumber } from '../lib/crm.js';
 import { getWebsiteSettings, activePromoBanners } from '../lib/websiteSettings';
 import PromoBannerCarousel from '../components/PromoBannerCarousel.jsx';
 import { recordClick } from '../lib/marketing';
+import { kanonisHp, formatHpGrup, hpValid } from '../lib/formFormat.js';
 import { loadDB, effPrice } from '../lib/store.js';
 import { variantsOf, variantById, productStock, variantPriceRange, cartLineKey, lineName } from '../lib/variants.js';
 import { productPhotoSrc } from '../lib/productPhoto.js';
 import ProductPhoto from '../components/ProductPhoto.jsx';
-import { ShoppingBag, ShoppingCart, CheckCircle2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight , Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn, ArrowUpDown } from 'lucide-react';
+import { ShoppingBag, ShoppingCart, CheckCircle2, Check, Loader2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight , Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn, ArrowUpDown } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 
 const ONLINE_ORDERS_KEY = 'tk_online_orders';
@@ -176,6 +177,12 @@ export default function PublicStore() {
   const [couponCode, setCouponCode] = useState('');
   const [coupon, setCoupon] = useState(null);
   const [couponMsg, setCouponMsg] = useState('');
+  // Validasi checkout per-field + anti klik dobel tombol Buat Pesanan.
+  // buyerPhone menyimpan digit kanonis 08… (sama dengan server portal);
+  // yang tampil di kolom berkelompok 0812-3456-7890.
+  const [checkoutTersentuh, setCheckoutTersentuh] = useState({});
+  const [checkoutState, setCheckoutState] = useState(''); // '' | 'proses' | 'sukses'
+  const checkoutGuard = useRef(false);
   const [orderResult, setOrderResult] = useState(null);
   // Self-order meja (mode cafe): /?meja=<id> — pesanan ditandai mejanya.
   const [table, setTable] = useState(null);
@@ -455,10 +462,20 @@ export default function PublicStore() {
   // referensi). Kalau tidak, tampilkan Unggulan + Katalog seperti biasa.
   const singleGrid = searching || sortBy !== 'default';
 
-  const checkout = () => {
-    if (!buyerName.trim() || !buyerPhone.trim()) { toast({ title: t(lang, 'completeBuyer'), description: t(lang, 'completeBuyerDesc'), variant: 'destructive' }); return; }
-    if (!buyerAddress.trim() && courierId !== 'ambil') { toast({ title: t(lang, 'addressMissing'), description: t(lang, 'addressMissingDesc'), variant: 'destructive' }); return; }
+  const checkoutGalat = {
+    nama: !buyerName.trim() ? t(lang, 'nameRequired') : '',
+    telepon: !hpValid(buyerPhone) ? t(lang, 'phoneInvalid') : '',
+    alamat: courierId !== 'ambil' && !buyerAddress.trim() ? t(lang, 'addressRequired') : '',
+  };
+  const checkoutGalatTampil = k => (checkoutTersentuh[k] ? checkoutGalat[k] : '');
+  const checkout = async () => {
+    if (checkoutGuard.current) return;
+    setCheckoutTersentuh({ nama: true, telepon: true, alamat: true });
+    const buruk = ['nama', 'telepon', 'alamat'].find(k => checkoutGalat[k]);
+    if (buruk) { document.getElementById('checkout-' + buruk)?.focus(); return; }
     if (cart.length === 0) { toast({ title: t(lang, 'cartEmptyToast'), variant: 'destructive' }); return; }
+    checkoutGuard.current = true;
+    setCheckoutState('proses');
 
     const order = {
       id: `ONL-${Date.now().toString(36).toUpperCase()}`,
@@ -466,7 +483,7 @@ export default function PublicStore() {
       // tidak dipakai ulang setelah hapus/restore (2026-11-29, N5).
       number: nextNumber(`ONL-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}`, getStore(ONLINE_ORDERS_KEY, []), 3),
       customerName: buyerName.trim(),
-      phone: buyerPhone.trim(),
+      phone: kanonisHp(buyerPhone),
       address: buyerAddress.trim(),
       items: cart.map(i => ({ id: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '', ...(i.variantSku ? { variantSku: i.variantSku } : {}) } : {}), name: i.name, price: i.price, qty: i.qty })),
       subtotal,
@@ -491,12 +508,19 @@ export default function PublicStore() {
       sessionStorage.removeItem('tk_abandoned_draft_id');
     }
 
+    // Centang hijau sesudah pesanan benar-benar tercatat (status Menunggu
+    // Bayar; ini pencatatan pesanan, bukan pembayaran terverifikasi).
+    setCheckoutState('sukses');
+    await new Promise(r => setTimeout(r, 700));
+    setCheckoutState('');
+    checkoutGuard.current = false;
     setCartOpen(false);
     setOrderResult(order);
     setCart([]);
     setCoupon(null);
     setCouponCode('');
     setCouponMsg('');
+    setCheckoutTersentuh({});
   };
 
   const goHome = () => {
@@ -526,7 +550,7 @@ export default function PublicStore() {
             {orderResult.tableName && <p className="font-semibold text-blue-600 dark:text-blue-400">{t(lang, 'orderForTable', { table: orderResult.tableName })}</p>}
             <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-left text-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="flex justify-between"><span className="text-slate-500">{t(lang, 'orderNo')}</span><span className="font-mono font-semibold">{orderResult.number}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">WhatsApp</span><span className="font-medium">{orderResult.phone}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">WhatsApp</span><span className="font-medium">{formatHpGrup(orderResult.phone)}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">{t(lang, 'orderPayMethod')}</span><span className="font-medium">{orderResult.paymentMethod}</span></div>
               {orderResult.shippingCost > 0 && <div className="flex justify-between"><span className="text-slate-500">{t(lang, 'orderShipping', { courier: orderResult.courierName })}</span><span>Rp{orderResult.shippingCost.toLocaleString('id-ID')}</span></div>}
               <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-semibold dark:border-slate-800"><span>{t(lang, 'totalPay')}</span><span className="text-blue-600 dark:text-blue-600">Rp{orderResult.total.toLocaleString('id-ID')}</span></div>
@@ -1185,17 +1209,24 @@ export default function PublicStore() {
                 <div className="space-y-3 border-t border-slate-200 pt-2 dark:border-slate-800">
                   <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t(lang, 'buyerTitle')}</h3>
                   <div className="space-y-2.5">
-                    <div className="relative">
-                      <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <Input value={buyerName} onChange={e => setBuyerName(e.target.value)} placeholder={t(lang, 'namePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30" />
+                    <div>
+                      <div className="relative">
+                        <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input id="checkout-nama" autoComplete="name" value={buyerName} onChange={e => setBuyerName(e.target.value)} onBlur={() => setCheckoutTersentuh(x => ({ ...x, nama: true }))} aria-invalid={checkoutGalatTampil('nama') ? true : undefined} aria-describedby={checkoutGalatTampil('nama') ? 'err-checkout-nama' : undefined} placeholder={t(lang, 'namePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30" />
+                      </div>
+                      {checkoutGalatTampil('nama') && <p id="err-checkout-nama" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{checkoutGalatTampil('nama')}</p>}
                     </div>
-                    <div className="relative">
-                      <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <Input value={buyerPhone} onChange={e => setBuyerPhone(e.target.value)} placeholder={t(lang, 'phonePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30" />
+                    <div>
+                      <div className="relative">
+                        <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input id="checkout-telepon" type="tel" inputMode="tel" autoComplete="tel" value={formatHpGrup(buyerPhone)} onChange={e => setBuyerPhone(kanonisHp(e.target.value))} onBlur={() => setCheckoutTersentuh(x => ({ ...x, telepon: true }))} aria-invalid={checkoutGalatTampil('telepon') ? true : undefined} aria-describedby={checkoutGalatTampil('telepon') ? 'err-checkout-telepon' : undefined} placeholder={t(lang, 'phonePlaceholder')} className="h-9 pl-9 text-xs focus-visible:border-blue-600 focus-visible:ring-blue-600/30" />
+                      </div>
+                      {checkoutGalatTampil('telepon') && <p id="err-checkout-telepon" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{checkoutGalatTampil('telepon')}</p>}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="buyer-address">{t(lang, 'addressLabel')}</Label>
-                      <Textarea id="buyer-address" placeholder={t(lang, 'addressPlaceholder')} rows={2} value={buyerAddress} onChange={e => setBuyerAddress(e.target.value)} />
+                      <Label htmlFor="checkout-alamat">{t(lang, 'addressLabel')}</Label>
+                      <Textarea id="checkout-alamat" autoComplete="street-address" placeholder={t(lang, 'addressPlaceholder')} rows={2} value={buyerAddress} onChange={e => setBuyerAddress(e.target.value)} onBlur={() => setCheckoutTersentuh(x => ({ ...x, alamat: true }))} aria-invalid={checkoutGalatTampil('alamat') ? true : undefined} aria-describedby={checkoutGalatTampil('alamat') ? 'err-checkout-alamat' : undefined} />
+                      {checkoutGalatTampil('alamat') && <p id="err-checkout-alamat" className="text-xs font-medium text-red-600 dark:text-red-400">{checkoutGalatTampil('alamat')}</p>}
                     </div>
                     <div className="space-y-1.5">
                       <Label className="flex items-center gap-1"><Truck className="h-4 w-4" /> {t(lang, 'shippingLabel')}</Label>
@@ -1241,9 +1272,10 @@ export default function PublicStore() {
                 <div className="flex justify-between text-slate-600 dark:text-slate-400"><span>{t(lang, 'shippingCost', { courier: selectedCourier.name })}</span><span>{shippingCost === 0 ? t(lang, 'free') : `Rp${shippingCost.toLocaleString('id-ID')}`}</span></div>
                 <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-semibold dark:border-slate-800 sm:text-base"><span>{t(lang, 'totalPay')}</span><span>Rp{total.toLocaleString('id-ID')}</span></div>
               </div>
-              <Button className="h-10 w-full gap-2 bg-blue-600 text-sm font-semibold shadow-sm hover:bg-blue-700" onClick={checkout}>
-                <span>{t(lang, 'createOrder')}</span>
-                <ArrowRight className="h-4 w-4" />
+              <Button disabled={checkoutState !== ''} aria-busy={checkoutState === 'proses'} className={`h-10 w-full gap-2 text-sm font-semibold shadow-sm ${checkoutState === 'sukses' ? 'bg-emerald-700 text-white hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'}`} onClick={checkout}>
+                {checkoutState === 'sukses' ? <><Check className="h-4 w-4" /><span>{t(lang, 'orderRecorded')}</span></>
+                  : checkoutState === 'proses' ? <><Loader2 className="h-4 w-4 animate-spin" /><span>{t(lang, 'orderProcessing')}</span></>
+                  : <><span>{t(lang, 'createOrder')}</span><ArrowRight className="h-4 w-4" /></>}
               </Button>
               <p className="text-center text-xs text-muted-foreground">{t(lang, 'orderNote')}</p>
             </SheetFooter>
