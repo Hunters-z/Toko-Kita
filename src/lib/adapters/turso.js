@@ -8,5 +8,7 @@ const p = buatAdapterProxy({
 })
 export const statusTurso = p.status
 export const loginTurso = p.login
+export const sidikTantanganTurso = p.sidikTantangan
+export const sidikLoginTurso = p.sidikLogin
 export const refreshTokenTurso = p.refreshToken
 export default p.adapter

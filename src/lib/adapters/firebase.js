@@ -9,5 +9,7 @@ const p = buatAdapterProxy({
 })
 export const statusFirebase = p.status
 export const loginFirebase = p.login
+export const sidikTantanganFirebase = p.sidikTantangan
+export const sidikLoginFirebase = p.sidikLogin
 export const refreshTokenFirebase = p.refreshToken
 export default p.adapter

@@ -108,6 +108,18 @@ export async function loginMysql(apiUrl, username, pin) {
   tandaiTerisi(url, true)
   return data
 }
+// Login portal sidik jari lewat server MySQL sendiri: tantangan +
+// assertion diperiksa server (sama seperti proxy cloud).
+export async function sidikTantanganMysql(apiUrl) {
+  const url = normalizeApiUrl(apiUrl); requireApiUrl(url)
+  return requestJson(`${url}/api/login`, { method: 'POST', body: { action: 'sidik-tantangan' } })
+}
+export async function sidikLoginMysql(apiUrl, payload) {
+  const url = normalizeApiUrl(apiUrl); requireApiUrl(url)
+  const data = await requestJson(`${url}/api/login`, { method: 'POST', body: { action: 'sidik-login', ...payload } })
+  simpanTokenMysql(url, data.token); tandaiTerisi(url, true)
+  return data
+}
 // Server sudah berisi data? (subset publik non-null) — dipakai portal
 // login untuk tahu toko sudah terpasang di server MySQL.
 export async function mysqlTerisi(apiUrl) {

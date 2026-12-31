@@ -11,7 +11,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Sun, Moon } from 'lucide-react'
-import { loadDB } from '../lib/store.js'
+import { loadDB, saveDB } from '../lib/store.js'
+import DaftarSidikLogin from '../components/DaftarSidikLogin.jsx'
 import { getPegawaiSession, changePegawaiPin } from '../lib/session.js'
 import { getTheme, applyTheme, gantiTemaDenganReveal } from '../lib/theme.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
@@ -56,7 +57,7 @@ export default function KaryawanPengaturan() {
       <div>
         <h1 className="text-xl md:text-2xl font-semibold font-disp">Pengaturan Saya</h1>
         <p className="text-sm text-muted-foreground">
-          PIN akses dan tampilan — hanya berlaku untuk akun dan perangkat ini.
+          PIN akses, sidik jari login, dan tampilan — hanya berlaku untuk akun dan perangkat ini.
           {emp.name ? ` Masuk sebagai ${emp.name}.` : ''}
         </p>
       </div>
@@ -80,6 +81,25 @@ export default function KaryawanPengaturan() {
               <Button type="submit" disabled={pinBusy} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">{pinBusy ? 'Menyimpan…' : 'Simpan PIN Baru'}</Button>
             </form>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Sidik Jari Login</CardTitle></CardHeader>
+        <CardContent>
+          <DaftarSidikLogin
+            akun={emp}
+            peran="pegawai"
+            onSimpan={cred => {
+              const fresh = loadDB()
+              saveDB({ ...fresh, employees: fresh.employees.map(x => x.id === emp.id
+                ? { ...x, sidikJariCreds: [...(x.sidikJariCreds || []), cred].slice(-5) } : x) })
+            }}
+            onReset={() => {
+              const fresh = loadDB()
+              saveDB({ ...fresh, employees: fresh.employees.map(x => x.id === emp.id ? { ...x, sidikJariCreds: [] } : x) })
+            }}
+          />
         </CardContent>
       </Card>
 

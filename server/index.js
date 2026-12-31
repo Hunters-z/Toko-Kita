@@ -87,14 +87,14 @@ export function pinCocok(stored, pin, salt) {
 // semua aksi, termasuk refresh. undefined = pemilik tidak ada.
 export function kredensialPemilik(db, peran, id) {
   if (!db) return undefined
-  if (peran === 'admin') return String(db.settings?.adminPinHash || db.settings?.adminPin || '')
+  if (peran === 'admin') return String(db.settings?.adminPinHash || db.settings?.adminPin || '') + '|' + String(db.settings?.adminUsername || 'admin').toLowerCase() + '|' + (db.settings?.adminMustChangePin ? 'wajib-ganti' : '') + '|' + (Array.isArray(db.settings?.adminSidikJariCreds) ? db.settings.adminSidikJariCreds.map(c => c?.id).join(',') : '')
   if (peran === 'pelanggan') {
     const cust = (db.customers || []).find(c => String(c.id) === String(id))
     return cust ? String(cust.portalPinHash || '') : undefined
   }
   if ((db.deletedEmployees || []).some(e => String(e?.id) === String(id))) return undefined
   const emp = (db.employees || []).find(e => String(e.id) === String(id))
-  return emp ? String(emp.pin || '') : undefined
+  return emp ? String(emp.pin || '') + '|' + String(emp.username || '').toLowerCase() + '|' + (emp.active === false ? 'nonaktif' : '') + (emp.mustChangePin ? 'wajib-ganti' : '') + '|' + (Array.isArray(emp.sidikJariCreds) ? emp.sidikJariCreds.map(c => c?.id).join(',') : '') : undefined
 }
 const versiKredensial = (rahasia, nilai) =>
   crypto.createHmac('sha256', rahasia).update('cv:' + String(nilai ?? '')).digest('base64url').slice(0, 22)
@@ -334,12 +334,94 @@ export function sidikJariCredsSah(v) {
     && Object.keys(c).every(k => ['id', 'publicKey', 'alg', 'label', 'createdAt'].includes(k)))
 }
 
+
+// --- Login portal sidik jari WebAuthn (2027-01-01) ---
+// Absensi hanya wajah; sidik jari dipakai LOGIN. Karyawan/admin
+// mendaftarkan perangkat sesudah login PIN (kunci publik tersimpan di
+// employees[].sidikJariCreds / settings.adminSidikJariCreds, kunci
+// privat tidak pernah keluar perangkat). Saat login, SERVER yang
+// memeriksa tanda tangan assertion terhadap kunci publik itu —
+// browser tidak bisa mengaku sudah verifikasi sidik jari. Tantangan
+// diterbitkan server (HMAC, 60 detik, sekali pakai per instance),
+// flag user-verified wajib menyala, rpIdHash harus cocok dengan
+// hostname origin, dan pemilik harus aktif + tidak wajib ganti PIN
+// (sidik jari tidak boleh melewati ganti PIN wajib).
+const tantanganSidikTerpakai = new Map()
+export function buatTantanganSidik(kunci) {
+  const challenge = crypto.randomBytes(32).toString('base64url')
+  const payload = Buffer.from(JSON.stringify({ c: challenge, exp: Date.now() + 30 * 1000 })).toString('base64url')
+  const sig = crypto.createHmac('sha256', kunci).update('sidik:' + payload).digest('base64url')
+  return { challenge, tiket: `${payload}.${sig}` }
+}
+function pemilikSidikJari(db, credId) {
+  if (!db || !credId) return null
+  const cocok = []
+  const adminCred = (Array.isArray(db.settings?.adminSidikJariCreds) ? db.settings.adminSidikJariCreds : [])
+    .find(c => c && String(c.id) === String(credId))
+  if (adminCred && db.settings?.adminMustChangePin !== true && (db.settings?.adminPinHash || db.settings?.adminPin))
+    cocok.push({ peran: 'admin', id: 'admin', cred: adminCred })
+  const terhapus = new Set((db.deletedEmployees || []).map(e => String(e?.id)))
+  for (const emp of Array.isArray(db.employees) ? db.employees : []) {
+    if (!emp || terhapus.has(String(emp.id)) || emp.active === false || emp.mustChangePin === true) continue
+    if (String(emp.id) === 'admin' || emp.kategori === 'Admin' || !emp.pin) continue
+    const cred = (Array.isArray(emp.sidikJariCreds) ? emp.sidikJariCreds : []).find(c => c && String(c.id) === String(credId))
+    if (cred) cocok.push({ peran: 'pegawai', id: emp.id, emp, cred })
+  }
+  // credId duplikat lintas akun: fail-closed, tidak ada yang menang.
+  return cocok.length === 1 ? cocok[0] : null
+}
+export function verifikasiLoginSidik(db, kunci, body) {
+  try {
+    if (!db || !kunci || !body) return null
+    const { tiket, credId, authenticatorData, clientDataJSON, signature, userHandle } = body
+    for (const v of [tiket, credId, authenticatorData, clientDataJSON, signature])
+      if (typeof v !== 'string' || !v || v.length > 4096) return null
+    const [payload, sig] = String(tiket).split('.')
+    if (!payload || !sig) return null
+    const harap = crypto.createHmac('sha256', kunci).update('sidik:' + payload).digest('base64url')
+    const a = Buffer.from(sig), b = Buffer.from(harap)
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null
+    const isiTiket = JSON.parse(Buffer.from(payload, 'base64url').toString())
+    if (!(isiTiket.exp > Date.now()) || !isiTiket.c) return null
+    const sekarang = Date.now()
+    for (const [c, exp] of tantanganSidikTerpakai) if (exp <= sekarang) tantanganSidikTerpakai.delete(c)
+    if (tantanganSidikTerpakai.has(isiTiket.c)) return null // replay
+    const clientData = JSON.parse(Buffer.from(clientDataJSON, 'base64url').toString())
+    if (clientData.type !== 'webauthn.get' || clientData.challenge !== isiTiket.c) return null
+    if (clientData.crossOrigin === true) return null
+    const origin = new URL(String(clientData.origin || ''))
+    if (origin.protocol !== 'https:' && origin.hostname !== 'localhost' && origin.hostname !== '127.0.0.1') return null
+    const authData = Buffer.from(authenticatorData, 'base64url')
+    if (authData.length < 37) return null
+    const rpHash = crypto.createHash('sha256').update(origin.hostname).digest()
+    if (!crypto.timingSafeEqual(authData.subarray(0, 32), rpHash)) return null
+    const flags = authData[32]
+    if (!(flags & 0x01) || !(flags & 0x04)) return null // user present + user verified (sidik jari/kunci perangkat)
+    const pemilik = pemilikSidikJari(db, credId)
+    if (!pemilik) return null
+    if (userHandle && String(userHandle) !== String(pemilik.id)) return null
+    const hashClient = crypto.createHash('sha256').update(Buffer.from(clientDataJSON, 'base64url')).digest()
+    const dataTandaTangan = Buffer.concat([authData, hashClient])
+    const kunciPublik = crypto.createPublicKey({ key: Buffer.from(pemilik.cred.publicKey, 'base64url'), format: 'der', type: 'spki' })
+    const sah = crypto.verify('sha256', dataTandaTangan, { key: kunciPublik, ...(pemilik.cred.alg === -257 ? { padding: crypto.constants.RSA_PKCS1_PADDING } : {}) }, Buffer.from(signature, 'base64url'))
+    if (!sah) return null
+    tantanganSidikTerpakai.set(isiTiket.c, isiTiket.exp)
+    return pemilik
+  } catch { return null }
+}
+
 export function dbUntukPegawai(db, idSendiri) {
   if (!db) return db
   const out = JSON.parse(JSON.stringify(db))
-  if (out.settings) { delete out.settings.adminPinHash; delete out.settings.adminPin }
+  if (out.settings) {
+    delete out.settings.adminPinHash; delete out.settings.adminPin
+    // Username admin bisa diganti supaya tidak mudah ditebak (2027-01-01):
+    // karyawan tidak menerima username admin maupun kunci publik sidik
+    // jari login admin. Dipulihkan server saat push (pulihkanKredensial).
+    delete out.settings.adminUsername; delete out.settings.adminSidikJariCreds
+  }
   if (Array.isArray(out.employees)) for (const e of out.employees) {
-    if (e && String(e.id) !== String(idSendiri)) { delete e.pin; delete e.credId }
+    if (e && String(e.id) !== String(idSendiri)) { delete e.pin; delete e.credId; delete e.sidikJariCreds; delete e.faceDescriptor }
   }
   if (Array.isArray(out.customers)) for (const c of out.customers) if (c) delete c.portalPinHash
   for (const k of KUNCI_KUPON) delete out[k]
@@ -373,7 +455,7 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
   const pegawai = isi?.peran !== 'admin'
   if (dbLama.settings) {
     if (!dbBaru.settings || typeof dbBaru.settings !== 'object') dbBaru.settings = {}
-    for (const k of ['adminPinHash', 'adminPin']) {
+    for (const k of ['adminPinHash', 'adminPin', 'adminUsername', 'adminName', 'adminSidikJariCreds']) {
       if (dbLama.settings[k] === undefined) continue
       if (pegawai || dbBaru.settings[k] === undefined) dbBaru.settings[k] = dbLama.settings[k]
     }
@@ -391,7 +473,7 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
       }
     }
   }
-  pulihkanBaris(dbBaru.employees, dbLama.employees, ['pin', 'credId'], pegawai ? isi.id : null)
+  pulihkanBaris(dbBaru.employees, dbLama.employees, ['pin', 'credId', 'sidikJariCreds', 'faceDescriptor'], pegawai ? isi.id : null)
   pulihkanBaris(dbBaru.customers, dbLama.customers, ['portalPinHash'], null)
   // Kupon/gift card: push karyawan tidak bisa menghapus/membuat/
   // mengubah kode/saldo (pemakaian lewat /api/kupon coupon-redeem);
@@ -683,6 +765,24 @@ export function buatServer(poolOverride) {
           { error: e.code === 'BODY_TOO_LARGE' ? 'Body melebihi batas 10 MB' : 'Body JSON tidak valid' })
       }
 
+      if (path === '/api/login' && (body.action === 'sidik-tantangan' || body.action === 'sidik-login')) {
+        if (loginTerkunci(req, 'sidik-jari'))
+          return kirim(429, { error: 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.' })
+        if (body.action === 'sidik-tantangan')
+          return kirim(200, buatTantanganSidik(rahasiaSesi()))
+        const dbSidik = await tarikDb()
+        if (!dbSidik || !Object.keys(dbSidik).length) return kirim(404, { error: 'Server MySQL masih kosong.' })
+        const pemilik = verifikasiLoginSidik(dbSidik, rahasiaSesi(), body)
+        if (!pemilik) {
+          catatSatu(kunciIp(req, 'sidik-jari'), 5, 15 * 60 * 1000)
+          return kirim(401, { error: 'Sidik jari tidak dikenal atau tidak sah. Masuk dengan username dan PIN, lalu daftarkan sidik jari di Pengaturan.' })
+        }
+        bersihkanGagalLogin(req, 'sidik-jari')
+        return kirim(200, pemilik.peran === 'admin'
+          ? { db: dbAbsensiCloudSaja(dbSidik), token: buatToken('admin', 'admin', rahasiaSesi(), dbSidik), peran: 'admin' }
+          : { db: dbUntukPegawai(dbSidik, pemilik.id), token: buatToken('pegawai', pemilik.id, rahasiaSesi(), dbSidik), peran: 'pegawai', employeeId: pemilik.id, nama: pemilik.emp?.name || '' })
+      }
+
       if (path === '/api/login') {
         const username = String(body.username || '').trim().toLowerCase()
         if (loginTerkunci(req, username))
@@ -691,15 +791,18 @@ export function buatServer(poolOverride) {
         if (!db || !Object.keys(db).length) return kirim(404, { error: 'Server MySQL masih kosong.' })
         const salt = db.settings?.pinSalt || ''
         const adminUser = String(db.settings?.adminUsername || 'admin').toLowerCase()
-        if (username === '' || username === adminUser) {
-          if (!pinCocok(db.settings?.adminPinHash || db.settings?.adminPin, body.pin, salt)) {
+        if (username !== '' && username === adminUser) {
+          if (db.settings?.adminMustChangePin === true || !pinCocok(db.settings?.adminPinHash || db.settings?.adminPin, body.pin, salt)) {
             catatGagalLogin(req, username)
-            return kirim(401, { error: 'PIN admin salah.' })
+            return kirim(401, { error: 'Username atau PIN tidak cocok.' })
           }
           bersihkanGagalLogin(req, username)
           return kirim(200, { db: dbAbsensiCloudSaja(db), token: buatToken('admin', 'admin', rahasiaSesi(), db), peran: 'admin' })
         }
-        const emp = (db.employees || []).find(e => String(e.username || '').toLowerCase() === username)
+        const kandidat = username === '' ? [] : (db.employees || []).filter(e => e && String(e.id) !== 'admin' && e.kategori !== 'Admin'
+          && e.active !== false && !(db.deletedEmployees || []).some(x => String(x?.id) === String(e.id))
+          && String(e.username || '').toLowerCase() === username)
+        const emp = kandidat.length === 1 ? kandidat[0] : null
         if (!emp || !pinCocok(emp.pin, body.pin, salt)) {
           catatGagalLogin(req, username)
           return kirim(401, { error: 'Username atau PIN tidak cocok.' })

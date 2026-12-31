@@ -6,7 +6,7 @@ import { Card } from './Dashboard.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Input } from './Inventory.jsx'
-import { changePegawaiPin, changeAdminPin, adminUsername, adminName, isRevokedSeedPin, migrateLegacyPins } from '../lib/session.js'
+import { changePegawaiPin, changeAdminPin, adminUsername, adminName, isRevokedSeedPin, migrateLegacyPins, verifikasiPinAdmin } from '../lib/session.js'
 import { isAdminSession } from '../lib/permissions.js'
 import { logAction } from '../lib/audit.js'
 import { descriptorFromImage } from '../lib/face.js'
@@ -268,6 +268,11 @@ export default function Employees() {
     const username = editAdmin.username.trim().toLowerCase()
     if (!/^[a-zA-Z0-9._-]{3,}$/.test(username)) { flash('Username admin minimal 3 karakter, boleh huruf, angka, titik, garis bawah.'); return }
     if (loadDB().employees.some(x => x.username && x.username.toLowerCase() === username)) { flash('Username sudah dipakai karyawan lain. Pilih nama pengguna berbeda.'); return }
+    // Ganti username admin = perubahan kredensial: wajib PIN lama,
+    // bukan hanya sesi admin yang sedang terbuka.
+    if (username !== adminUsername(loadDB()) && !(await verifikasiPinAdmin(loadDB(), editAdmin.oldPin))) {
+      flash('PIN lama wajib diisi dan benar untuk mengganti username admin.'); return
+    }
     if (editAdmin.newPin) {
       const hasil = await changeAdminPin(loadDB(), editAdmin.oldPin, editAdmin.newPin)
       if (!hasil.ok) { flash(hasil.error); return }
@@ -323,10 +328,13 @@ export default function Employees() {
             <div className="w-10 h-10 rounded-full bg-slate-900 text-white grid place-items-center font-semibold text-xs">{adminName(db).slice(0,2).toUpperCase()}</div>
             <div>
               <b className="text-[14px]">{adminName(db)}</b> <Badge>Admin</Badge>
-              <div className="text-[12px] text-muted-foreground">Kategori Admin · username: <b>{adminUsername(db)}</b> · login portal membuka menu admin</div>
+              <div className="text-[12px] text-muted-foreground">Kategori Admin · username: <b>{adminUsername(db)}</b> · login portal membuka menu admin{db.settings?.adminSidikJariCreds?.length ? ` · sidik jari login ${db.settings.adminSidikJariCreds.length} perangkat` : ''}</div>
             </div>
             <div className="ml-auto">
               <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => setEditAdmin({ name: adminName(db), username: adminUsername(db), oldPin:'', newPin:'' })}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah admin</Button>
+              {db.settings?.adminSidikJariCreds?.length > 0 && (
+                <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => { if (!isAdminSession(loadDB())) { flash('Hanya admin yang boleh me-reset sidik jari admin.'); return } if (confirm('Hapus semua sidik jari login admin? Admin harus mendaftarkan ulang perangkatnya di Pengaturan untuk login portal dengan sidik jari.')) { const fresh = loadDB(); persist({ ...fresh, settings: { ...fresh.settings, adminSidikJariCreds: [] } }) } }}>Reset sidik jari admin</Button>
+              )}
             </div>
           </div>
           {editAdmin && (
@@ -334,7 +342,8 @@ export default function Employees() {
               <div className="form-grid">
                 <Input label="Nama admin" value={editAdmin.name} onChange={e=>setEditAdmin({...editAdmin,name:e.target.value})} required />
                 <Input label="Username admin" value={editAdmin.username} onChange={e=>setEditAdmin({...editAdmin,username:e.target.value})} required />
-                <Input label="PIN lama (isi bila ganti PIN)" type="password" inputMode="numeric" value={editAdmin.oldPin} onChange={e=>setEditAdmin({...editAdmin,oldPin:e.target.value})} placeholder="PIN saat ini" />
+                <p className="text-[11px] text-muted-foreground">Username admin wajib diisi untuk login portal. Ganti dari bawaan supaya akun admin tidak mudah ditebak; username lama langsung tidak berlaku dan sesi lama mati.</p>
+                <Input label="PIN lama (wajib bila ganti username/PIN)" type="password" inputMode="numeric" value={editAdmin.oldPin} onChange={e=>setEditAdmin({...editAdmin,oldPin:e.target.value})} placeholder="PIN saat ini" />
                 <Input label="PIN baru (kosongkan bila tetap)" type="password" inputMode="numeric" value={editAdmin.newPin} onChange={e=>setEditAdmin({...editAdmin,newPin:e.target.value})} placeholder="PIN baru 4–6 angka" />
                 <Button size="sm" type="submit">Simpan admin</Button>
                 <Button size="sm" variant="outline" type="button" onClick={()=>setEditAdmin(null)}>Batal</Button>
@@ -371,8 +380,8 @@ export default function Employees() {
                     : <span className="pill bg-amber-soft text-amber-700">Wajah belum terdaftar</span>}
                   <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => setEnrollEmp(emp)}>{emp.faceDescriptor?.length ? 'Ubah wajah' : 'Daftar wajah'}</Button>
                   {emp.sidikJariCreds?.length > 0 && (<>
-                    <span className="pill bg-mint-soft text-emerald-700 flex items-center gap-1"><Icon as={Fingerprint} size="sm" strokeWidth={1.5} /> Sidik jari {emp.sidikJariCreds.length} perangkat</span>
-                    <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => { if (confirm(`Hapus semua sidik jari terdaftar ${emp.name}? Ia harus mendaftarkan ulang perangkatnya untuk absen sidik jari.`)) { const fresh = loadDB(); persist({ employees: fresh.employees.map(x => x.id === emp.id ? { ...x, sidikJariCreds: [] } : x) }) } }}>Reset sidik jari</Button>
+                    <span className="pill bg-mint-soft text-emerald-700 flex items-center gap-1"><Icon as={Fingerprint} size="sm" strokeWidth={1.5} /> Sidik jari login {emp.sidikJariCreds.length} perangkat</span>
+                    <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => { if (!isAdminSession(loadDB())) { flash('Hanya admin yang boleh me-reset sidik jari karyawan.'); return } if (confirm(`Hapus semua sidik jari terdaftar ${emp.name}? Ia harus mendaftarkan ulang perangkatnya untuk login portal dengan sidik jari.`)) { const fresh = loadDB(); persist({ employees: fresh.employees.map(x => x.id === emp.id ? { ...x, sidikJariCreds: [] } : x) }) } }}>Reset sidik jari</Button>
                   </>)}
                   <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => mulaiEdit(emp)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button>
                   <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => mulaiLogin(emp)}><Icon as={UserRound} size="sm" strokeWidth={1.5} /> Akses login</Button>
@@ -513,7 +522,7 @@ export default function Employees() {
           <Button size="sm" type="submit">Tambah karyawan</Button>
         </div>
       </form>
-      <p className="text-[11px] text-muted-foreground mt-2">Isi username dan PIN agar karyawan bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap karyawan lewat tombol "Daftar wajah" — absen memakai verifikasi wajah atau sidik jari perangkat yang didaftarkan karyawan sendiri di halaman Absensi, selalu + lokasi, dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Karyawan nonaktif tidak muncul di daftar absen dan gaji.</p>
+      <p className="text-[11px] text-muted-foreground mt-2">Isi username dan PIN agar karyawan bisa login sendiri di halaman Absen. PIN awal langsung disimpan ter-hash (SHA-256) di perangkat ini dan tidak pernah ditampilkan lagi. Daftarkan wajah tiap karyawan lewat tombol "Daftar wajah" — absen hanya verifikasi wajah, selalu + lokasi. Sidik jari hanya untuk login portal, didaftarkan karyawan sesudah login PIN di Pengaturan Saya (admin di Pengaturan), dan hanya deskriptor wajah (128 angka) yang disimpan, bukan foto mentah. Karyawan nonaktif tidak muncul di daftar absen dan gaji.</p>
 
       <div className="mt-4 card p-5">
         <h3 className="font-disp font-semibold text-[14px] mb-3">Riwayat absensi terbaru</h3>

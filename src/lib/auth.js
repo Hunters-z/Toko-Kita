@@ -1,7 +1,5 @@
-// Autentikasi: PIN karyawan (login) + verifikasi wajah/sidik jari saat absen
-// (lihat lib/face.js dan lib/sidikJari.js). Absensi karyawan memakai
-// WAJAH atau SIDIK JARI perangkat terdaftar, selalu + LOKASI GPS.
-// PIN hanya untuk login pegawai, bukan untuk verifikasi absen.
+// Autentikasi: PIN atau sidik jari untuk LOGIN portal (lib/sidikJari.js);
+// absensi hanya verifikasi WAJAH + LOKASI GPS (lib/face.js).
 import { hashPin, isHashedPin } from './session.js'
 
 // Verifikasi PIN karyawan (async karena PIN tersimpan sebagai hash SHA-256).

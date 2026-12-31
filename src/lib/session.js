@@ -328,7 +328,7 @@ export function getPegawaiSession(db) {
   const role = s.role || 'pegawai'
   if (role !== 'pegawai') return null
   const emp = db?.employees?.find(e => e.id === s.employeeId)
-  if (!emp) { localStorage.removeItem(EMP_KEY); return null }
+  if (!emp || emp.active === false) { localStorage.removeItem(EMP_KEY); return null }
   // Karyawan yang PIN-nya masih wajib diganti tidak boleh lanjut dengan sesi lama.
   if (pegawaiMustChangePin(emp)) { localStorage.removeItem(EMP_KEY); return null }
   return { ...s, role: 'pegawai', employeeId: emp.id }
@@ -337,6 +337,15 @@ export function getPegawaiSession(db) {
 // Sesi gabungan apa pun yang aktif (untuk cek "sudah login" di /login).
 export function getSession(db) {
   return getAdminSession(db) || getPegawaiSession(db)
+}
+
+// Buat sesi lokal sesudah login sidik jari terverifikasi (server untuk
+// mode cloud, perangkat ini untuk mode lokal). PIN tidak terlibat.
+export function buatSesiAdmin() {
+  localStorage.setItem(ADMIN_KEY, JSON.stringify({ role: 'admin', loginAt: new Date().toISOString(), via: 'sidik-jari' }))
+}
+export function buatSesiPegawai(employeeId) {
+  localStorage.setItem(EMP_KEY, JSON.stringify({ role: 'pegawai', employeeId, loginAt: new Date().toISOString(), via: 'sidik-jari' }))
 }
 
 // Login admin (async karena hash SHA-256).
@@ -352,7 +361,11 @@ export async function loginAdmin(pin, db, username) {
   const lockedUntil = loginLockedUntil('admin')
   if (lockedUntil) return { ok: false, mustChangePin: false, locked: true, lockedUntil }
   await migrateLegacyPins(db)
-  if (username !== undefined && String(username).trim() !== '' && String(username).trim().toLowerCase() !== adminUsername(db))
+  // Username admin WAJIB diisi dan harus cocok (2027-01-01): username
+  // kosong tidak lagi dianggap admin, supaya mengganti username admin
+  // di menu Karyawan benar-benar membuat akun admin tidak mudah ditebak.
+  // Panggilan internal sesudah setup/ganti PIN tidak mengirim username.
+  if (username !== undefined && String(username).trim().toLowerCase() !== adminUsername(db))
     return { ok: false, mustChangePin: false, usernameSalah: true }
   if (!adminPinIsSet(db)) return { ok: false, mustChangePin: false, notSet: true }
   const s = db.settings || {}
@@ -391,7 +404,7 @@ export async function loginPegawai(username, pin, db) {
   const clean = String(pin ?? '').trim()
   const scope = 'pegawai:' + String(username || '').trim().toLowerCase()
   const emp = db.employees.find(
-    e => e.id !== 'admin' && e.kategori !== 'Admin' && e.username && e.username.toLowerCase() === String(username).trim().toLowerCase()
+    e => e.id !== 'admin' && e.kategori !== 'Admin' && e.active !== false && e.username && e.username.toLowerCase() === String(username).trim().toLowerCase()
   )
   if (!emp || !clean) return { ok: false, locked: false }
   const lockedUntil = loginLockedUntil(scope)
@@ -405,6 +418,14 @@ export async function loginPegawai(username, pin, db) {
     localStorage.setItem(EMP_KEY, JSON.stringify({ role: 'pegawai', employeeId: emp.id, loginAt: new Date().toISOString() }))
   }
   return { ok: true, emp, mustChangePin }
+}
+
+// Verifikasi PIN admin saat ini (untuk perubahan kredensial seperti
+// ganti username admin: wajib PIN lama, bukan hanya sesi yang terbuka).
+export async function verifikasiPinAdmin(db, pin) {
+  if (!adminPinIsSet(db)) return false
+  const s = db.settings || {}
+  return (await hashPin(String(pin ?? '').trim(), s.pinSalt)) === s.adminPinHash
 }
 
 // Ganti PIN admin. PIN baru: 4-6 angka, tidak boleh sama dengan PIN lama,

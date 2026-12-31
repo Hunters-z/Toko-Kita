@@ -8,5 +8,7 @@ const p = buatAdapterProxy({
 })
 export const statusCloud = p.status
 export const loginCloud = p.login
+export const sidikTantanganCloud = p.sidikTantangan
+export const sidikLoginCloud = p.sidikLogin
 export const refreshTokenCloud = p.refreshToken
 export default p.adapter

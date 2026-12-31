@@ -1,7 +1,8 @@
 import { useState, useRef } from 'react'
 import { loadDB, saveDB, resetDB, ppnRateOf, formatPpnRate } from '../lib/store.js'
 import { logAction } from '../lib/audit.js'
-import { changeAdminPin, adminMustChangePin } from '../lib/session.js'
+import { changeAdminPin, adminMustChangePin, adminUsername, adminName } from '../lib/session.js'
+import DaftarSidikLogin from '../components/DaftarSidikLogin.jsx'
 import { getBackendConfig, setBackendConfig, getSyncStatus as getDbSyncStatus, syncNow, testBackend, stripCredentialsForExport, preserveLocalCredentials, ringkasStatusSinkron, pesanGagalHasilSinkron, setDataMode } from '../lib/db.js'
 import { getPricelists, saveList, KEYS as CRM_KEYS } from '../lib/crm.js'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx'
@@ -562,6 +563,23 @@ export default function Settings() {
               toast({ title: 'PIN admin berhasil diganti.' })
             } catch (e) { setPinMsg(e.message) } finally { setPinBusy(false) }
           }}>{pinBusy ? 'Menyimpan…' : 'Ganti PIN Admin'}</Button>
+          <div className="border-t border-border pt-3">
+            <p className="text-[12px] text-muted-foreground mb-2">Username admin wajib diisi untuk login portal dan bisa diganti di menu <b className="text-foreground">Karyawan</b> supaya tidak mudah ditebak.</p>
+            <DaftarSidikLogin
+              akun={{ id: 'admin', username: adminUsername(db), name: adminName(db), sidikJariCreds: db.settings?.adminSidikJariCreds || [] }}
+              peran="admin"
+              onSimpan={cred => {
+                const fresh = loadDB()
+                const d = { ...fresh, settings: { ...fresh.settings, adminSidikJariCreds: [...(fresh.settings?.adminSidikJariCreds || []), cred].slice(-5) } }
+                saveDB(d); setDb(d)
+              }}
+              onReset={() => {
+                const fresh = loadDB()
+                const d = { ...fresh, settings: { ...fresh.settings, adminSidikJariCreds: [] } }
+                saveDB(d); setDb(d)
+              }}
+            />
+          </div>
         </CardContent>
       </Card>
       <Card className="card">

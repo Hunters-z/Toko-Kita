@@ -1,6 +1,8 @@
-// Portal login satu pintu (/portal, 2026-12-18): satu form username + PIN.
-// Username 'admin' (atau kosong) terdeteksi admin -> /admin; username
-// karyawan terdeteksi karyawan -> /karyawan/absen. /login lama dialihkan
+// Portal login satu pintu (/portal, 2026-12-18): satu form username + PIN,
+// atau sidik jari perangkat terdaftar (2027-01-01, diperiksa server).
+// Username admin WAJIB diisi dan bisa diganti di menu Karyawan supaya
+// tidak mudah ditebak; username kosong tidak pernah dianggap admin.
+// Username karyawan -> /karyawan/absen. /login lama dialihkan
 // ke /portal di App.jsx.
 // Gaya Penna: sapaan 'Anda', pesan spesifik, error bahasa awam + saran.
 //
@@ -14,15 +16,16 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { loadDB } from '../lib/store.js'
-import { loginAdmin, loginPegawai, getSession, migrateLegacyPins, adminPinIsSet, setupAdminPin, changeAdminPin, changePegawaiPin, adminUsername } from '../lib/session.js'
-import { getDataMode, getBackendConfig, syncNow, loginCloudOtomatis, loginTursoOtomatis, loginFirebaseOtomatis, loginMysqlOtomatis } from '../lib/db.js'
+import { loginAdmin, loginPegawai, getSession, migrateLegacyPins, adminPinIsSet, setupAdminPin, changeAdminPin, changePegawaiPin, adminUsername, buatSesiAdmin, buatSesiPegawai } from '../lib/session.js'
+import { getDataMode, getBackendConfig, syncNow, loginCloudOtomatis, loginTursoOtomatis, loginFirebaseOtomatis, loginMysqlOtomatis, loginSidikOtomatis } from '../lib/db.js'
+import { assertionSidikLogin, verifikasiSidikLoginLokal, daftarSidikLoginPerangkat, sidikJariDidukung } from '../lib/sidikJari.js'
 import { logAction } from '../lib/audit.js'
 import { Icon } from '@/components/ui/icon.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { toast } from '@/components/ui/use-toast.jsx'
-import { ShieldCheck, CircleAlert, KeyRound, Store } from 'lucide-react'
+import { ShieldCheck, CircleAlert, KeyRound, Store, Fingerprint } from 'lucide-react'
 
 export default function Login() {
   const [form, setForm] = useState({ username: '', pin: '' })
@@ -35,6 +38,7 @@ export default function Login() {
   const [pinKonfirmasi, setPinKonfirmasi] = useState('')
   const [pinErr, setPinErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sidikPerangkat] = useState(() => (sidikJariDidukung() ? daftarSidikLoginPerangkat() : []))
   const nav = useNavigate()
   const loc = useLocation()
   const db = loadDB()
@@ -88,8 +92,8 @@ export default function Login() {
         // layar pengaturan awal, bukan menampilkan "PIN salah".
         if (hasil.notSet) { setNeedsSetup(true); setErr('Belum ada PIN admin di perangkat ini. Buat PIN admin Anda di bawah ini.'); return }
         setErr(hasil.locked
-          ? 'Terlalu banyak PIN salah. Coba lagi dalam 5 menit.'
-          : 'PIN admin salah. Periksa kembali PIN Anda.')
+          ? 'Terlalu banyak percobaan salah. Coba lagi dalam 5 menit.'
+          : 'Username atau PIN tidak cocok. Periksa kembali.')
         return
       }
       setErr('')
@@ -128,12 +132,13 @@ export default function Login() {
     } finally { setBusy(false) }
   }
 
-  // Satu pintu: deteksi peran dari username. 'admin'/kosong -> admin,
-  // username lain -> karyawan. Tidak ada fallback silang (PIN admin tidak
+  // Satu pintu: deteksi peran dari username. Username admin (wajib,
+  // bisa diganti) -> admin, username lain -> karyawan. Tidak ada fallback silang (PIN admin tidak
   // membuka akun karyawan dan sebaliknya) supaya deteksi tidak ambigu.
   const doPortal = async e => {
     e.preventDefault()
     const username = form.username.trim().toLowerCase()
+    if (!username) { setErr('Username wajib diisi. Admin memakai username admin yang diatur di menu Karyawan.'); return }
     if (!form.pin.trim()) { setErr('PIN masih kosong. Isi PIN Anda terlebih dahulu.'); return }
     // Perangkat baru: PIN diverifikasi server (Supabase otomatis atau
     // server MySQL sendiri bila itu backend terkonfigurasi) dan data
@@ -148,8 +153,32 @@ export default function Login() {
         if (!(await loginTursoOtomatis(form.username, form.pin))) await loginFirebaseOtomatis(form.username, form.pin)
       }
     } catch {}
-    if (username === '' || username === adminUsername(db)) return doAdmin(form.pin)
+    if (username === adminUsername(loadDB())) return doAdmin(form.pin)
     return doPegawai(form.username, form.pin)
+  }
+
+  // Login sidik jari perangkat terdaftar. Mode cloud: tantangan +
+  // pemeriksaan tanda tangan di server, token diterbitkan server.
+  // Tanpa cloud terkonfigurasi: periksa di perangkat ini terhadap
+  // data lokal. Server menolak tidak jatuh ke lokal.
+  const doSidik = async () => {
+    setBusy(true); setErr('')
+    try {
+      const credIds = sidikPerangkat.map(x => x.credId)
+      const hasil = await loginSidikOtomatis(challenge => assertionSidikLogin(challenge, credIds))
+      if (hasil) {
+        if (hasil.peran === 'admin') { buatSesiAdmin(); toast({ title: 'Berhasil masuk sebagai Admin' }); arahkan('admin') }
+        else { buatSesiPegawai(hasil.employeeId); toast({ title: `Berhasil masuk sebagai ${(hasil.nama || 'Karyawan').split(' ')[0]}` }); arahkan('pegawai') }
+        logAction({ action: 'login', entity: 'sesi', entityId: hasil.peran === 'admin' ? 'admin' : hasil.employeeId, detail: 'Masuk dengan sidik jari perangkat terdaftar', before: null, after: { peran: hasil.peran, cara: 'sidik-jari' } })
+        return
+      }
+      const challenge = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+      const payload = await assertionSidikLogin(challenge, credIds)
+      const pemilik = await verifikasiSidikLoginLokal(loadDB(), challenge, payload)
+      if (!pemilik) { setErr('Sidik jari tidak dikenal di perangkat ini. Masuk dengan username dan PIN, lalu daftarkan sidik jari di Pengaturan.'); return }
+      if (pemilik.peran === 'admin') { buatSesiAdmin(); toast({ title: 'Berhasil masuk sebagai Admin' }); arahkan('admin') }
+      else { buatSesiPegawai(pemilik.id); toast({ title: `Berhasil masuk sebagai ${(pemilik.emp.name || 'Karyawan').split(' ')[0]}` }); arahkan('pegawai') }
+    } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
 
   // Pengaturan awal (TK2-A1-F1): buat PIN admin pertama, lalu masuk.
@@ -260,14 +289,17 @@ export default function Login() {
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Username</Label>
-            <Input value={form.username} onChange={e => { setForm({ ...form, username: e.target.value }); setErr('') }} placeholder="admin atau username karyawan" autoFocus autoComplete="username"/>
-            <p className="text-[11px] text-muted-foreground">Admin: isi username admin (bawaan <b>admin</b>, bisa diganti di menu Karyawan). Karyawan: isi username dari admin.</p>
+            <Input value={form.username} onChange={e => { setForm({ ...form, username: e.target.value }); setErr('') }} placeholder="Username admin atau karyawan" autoFocus autoComplete="username"/>
+            <p className="text-[11px] text-muted-foreground">Username admin wajib diisi dan bisa diganti di menu Karyawan supaya tidak mudah ditebak. Karyawan: isi username dari admin.</p>
           </div>
           <div className="space-y-1.5">
             <Label>PIN</Label>
             <Input type="password" inputMode="numeric" value={form.pin} onChange={e => { setForm({ ...form, pin: e.target.value }); setErr('') }} placeholder="PIN 4–6 angka" autoComplete="current-password"/>
           </div>
           <Button type="submit" disabled={busy} className="w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Icon as={KeyRound} size="md"/> Masuk</Button>
+          {sidikPerangkat.length > 0 && (
+            <Button type="button" variant="outline" disabled={busy} onClick={doSidik} className="w-full gap-2"><Icon as={Fingerprint} size="md"/> Masuk dengan sidik jari{sidikPerangkat[0]?.nama ? ` (${sidikPerangkat.map(x => x.nama).filter(Boolean).join(', ')})` : ''}</Button>
+          )}
         </div>
         <p className="text-[11px] text-muted-foreground mt-3">Belum punya akses login karyawan? Minta admin mengaturnya di menu Karyawan.</p>
         <p className="text-[11px] mt-2 font-semibold " >{mode === 'cloud' ? <span className="text-emerald-700 dark:text-emerald-400">Mode cloud — lokal hanya cache offline.</span> : <span className="text-amber-700 dark:text-amber-400">Mode lokal — data hanya di perangkat ini. Cloud dihubungkan di Pengaturan admin → Backend Data.</span>}</p>

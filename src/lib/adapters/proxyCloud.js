@@ -78,6 +78,16 @@ async function login(username, pin) {
   simpanTokenCloud(data.token)
   return data
 }
+// Login portal sidik jari: tantangan diterbitkan server, assertion
+// WebAuthn diperiksa server terhadap kunci publik terdaftar.
+async function sidikTantangan() {
+  return panggil({ method: 'POST', body: { action: 'sidik-tantangan' } })
+}
+async function sidikLogin(payload) {
+  const data = await panggil({ method: 'POST', body: { action: 'sidik-login', ...payload } })
+  simpanTokenCloud(data.token)
+  return data
+}
 
 async function pull() {
   const data = await panggil()
@@ -123,5 +133,5 @@ async function test() {
   return (await panggil({ method: 'POST', body: { action: 'test' } })).pesan
 }
 
-return { adapter: { id, label, pull, push, test }, status, login, refreshToken, simpanToken: simpanTokenCloud, hapusToken: hapusTokenCloud }
+return { adapter: { id, label, pull, push, test }, status, login, sidikTantangan, sidikLogin, refreshToken, simpanToken: simpanTokenCloud, hapusToken: hapusTokenCloud }
 }

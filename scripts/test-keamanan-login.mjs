@@ -268,8 +268,10 @@ daftarSidik.employees.find(e => e.id === 'e-doni').sidikJariCreds =
 daftarSidik.attendance = daftarSidik.attendance.map(a => ({ ...a, checkOut: '2026-12-28T10:00:00.000Z', updatedAt: '2026-12-28T10:00:00.000Z' }))
 // percobaan memalsukan absensi orang lain + menghapus absensinya
 daftarSidik.attendance.push({ id: 'att-palsu', employeeId: 'e-rina', date: '2026-12-28', checkIn: '2026-12-28T01:00:00.000Z', status: 'hadir', updatedAt: '2026-12-28T11:00:00.000Z' })
-cek('daftar sidik jari sendiri + check-out push karyawan 200 (tidak 403)',
-  (await panggil({ body: { action: 'push', db: daftarSidik }, token: doniAbsen.data.token })).status === 200)
+const hasilDaftarSidik = await panggil({ body: { action: 'push', db: daftarSidik }, token: doniAbsen.data.token })
+cek('daftar sidik jari sendiri + check-out push karyawan 200 (tidak 403) + token pengganti',
+  hasilDaftarSidik.status === 200 && Boolean(hasilDaftarSidik.data.token))
+const tokenDoniSidik = hasilDaftarSidik.data.token
 cek('sidik jari sendiri tersimpan di server',
   simpanan.employees.find(e => e.id === 'e-doni').sidikJariCreds?.[0]?.id === 'cred-doni-1')
 cek('push klien lama: tersimpan hanya terakhir per karyawan tanpa foto',
@@ -283,19 +285,20 @@ cek('check-out karyawan tercatat, absensi terakhir orang lain utuh, palsu ditola
 const jahatSidik = clone(doniAbsen.data.db)
 jahatSidik.employees.find(e => e.id === 'e-sari').sidikJariCreds =
   [{ id: 'cred-jahat', publicKey: 'x', alg: -7, label: 'jahat', createdAt: '2026-12-28T02:00:00.000Z' }]
-cek('ubah sidik jari karyawan lain tetap 403',
-  (await panggil({ body: { action: 'push', db: jahatSidik }, token: doniAbsen.data.token })).status === 403)
+await panggil({ body: { action: 'push', db: jahatSidik }, token: tokenDoniSidik })
+cek('ubah sidik jari karyawan lain tidak tertanam (server memulihkan nilai tersimpan)',
+  !(simpanan.employees.find(e => e.id === 'e-sari').sidikJariCreds || []).some(c => c.id === 'cred-jahat'))
 const sidikRaksasa = clone(doniAbsen.data.db)
 sidikRaksasa.employees.find(e => e.id === 'e-doni').sidikJariCreds =
   [{ id: 'cred-x', publicKey: 'x'.repeat(5000), alg: -7, label: 'x', createdAt: '2026-12-28T02:00:00.000Z' }]
 cek('sidikJariCreds raksasa/bentuk salah 403',
-  (await panggil({ body: { action: 'push', db: sidikRaksasa }, token: doniAbsen.data.token })).status === 403)
+  (await panggil({ body: { action: 'push', db: sidikRaksasa }, token: tokenDoniSidik })).status === 403)
 // Admin menolak rekaman (penanda) -> push karyawan basi tidak menghidupkan
 const dbAdminAbsen = clone(simpanan)
 dbAdminAbsen.attendance = dbAdminAbsen.attendance.filter(a => a.id !== 'att-doni')
 dbAdminAbsen.deletedAttendance = [{ id: 'att-doni', employeeId: 'e-doni', at: '2026-12-28T12:00:00.000Z' }]
 await panggil({ body: { action: 'push', db: dbAdminAbsen }, token: tokenAdmin })
-await panggil({ body: { action: 'push', db: daftarSidik }, token: doniAbsen.data.token })
+await panggil({ body: { action: 'push', db: daftarSidik }, token: tokenDoniSidik })
 cek('rekaman ditolak admin tidak hidup lagi dari push karyawan basi',
   !simpanan.attendance.some(a => a.id === 'att-doni'))
 // Rekap bulanan angka saja (2026-12-28)
@@ -313,7 +316,7 @@ pushRekap.attendanceRekap = [
   { employeeId: 'e-doni', bulan: '2026-12', hadir: 21, telat: 1, izin: 0, lemburJam: 3, jumlah: 21, updatedAt: '2026-12-29T10:00:00.000Z', photoIn: 'data:x' },
   { employeeId: 'e-rina', bulan: '2026-12', hadir: 0, telat: 0, izin: 0, lemburJam: 0, jumlah: 0, updatedAt: '2026-12-29T10:00:00.000Z' },
 ]
-await panggil({ body: { action: 'push', db: pushRekap }, token: doniAbsen.data.token })
+await panggil({ body: { action: 'push', db: pushRekap }, token: tokenDoniSidik })
 cek('push rekap karyawan: miliknya naik, rekap orang lain tidak bisa diubah/diturunkan',
   simpanan.attendanceRekap.find(r => r.employeeId === 'e-doni').hadir === 21
   && simpanan.attendanceRekap.find(r => r.employeeId === 'e-rina').hadir === 24
@@ -424,7 +427,120 @@ cek('MySQL daftar sidik jari sendiri + absen push 200, absensi lain utuh',
 cek('MySQL push karyawan tidak mengubah rekap orang lain',
   baris.attendanceRekap.find(r => r.employeeId === 'e-rina').hadir === 24
   && !JSON.stringify(baris.attendanceRekap).includes('REKAPFOTO'))
+
+// Login sidik jari + username kosong jalur MySQL
+{
+  const { generateKeyPairSync, createHash, sign } = await import('node:crypto')
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  baris.settings.adminSidikJariCreds = [{ id: 'cred-admin-srv', publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64url'), alg: -7, label: 'HP uji', createdAt: '2027-01-01T00:00:00.000Z' }]
+  cek('MySQL username kosong bukan admin', (await loginSrv('', '135790')).status === 401)
+  const t = await http('/api/login', { body: { action: 'sidik-tantangan' } })
+  const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: t.data.challenge, origin: 'https://toko-kita.example', crossOrigin: false }))
+  const authData = Buffer.concat([createHash('sha256').update('toko-kita.example').digest(), Buffer.from([0x05, 0, 0, 0, 1])])
+  const dataTanda = Buffer.concat([authData, createHash('sha256').update(clientDataJSON).digest()])
+  const hasilSidikSrv = await http('/api/login', { body: {
+    action: 'sidik-login', tiket: t.data.tiket, credId: 'cred-admin-srv',
+    authenticatorData: authData.toString('base64url'),
+    clientDataJSON: clientDataJSON.toString('base64url'),
+    signature: sign('sha256', dataTanda, privateKey).toString('base64url'),
+  } })
+  cek('MySQL login sidik jari admin 200 + token', hasilSidikSrv.status === 200 && hasilSidikSrv.data.peran === 'admin' && Boolean(hasilSidikSrv.data.token))
+}
 server.close()
+
+
+// Login sidik jari + username admin wajib (2027-01-01): absensi hanya
+// wajah, sidik jari untuk login portal diperiksa server, username
+// kosong bukan admin, ganti username admin mematikan username+token lama.
+console.log('== login sidik jari + username admin ==')
+{
+  const { generateKeyPairSync, createHash, sign } = await import('node:crypto')
+  const buatKred = id => {
+    const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    return {
+      cred: { id, publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64url'), alg: -7, label: 'HP uji', createdAt: '2027-01-01T00:00:00.000Z' },
+      privateKey,
+    }
+  }
+  const kredAdmin = buatKred('cred-admin-uji')
+  const kredDoni = buatKred('cred-doni-uji')
+  const kredSari = buatKred('cred-sari-uji')
+  let simpan2 = dbAwal()
+  simpan2.settings.adminSidikJariCreds = [kredAdmin.cred]
+  simpan2.employees.find(e => e.id === 'e-doni').sidikJariCreds = [kredDoni.cred]
+  const sariRow = simpan2.employees.find(e => e.id === 'e-sari')
+  sariRow.sidikJariCreds = [kredSari.cred]; sariRow.mustChangePin = true
+  const handler2 = buatHandlerCloud({
+    nama: 'Mock2', configured: () => true, mode: () => 'mock',
+    pesanBelumKonfigurasi: '-', kunciToken: () => 'rahasia-token-mock-2',
+    tarik: async () => clone(simpan2),
+    simpan: async db => { simpan2 = clone(db) },
+    ujiBaca: async () => 'ok',
+  })
+  const panggil2 = async ({ method = 'POST', body, token } = {}) => {
+    const req = { method, url: '/', body, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}) } }
+    const res = { statusCode: 0, setHeader() {}, end(t) { this.teks = t } }
+    await handler2(req, res)
+    return { status: res.statusCode, data: JSON.parse(res.teks || '{}') }
+  }
+  const assertion = (kred, challenge, { uv = true, origin = 'https://toko-kita.example' } = {}) => {
+    const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge, origin, crossOrigin: false }))
+    const rpHash = createHash('sha256').update(new URL(origin).hostname).digest()
+    const authData = Buffer.concat([rpHash, Buffer.from([uv ? 0x05 : 0x01]), Buffer.from([0, 0, 0, 1])])
+    const data = Buffer.concat([authData, createHash('sha256').update(clientDataJSON).digest()])
+    return {
+      credId: kred.cred.id,
+      authenticatorData: authData.toString('base64url'),
+      clientDataJSON: clientDataJSON.toString('base64url'),
+      signature: sign('sha256', data, kred.privateKey).toString('base64url'),
+    }
+  }
+  const loginSidik = async (kred, opts) => {
+    const t = await panggil2({ body: { action: 'sidik-tantangan' } })
+    return panggil2({ body: { action: 'sidik-login', tiket: t.data.tiket, ...assertion(kred, t.data.challenge, opts) } })
+  }
+  cek('username kosong bukan admin (PIN admin benar tetap 401)',
+    (await panggil2({ body: { action: 'login', username: '', pin: '135790' } })).status === 401)
+  const sidikAdmin = await loginSidik(kredAdmin)
+  cek('login sidik jari admin 200 + peran admin + token', sidikAdmin.status === 200 && sidikAdmin.data.peran === 'admin' && Boolean(sidikAdmin.data.token))
+  const sidikDoni = await loginSidik(kredDoni)
+  cek('login sidik jari karyawan 200 + employeeId', sidikDoni.status === 200 && sidikDoni.data.peran === 'pegawai' && sidikDoni.data.employeeId === 'e-doni')
+  cek('db karyawan hasil login sidik tanpa username/sidik admin + tanpa sidik karyawan lain',
+    !('adminUsername' in sidikDoni.data.db.settings) && !('adminSidikJariCreds' in sidikDoni.data.db.settings)
+    && sidikDoni.data.db.employees.find(e => e.id === 'e-sari').sidikJariCreds === undefined
+    && sidikDoni.data.db.employees.find(e => e.id === 'e-doni').sidikJariCreds?.[0]?.id === 'cred-doni-uji')
+  cek('login sidik jari tanpa user-verified 401', (await loginSidik(kredDoni, { uv: false })).status === 401)
+  cek('login sidik jari wajib ganti PIN tidak bisa melewati (401)', (await loginSidik(kredSari)).status === 401)
+  {
+    const t = await panggil2({ body: { action: 'sidik-tantangan' } })
+    const payload = { action: 'sidik-login', tiket: t.data.tiket, ...assertion(kredDoni, t.data.challenge) }
+    const pertama = await panggil2({ body: payload })
+    const replay = await panggil2({ body: payload })
+    cek('tantangan sidik sekali pakai (replay 401)', pertama.status === 200 && replay.status === 401)
+    const palsu = { ...payload, credId: 'cred-tidak-ada' }
+    const t2 = await panggil2({ body: { action: 'sidik-tantangan' } })
+    cek('kredensial sidik tak dikenal 401',
+      (await panggil2({ body: { ...palsu, tiket: t2.data.tiket, ...assertion(kredDoni, t2.data.challenge), credId: 'cred-tidak-ada' } })).status === 401)
+  }
+  // Push karyawan tidak bisa mengubah username/sidik admin
+  const jahat2 = clone(sidikDoni.data.db)
+  jahat2.settings.adminUsername = 'dibajak'
+  jahat2.settings.adminSidikJariCreds = []
+  await panggil2({ body: { action: 'push', db: jahat2 }, token: sidikDoni.data.token })
+  cek('push karyawan tidak mengubah username/sidik admin di server',
+    simpan2.settings.adminUsername === 'admin' && simpan2.settings.adminSidikJariCreds?.[0]?.id === 'cred-admin-uji')
+  // Ganti username admin: lama ditolak, baru diterima, token lama mati
+  const tokenSebelumGanti = sidikAdmin.data.token
+  const dbGanti = clone(simpan2); dbGanti.settings.adminUsername = 'paduka-toko'
+  const hasilGantiUser = await panggil2({ body: { action: 'push', db: dbGanti }, token: tokenSebelumGanti })
+  cek('ganti username admin 200 + token pengganti', hasilGantiUser.status === 200 && Boolean(hasilGantiUser.data.token))
+  cek('username admin lama ditolak, baru diterima',
+    (await panggil2({ body: { action: 'login', username: 'admin', pin: '135790' } })).status === 401
+    && (await panggil2({ body: { action: 'login', username: 'paduka-toko', pin: '135790' } })).status === 200)
+  cek('token admin lama mati sesudah ganti username (refresh 401)',
+    (await panggil2({ body: { action: 'refresh' }, token: tokenSebelumGanti })).status === 401)
+  cek('login sidik jari admin tetap jalan sesudah ganti username', (await loginSidik(kredAdmin)).status === 200)
+}
 
 // CSP kamera (vercel.json): scan barcode + absensi wajah harus tetap
 // bisa jalan di bawah CSP ketat — kamera diizinkan same-origin,

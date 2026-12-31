@@ -381,7 +381,7 @@ export function countRows(db) {
 // apa adanya ke backend yang dikonfigurasi — backend itu diasumsikan
 // tepercaya (lihat peringatan di Settings.jsx). Yang diperbaiki di sini
 // adalah arah sebaliknya: remote tidak boleh menimpa kredensial lokal.
-const SETTINGS_CREDENTIAL_KEYS = new Set(['adminPinHash', 'pinSalt', 'adminPin', 'adminUsername', 'adminName', 'adminMustChangePin'])
+const SETTINGS_CREDENTIAL_KEYS = new Set(['adminPinHash', 'pinSalt', 'adminPin', 'adminUsername', 'adminName', 'adminMustChangePin', 'adminSidikJariCreds'])
 const EMPLOYEE_CREDENTIAL_KEYS = ['pin', 'credId']
 
 function mergeSettingsKeepingLocalCredentials(localSettings, remoteSettings) {
@@ -402,9 +402,28 @@ function mergeEmployeesKeepingLocalCredentials(localRows, remoteRows) {
   const localById = new Map(
     l.filter((e) => e?.id != null).map((e) => [String(e.id), e]),
   )
+  const remoteById = new Map(
+    r.filter((e) => e?.id != null).map((e) => [String(e.id), e]),
+  )
   return merged.map((row) => {
     const c = { ...row }
     const lama = localById.get(String(row?.id))
+    // Kunci publik sidik jari login digabung per id kredensial: salinan
+    // perangkat lain yang belum punya pendaftaran ini tidak boleh
+    // menghapus pendaftaran yang sudah tersinkron (dan sebaliknya).
+    {
+      // Daftar server otoritatif bila baris remote membawa field-nya
+      // (termasuk kosong sesudah reset): salinan lokal basi tidak
+      // menghidupkan kredensial yang sudah dicabut. Baris teredaksi
+      // karyawan lain tidak membawa field ini -> salinan lokal tetap.
+      const remoteRow = remoteById.get(String(row?.id))
+      const sumber = Array.isArray(remoteRow?.sidikJariCreds) ? remoteRow.sidikJariCreds
+        : Array.isArray(lama?.sidikJariCreds) ? lama.sidikJariCreds : []
+      const gabung = new Map()
+      for (const cred of sumber) if (cred?.id) gabung.set(String(cred.id), cred)
+      if (gabung.size) c.sidikJariCreds = [...gabung.values()].slice(-5)
+      else delete c.sidikJariCreds
+    }
     if (lama) {
       // Karyawan sudah ada lokal: kredensial SELALU dari lokal.
       for (const k of EMPLOYEE_CREDENTIAL_KEYS) {
@@ -426,13 +445,14 @@ export function stripCredentialsForExport(db) {
   if (!isPlainObject(db)) return db
   const out = clone(db)
   if (isPlainObject(out.settings)) {
-    for (const k of ['adminPinHash','pinSalt','adminPin']) delete out.settings[k]
+    for (const k of ['adminPinHash','pinSalt','adminPin','adminSidikJariCreds','adminUsername']) delete out.settings[k]
   }
   if (Array.isArray(out.employees)) {
     out.employees = out.employees.map((e) => {
       if (!isPlainObject(e)) return e
       const c = { ...e }
       for (const k of EMPLOYEE_CREDENTIAL_KEYS) delete c[k]
+      delete c.sidikJariCreds
       return c
     })
   }
@@ -478,8 +498,13 @@ export function preserveLocalCredentials(restoredDb, localDb) {
           if (lama[k] !== undefined) c[k] = clone(lama[k])
           else delete c[k]
         }
+        // Sidik jari login dari file backup tidak boleh menanam kunci:
+        // selalu kredensial perangkat ini.
+        if (lama.sidikJariCreds !== undefined) c.sidikJariCreds = clone(lama.sidikJariCreds)
+        else delete c.sidikJariCreds
       } else {
         for (const k of EMPLOYEE_CREDENTIAL_KEYS) delete c[k]
+        delete c.sidikJariCreds
       }
       return c
     })
@@ -519,7 +544,7 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
       // admin + identitas admin dari cloud diadopsi — domain/perangkat
       // baru tidak lagi diminta membuat PIN baru.
       if (isPlainObject(r) && (opts.kredensialRemote || opts.isiKredensialKosong)) {
-        for (const k of ['adminPinHash','pinSalt','adminPin','adminMustChangePin','adminUsername','adminName']) {
+        for (const k of ['adminPinHash','pinSalt','adminPin','adminMustChangePin','adminUsername','adminName','adminSidikJariCreds']) {
           if (r[k] === undefined) continue
           // Sinkron berkala tidak menimpa perubahan lokal yang belum
           // terdorong; hanya mengisi yang kosong. Adopsi penuh hanya
@@ -994,4 +1019,45 @@ export async function loginMysqlOtomatis(username, pin) {
   try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
   writeSyncStatus({ adapter: 'mysql', lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error: null })
   return hasil
+}
+
+// Login portal sidik jari (2027-01-01): tantangan diterbitkan server
+// penyedia cloud yang terkonfigurasi, assertion dibuat callback
+// (biometrik perangkat), lalu SERVER memeriksa tanda tangan terhadap
+// kunci publik terdaftar dan menerbitkan token + data seperti login
+// PIN. Mengembalikan null bila tidak ada penyedia cloud terkonfigurasi
+// (portal lanjut login lokal). Server menolak = error diteruskan,
+// TIDAK jatuh ke login lokal (supaya tidak bisa dilewati).
+export async function loginSidikOtomatis(buatAssertion) {
+  const cfg = getBackendConfig()
+  const adopsi = (hasil, adapterId) => {
+    setBackendConfig({ ...getBackendConfig(), adapter: adapterId })
+    setDataMode('cloud')
+    const merged = buangKuponBilaPegawai(mergeDatabases(loadDB(), hasil.db, { kredensialRemote: true }), identitasDariTokenTersimpan() || hasil.peran)
+    abaikanSchedulePushBerikutnya = true
+    try { saveDB(merged) } finally { abaikanSchedulePushBerikutnya = false }
+    writeSyncStatus({ adapter: adapterId, lastSyncAt: nowISO(), lastPullAt: nowISO(), pulledRows: countRows(merged), error: null })
+    return hasil
+  }
+  if (cfg.adapter === 'mysql' && cfg.mysql?.apiUrl) {
+    const { sidikTantanganMysql, sidikLoginMysql } = await import('./adapters/mysql.js')
+    const t = await sidikTantanganMysql(cfg.mysql.apiUrl)
+    const payload = await buatAssertion(t.challenge)
+    return adopsi(await sidikLoginMysql(cfg.mysql.apiUrl, { tiket: t.tiket, ...payload }), 'mysql')
+  }
+  const peta = {
+    cloud: [() => import('./adapters/cloud.js'), 'statusCloud', 'sidikTantanganCloud', 'sidikLoginCloud'],
+    turso: [() => import('./adapters/turso.js'), 'statusTurso', 'sidikTantanganTurso', 'sidikLoginTurso'],
+    firebase: [() => import('./adapters/firebase.js'), 'statusFirebase', 'sidikTantanganFirebase', 'sidikLoginFirebase'],
+  }
+  const urutan = cfg.adapter && peta[cfg.adapter] ? [cfg.adapter] : ['cloud', 'turso', 'firebase']
+  for (const adapterId of urutan) {
+    const [muat, namaStatus, namaTantangan, namaLogin] = peta[adapterId]
+    const mod = await muat()
+    if (!(await mod[namaStatus]())) continue
+    const t = await mod[namaTantangan]()
+    const payload = await buatAssertion(t.challenge)
+    return adopsi(await mod[namaLogin]({ tiket: t.tiket, ...payload }), adapterId)
+  }
+  return null
 }
