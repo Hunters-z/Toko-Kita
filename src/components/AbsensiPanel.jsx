@@ -22,8 +22,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { loadDB, saveDB, uid } from '../lib/store.js'
 import { loadSchedules, shiftForEmployeeOn, overtimeHoursForRecord, loadOvertimeRules } from '../lib/hr.js'
 import { ambilLokasi, jarakMeter, fmtJarak, linkMaps, kompresFoto } from '../lib/absen.js'
-import { TARGET_FOTO_BYTES, buangFotoAbsensiLama, gabungPenandaAbsensi, bulanRekamanAbsensi, absensiTampil, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, hitungRekapBulanan, gabungRekapAbsensi, daftarBulanRetensi, namaBulanIndonesia, jadwalHapusAbsensiBerikutnya, bulanKedaluwarsaAbsensi, saringRetensiAbsensi, penandaRetensiAbsensi, buatBarisDownloadAbsen, csvDownloadAbsen, namaFileDownloadAbsen } from '../lib/absensiData.js'
-import { downloadCSV } from '../lib/report.js'
+import { TARGET_FOTO_BYTES, buangFotoAbsensiLama, gabungPenandaAbsensi, bulanRekamanAbsensi, absensiTampil, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, hitungRekapBulanan, gabungRekapAbsensi, daftarBulanRetensi, namaBulanIndonesia, jadwalHapusAbsensiBerikutnya, bulanKedaluwarsaAbsensi, saringRetensiAbsensi, penandaRetensiAbsensi } from '../lib/absensiData.js'
+import { unduhAbsenDatabase, unduhRiwayatAbsenPerangkat, simpanCsvArsip, modeDownloadArsip } from '../lib/downloadArsip.js'
 import { verifikasiWajah } from '../lib/face.js'
 import FaceCaptureDialog from './FaceCaptureDialog.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
@@ -91,6 +91,8 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   const [unduhDari, setUnduhDari] = useState(bulanTersedia[0])
   const [unduhSampai, setUnduhSampai] = useState(bulanTersedia[bulanTersedia.length - 1])
   const [unduhKaryawan, setUnduhKaryawan] = useState('semua')
+  const [sibukUnduhAbsen, setSibukUnduhAbsen] = useState(false)
+  const [gagalUnduhAbsen, setGagalUnduhAbsen] = useState(false)
   const db = loadDB()
   const schedules = useMemo(loadSchedules, [])
   const otRules = useMemo(loadOvertimeRules, [])
@@ -210,9 +212,60 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   // wajib ganti PIN) — bukan tk_session mentah. Sesi kedaluwarsa/
   // nonaktif di mode admin (Manajer) ditolak unduh di bawah.
   const idUnduhSendiri = getPegawaiSession(db)?.employeeId ?? null
-  const unduhDataAbsen = () => {
-    const dari = unduhDari <= unduhSampai ? unduhDari : unduhSampai
-    const sampai = unduhDari <= unduhSampai ? unduhSampai : unduhDari
+  // Download absen dari DATABASE (2027-01-02): server menyusun CSV
+  // rekaman terakhir + rekap bulanan angka dari database segar
+  // (sinkron dulu; offline/token gagal = batal + coba lagi, tanpa
+  // fallback cache lokal). Mode lokal murni berlabel "database
+  // lokal perangkat ini". Riwayat harian perangkat asal terpisah
+  // di tombol "riwayat perangkat ini (bukan database)".
+  const unduhDataAbsen = async () => {
+    if (unduhDari > unduhSampai) {
+      toast({ title: 'Rentang bulan terbalik', description: 'Bulan dari harus sebelum atau sama dengan bulan sampai.', variant: 'destructive' })
+      return
+    }
+    if (!canApprove && idUnduhSendiri == null) {
+      toast({ title: 'Sesi karyawan tidak ditemukan, jadi data sendiri tidak bisa diunduh. Masuk lagi lewat portal.' })
+      return
+    }
+    setSibukUnduhAbsen(true)
+    setGagalUnduhAbsen(false)
+    try {
+      const empSendiri = (db.employees || []).find(e => String(e.id) === String(idUnduhSendiri))
+      const berkas = await unduhAbsenDatabase({
+        bulanDari: unduhDari, bulanSampai: unduhSampai,
+        peran: canApprove ? 'admin' : 'karyawan',
+        employeeId: idUnduhSendiri,
+        branchId: empSendiri?.branchId || null,
+        filterEmployeeId: canApprove && unduhKaryawan !== 'semua' ? unduhKaryawan : null,
+      })
+      for (const b of berkas) simpanCsvArsip(b.namaFile, b.csv)
+      const totalBaris = berkas.reduce((n, b) => n + (b.jumlahBaris || 0), 0)
+      logAction({
+        action: 'download-absen', entity: 'absensi', entityId: null,
+        detail: `Download data absen CSV ${unduhDari} s.d. ${unduhSampai} · cakupan ${canApprove ? (unduhKaryawan === 'semua' ? 'semua karyawan' : 'per karyawan') : 'data sendiri'} · ${totalBaris} baris · sumber ${berkas[0]?.labelSumber || ''}`,
+        before: null, after: null,
+      })
+      toast({
+        title: `Data absen terunduh dari ${berkas[0]?.labelSumber || 'database'} (2 file CSV: rekaman terakhir + rekap bulanan, ${totalBaris} baris). Download tidak menghapus data.`,
+      })
+    } catch (e) {
+      setGagalUnduhAbsen(true)
+      toast({
+        title: 'Download absen gagal — tidak ada file dari cache lokal',
+        description: e?.message || 'Coba lagi.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSibukUnduhAbsen(false)
+    }
+  }
+  // Riwayat harian lengkap hanya ada di perangkat asal: jalur lokal
+  // terpisah, berlabel bukan database, tidak ikut download database.
+  const unduhRiwayatPerangkat = () => {
+    if (unduhDari > unduhSampai) {
+      toast({ title: 'Rentang bulan terbalik', description: 'Bulan dari harus sebelum atau sama dengan bulan sampai.', variant: 'destructive' })
+      return
+    }
     const cakupanId = canApprove
       ? (unduhKaryawan === 'semua' ? null : unduhKaryawan)
       : idUnduhSendiri
@@ -220,25 +273,23 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       toast({ title: 'Sesi karyawan tidak ditemukan, jadi data sendiri tidak bisa diunduh. Masuk lagi lewat portal.' })
       return
     }
-    const baris = buatBarisDownloadAbsen(att, {
+    const hasil = unduhRiwayatAbsenPerangkat({
+      records: att,
       employees: [...(db.employees || []), ...(db.deletedEmployees || [])],
       branches: db.branches || [],
-      bulanDari: dari, bulanSampai: sampai,
-      employeeId: cakupanId,
-      schedules, rules: otRules,
+      bulanDari: unduhDari, bulanSampai: unduhSampai,
+      employeeId: cakupanId, schedules, rules: otRules,
     })
-    if (!baris.length) {
-      toast({ title: `Tidak ada data absen ${namaBulanIndonesia(dari)}${dari !== sampai ? ` s.d. ${namaBulanIndonesia(sampai)}` : ''} di perangkat ini.` })
+    if (!hasil.jumlahBaris) {
+      toast({ title: `Tidak ada riwayat absen ${namaBulanIndonesia(unduhDari)}${unduhDari !== unduhSampai ? ` s.d. ${namaBulanIndonesia(unduhSampai)}` : ''} di perangkat ini.` })
       return
     }
-    downloadCSV(namaFileDownloadAbsen(dari, sampai, cakupanId != null && !canApprove), csvDownloadAbsen(baris))
-    // Audit log unduhan TANPA isi data: hanya rentang, cakupan, jumlah baris.
     logAction({
-      action: 'download-absen', entity: 'absensi', entityId: null,
-      detail: `Download data absen CSV ${dari} s.d. ${sampai} · cakupan ${canApprove ? (cakupanId == null ? 'semua karyawan' : 'per karyawan') : 'data sendiri'} · ${baris.length} baris`,
+      action: 'download-absen-riwayat-perangkat', entity: 'absensi', entityId: null,
+      detail: `Download riwayat absen perangkat ini (bukan database) ${unduhDari} s.d. ${unduhSampai} · ${hasil.jumlahBaris} baris`,
       before: null, after: null,
     })
-    toast({ title: `Data absen ${baris.length} baris terunduh (CSV). Download tidak menghapus data.` })
+    toast({ title: `Riwayat perangkat ini (bukan database) terunduh: ${hasil.jumlahBaris} baris CSV tanpa foto. Download tidak menghapus data.` })
   }
 
   // ROLE GATE: hanya admin atau karyawan valid yang boleh lanjut
@@ -723,7 +774,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
               {' '}Unduh dulu sebelum bulannya terhapus. Download tidak menghapus data.
             </p>
             <p className="text-[12px] text-muted-foreground mt-1">
-              File CSV rapi untuk Excel Indonesia (tanggal, karyawan, role, cabang, jam masuk/pulang, status/terlambat, lembur, jarak lokasi). <b className="text-foreground">Foto selfie tidak masuk file</b> — foto selfie hanya di aplikasi/perangkat asal dan dibuang otomatis sesudah 30 hari, sedangkan rekaman absensinya tetap disimpan sampai retensi 3 bulan. Riwayat lengkap hanya ada di perangkat tempat karyawan absen; di perangkat lain file hanya berisi rekaman terakhir yang tersedia di perangkat ini.
+              Sumber download: <b className="text-foreground">{modeDownloadArsip().labelSumber}</b> — dua file CSV rapi untuk Excel Indonesia: <b className="text-foreground">rekaman terakhir tiap karyawan</b> (tanggal, karyawan, role, cabang, jam masuk/pulang, status/terlambat, jarak lokasi) + <b className="text-foreground">rekap bulanan angka</b> (hadir/telat/izin/lembur). <b className="text-foreground">Foto selfie tidak masuk file</b> dan koordinat presisi tidak ikut. Riwayat harian lengkap hanya ada di perangkat tempat karyawan absen dan <b className="text-foreground">tidak ikut download database</b> — unduh terpisah lewat tombol riwayat perangkat ini (bukan database) di bawah. Offline/token gagal membuat download database gagal dan bisa dicoba lagi, tanpa fallback ke cache lokal.
               {!canApprove && <> Kamu hanya bisa mengunduh <b className="text-foreground">data absen milikmu sendiri</b>.</>}
             </p>
           </div>
@@ -764,9 +815,15 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
               <p className="text-[13px] font-semibold h-10 flex items-center">Data saya sendiri</p>
             </div>
           )}
-          <Button onClick={unduhDataAbsen} className="gap-2 rounded-lg h-10 col-span-2 lg:col-span-1">
-            <Icon as={Download} size="sm" strokeWidth={1.5}/> Download data absen
+          <Button onClick={unduhDataAbsen} disabled={sibukUnduhAbsen} className="gap-2 rounded-lg h-10 col-span-2 lg:col-span-1">
+            <Icon as={Download} size="sm" strokeWidth={1.5}/> {sibukUnduhAbsen ? 'Mengunduh dari database…' : gagalUnduhAbsen ? 'Coba lagi download absen' : 'Download data absen'}
           </Button>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={unduhRiwayatPerangkat} className="gap-2 rounded-lg h-10">
+            <Icon as={History} size="sm" strokeWidth={1.5}/> Download riwayat perangkat ini (bukan database)
+          </Button>
+          <p className="text-[11px] text-muted-foreground">Riwayat harian lengkap + jarak lokasi hanya tersimpan di perangkat tempat karyawan absen; file ini bukan arsip database dan tanpa foto.</p>
         </div>
       </div>
 

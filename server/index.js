@@ -28,6 +28,12 @@
 //                        versi kredensial: karyawan dihapus/PIN diganti
 //                        = token mati; batas absolut sesi 7 hari)
 //   POST /api/test    + token -> uji baca database
+//   POST /api/download-arsip + token -> CSV arsip dibaca server dari
+//                        database MySQL segar (bukan cache klien);
+//                        POST /api/download-arsip-info -> katalog +
+//                        hitungan berscope. Non-admin termasuk Manajer
+//                        hanya milik sendiri + opname cabang sendiri;
+//                        pelanggan 403, tanpa token 401.
 //   POST /api/portal  {action:'portal-login'|'portal-data'|
 //                      'portal-profile'|'portal-confirm'|'refresh'}
 //                        portal pelanggan, sama seperti api/cloud.js
@@ -2146,6 +2152,470 @@ export function tebusKuponServer(db, { couponCode, giftCode, giftAmount, subtota
 
 
 
+// --- Download arsip DARI DATABASE server (2027-01-02) ---
+// Klien hanya mengirim kategori + rentang bulan + detail. Server
+// membaca database segar sendiri, menurunkan identitas/role/cabang
+// dari token terikat cv + baris karyawan tersimpan, memprune retensi
+// di memori (read-only, tanpa simpan), lalu menyusun CSV daftar-putih.
+// Field tamper body (db/peran/role/employeeId/branchId untuk
+// non-admin) diabaikan total. Katalog+builder cerminan
+// src/lib/retensiData.js — ubah bersamaan di api/_cloud-core.js dan
+// server/index.js.
+// --- Pusat Download/Arsip Data ---
+// scope katalog: 'admin'/'manajer' = Admin utama saja di server
+// (Manajer non-admin TIDAK mendapat scope manajer); 'sendiri' =
+// karyawan hanya miliknya; 'cabang' = opname cabang sendiri. Kolom daftar putih eksplisit per koleksi:
+// field rahasia/biometrik/kredensial/foto/lampiran tidak pernah masuk.
+const KArsip = (key, label, kategori, scope, kolom, detail) =>
+  ({ key, label, kategori, scope, kolom, detail: detail || null })
+const KATALOG_ARSIP_SERVER = [
+  KArsip('txs', 'Penjualan / POS', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['date', 'Tanggal'], ['cashier', 'Kasir'], ['branchName', 'Cabang'], ['customerName', 'Pelanggan'], ['method', 'Metode'], ['sub', 'Subtotal'], ['disc', 'Diskon produk'], ['couponCode', 'Kupon'], ['couponDiscount', 'Potongan kupon'], ['loyaltyPointsUsed', 'Poin dipakai'], ['loyaltyEarned', 'Poin diperoleh'], ['giftCardCode', 'Gift card'], ['giftCardAmount', 'Gift card dipakai'], ['tax', 'Pajak'], ['shippingCost', 'Ongkir'], ['total', 'Total'], ['hpp', 'HPP'], ['payLater', 'Bayar nanti'], ['tableName', 'Meja'], ['rentalId', 'Rental'], ['status', 'Status']],
+    [['id', 'ID Transaksi'], ['productId', 'ID Produk'], ['name', 'Produk'], ['variantName', 'Varian'], ['qty', 'Qty'], ['price', 'Harga'], ['cost', 'Modal']]),
+  KArsip('payments', 'Pembayaran POS', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['txId', 'ID Transaksi'], ['date', 'Tanggal'], ['method', 'Metode'], ['paid', 'Dibayar'], ['tendered', 'Diserahkan'], ['change', 'Kembalian']]),
+  KArsip('tk_pos_returns', 'Retur Penjualan', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['date', 'Tanggal'], ['txId', 'ID Transaksi'], ['customerName', 'Pelanggan'], ['cashier', 'Kasir'], ['method', 'Metode'], ['reason', 'Alasan'], ['total', 'Total'], ['hpp', 'HPP layak'], ['hppDamaged', 'HPP rusak']],
+    [['id', 'ID Retur'], ['productId', 'ID Produk'], ['name', 'Produk'], ['qty', 'Qty'], ['price', 'Harga'], ['condition', 'Kondisi']]),
+  KArsip('tk_pos_sessions', 'Sesi Kasir', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['cashier', 'Kasir'], ['openedAt', 'Buka'], ['closedAt', 'Tutup'], ['openingCash', 'Modal awal'], ['cashSales', 'Penjualan tunai'], ['nonCashSales', 'Non-tunai'], ['totalSales', 'Total penjualan'], ['txCount', 'Jumlah transaksi'], ['expectedCash', 'Kas diharapkan'], ['countedCash', 'Kas dihitung'], ['difference', 'Selisih'], ['status', 'Status']]),
+  KArsip('tk_pos_receivables', 'Piutang POS', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['txId', 'ID Transaksi'], ['customerName', 'Pelanggan'], ['cashier', 'Kasir'], ['total', 'Total'], ['paid', 'Dibayar'], ['status', 'Status'], ['createdAt', 'Dibuat'], ['paidAt', 'Lunas']]),
+  KArsip('tk_online_orders', 'Pesanan Online', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['number', 'Nomor'], ['createdAt', 'Dibuat'], ['customerName', 'Pelanggan'], ['phone', 'HP'], ['address', 'Alamat'], ['courier', 'Kurir'], ['resi', 'Resi'], ['paymentMethod', 'Metode bayar'], ['subtotal', 'Subtotal'], ['discount', 'Diskon'], ['couponCode', 'Kupon'], ['shippingCost', 'Ongkir'], ['total', 'Total'], ['status', 'Status'], ['paidAt', 'Dibayar'], ['shippedAt', 'Dikirim'], ['completedAt', 'Selesai']],
+    [['id', 'ID Pesanan'], ['productId', 'ID Produk'], ['name', 'Produk'], ['variantName', 'Varian'], ['qty', 'Qty'], ['price', 'Harga']]),
+  KArsip('tk_held_orders', 'Tahan Order', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['createdAt', 'Dibuat'], ['customerName', 'Pelanggan'], ['note', 'Catatan']]),
+  KArsip('tk_abandoned_carts', 'Keranjang Terbengkalai', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['createdAt', 'Dibuat'], ['customerName', 'Pelanggan'], ['phone', 'HP'], ['subtotal', 'Subtotal'], ['followedUp', 'Ditindaklanjuti'], ['source', 'Sumber']]),
+  KArsip('rentals', 'Penyewaan', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['txId', 'ID Transaksi'], ['customerName', 'Pelanggan'], ['cashier', 'Kasir'], ['rentedAt', 'Disewa'], ['dueAt', 'Jatuh tempo'], ['returnedAt', 'Kembali'], ['days', 'Hari'], ['fee', 'Biaya'], ['deposit', 'Deposit'], ['fine', 'Denda'], ['total', 'Total'], ['status', 'Status']]),
+  KArsip('reservations', 'Reservasi Marketplace', 'Penjualan', 'manajer',
+    [['id', 'ID'], ['orderId', 'Order marketplace'], ['marketplace', 'Marketplace'], ['createdAt', 'Dibuat'], ['shippedAt', 'Dikirim'], ['receivedAt', 'Diterima'], ['cancelledAt', 'Batal'], ['gross', 'Bruto'], ['fee', 'Fee'], ['net', 'Diterima'], ['hpp', 'HPP'], ['status', 'Status']]),
+  KArsip('tk_coupons', 'Kupon', 'Penjualan', 'admin',
+    [['id', 'ID'], ['code', 'Kode'], ['type', 'Tipe'], ['value', 'Nilai'], ['minPurchase', 'Min. belanja'], ['expiresAt', 'Kedaluwarsa'], ['usedCount', 'Terpakai'], ['usageLimit', 'Kuota'], ['active', 'Aktif'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_gift_cards', 'Gift Card', 'Penjualan', 'admin',
+    [['id', 'ID'], ['code', 'Kode'], ['balance', 'Saldo'], ['initialBalance', 'Saldo awal'], ['active', 'Aktif'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_loyalty', 'Saldo Poin Loyalitas', 'Penjualan', 'admin',
+    [['customerId', 'ID Pelanggan'], ['customerName', 'Pelanggan'], ['points', 'Poin'], ['updatedAt', 'Diperbarui']]),
+  KArsip('tk_crm_leads', 'Lead CRM', 'CRM & Dokumen', 'manajer',
+    [['id', 'ID'], ['name', 'Nama'], ['phone', 'HP'], ['source', 'Sumber'], ['budget', 'Budget'], ['stage', 'Tahap'], ['status', 'Status'], ['note', 'Catatan'], ['createdAt', 'Dibuat'], ['campaignId', 'Kampanye']]),
+  KArsip('tk_crm_opportunities', 'Peluang CRM', 'CRM & Dokumen', 'manajer',
+    [['id', 'ID'], ['leadId', 'ID Lead'], ['name', 'Nama'], ['customerName', 'Pelanggan'], ['value', 'Nilai'], ['stage', 'Tahap'], ['status', 'Status'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_crm_activities', 'Aktivitas CRM', 'CRM & Dokumen', 'manajer',
+    [['id', 'ID'], ['leadId', 'ID Lead'], ['opportunityId', 'ID Peluang'], ['type', 'Tipe'], ['title', 'Judul'], ['dueDate', 'Jatuh tempo'], ['done', 'Selesai'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_quotations', 'Quotation', 'CRM & Dokumen', 'manajer',
+    [['id', 'ID'], ['number', 'Nomor'], ['date', 'Tanggal'], ['validUntil', 'Berlaku s.d.'], ['customerName', 'Pelanggan'], ['subtotal', 'Subtotal'], ['tax', 'Pajak'], ['total', 'Total'], ['status', 'Status'], ['salesOrderId', 'Sales Order']],
+    [['id', 'ID Quotation'], ['productId', 'ID Produk'], ['name', 'Produk'], ['qty', 'Qty'], ['price', 'Harga']]),
+  KArsip('tk_sales_orders', 'Sales Order', 'CRM & Dokumen', 'manajer',
+    [['id', 'ID'], ['number', 'Nomor'], ['date', 'Tanggal'], ['customerName', 'Pelanggan'], ['source', 'Sumber'], ['quotationId', 'Quotation'], ['subtotal', 'Subtotal'], ['tax', 'Pajak'], ['total', 'Total'], ['dpAmount', 'DP'], ['status', 'Status'], ['deliveryStatus', 'Status kirim'], ['invoiceId', 'Invoice']],
+    [['id', 'ID Sales Order'], ['productId', 'ID Produk'], ['name', 'Produk'], ['qty', 'Qty'], ['price', 'Harga'], ['deliveredQty', 'Terkirim']]),
+  KArsip('tk_deliveries', 'Pengiriman', 'CRM & Dokumen', 'manajer',
+    [['id', 'ID'], ['number', 'Nomor'], ['date', 'Tanggal'], ['salesOrderId', 'Sales Order'], ['customerName', 'Pelanggan'], ['status', 'Status'], ['note', 'Catatan']],
+    [['id', 'ID Pengiriman'], ['productId', 'ID Produk'], ['name', 'Produk'], ['qty', 'Qty']]),
+  KArsip('invoices', 'Invoice / Piutang', 'CRM & Dokumen', 'manajer',
+    [['id', 'ID'], ['number', 'Nomor'], ['date', 'Tanggal'], ['dueDate', 'Jatuh tempo'], ['customer', 'Pelanggan'], ['desc', 'Keterangan'], ['total', 'Total'], ['dpAmount', 'DP'], ['dibayar', 'Dibayar'], ['sisa', 'Sisa'], ['status', 'Status'], ['salesOrderId', 'Sales Order']],
+    [['id', 'ID Invoice'], ['date', 'Tanggal Bayar'], ['amount', 'Jumlah'], ['method', 'Metode'], ['note', 'Catatan']]),
+  KArsip('tk_ar_followups', 'Follow-up Piutang', 'CRM & Dokumen', 'manajer',
+    [['id', 'ID'], ['invoiceId', 'Invoice'], ['date', 'Tanggal'], ['method', 'Metode'], ['note', 'Catatan'], ['nextDate', 'Tindak lanjut berikutnya']]),
+  KArsip('purchases', 'Pembelian / PO', 'Pembelian', 'manajer',
+    [['id', 'ID'], ['number', 'Nomor'], ['date', 'Tanggal'], ['supplierName', 'Pemasok'], ['status', 'Status'], ['isDropship', 'Dropship'], ['salesOrderId', 'Sales Order'], ['rfqId', 'RFQ'], ['total', 'Total'], ['notes', 'Catatan']],
+    [['id', 'ID PO'], ['productId', 'ID Produk'], ['name', 'Produk'], ['qty', 'Qty'], ['receivedQty', 'Diterima'], ['cost', 'Biaya']]),
+  KArsip('tk_rfqs', 'RFQ', 'Pembelian', 'manajer',
+    [['id', 'ID'], ['date', 'Tanggal'], ['sentDate', 'Terkirim'], ['status', 'Status'], ['notes', 'Catatan']]),
+  KArsip('tk_receipts', 'Penerimaan Barang', 'Pembelian', 'manajer',
+    [['id', 'ID'], ['poId', 'ID PO'], ['supplierName', 'Pemasok'], ['date', 'Tanggal'], ['total', 'Total'], ['note', 'Catatan']],
+    [['id', 'ID Penerimaan'], ['productId', 'ID Produk'], ['name', 'Produk'], ['qty', 'Qty'], ['cost', 'Biaya']]),
+  KArsip('tk_vendor_bills', 'Tagihan Pemasok / Utang', 'Pembelian', 'manajer',
+    [['id', 'ID'], ['poId', 'ID PO'], ['supplierName', 'Pemasok'], ['date', 'Tanggal'], ['dueDate', 'Jatuh tempo'], ['subtotal', 'Subtotal'], ['ppn', 'PPN'], ['total', 'Total'], ['dibayar', 'Dibayar'], ['sisa', 'Sisa'], ['status', 'Status']],
+    [['id', 'ID Tagihan'], ['date', 'Tanggal Bayar'], ['amount', 'Jumlah'], ['method', 'Metode']]),
+  KArsip('tk_supplier_prices', 'Harga Pemasok', 'Pembelian', 'manajer',
+    [['id', 'ID'], ['supplierName', 'Pemasok'], ['productName', 'Produk'], ['price', 'Harga'], ['minQty', 'Min. qty'], ['validUntil', 'Berlaku s.d.'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_journal', 'Jurnal Akuntansi', 'Keuangan & Stok', 'admin',
+    [['id', 'ID Jurnal'], ['date', 'Tanggal'], ['memo', 'Memo'], ['ref', 'Ref'], ['source', 'Sumber'], ['account', 'Akun'], ['accountName', 'Nama Akun'], ['debit', 'Debit'], ['credit', 'Kredit']]),
+  KArsip('expenses', 'Pengeluaran', 'Keuangan & Stok', 'manajer',
+    [['id', 'ID'], ['at', 'Tanggal'], ['desc', 'Keterangan'], ['category', 'Kategori'], ['amount', 'Jumlah'], ['source', 'Sumber kas/bank'], ['account', 'Akun beban'], ['journalId', 'Jurnal']]),
+  KArsip('tk_bank_statements', 'Mutasi Bank', 'Keuangan & Stok', 'admin',
+    [['id', 'ID'], ['date', 'Tanggal'], ['desc', 'Keterangan'], ['debit', 'Debit'], ['credit', 'Kredit']]),
+  KArsip('tk_bank_recon', 'Rekonsiliasi Bank', 'Keuangan & Stok', 'admin',
+    [['id', 'ID'], ['statementId', 'ID Mutasi'], ['journalId', 'ID Jurnal'], ['matchedAt', 'Dicocokkan'], ['amount', 'Nominal cocok']]),
+  KArsip('tk_stock_moves', 'Log Barang / Mutasi Stok', 'Keuangan & Stok', 'manajer',
+    [['id', 'ID'], ['date', 'Tanggal'], ['productName', 'Produk'], ['variantName', 'Varian'], ['qty', 'Qty'], ['type', 'Tipe'], ['ref', 'Ref'], ['from', 'Dari'], ['to', 'Ke'], ['lotId', 'Lot'], ['user', 'Pengguna'], ['role', 'Role'], ['stockBefore', 'Stok lama'], ['stockAfter', 'Stok baru'], ['note', 'Catatan']]),
+  KArsip('opname', 'Stock Opname', 'Keuangan & Stok', 'cabang',
+    [['id', 'ID'], ['date', 'Tanggal'], ['productName', 'Produk'], ['branchName', 'Cabang'], ['systemStock', 'Stok sistem'], ['physicalStock', 'Fisik'], ['difference', 'Selisih'], ['employeeName', 'Karyawan'], ['employeeRole', 'Role']]),
+  KArsip('tk_lots', 'Lot / Serial', 'Keuangan & Stok', 'manajer',
+    [['id', 'ID'], ['productName', 'Produk'], ['lotNumber', 'Lot'], ['serial', 'Serial'], ['qty', 'Qty'], ['expiryDate', 'Kedaluwarsa'], ['warehouseId', 'Gudang'], ['locationId', 'Lokasi']]),
+  KArsip('tk_boms', 'Bill of Materials', 'Produksi', 'manajer',
+    [['id', 'ID'], ['productName', 'Produk'], ['name', 'Nama'], ['version', 'Versi'], ['active', 'Aktif'], ['createdAt', 'Dibuat'], ['updatedAt', 'Diubah']]),
+  KArsip('tk_mos', 'Manufacturing Order', 'Produksi', 'manajer',
+    [['id', 'ID'], ['code', 'Kode'], ['productName', 'Produk'], ['bomId', 'BoM'], ['qtyPlanned', 'Rencana'], ['qtyProduced', 'Dihasilkan'], ['dateStart', 'Mulai'], ['dateEnd', 'Selesai'], ['status', 'Status'], ['overhead', 'Overhead']],
+    [['id', 'ID MO'], ['productId', 'ID Komponen'], ['name', 'Komponen'], ['qtyNeeded', 'Butuh'], ['qtyUsed', 'Terpakai'], ['unitCost', 'Biaya satuan']]),
+  KArsip('tk_work_orders', 'Work Order', 'Produksi', 'manajer',
+    [['id', 'ID'], ['moId', 'ID MO'], ['name', 'Nama'], ['sequence', 'Urutan'], ['workCenterId', 'Work center'], ['assignee', 'Penanggung'], ['status', 'Status'], ['hoursPlanned', 'Jam rencana'], ['hoursActual', 'Jam aktual'], ['rate', 'Tarif'], ['cost', 'Biaya'], ['startedAt', 'Mulai'], ['finishedAt', 'Selesai']]),
+  KArsip('tk_leaves', 'Izin / Cuti', 'HR & Operasional', 'sendiri',
+    [['id', 'ID'], ['employeeName', 'Karyawan'], ['type', 'Tipe'], ['startDate', 'Mulai'], ['endDate', 'Selesai'], ['days', 'Hari'], ['reason', 'Alasan'], ['status', 'Status'], ['createdAt', 'Diajukan'], ['decidedAt', 'Diputuskan'], ['decidedBy', 'Oleh']]),
+  KArsip('tk_contracts', 'Kontrak Kerja', 'HR & Operasional', 'sendiri',
+    [['id', 'ID'], ['employeeName', 'Karyawan'], ['type', 'Tipe'], ['startDate', 'Mulai'], ['endDate', 'Selesai'], ['baseSalary', 'Gaji pokok'], ['allowance', 'Tunjangan'], ['status', 'Status'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_expense_claims', 'Klaim Pengeluaran', 'HR & Operasional', 'sendiri',
+    [['id', 'ID'], ['employeeName', 'Karyawan'], ['date', 'Tanggal'], ['desc', 'Keterangan'], ['category', 'Kategori'], ['amount', 'Jumlah'], ['note', 'Catatan'], ['status', 'Status'], ['createdAt', 'Diajukan'], ['decidedAt', 'Diputuskan'], ['paidAt', 'Dibayar'], ['jumlahLampiran', 'Jumlah lampiran']]),
+  KArsip('slip_gaji', 'Rekap Slip Gaji (dari rekap absensi + kontrak)', 'HR & Operasional', 'sendiri',
+    [['employeeName', 'Karyawan'], ['bulan', 'Bulan'], ['hadir', 'Hadir'], ['telat', 'Telat'], ['izin', 'Izin'], ['lemburJam', 'Lembur (jam)'], ['gajiPokok', 'Gaji pokok'], ['tunjangan', 'Tunjangan'], ['upahLembur', 'Upah lembur'], ['dendaTelat', 'Denda telat'], ['total', 'Total']]),
+  KArsip('attendance', 'Absensi Terakhir per Karyawan (tanpa foto)', 'HR & Operasional', 'sendiri',
+    [['id', 'ID'], ['employeeName', 'Karyawan'], ['employeeRole', 'Role'], ['date', 'Tanggal'], ['checkIn', 'Jam Masuk'], ['checkOut', 'Jam Pulang'], ['status', 'Status'], ['lateMinutes', 'Terlambat (menit)'], ['branchName', 'Cabang'], ['distIn', 'Jarak Masuk (meter)'], ['distOut', 'Jarak Pulang (meter)'], ['method', 'Metode'], ['note', 'Keterangan']]),
+  KArsip('attendanceRekap', 'Rekap Bulanan Absensi (angka saja)', 'HR & Operasional', 'sendiri',
+    [['employeeName', 'Karyawan'], ['bulan', 'Bulan'], ['hadir', 'Hadir'], ['telat', 'Telat'], ['izin', 'Izin'], ['lemburJam', 'Lembur (jam)'], ['jumlah', 'Jumlah']]),
+  KArsip('tk_schedules.assignments', 'Jadwal Shift', 'HR & Operasional', 'sendiri',
+    [['id', 'ID'], ['employeeName', 'Karyawan'], ['shiftName', 'Shift'], ['weekStart', 'Minggu mulai']]),
+  KArsip('tk_recruitment.jobs', 'Lowongan', 'HR & Operasional', 'manajer',
+    [['id', 'ID'], ['title', 'Judul'], ['department', 'Departemen'], ['salaryOffer', 'Gaji ditawarkan'], ['status', 'Status'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_recruitment.applicants', 'Pelamar', 'HR & Operasional', 'manajer',
+    [['id', 'ID'], ['jobId', 'ID Lowongan'], ['name', 'Nama'], ['phone', 'HP'], ['stage', 'Tahap'], ['notes', 'Catatan'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_projects', 'Proyek', 'HR & Operasional', 'manajer',
+    [['id', 'ID'], ['name', 'Nama'], ['owner', 'Pemilik'], ['deadline', 'Deadline'], ['status', 'Status'], ['desc', 'Keterangan'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_timesheets', 'Timesheet', 'HR & Operasional', 'sendiri',
+    [['id', 'ID'], ['employeeName', 'Karyawan'], ['projectName', 'Proyek'], ['task', 'Tugas'], ['date', 'Tanggal'], ['hours', 'Jam'], ['note', 'Catatan']]),
+  KArsip('tk_helpdesk', 'Helpdesk', 'HR & Operasional', 'manajer',
+    [['id', 'ID'], ['reporter', 'Pelapor'], ['title', 'Judul'], ['priority', 'Prioritas'], ['desc', 'Keterangan'], ['status', 'Status'], ['date', 'Tanggal'], ['jumlahBalasan', 'Jumlah balasan']]),
+  KArsip('tk_maintenance.history', 'Riwayat Perawatan', 'HR & Operasional', 'manajer',
+    [['equipment', 'Peralatan'], ['location', 'Lokasi'], ['date', 'Tanggal'], ['note', 'Catatan']]),
+  KArsip('tk_repairs', 'Perbaikan', 'HR & Operasional', 'manajer',
+    [['id', 'ID'], ['item', 'Barang'], ['complaint', 'Keluhan'], ['customerName', 'Pelanggan'], ['cost', 'Biaya'], ['status', 'Status'], ['date', 'Tanggal']]),
+  KArsip('tk_marketing', 'Kampanye Marketing', 'Marketing & Audit', 'manajer',
+    [['id', 'ID'], ['name', 'Nama'], ['channel', 'Kanal'], ['budget', 'Budget'], ['status', 'Status'], ['createdAt', 'Dibuat']]),
+  KArsip('tk_campaign_queue', 'Antrean Kirim Kampanye', 'Marketing & Audit', 'admin',
+    [['id', 'ID'], ['campaignName', 'Kampanye'], ['channel', 'Kanal'], ['recipient', 'Penerima'], ['phone', 'HP'], ['email', 'Email'], ['status', 'Status'], ['createdAt', 'Dibuat'], ['sentAt', 'Terkirim']]),
+  KArsip('tk_campaign_clicks', 'Klik Kampanye', 'Marketing & Audit', 'manajer',
+    [['id', 'ID'], ['code', 'Kode kampanye'], ['at', 'Waktu']]),
+  KArsip('tk_audit_log', 'Audit Log (isi database, parsial — audit lengkap di perangkat ini)', 'Marketing & Audit', 'admin',
+    [['id', 'ID'], ['at', 'Waktu'], ['user', 'Pengguna'], ['role', 'Role'], ['action', 'Aksi'], ['entity', 'Entitas'], ['entityId', 'ID Entitas'], ['detail', 'Detail']]),
+  KArsip('products', 'Produk & Stok Sekarang (master)', 'Master', 'manajer',
+    [['id', 'ID'], ['sku', 'SKU'], ['name', 'Nama'], ['category', 'Kategori'], ['price', 'Harga'], ['buyPrice', 'Modal'], ['stock', 'Stok total'], ['damagedStock', 'Stok rusak'], ['minStock', 'Min. stok'], ['unit', 'Satuan'], ['active', 'Aktif']]),
+  KArsip('employees', 'Karyawan (master, tanpa kredensial)', 'Master', 'admin',
+    [['id', 'ID'], ['name', 'Nama'], ['username', 'Username'], ['role', 'Role'], ['branchName', 'Cabang'], ['hireDate', 'Tanggal masuk'], ['baseSalary', 'Gaji pokok'], ['allowance', 'Tunjangan'], ['active', 'Aktif']]),
+  KArsip('customers', 'Pelanggan (master)', 'Master', 'manajer',
+    [['id', 'ID'], ['name', 'Nama'], ['phone', 'HP'], ['email', 'Email'], ['address', 'Alamat'], ['note', 'Catatan']]),
+  KArsip('suppliers', 'Pemasok (master)', 'Master', 'manajer',
+    [['id', 'ID'], ['name', 'Nama'], ['contact', 'Kontak'], ['phone', 'HP'], ['email', 'Email'], ['address', 'Alamat']]),
+  KArsip('branches', 'Cabang (master)', 'Master', 'manajer',
+    [['id', 'ID'], ['name', 'Nama'], ['address', 'Alamat'], ['phone', 'HP'], ['lat', 'Lat'], ['lng', 'Lng'], ['radius', 'Radius'], ['active', 'Aktif']]),
+]
+const KATALOG_ARSIP_BY_KEY = new Map(KATALOG_ARSIP_SERVER.map(k => [k.key, k]))
+const MASTER_ARSIP_SERVER = new Set(['products', 'employees', 'customers', 'suppliers', 'branches', 'tk_loyalty'])
+
+function barisMentahArsip(db, key) {
+  if (key === 'tk_schedules.assignments') return db?.tk_schedules?.assignments || []
+  if (key === 'tk_recruitment.jobs') return db?.tk_recruitment?.jobs || []
+  if (key === 'tk_recruitment.applicants') return db?.tk_recruitment?.applicants || []
+  if (key === 'tk_maintenance.history')
+    return daftarRetensi(db, 'tk_maintenance').flatMap(m => (m?.history || [])
+      .map(h => ({ equipment: m?.name || m?.equipment || '', location: m?.location || '', date: h?.date, note: h?.note || h?.desc || '' })))
+  return daftarRetensi(db, key)
+}
+function bulanBarisArsip(db, key, row, ctx) {
+  const aturan = ATURAN_RETENSI[key]
+  if (aturan) return bulanNilaiRetensi(aturan.tanggal(row, ctx))
+  if (key === 'attendance') return bulanNilaiRetensi(row?.date || row?.checkIn)
+  if (key === 'attendanceRekap') return BULAN_SAH_RETENSI.test(String(row?.bulan || '')) ? row.bulan : null
+  if (key === 'payments') return bulanNilaiRetensi(row?.date)
+  if (key === 'tk_schedules.assignments') return bulanNilaiRetensi(row?.weekStart)
+  if (key.startsWith('tk_recruitment.')) return bulanNilaiRetensi(row?.createdAt)
+  if (key === 'tk_maintenance.history') return bulanNilaiRetensi(row?.date)
+  return null
+}
+function bolehArsipServer(katalog, adalahAdmin) {
+  // Keputusan fail-closed (Security 2027-01-02): non-admin TERMASUK
+  // Manajer hanya milik sendiri + opname cabang sendiri. Scope
+  // 'manajer' katalog berarti Admin utama saja di server.
+  if (adalahAdmin) return true
+  return katalog.scope === 'sendiri' || katalog.scope === 'cabang'
+}
+
+// Bangun baris CSV satu koleksi. Scope ditegakkan di sini, bukan
+// hanya UI. Bulan terhapus tidak ditawarkan; dokumen terbuka tua
+// yang masih tersimpan tetap bisa diunduh.
+function barisArsipServer(db, key, {
+  bulanDari = null, bulanSampai = null, adalahAdmin = false,
+  employeeId = null, branchId = null, sekarang = Date.now(), detail = false,
+  filterEmployeeId = null,
+} = {}) {
+  const katalog = KATALOG_ARSIP_BY_KEY.get(key)
+  if (!katalog || !bolehArsipServer(katalog, adalahAdmin)) return null
+  if (!adalahAdmin && employeeId == null) return null
+  const peran = adalahAdmin ? 'admin' : 'karyawan'
+  const tersedia = daftarBulanRetensiData(sekarang)
+  const mintaDari = BULAN_SAH_RETENSI.test(String(bulanDari || '')) ? bulanDari : tersedia[0]
+  const mintaSampai = BULAN_SAH_RETENSI.test(String(bulanSampai || '')) ? bulanSampai : tersedia[tersedia.length - 1]
+  const [mLo, mHi] = mintaDari <= mintaSampai ? [mintaDari, mintaSampai] : [mintaSampai, mintaDari]
+  const master = MASTER_ARSIP_SERVER.has(key)
+  if (!master && (mHi < tersedia[0] || mLo > tersedia[tersedia.length - 1]))
+    return { kolom: detail && katalog.detail ? katalog.detail : katalog.kolom, baris: [], label: katalog.label }
+  const lo = mLo < tersedia[0] ? tersedia[0] : mLo
+  const hi = mHi > tersedia[tersedia.length - 1] ? tersedia[tersedia.length - 1] : mHi
+  const ctx = konteksRetensi(db, sekarang)
+  const nama = (list, id) => (list || []).find(r => String(r?.id) === String(id))?.name || ''
+  // Proyeksi daftar putih sejak awal: objek baris hanya memuat kolom
+  // katalog — field rahasia tidak pernah ikut objek.
+  const perkaya = (row, kolom) => {
+    const out = { ...row }
+    // Nama karyawan/cabang dari master, bukan teks di baris (bisa
+    // dipalsukan push lama); nama produk/pelanggan/pemasok hanya
+    // diisi bila kosong karena baris historis sah membawanya.
+    if (out.employeeId != null) {
+      const emp = [...(db?.employees || []), ...(db?.deletedEmployees || [])]
+        .find(r => String(r?.id) === String(out.employeeId))
+      if (emp) { out.employeeName = emp.name || ''; out.employeeRole = emp.role || '' }
+      else if (out.employeeName == null) out.employeeName = ''
+    }
+    if (out.branchId != null) out.branchName = nama(db?.branches, out.branchId)
+    if (out.customerName == null && out.customerId != null) out.customerName = nama(db?.customers, out.customerId)
+    if (out.supplierName == null && out.supplierId != null) out.supplierName = nama(db?.suppliers, out.supplierId)
+    if (out.productName == null && out.productId != null) out.productName = nama(db?.products, out.productId)
+    if (key === 'invoices') { out.dibayar = angkaRetensi(out.total) - sisaInvoiceRetensi(row); out.sisa = sisaInvoiceRetensi(row); if (!out.date) out.date = out.at }
+    if (key === 'tk_vendor_bills') { out.dibayar = angkaRetensi(out.total) - sisaBillRetensi(row); out.sisa = sisaBillRetensi(row) }
+    if (key === 'tk_expense_claims') out.jumlahLampiran = Array.isArray(row?.attachments) ? row.attachments.length : 0
+    if (key === 'tk_helpdesk') out.jumlahBalasan = Array.isArray(row?.replies) ? row.replies.length : 0
+    if (key === 'tk_schedules.assignments')
+      out.shiftName = (db?.tk_schedules?.shifts || []).find(s => String(s?.id) === String(row?.shiftId))?.name || ''
+    // Opname cabang untuk non-admin: nama/role karyawan pelaku tidak
+    // ikut (bisa membocorkan nama rekan/manajer ke crew cabang sama).
+    if (key === 'opname' && peran !== 'admin') { out.employeeName = ''; out.employeeRole = '' }
+    const proyeksi = {}
+    for (const [k] of kolom) if (out[k] !== undefined) proyeksi[k] = out[k]
+    return proyeksi
+  }
+  const milikSendiri = row => {
+    if (peran === 'admin') return true
+    if (katalog.scope === 'cabang')
+      return branchId != null && String(row?.branchId) === String(branchId)
+    if (key === 'tk_timesheets') return row?.employeeId != null && String(row.employeeId) === String(employeeId)
+    return String(row?.employeeId) === String(employeeId)
+  }
+  let mentah
+  if (key === 'slip_gaji') {
+    mentah = barisSlipGajiArsip(db, lo, hi, peran, employeeId)
+  } else if (key === 'tk_journal') {
+    mentah = daftarRetensi(db, 'tk_journal').flatMap(e => (e?.lines || [])
+      .map(l => ({ id: e.id, date: e.date, memo: e.memo, ref: e.ref, source: e.source, account: l?.account, accountName: l?.accountName, debit: l?.debit, credit: l?.credit })))
+  } else {
+    mentah = barisMentahArsip(db, key)
+  }
+  const dalamRentang = row => {
+    if (master) return true
+    const bulan = key === 'slip_gaji' ? row?.bulan : bulanBarisArsip(db, key, row, ctx)
+    if (!bulan) return peran === 'admin'
+    if (bulan >= lo && bulan <= hi) return true
+    const aturan = ATURAN_RETENSI[key]
+    return aturan ? !aturan.tertutup(row, ctx, db) : false
+  }
+  const saringKaryawan = r => !(adalahAdmin && filterEmployeeId != null
+    && ['attendance', 'attendanceRekap', 'slip_gaji'].includes(key))
+    || String(r?.employeeId) === String(filterEmployeeId)
+  const terpilih = mentah.filter(r => r && typeof r === 'object' && milikSendiri(r) && saringKaryawan(r) && dalamRentang(r))
+  if (detail && katalog.detail) {
+    const baris = []
+    for (const row of terpilih) {
+      const mentahItems = row.items || row.lines || row.payments || row.components || []
+      const items = Array.isArray(mentahItems) ? mentahItems.filter(it => it && typeof it === 'object' && !Array.isArray(it)) : []
+      for (const it of items) baris.push(perkaya({ ...it, id: row.id }, katalog.detail))
+    }
+    return { kolom: katalog.detail, baris, label: katalog.label }
+  }
+  return { kolom: katalog.kolom, baris: terpilih.map(r => perkaya(r, katalog.kolom)), label: katalog.label }
+}
+
+function barisSlipGajiArsip(db, lo, hi, peran, employeeId) {
+  const rules = db?.tk_overtime_rules || {}
+  const rates = db?.tk_salaries || {}
+  const contracts = daftarRetensi(db, 'tk_contracts')
+  const out = []
+  for (const emp of daftarRetensi(db, 'employees')) {
+    if (emp?.active === false) continue
+    if (peran !== 'admin' && String(emp.id) !== String(employeeId)) continue
+    const kontrak = contracts.find(c => String(c?.employeeId) === String(emp.id)
+      && statusRetensi(c) !== 'berakhir' && (!c?.endDate || String(c.endDate) >= tanggalJakartaRetensi()))
+    for (const rekap of daftarRetensi(db, 'attendanceRekap')) {
+      if (String(rekap?.employeeId) !== String(emp.id)) continue
+      if (!rekap?.bulan || rekap.bulan < lo || rekap.bulan > hi) continue
+      const hadir = angkaRetensi(rekap.hadir), telat = angkaRetensi(rekap.telat)
+      const lemburJam = angkaRetensi(rekap.lemburJam)
+      const gajiPokok = kontrak ? angkaRetensi(kontrak.baseSalary)
+        : hadir * angkaRetensi(rates[emp.role] ?? 100000)
+      const tunjangan = kontrak ? angkaRetensi(kontrak.allowance) : 0
+      const tarifLembur = Number(rules.ratePerHour) > 0 ? Number(rules.ratePerHour)
+        : Math.round((kontrak ? angkaRetensi(kontrak.baseSalary) : gajiPokok) / 173
+          * (Number(rules.multiplier) || 1.5))
+      const upahLembur = Math.round(lemburJam * tarifLembur)
+      const dendaTelat = telat * angkaRetensi(rules.lateFine ?? 10000)
+      out.push({
+        employeeId: emp.id, employeeName: emp.name || '', bulan: rekap.bulan,
+        hadir, telat, izin: angkaRetensi(rekap.izin), lemburJam,
+        gajiPokok, tunjangan, upahLembur, dendaTelat,
+        total: gajiPokok + tunjangan + upahLembur - dendaTelat,
+      })
+    }
+  }
+  return out.sort((a, b) => a.bulan.localeCompare(b.bulan) || a.employeeName.localeCompare(b.employeeName))
+}
+
+// CSV Excel Indonesia: BOM, pemisah ';', desimal koma, sanitasi
+// formula-injection.
+function selCsvArsip(v) {
+  if (v === null || v === undefined) return ''
+  if (typeof v === 'object') return ''
+  if (typeof v === 'number' && !Number.isFinite(v)) return ''
+  let s = typeof v === 'number' ? String(v).replace('.', ',')
+    : typeof v === 'boolean' ? (v ? 'Ya' : 'Tidak') : String(v)
+  if (/^data:[^;,]*;base64,/i.test(s.trim())) return ''
+  if (s.length > 2000) s = s.slice(0, 2000)
+  if (!/^-?\d+(,\d+)?$/.test(s.trim()) && /^[\s\uFEFF]*[=+\-@|%]/.test(s)) s = "'" + s
+  return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+}
+function csvArsipServer(baris, kolom) {
+  const kepala = (kolom || []).map(([, h]) => selCsvArsip(h)).join(';')
+  const isi = (baris || []).map(r => (kolom || []).map(([k]) => selCsvArsip(r?.[k])).join(';'))
+  return '\uFEFF' + [kepala, ...isi].join('\r\n') + '\r\n'
+}
+function namaFileArsipServer(key, bulanDari, bulanSampai, detail = false) {
+  const rentang = bulanDari === bulanSampai ? bulanDari : `${bulanDari}-sd-${bulanSampai}`
+  return `arsip-${key.replace(/[^a-z0-9]+/gi, '-')}-${rentang}${detail ? '-detail' : ''}.csv`
+}
+
+// Identitas download dari token + database segar. Null = tolak.
+// Pelanggan tidak pernah sampai sini (403 di handler/proses).
+export function identitasArsipServer(db, isi) {
+  if (!db || !isi) return null
+  if (isi.peran === 'admin') {
+    if (db.settings?.adminMustChangePin === true) return null
+    return { adalahAdmin: true, employeeId: null, branchId: null, peranServer: 'admin' }
+  }
+  if (isi.peran !== 'pegawai') return null
+  const peranServer = peranPegawaiServer(db, isi.id)
+  if (!peranServer) return null
+  const emp = (db.employees || []).find(e => String(e?.id) === String(isi.id))
+  if (!emp || emp.mustChangePin === true) return null
+  return {
+    adalahAdmin: false, employeeId: isi.id, peranServer,
+    branchId: cabangSendiriServer(db, isi.id)?.id ?? null,
+  }
+}
+
+const MAKS_CSV_ARSIP_BYTES = 8 * 1024 * 1024
+const MAKS_BARIS_ARSIP = 200000
+// Rate limit download per akun+IP. 180/menit: jauh di atas pemakaian
+// UI (satu kategori per klik), menahan panen massal beruntun.
+const downloadArsipBuckets = new Map()
+export function bolehDownloadArsip(isi, ip = '') {
+  const k = `${isi?.peran}|${isi?.id}|${ip}`
+  const now = Date.now()
+  let b = downloadArsipBuckets.get(k)
+  if (!b || now - b.mulai >= 60 * 1000) { b = { mulai: now, n: 0 }; downloadArsipBuckets.set(k, b) }
+  b.n += 1
+  if (downloadArsipBuckets.size > 5000) downloadArsipBuckets.clear()
+  return b.n <= 180
+}
+
+// Info katalog dari database: hanya kategori yang boleh peran itu,
+// hitungan baris berscope dari database segar terprune di memori.
+export function prosesInfoArsipServer(dbMentah, isi, sekarang = Date.now()) {
+  if (isi?.peran === 'pelanggan') return { status: 403, body: { error: 'Akun pelanggan tidak boleh mengunduh arsip.' } }
+  const idn = identitasArsipServer(dbMentah, isi)
+  if (!idn) return { status: 401, body: { error: 'Sesi tidak sah — login ulang lewat portal.' } }
+  const db = dbAbsensiCloudSaja(dbMentah)
+  const bulanTersedia = daftarBulanRetensiData(sekarang)
+  const ctx = konteksRetensi(db, sekarang)
+  const katalog = []
+  for (const k of KATALOG_ARSIP_SERVER) {
+    if (!bolehArsipServer(k, idn.adalahAdmin)) continue
+    const hasil = barisArsipServer(db, k.key, {
+      bulanDari: bulanTersedia[0], bulanSampai: bulanTersedia[bulanTersedia.length - 1],
+      adalahAdmin: idn.adalahAdmin, employeeId: idn.employeeId, branchId: idn.branchId, sekarang,
+    })
+    const entri = {
+      key: k.key, label: k.label, kategori: k.kategori, scope: k.scope,
+      detail: Boolean(k.detail), master: MASTER_ARSIP_SERVER.has(k.key),
+      baris: hasil?.baris.length ?? 0,
+    }
+    if (idn.adalahAdmin) {
+      let rows = k.key === 'slip_gaji'
+        ? barisSlipGajiArsip(db, bulanTersedia[0], bulanTersedia[bulanTersedia.length - 1], 'admin', null)
+        : barisMentahArsip(db, k.key)
+      let terbukaTua = 0, tanpaTanggal = 0
+      for (const row of rows || []) {
+        if (!row || typeof row !== 'object') continue
+        const bulan = k.key === 'slip_gaji' ? row?.bulan : bulanBarisArsip(db, k.key, row, ctx)
+        if (!bulan && !MASTER_ARSIP_SERVER.has(k.key)) tanpaTanggal++
+        else if (bulan && bulan < bulanTersedia[0]) terbukaTua++
+      }
+      entri.terbukaTua = terbukaTua
+      entri.tanpaTanggal = tanpaTanggal
+    }
+    katalog.push(entri)
+  }
+  return {
+    status: 200,
+    body: {
+      ok: true, sumber: 'database', diambilPada: new Date(sekarang).toISOString(),
+      bulanTersedia, katalog,
+    },
+  }
+}
+
+// Satu kategori per permintaan. Rentang wajib sah + di dalam retensi
+// 3 bulan Asia/Jakarta menurut jam server; di luar = 400 (tidak
+// dipotong/ditukar diam-diam). Master tetap wajib rentang sah dan
+// dilabeli master (bulan tidak menyaring isinya).
+export function prosesDownloadArsipServer(dbMentah, isi, body = {}, sekarang = Date.now()) {
+  if (isi?.peran === 'pelanggan') return { status: 403, body: { error: 'Akun pelanggan tidak boleh mengunduh arsip.' } }
+  const idn = identitasArsipServer(dbMentah, isi)
+  if (!idn) return { status: 401, body: { error: 'Sesi tidak sah — login ulang lewat portal.' } }
+  const key = typeof body?.key === 'string' ? body.key : ''
+  const katalog = KATALOG_ARSIP_BY_KEY.get(key)
+  if (!katalog) return { status: 400, body: { error: 'Kategori download tidak dikenal.' } }
+  if (body.detail !== undefined && typeof body.detail !== 'boolean')
+    return { status: 400, body: { error: 'Detail harus boolean.' } }
+  const detail = body.detail === true
+  if (detail && !katalog.detail)
+    return { status: 400, body: { error: 'Kategori ini tidak punya detail item.' } }
+  const bulanTersedia = daftarBulanRetensiData(sekarang)
+  const { bulanDari, bulanSampai } = body
+  if (!BULAN_SAH_RETENSI.test(String(bulanDari || '')) || !BULAN_SAH_RETENSI.test(String(bulanSampai || ''))
+    || bulanDari > bulanSampai
+    || bulanDari < bulanTersedia[0] || bulanSampai > bulanTersedia[bulanTersedia.length - 1])
+    return { status: 400, body: { error: `Rentang bulan harus di dalam retensi ${bulanTersedia[0]} s.d. ${bulanTersedia[bulanTersedia.length - 1]}.` } }
+  if (!bolehArsipServer(katalog, idn.adalahAdmin))
+    return { status: 403, body: { error: 'Kategori ini bukan untuk peran Anda.' } }
+  // Filter per karyawan HANYA Admin utama + hanya absensi/rekap/slip.
+  // employeeId kiriman non-admin diabaikan total (scope dari token).
+  const filterEmployeeId = idn.adalahAdmin
+    && (typeof body.employeeId === 'string' || typeof body.employeeId === 'number')
+    && String(body.employeeId).length <= 200 && String(body.employeeId) !== ''
+    ? body.employeeId : null
+  const db = dbAbsensiCloudSaja(dbMentah)
+  const hasil = barisArsipServer(db, key, {
+    bulanDari, bulanSampai, adalahAdmin: idn.adalahAdmin,
+    employeeId: idn.employeeId, branchId: idn.branchId, sekarang, detail, filterEmployeeId,
+  })
+  if (!hasil) return { status: 403, body: { error: 'Kategori ini bukan untuk peran Anda.' } }
+  if (hasil.baris.length > MAKS_BARIS_ARSIP)
+    return { status: 413, body: { error: 'Arsip terlalu besar. Persempit rentang bulan.' } }
+  const csv = csvArsipServer(hasil.baris, hasil.kolom)
+  if (Buffer.byteLength(csv, 'utf8') > MAKS_CSV_ARSIP_BYTES)
+    return { status: 413, body: { error: 'Arsip terlalu besar. Persempit rentang bulan.' } }
+  return {
+    status: 200,
+    body: {
+      ok: true, sumber: 'database', diambilPada: new Date(sekarang).toISOString(),
+      key, label: katalog.label, kategori: katalog.kategori, scope: katalog.scope,
+      master: MASTER_ARSIP_SERVER.has(key), bulanDari, bulanSampai, detail,
+      jumlahBaris: hasil.baris.length,
+      namaFile: namaFileArsipServer(key, bulanDari, bulanSampai, detail),
+      ...(key === 'attendance'
+        ? { cakupan: 'absensi terakhir per karyawan (tanpa foto)', lengkap: false } : {}),
+      csv,
+    },
+  }
+}
+
 // --- rate limit: umum 120/menit/IP + kunci login per IP+user dan
 // global per user (TKS-C1-F3) ---
 const rateBuckets = new Map()
@@ -2442,6 +2912,29 @@ export function buatServer(poolOverride) {
 
       const isi = isiToken(req)
       if (!isi) return kirim(401, { error: 'Sesi tidak sah — login ulang lewat portal.' })
+      if (path === '/api/download-arsip' || path === '/api/download-arsip-info') {
+        // Cerminan _cloud-core download-arsip: database segar, cv
+        // dicek, read-only, scope dari token+database (body tamper
+        // diabaikan), pelanggan 403, tanpa token 401 di atas.
+        if (isi.peran === 'pelanggan') return kirim(403, { error: 'Akun pelanggan tidak boleh mengunduh arsip.' })
+        if (JSON.stringify(body).length > 16 * 1024)
+          return kirim(413, { error: 'Permintaan download terlalu besar.' })
+        if (!bolehDownloadArsip(isi, clientIp(req))) {
+          res.setHeader('Retry-After', '60')
+          return kirim(429, { error: 'Terlalu banyak download. Coba lagi sebentar.' })
+        }
+        const db = await tarikDb()
+        if (!db || !tokenSahUntukDb(isi, db))
+          return kirim(401, { error: 'Sesi tidak sah — login ulang lewat portal.' })
+        const hasil = path === '/api/download-arsip-info'
+          ? prosesInfoArsipServer(db, isi)
+          : prosesDownloadArsipServer(db, isi, body)
+        if (hasil.status === 200 && path === '/api/download-arsip') {
+          res.setHeader('Content-Disposition', `attachment; filename="${hasil.body.namaFile}"`)
+          res.setHeader('Referrer-Policy', 'no-referrer')
+        }
+        return kirim(hasil.status, hasil.body)
+      }
       if (path === '/api/kupon') {
         // Validasi kupon/gift card di server (cerminan _cloud-core):
         // daftar kode tidak dikirim ke karyawan, hanya hasil kode yang

@@ -59,10 +59,25 @@ login/sinkron gagal 500 generik.
 | `POST` | `/api/db` | Token | Dorong `{db}`; karyawan tak boleh ubah settings/employees; tanpa token hanya seed pertama |
 | `POST` | `/api/refresh` / `/api/test` | Token | Token baru / uji database |
 | `POST` | `/api/portal` | PIN/token | portal-login/data/profile/confirm |
+| `POST` | `/api/download-arsip` | Token admin/karyawan | `{key,bulanDari,bulanSampai,detail}` → CSV arsip dibaca server dari database MySQL segar (read-only); non-admin termasuk Manajer hanya milik sendiri + opname cabang sendiri; pelanggan 403, tanpa token 401, rentang di luar retensi 400 |
+| `POST` | `/api/download-arsip-info` | Token admin/karyawan | Katalog + hitungan baris berscope dari database segar |
 | `OPTIONS` | `*` | — | Preflight CORS (`Authorization` diizinkan) |
 
 Body maks 10 MB (413), JSON invalid 400, error DB 500 generik,
 rate-limit 120/menit/IP.
+
+**Download arsip dan data absen dibaca server dari database MySQL
+pada saat diminta** — bukan dari cache lokal perangkat. Klien hanya
+mengirim kategori + rentang bulan; server yang membaca database dan
+menyusun CSV sesuai peran token: Admin utama semua kategori (absen:
+semua/per karyawan), non-admin termasuk Manajer hanya miliknya
+sendiri + opname cabang sendiri. Offline/server tidak
+terjangkau = download gagal dan bisa dicoba lagi, tanpa fallback ke
+data cache lokal. Absensi di database hanya rekaman terakhir tiap
+karyawan + rekap bulanan angka tanpa foto; riwayat harian perangkat
+asal terpisah berlabel bukan database dan tidak ikut download
+database. (Mode lokal murni tanpa server ini sumbernya "database
+lokal perangkat ini" dan berlabel begitu di aplikasi.)
 
 ## systemd
 

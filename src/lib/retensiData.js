@@ -829,6 +829,10 @@ export const KATALOG_DOWNLOAD_RETENSI = [
     [['id', 'ID'], ['employeeName', 'Karyawan'], ['date', 'Tanggal'], ['desc', 'Keterangan'], ['category', 'Kategori'], ['amount', 'Jumlah'], ['note', 'Catatan'], ['status', 'Status'], ['createdAt', 'Diajukan'], ['decidedAt', 'Diputuskan'], ['paidAt', 'Dibayar'], ['jumlahLampiran', 'Jumlah lampiran']]),
   K('slip_gaji', 'Rekap Slip Gaji (dari rekap absensi + kontrak)', 'HR & Operasional', 'sendiri',
     [['employeeName', 'Karyawan'], ['bulan', 'Bulan'], ['hadir', 'Hadir'], ['telat', 'Telat'], ['izin', 'Izin'], ['lemburJam', 'Lembur (jam)'], ['gajiPokok', 'Gaji pokok'], ['tunjangan', 'Tunjangan'], ['upahLembur', 'Upah lembur'], ['dendaTelat', 'Denda telat'], ['total', 'Total']]),
+  K('attendance', 'Absensi Terakhir per Karyawan (tanpa foto)', 'HR & Operasional', 'sendiri',
+    [['id', 'ID'], ['employeeName', 'Karyawan'], ['employeeRole', 'Role'], ['date', 'Tanggal'], ['checkIn', 'Jam Masuk'], ['checkOut', 'Jam Pulang'], ['status', 'Status'], ['lateMinutes', 'Terlambat (menit)'], ['branchName', 'Cabang'], ['distIn', 'Jarak Masuk (meter)'], ['distOut', 'Jarak Pulang (meter)'], ['method', 'Metode'], ['note', 'Keterangan']]),
+  K('attendanceRekap', 'Rekap Bulanan Absensi (angka saja)', 'HR & Operasional', 'sendiri',
+    [['employeeName', 'Karyawan'], ['bulan', 'Bulan'], ['hadir', 'Hadir'], ['telat', 'Telat'], ['izin', 'Izin'], ['lemburJam', 'Lembur (jam)'], ['jumlah', 'Jumlah']]),
   K('tk_schedules.assignments', 'Jadwal Shift', 'HR & Operasional', 'sendiri',
     [['id', 'ID'], ['employeeName', 'Karyawan'], ['shiftName', 'Shift'], ['weekStart', 'Minggu mulai']]),
   K('tk_recruitment.jobs', 'Lowongan', 'HR & Operasional', 'manajer',
@@ -851,7 +855,7 @@ export const KATALOG_DOWNLOAD_RETENSI = [
     [['id', 'ID'], ['campaignName', 'Kampanye'], ['channel', 'Kanal'], ['recipient', 'Penerima'], ['phone', 'HP'], ['email', 'Email'], ['status', 'Status'], ['createdAt', 'Dibuat'], ['sentAt', 'Terkirim']]),
   K('tk_campaign_clicks', 'Klik Kampanye', 'Marketing & Audit', 'manajer',
     [['id', 'ID'], ['code', 'Kode kampanye'], ['at', 'Waktu']]),
-  K('tk_audit_log', 'Audit Log (perangkat ini)', 'Marketing & Audit', 'admin',
+  K('tk_audit_log', 'Audit Log (isi database, parsial — audit lengkap di perangkat ini)', 'Marketing & Audit', 'admin',
     [['id', 'ID'], ['at', 'Waktu'], ['user', 'Pengguna'], ['role', 'Role'], ['action', 'Aksi'], ['entity', 'Entitas'], ['entityId', 'ID Entitas'], ['detail', 'Detail']]),
   K('products', 'Produk & Stok Sekarang (master)', 'Master', 'manajer',
     [['id', 'ID'], ['sku', 'SKU'], ['name', 'Nama'], ['category', 'Kategori'], ['price', 'Harga'], ['buyPrice', 'Modal'], ['stock', 'Stok total'], ['damagedStock', 'Stok rusak'], ['minStock', 'Min. stok'], ['unit', 'Satuan'], ['active', 'Aktif']]),
@@ -879,6 +883,8 @@ function barisMentahDownload(db, key) {
 function bulanBarisDownload(db, key, row, ctx) {
   const aturan = ATURAN_RETENSI[key]
   if (aturan) return bulanNilaiRetensi(aturan.tanggal(row, ctx))
+  if (key === 'attendance') return bulanNilaiRetensi(row?.date || row?.checkIn)
+  if (key === 'attendanceRekap') return BULAN_SAH_RETENSI.test(String(row?.bulan || '')) ? row.bulan : null
   if (key === 'payments') return bulanNilaiRetensi(row?.date)
   if (key === 'tk_schedules.assignments') return bulanNilaiRetensi(row?.weekStart)
   if (key.startsWith('tk_recruitment.')) return bulanNilaiRetensi(row?.createdAt)
@@ -916,17 +922,28 @@ export function barisDownloadRetensi(db, key, {
   // katalog — field rahasia tidak pernah ikut objek.
   const perkaya = (row, kolom) => {
     const out = { ...row }
-    if (out.employeeName == null && out.employeeId != null) out.employeeName = nama(db?.employees, out.employeeId)
+    // Nama karyawan/cabang dari master, bukan teks di baris (bisa
+    // dipalsukan push lama); nama produk/pelanggan/pemasok hanya
+    // diisi bila kosong karena baris historis sah membawanya.
+    if (out.employeeId != null) {
+      const emp = [...(db?.employees || []), ...(db?.deletedEmployees || [])]
+        .find(r => String(r?.id) === String(out.employeeId))
+      if (emp) { out.employeeName = emp.name || ''; out.employeeRole = emp.role || '' }
+      else if (out.employeeName == null) out.employeeName = ''
+    }
+    if (out.branchId != null) out.branchName = nama(db?.branches, out.branchId)
     if (out.customerName == null && out.customerId != null) out.customerName = nama(db?.customers, out.customerId)
     if (out.supplierName == null && out.supplierId != null) out.supplierName = nama(db?.suppliers, out.supplierId)
     if (out.productName == null && out.productId != null) out.productName = nama(db?.products, out.productId)
-    if (out.branchName == null && out.branchId != null) out.branchName = nama(db?.branches, out.branchId)
     if (key === 'invoices') { out.dibayar = angkaRetensi(out.total) - sisaInvoiceRetensi(row); out.sisa = sisaInvoiceRetensi(row); if (!out.date) out.date = out.at }
     if (key === 'tk_vendor_bills') { out.dibayar = angkaRetensi(out.total) - sisaBillRetensi(row); out.sisa = sisaBillRetensi(row) }
     if (key === 'tk_expense_claims') out.jumlahLampiran = Array.isArray(row?.attachments) ? row.attachments.length : 0
     if (key === 'tk_helpdesk') out.jumlahBalasan = Array.isArray(row?.replies) ? row.replies.length : 0
     if (key === 'tk_schedules.assignments')
       out.shiftName = (db?.tk_schedules?.shifts || []).find(s => String(s?.id) === String(row?.shiftId))?.name || ''
+    // Opname cabang untuk non-admin: nama/role karyawan pelaku tidak
+    // ikut (bisa membocorkan nama rekan/manajer ke crew cabang sama).
+    if (key === 'opname' && peran !== 'admin') { out.employeeName = ''; out.employeeRole = '' }
     const proyeksi = {}
     for (const [k] of kolom) if (out[k] !== undefined) proyeksi[k] = out[k]
     return proyeksi
@@ -959,7 +976,8 @@ export function barisDownloadRetensi(db, key, {
   if (detail && katalog.detail) {
     const baris = []
     for (const row of terpilih) {
-      const items = row.items || row.lines || row.payments || row.components || []
+      const mentahItems = row.items || row.lines || row.payments || row.components || []
+      const items = Array.isArray(mentahItems) ? mentahItems.filter(it => it && typeof it === 'object' && !Array.isArray(it)) : []
       for (const it of items) baris.push(perkaya({ ...it, id: row.id }, katalog.detail))
     }
     return { kolom: katalog.detail, baris, label: katalog.label }
@@ -1005,8 +1023,12 @@ function barisSlipGajiRetensi(db, lo, hi, peran, employeeId) {
 // formula-injection.
 function selCsvRetensi(v) {
   if (v === null || v === undefined) return ''
+  if (typeof v === 'object') return ''
+  if (typeof v === 'number' && !Number.isFinite(v)) return ''
   let s = typeof v === 'number' ? String(v).replace('.', ',')
     : typeof v === 'boolean' ? (v ? 'Ya' : 'Tidak') : String(v)
+  if (/^data:[^;,]*;base64,/i.test(s.trim())) return ''
+  if (s.length > 2000) s = s.slice(0, 2000)
   if (!/^-?\d+(,\d+)?$/.test(s.trim()) && /^[\s\uFEFF]*[=+\-@|%]/.test(s)) s = "'" + s
   return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
 }

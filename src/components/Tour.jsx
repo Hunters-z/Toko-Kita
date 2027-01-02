@@ -1,4 +1,4 @@
-// Tour per peran Toko-Kita v3 (2027-01-02) — Admin, Karyawan per
+// Tour per peran Toko-Kita v4 (2027-01-02) — Admin, Karyawan per
 // sub-peran (Kasir/Manajer/Crew/Gudang/Admin Gudang), Pelanggan.
 // Tanpa langkah layar login; sidik jari disebut di Pengaturan.
 //
@@ -101,12 +101,12 @@ function langkahAdmin() {
     },
     {
       judul: 'Semua data disimpan 3 bulan, bisa diunduh.',
-      isi: '**Semua data riwayat/transaksi** (absensi, penjualan, pesanan, pembelian, invoice, retur, stok, izin/klaim, slip, audit) hanya disimpan **3 bulan kalender termasuk bulan berjalan**, lalu yang sudah tertutup di bulan tertua terhapus otomatis tiap tanggal 1. Di **Pengaturan → Retensi & Download Data** kamu mengunduh arsip CSV per kategori sebelum terhapus. **Dokumen terbuka** (piutang/utang belum lunas, pesanan belum selesai, kupon/gift aktif, sewa berjalan) dan data master **tidak terhapus** walau tua. Download absen tetap di halaman **Absensi**; karyawan hanya mengunduh miliknya sendiri.',
+      isi: '**Semua data riwayat/transaksi** (absensi, penjualan, pesanan, pembelian, invoice, retur, stok, izin/klaim, slip, audit) hanya disimpan **3 bulan kalender termasuk bulan berjalan**, lalu yang sudah tertutup di bulan tertua terhapus otomatis tiap tanggal 1. Di **Pengaturan → Retensi & Download Data** kamu mengunduh arsip CSV per kategori sebelum terhapus — sumbernya **database server saat download**, bukan cache lokal perangkat; offline download gagal dan bisa dicoba lagi, **tanpa fallback ke cache lokal**; mode lokal murni berlabel **"database lokal perangkat ini"**. **Dokumen terbuka** (piutang/utang belum lunas, pesanan belum selesai, kupon/gift aktif, sewa berjalan) dan data master **tidak terhapus** walau tua. Download absen tetap di halaman **Absensi** (isi database: rekaman terakhir + rekap bulanan angka, tanpa foto; riwayat harian perangkat asal terpisah, bukan database); non-admin termasuk **Manajer** hanya mengunduh miliknya sendiri + opname cabang sendiri.',
       target: '[data-tour="menu:HR & Absensi"]',
     },
     {
       judul: 'Pengaturan + sidik jari login.',
-      isi: 'Menu **Pengaturan** buat pengaturan umum toko, **Retensi & Download Data** (arsip CSV semua kategori), dan **sidik jari untuk login portal** perangkatmu. Absen karyawan tetap wajah + GPS; sidik jari tidak dipakai absen.',
+      isi: 'Menu **Pengaturan** buat pengaturan umum toko, **Retensi & Download Data** (arsip CSV semua kategori dari database server; mode lokal murni berlabel "database lokal perangkat ini"), dan **sidik jari untuk login portal** perangkatmu. Absen karyawan tetap wajah + GPS; sidik jari tidak dipakai absen.',
       target: '[data-tour="menu:Pengaturan"]',
     },
     {
@@ -154,12 +154,12 @@ function langkahKaryawan(subPeran) {
     }] : []),
     {
       judul: 'Absen wajah + GPS.',
-      isi: 'Kehadiran dicatat lewat menu **Absen** dengan **verifikasi wajah + lokasi GPS** di awal dan akhir jam kerja. Riwayatmu ada di **Riwayat Absensi**, di sana juga ada tombol **Download data absen** buat mengunduh data absenmu sendiri (CSV, tanpa foto). Semua data riwayat disimpan **3 bulan kalender termasuk bulan berjalan**, lalu yang tertutup di bulan tertua terhapus otomatis — arsip izin/klaim/slip/opname cabangmu bisa diunduh di **Izin / Cuti → Download Arsip Saya**. Tour ini cuma menunjuk menunya, tidak mencatat absenmu.',
+      isi: 'Kehadiran dicatat lewat menu **Absen** dengan **verifikasi wajah + lokasi GPS** di awal dan akhir jam kerja. Riwayatmu ada di **Riwayat Absensi**, di sana juga ada tombol **Download data absen** buat mengunduh data absenmu sendiri dari **database server** (CSV: rekaman terakhir + rekap bulanan angka, tanpa foto; riwayat harian di perangkat asal terpisah, bukan database; offline gagal dan bisa dicoba lagi **tanpa fallback ke cache lokal**; mode lokal murni berlabel **"database lokal perangkat ini"**). Semua data riwayat disimpan **3 bulan kalender termasuk bulan berjalan**, lalu yang tertutup di bulan tertua terhapus otomatis — arsip izin/klaim/slip/opname cabangmu bisa diunduh di **Izin / Cuti → Download Arsip Saya** (sumber database server, hanya milikmu sendiri termasuk bila kamu Manajer; offline gagal tanpa fallback cache; mode lokal murni berlabel "database lokal perangkat ini"). Tour ini cuma menunjuk menunya, tidak mencatat absenmu.',
       target: '[data-tour="menu:Absen"]',
     },
     {
       judul: 'Slip, izin, dan klaim milikmu.',
-      isi: '**Slip Gaji** menampilkan slipmu, **Izin / Cuti** buat mengajukan izin (di sana juga **Download Arsip Saya**: izin/klaim/slip/opname cabangmu dalam retensi 3 bulan), **Klaim Pengeluaran** buat klaimmu — semuanya hanya data milikmu sendiri, bukan punya rekan. Dokumen yang masih terbuka tidak terhapus walau tua.',
+      isi: '**Slip Gaji** menampilkan slipmu, **Izin / Cuti** buat mengajukan izin (di sana juga **Download Arsip Saya** dari database server: izin/klaim/slip milikmu + opname cabangmu dalam retensi 3 bulan; offline gagal tanpa fallback cache, mode lokal murni berlabel "database lokal perangkat ini"), **Klaim Pengeluaran** buat klaimmu — semuanya hanya data milikmu sendiri, bukan punya rekan. Dokumen yang masih terbuka tidak terhapus walau tua.',
       target: '[data-tour="menu:Slip Gaji"]',
     },
     {
