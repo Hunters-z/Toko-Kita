@@ -11,6 +11,7 @@ import { Input } from './Inventory.jsx'
 import { Gift, PackagePlus, X } from 'lucide-react'
 import { toast } from '../components/ui/use-toast.jsx'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
+import { tanpaStok } from '../lib/variants.js'
 import { Input as ShadInput } from '@/components/ui/input.jsx'
 
 export default function Bundles() {
@@ -27,7 +28,7 @@ export default function Bundles() {
     const freshDb = loadDB()
     const lacking = items.filter(i => {
       const p = freshDb.products.find(x => x.id === i.productId)
-      return !p || (Number(p.stock) || 0) < (Number(i.qty) || 0) * makeQty
+      return !p || (!tanpaStok(p) && (Number(p.stock) || 0) < (Number(i.qty) || 0) * makeQty)
     })
     if (lacking.length) {
       toast({
@@ -71,7 +72,7 @@ export default function Bundles() {
   const draftCost = bundleComponentCost(db, { items })
   const insufficient = items.filter(i => {
     const p = db.products.find(x=>x.id===i.productId)
-    return p && p.stock < i.qty*stock
+    return p && !tanpaStok(p) && p.stock < i.qty*stock
   })
   return (
     <div className="p-4 md:p-7 max-w-6xl mx-auto">

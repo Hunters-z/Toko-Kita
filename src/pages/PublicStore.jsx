@@ -19,7 +19,7 @@ import PromoBannerCarousel from '../components/PromoBannerCarousel.jsx';
 import { recordClick } from '../lib/marketing';
 import { kanonisHp, formatHpGrup, hpValid } from '../lib/formFormat.js';
 import { loadDB, effPrice } from '../lib/store.js';
-import { variantsOf, variantById, productStock, variantPriceRange, cartLineKey, lineName } from '../lib/variants.js';
+import { variantsOf, variantById, productStock, variantPriceRange, cartLineKey, lineName, tanpaStok } from '../lib/variants.js';
 import { productPhotoSrc } from '../lib/productPhoto.js';
 import ProductPhoto from '../components/ProductPhoto.jsx';
 import { ShoppingBag, ShoppingCart, CheckCircle2, Check, Loader2, Phone, Truck, Tag, Store, Search, Clock, Trash2, Plus, Minus, ArrowRight , Home, Sun, Moon, User, Banknote, CreditCard, QrCode, X, Eye, ZoomIn, ArrowUpDown } from 'lucide-react';
@@ -104,7 +104,7 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
   const price = priceRange ? priceRange.min : effPrice(p);
   const pStock = productStock(p);
   const disc = (p.discount || 0) > 0;
-  const low = pStock <= (p.minStock ?? 5);
+  const low = !tanpaStok(p) && pStock <= (p.minStock ?? 5);
   const photo = productPhotoSrc(p);
   const desc = productDescription(p, lang);
   return (
@@ -123,7 +123,7 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
           {rank != null && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">#{rank} {t(lang, 'bestseller')}</Badge>}
           {disc && <Badge className="bg-blue-600 text-white shadow-sm hover:bg-blue-600">-{p.discount}%</Badge>}
         </div>
-        {low && <Badge variant="warning" className="absolute right-2.5 top-2.5 shadow-sm">{t(lang, 'lowStock')}</Badge>}
+        {tanpaStok(p) ? <Badge className="absolute right-2.5 top-2.5 bg-emerald-600 text-white shadow-sm hover:bg-emerald-600">{lang === 'en' ? 'Made to order' : 'Dibuat saat dipesan'}</Badge> : low && <Badge variant="warning" className="absolute right-2.5 top-2.5 shadow-sm">{t(lang, 'lowStock')}</Badge>}
       </div>
       <CardHeader className="p-3 pb-1 sm:p-4 sm:pb-1">
         <CardTitle className="line-clamp-2 min-h-[2.1em] text-sm leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400">{p.name}</CardTitle>
@@ -141,7 +141,7 @@ function ProductCard({ p, onAdd, onQuickView, featured, sold = 0, rank = null, a
           <p className="pt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
             {sold > 0 && <span className="font-medium text-slate-600 dark:text-slate-300">{t(lang, 'sold', { n: sold })}</span>}
             {sold > 0 && ' · '}
-            {t(lang, 'remaining', { n: pStock })}{p.unit ? ` ${p.unit}` : ''}
+            {tanpaStok(p) ? (lang === 'en' ? 'Made fresh when you order' : 'Dibuat segar saat dipesan') : `${t(lang, 'remaining', { n: pStock })}${p.unit ? ` ${p.unit}` : ''}`}
           </p>
         </div>
       </CardContent>
@@ -251,10 +251,10 @@ export default function PublicStore() {
           // barisnya — varian tidak ditebak.
           const v = i.variantId ? variantById(p, i.variantId) : null;
           if (!v) return { ...i, qty: 0 };
-          return { ...i, variantName: v.name, ...(v.sku ? { variantSku: v.sku } : {}), qty: Math.min(i.qty, v.stock), stock: v.stock, price: effPrice(p, v), name: p.name };
+          return { ...i, variantName: v.name, ...(v.sku ? { variantSku: v.sku } : {}), qty: tanpaStok(p) ? i.qty : Math.min(i.qty, v.stock), stock: tanpaStok(p) ? 9999 : v.stock, price: effPrice(p, v), name: p.name };
         }
         const { variantId, variantName, variantSku, ...rest } = i;
-        return { ...rest, qty: Math.min(i.qty, productStock(p)), stock: productStock(p), price: effPrice(p), name: p.name };
+        return { ...rest, qty: tanpaStok(p) ? i.qty : Math.min(i.qty, productStock(p)), stock: tanpaStok(p) ? 9999 : productStock(p), price: effPrice(p), name: p.name };
       })
       .filter(i => i.qty > 0));
     // Tracking klik kampanye: tautan berisi ?ref=<kode kampanye>.
@@ -326,19 +326,19 @@ export default function PublicStore() {
   const openQuickView = (p) => {
     setQuickView(p); setQuickViewQty(1); setQvZoomed(false); setQvZoomOrigin({ x: 50, y: 50 });
     const vs = variantsOf(p);
-    setQuickViewVariantId((vs.find(v => v.stock > 0) || vs[0])?.id || '');
+    setQuickViewVariantId((tanpaStok(p) ? vs[0] : (vs.find(v => v.stock > 0) || vs[0]))?.id || '');
   };
 
   const addToCart = (p, variant = null) => {
     if (variantsOf(p).length && !variant) { openQuickView(p); return; }
-    const stok = variant ? variant.stock : productStock(p);
+    const stok = tanpaStok(p) ? Infinity : (variant ? variant.stock : productStock(p));
     const key = cartLineKey(p.id, variant?.id);
     const existing = cart.find(item => cartLineKey(item.id, item.variantId) === key);
     if (existing) {
       if (existing.qty >= stok) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return; }
       setCart(cart.map(item => cartLineKey(item.id, item.variantId) === key ? { ...item, qty: item.qty + 1 } : item));
     } else {
-      setCart([...cart, { id: p.id, ...(variant ? { variantId: variant.id, variantName: variant.name, ...(variant.sku ? { variantSku: variant.sku } : {}) } : {}), name: p.name, price: effPrice(p, variant), qty: 1, stock: stok }]);
+      setCart([...cart, { id: p.id, ...(variant ? { variantId: variant.id, variantName: variant.name, ...(variant.sku ? { variantSku: variant.sku } : {}) } : {}), name: p.name, price: effPrice(p, variant), qty: 1, stock: stok === Infinity ? 9999 : stok }]);
     }
     toast({ title: t(lang, 'addedToCart', { name: lineName(p.name, variant?.name) }) });
   };
@@ -347,7 +347,7 @@ export default function PublicStore() {
   // addToCart (tidak boleh melebihi stok).
   const addToCartQty = (p, qty, variant = null) => {
     if (variantsOf(p).length && !variant) { toast({ title: lang === 'en' ? 'Choose a variant first' : 'Pilih varian dulu', variant: 'destructive' }); return; }
-    const stok = variant ? variant.stock : productStock(p);
+    const stok = tanpaStok(p) ? Infinity : (variant ? variant.stock : productStock(p));
     const want = Math.max(1, Math.min(qty, stok));
     const key = cartLineKey(p.id, variant?.id);
     const existing = cart.find(item => cartLineKey(item.id, item.variantId) === key);
@@ -356,7 +356,7 @@ export default function PublicStore() {
     const add = Math.min(want, canAdd);
     if (add <= 0) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return; }
     if (existing) setCart(cart.map(item => cartLineKey(item.id, item.variantId) === key ? { ...item, qty: item.qty + add } : item));
-    else setCart([...cart, { id: p.id, ...(variant ? { variantId: variant.id, variantName: variant.name, ...(variant.sku ? { variantSku: variant.sku } : {}) } : {}), name: p.name, price: effPrice(p, variant), qty: add, stock: stok }]);
+    else setCart([...cart, { id: p.id, ...(variant ? { variantId: variant.id, variantName: variant.name, ...(variant.sku ? { variantSku: variant.sku } : {}) } : {}), name: p.name, price: effPrice(p, variant), qty: add, stock: stok === Infinity ? 9999 : stok }]);
     toast({ title: t(lang, 'addedToCartQty', { name: lineName(p.name, variant?.name), qty: add }) });
   };
 
@@ -366,7 +366,7 @@ export default function PublicStore() {
       const next = item.qty + delta;
       if (next <= 0) return item;
       const p = products.find(x => x.id === item.id);
-      const stok = p ? (item.variantId ? (variantById(p, item.variantId)?.stock ?? 0) : productStock(p)) : item.stock;
+      const stok = p && tanpaStok(p) ? Infinity : p ? (item.variantId ? (variantById(p, item.variantId)?.stock ?? 0) : productStock(p)) : item.stock;
       if (next > stok) { toast({ title: t(lang, 'stockInsufficient'), variant: 'destructive' }); return item; }
       return { ...item, qty: next };
     }));
@@ -425,7 +425,7 @@ export default function PublicStore() {
     if (!txs.length) return [];
     return Object.entries(soldById)
       .map(([id, sold]) => ({ p: products.find(x => x.id === id), sold }))
-      .filter(x => x.p && productStock(x.p) > 0 && x.sold > 0)
+      .filter(x => x.p && (tanpaStok(x.p) || productStock(x.p) > 0) && x.sold > 0)
       .sort((a, b) => b.sold - a.sold)
       .slice(0, 6);
   }, [soldById, txs, products]);
@@ -435,11 +435,11 @@ export default function PublicStore() {
   // Produk toko tidak punya field kategori — jadi pill filter memakai
   // turunan data asli (Semua / Diskon / Stok menipis), BUKAN kategori
   // referensi (Elektronik/Fashion/dll).
-  const inStock = useMemo(() => products.filter(p => productStock(p) > 0), [products]);
+  const inStock = useMemo(() => products.filter(p => tanpaStok(p) || productStock(p) > 0), [products]);
   const chipCounts = useMemo(() => ({
     semua: inStock.length,
     diskon: inStock.filter(p => (p.discount || 0) > 0).length,
-    menipis: inStock.filter(p => productStock(p) <= (p.minStock ?? 5)).length,
+    menipis: inStock.filter(p => !tanpaStok(p) && productStock(p) <= (p.minStock ?? 5)).length,
   }), [inStock]);
   const searching = search.trim() !== '' || chip !== 'semua';
   const visibleProducts = useMemo(() => {
@@ -447,7 +447,7 @@ export default function PublicStore() {
     let list = inStock;
     if (q) list = list.filter(p => p.name.toLowerCase().includes(q) || variantsOf(p).some(v => v.name.toLowerCase().includes(q) || (v.sku || '').toLowerCase().includes(q)));
     if (chip === 'diskon') list = list.filter(p => (p.discount || 0) > 0);
-    if (chip === 'menipis') list = list.filter(p => productStock(p) <= (p.minStock ?? 5));
+    if (chip === 'menipis') list = list.filter(p => !tanpaStok(p) && productStock(p) <= (p.minStock ?? 5));
     return list;
   }, [inStock, search, chip]);
   // Urutkan dari field yang benar-benar ada (harga efektif / urutan array).
@@ -485,7 +485,7 @@ export default function PublicStore() {
       customerName: buyerName.trim(),
       phone: kanonisHp(buyerPhone),
       address: buyerAddress.trim(),
-      items: cart.map(i => ({ id: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '', ...(i.variantSku ? { variantSku: i.variantSku } : {}) } : {}), name: i.name, price: i.price, qty: i.qty })),
+      items: cart.map(i => { const p = products.find(x => x.id === i.id); return { id: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '', ...(i.variantSku ? { variantSku: i.variantSku } : {}) } : {}), name: i.name, price: i.price, qty: i.qty, ...(p && tanpaStok(p) ? { trackStock: false, stockMode: 'tanpa-stok' } : {}) }; }),
       subtotal,
       shippingCost,
       discount,
@@ -972,13 +972,13 @@ export default function PublicStore() {
           {quickView && (() => {
             const qv = quickView;
             const qvVariants = variantsOf(qv);
-            const qvVariant = qvVariants.length ? (variantById(qv, quickViewVariantId) || qvVariants.find(v => v.stock > 0) || qvVariants[0]) : null;
+            const qvVariant = qvVariants.length ? (variantById(qv, quickViewVariantId) || (tanpaStok(qv) ? qvVariants[0] : qvVariants.find(v => v.stock > 0)) || qvVariants[0]) : null;
             const qvStock = qvVariant ? qvVariant.stock : productStock(qv);
             const qvPrice = effPrice(qv, qvVariant);
             const qvDisc = (qv.discount || 0) > 0;
             const qvPhoto = productPhotoSrc(qv);
-            const qvOut = qvStock <= 0;
-            const qvLow = !qvOut && qvStock <= (qv.minStock ?? 5);
+            const qvOut = !tanpaStok(qv) && qvStock <= 0;
+            const qvLow = !tanpaStok(qv) && !qvOut && qvStock <= (qv.minStock ?? 5);
             const qvSold = soldById[qv.id] || 0;
             const qvUnit = qv.unit ? ` ${qv.unit}` : '';
             const qvDesc = productDescription(qv, lang);
@@ -1031,7 +1031,7 @@ export default function PublicStore() {
                         {qv.category && <span className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{qv.category}</span>}
                         <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium ${qvOut ? 'bg-red-500/10 text-red-600 dark:text-red-400' : qvLow ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'}`}>
                           <span className={`h-1.5 w-1.5 rounded-full ${qvOut ? 'bg-red-500' : qvLow ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                          {qvOut ? t(lang, 'outOfStock') : qvLow ? `${t(lang, 'lowStockDetail', { n: qvStock })}${qvUnit}` : `${t(lang, 'availableDetail', { n: qvStock })}${qvUnit}`}
+                          {tanpaStok(qv) ? (lang === 'en' ? 'Made to order' : 'Dibuat saat dipesan') : qvOut ? t(lang, 'outOfStock') : qvLow ? `${t(lang, 'lowStockDetail', { n: qvStock })}${qvUnit}` : `${t(lang, 'availableDetail', { n: qvStock })}${qvUnit}`}
                         </span>
                       </div>
                       <DialogHeader className="space-y-1.5 text-left">
@@ -1050,11 +1050,11 @@ export default function PublicStore() {
                           <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{lang === 'en' ? 'Choose variant' : 'Pilih varian'}{qvVariant ? `: ${qvVariant.name}` : ''}</p>
                           <div className="flex flex-wrap gap-2">
                             {qvVariants.map(v => (
-                              <button key={v.id} type="button" disabled={v.stock <= 0}
-                                onClick={() => { setQuickViewVariantId(v.id); setQuickViewQty(q => Math.max(1, Math.min(q, v.stock || 1))); }}
-                                className={`rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${qvVariant?.id === v.id ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:text-slate-300'} ${v.stock <= 0 ? 'cursor-not-allowed opacity-50' : ''}`}>
+                              <button key={v.id} type="button" disabled={!tanpaStok(qv) && v.stock <= 0}
+                                onClick={() => { setQuickViewVariantId(v.id); setQuickViewQty(q => tanpaStok(qv) ? Math.max(1, q) : Math.max(1, Math.min(q, v.stock || 1))); }}
+                                className={`rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${qvVariant?.id === v.id ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:text-slate-300'} ${!tanpaStok(qv) && v.stock <= 0 ? 'cursor-not-allowed opacity-50' : ''}`}>
                                 <span className="block font-semibold">{v.name}</span>
-                                <span className="block text-[11px] opacity-80">Rp{effPrice(qv, v).toLocaleString('id-ID')} · {v.stock > 0 ? `${lang === 'en' ? 'stock' : 'stok'} ${v.stock}` : t(lang, 'outOfStock')}</span>
+                                <span className="block text-[11px] opacity-80">Rp{effPrice(qv, v).toLocaleString('id-ID')} · {tanpaStok(qv) ? (lang === 'en' ? 'made to order' : 'dibuat saat dipesan') : v.stock > 0 ? `${lang === 'en' ? 'stock' : 'stok'} ${v.stock}` : t(lang, 'outOfStock')}</span>
                               </button>
                             ))}
                           </div>
@@ -1091,7 +1091,7 @@ export default function PublicStore() {
                         <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                           <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty <= 1} onClick={() => setQuickViewQty(q => Math.max(1, q - 1))} className="h-full w-9 rounded-l-lg rounded-r-none" aria-label={t(lang, 'decreaseQty')}><Minus className="h-4 w-4" /></Button>
                           <span className="w-10 text-center text-xs font-semibold">{quickViewQty}</span>
-                          <Button variant="ghost" size="icon" disabled={qvOut || quickViewQty >= qvStock} onClick={() => setQuickViewQty(q => Math.min(qvStock, q + 1))} className="h-full w-9 rounded-l-none rounded-r-lg" aria-label={t(lang, 'increaseQty')}><Plus className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" disabled={qvOut || (!tanpaStok(qv) && quickViewQty >= qvStock)} onClick={() => setQuickViewQty(q => tanpaStok(qv) ? q + 1 : Math.min(qvStock, q + 1))} className="h-full w-9 rounded-l-none rounded-r-lg" aria-label={t(lang, 'increaseQty')}><Plus className="h-4 w-4" /></Button>
                         </div>
                       </div>
                       <div className="flex items-center justify-between text-sm">

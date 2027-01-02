@@ -94,7 +94,7 @@ export function kredensialPemilik(db, peran, id) {
   }
   if ((db.deletedEmployees || []).some(e => String(e?.id) === String(id))) return undefined
   const emp = (db.employees || []).find(e => String(e.id) === String(id))
-  return emp ? String(emp.pin || '') + '|' + String(emp.username || '').toLowerCase() + '|' + (emp.active === false ? 'nonaktif' : '') + (emp.mustChangePin ? 'wajib-ganti' : '') + '|' + (Array.isArray(emp.sidikJariCreds) ? emp.sidikJariCreds.map(c => c?.id).join(',') : '') : undefined
+  return emp ? String(emp.pin || '') + '|' + String(emp.username || '').toLowerCase() + '|' + normalizeRoleServer(emp.role) + '|' + String(emp.branchId || '') + '|' + (emp.active === false ? 'nonaktif' : '') + (emp.mustChangePin ? 'wajib-ganti' : '') + '|' + (Array.isArray(emp.sidikJariCreds) ? emp.sidikJariCreds.map(c => c?.id).join(',') : '') : undefined
 }
 const versiKredensial = (rahasia, nilai) =>
   crypto.createHmac('sha256', rahasia).update('cv:' + String(nilai ?? '')).digest('base64url').slice(0, 22)
@@ -135,8 +135,8 @@ export function subsetPublik(db) {
   if (!db) return null
   const produk = (Array.isArray(db.products) ? db.products : []).map(p => {
     const c = { ...p }
-    delete c.buyPrice; delete c.cost; delete c.hargaBeli
-    if (Array.isArray(c.variants)) c.variants = c.variants.map(v => { const x = { ...v }; delete x.buyPrice; delete x.cost; return x })
+    delete c.buyPrice; delete c.cost; delete c.hargaBeli; delete c.modalPerPorsi
+    if (Array.isArray(c.variants)) c.variants = c.variants.map(v => { const x = { ...v }; delete x.buyPrice; delete x.cost; delete x.modalPerPorsi; return x })
     return c
   })
   const s = db.settings || {}
@@ -182,22 +182,10 @@ export function samaKanonik(a, b) {
   return JSON.stringify(norm(a)) === JSON.stringify(norm(b))
 }
 export function dorongKaryawanSah(dbBaru, dbLama, idKaryawan) {
-  const sama = samaKanonik
-  if (!sama(dbBaru.settings, dbLama.settings)) return false
-  if (!sama(dbBaru.deletedEmployees, dbLama.deletedEmployees)) return false
-  const a = Array.isArray(dbBaru.employees) ? dbBaru.employees : []
-  const b = Array.isArray(dbLama.employees) ? dbLama.employees : []
-  if (a.length !== b.length) return false
-  return b.every(row => {
-    const baru = a.find(x => String(x?.id) === String(row?.id))
-    if (!baru) return false
-    if (sama(baru, row)) return true
-    if (String(row.id) !== String(idKaryawan)) return false
-    if (!sidikJariCredsSah(baru.sidikJariCreds)) return false
-    const { pin: _p1, mustChangePin: _m1, sidikJariCreds: _s1, ...sisaBaru } = baru
-    const { pin: _p2, mustChangePin: _m2, sidikJariCreds: _s2, ...sisaLama } = row
-    return sama(sisaBaru, sisaLama)
-  })
+  // Kompatibilitas: guard umum baru (profil aman sendiri boleh).
+  // Role terbatas tidak memakai fungsi ini — push-nya direkonstruksi
+  // rekonstruksiPushTerbatasServer di handler.
+  return dorongPegawaiUmumSahServer(dbBaru, dbLama, idKaryawan)
 }
 
 // --- Redaksi kredensial untuk karyawan (TKS-C1-F1, cerminan
@@ -410,8 +398,533 @@ export function verifikasiLoginSidik(db, kunci, body) {
   } catch { return null }
 }
 
+// --- Guard per-role karyawan (2027-01-02, cerminan di kedua server) ---
+// Role SELALU diturunkan dari employees tersimpan di server, tidak
+// pernah dari payload/token. Crew/Gudang hanya opname cabang sendiri
+// + data pribadi sendiri; Admin Gudang inventory+opname cabang
+// sendiri. Push role terbatas direkonstruksi server dari db lama +
+// irisan yang diizinkan: mengubah produk/harga/stok cabang lain/
+// transaksi/jurnal/pelanggan lewat payload tidak berpengaruh.
+// Profil Saya: field aman saja; username/role/cabang/gaji/status/
+// jabatan dari non-admin selalu dikembalikan ke nilai tersimpan.
+export function normalizeRoleServer(jabatan) {
+  const j = String(jabatan || '').trim().toLowerCase()
+  if (j === 'crew') return 'crew'
+  if (j === 'admin gudang' || j === 'admin-gudang') return 'admin-gudang'
+  if (j === 'gudang') return 'gudang'
+  if (j === 'kasir') return 'kasir'
+  if (j === 'manajer' || j === 'manager') return 'manajer'
+  return 'karyawan'
+}
+export const ROLE_TERBATAS_SERVER = ['crew', 'gudang', 'admin-gudang']
+export function peranPegawaiServer(db, id) {
+  const emp = (db?.employees || []).find(e => String(e?.id) === String(id))
+  if (!emp || emp.active === false) return null
+  if ((db?.deletedEmployees || []).some(e => String(e?.id) === String(id))) return null
+  return normalizeRoleServer(emp.role)
+}
+const klonServer = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v))
+const tanpaStokServer = p => !!p && (p.trackStock === false || p.stockMode === 'tanpa-stok')
+const HP_SERVER_RE = /^\+?[0-9][0-9\s-]{7,17}$/
+const ID_CARD_CODE_SERVER_RE = /^TK-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/
+function fotoProfilSahServer(v) {
+  if (v === '' || v == null) return true
+  const s = String(v)
+  // Hanya raster data URL kecil; SVG ditolak (bisa membawa skrip).
+  return s.length <= 400000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)
+}
+// Baris karyawan sendiri sesudah push non-admin: mulai dari nilai
+// tersimpan, terapkan hanya field aman yang sah. Field administratif
+// (username/role/branchId/department/contractType/hireDate/
+// baseSalary/allowance/active/kategori/faceDescriptor) tidak bisa
+// diubah non-admin lewat payload apa pun.
+export function barisProfilSendiriServer(lama, baru, dbLama) {
+  const out = klonServer(lama) || {}
+  if (!baru || typeof baru !== 'object') return out
+  const teks = (k, maks) => {
+    if (typeof baru[k] === 'string' && baru[k].trim().length <= maks) out[k] = baru[k].trim()
+  }
+  if (typeof baru.name === 'string' && baru.name.trim() && baru.name.trim().length <= 80) out.name = baru.name.trim()
+  if (fotoProfilSahServer(baru.photo)) out.photo = baru.photo || ''
+  if (typeof baru.phone === 'string' && (baru.phone.trim() === '' || HP_SERVER_RE.test(baru.phone.trim()))) out.phone = baru.phone.trim()
+  teks('address', 300); teks('emergencyName', 80); teks('emergencyRelation', 40)
+  if (typeof baru.emergencyPhone === 'string' && (baru.emergencyPhone.trim() === '' || HP_SERVER_RE.test(baru.emergencyPhone.trim()))) out.emergencyPhone = baru.emergencyPhone.trim()
+  if (typeof baru.pin === 'string' && baru.pin) out.pin = baru.pin
+  if (typeof baru.mustChangePin === 'boolean') out.mustChangePin = baru.mustChangePin
+  // Absen di push basi = pertahankan tersimpan, bukan hapus.
+  if (baru.sidikJariCreds !== undefined && sidikJariCredsSah(baru.sidikJariCreds)) out.sidikJariCreds = klonServer(baru.sidikJariCreds)
+  // Kode ID hanya ditetapkan karyawan bila belum ada (fallback lama);
+  // mengganti/mencabut kode yang sudah ada hanya Admin utama, supaya
+  // kode pilihan sendiri tidak bisa di-squat/diganti bebas.
+  if (!ID_CARD_CODE_SERVER_RE.test(String(lama.idCardCode || ''))
+    && ID_CARD_CODE_SERVER_RE.test(String(baru.idCardCode || ''))) {
+    const dipakaiLain = (dbLama?.employees || []).some(e => String(e.id) !== String(lama.id) && e.idCardCode === baru.idCardCode)
+      || dbLama?.settings?.adminIdCardCode === baru.idCardCode
+    if (!dipakaiLain) out.idCardCode = baru.idCardCode
+  }
+  return out
+}
+function cabangSendiriServer(db, id) {
+  const emp = (db?.employees || []).find(e => String(e?.id) === String(id))
+  if (!emp?.branchId) return null
+  return (db?.branches || []).find(b => String(b.id) === String(emp.branchId)) || null
+}
+function produkUntukTerbatasServer(p, peran, branchId) {
+  const c = klonServer(p)
+  if (peran !== 'admin-gudang') {
+    delete c.buyPrice; delete c.cost; delete c.hargaBeli; delete c.modalPerPorsi
+  }
+  const pangkasCabang = item => {
+    const bs = item.branchStock && typeof item.branchStock === 'object' ? item.branchStock : {}
+    const qty = Math.max(0, Math.floor(Number(bs[branchId]) || 0))
+    item.branchStock = qty > 0 ? { [branchId]: qty } : {}
+    item.stock = qty
+    if (item.damagedBranchStock && typeof item.damagedBranchStock === 'object') {
+      const d = Math.max(0, Math.floor(Number(item.damagedBranchStock[branchId]) || 0))
+      item.damagedBranchStock = d > 0 ? { [branchId]: d } : {}
+      item.damagedStock = d
+    }
+  }
+  if (Array.isArray(c.variants) && c.variants.length) {
+    c.variants = c.variants.map(v => {
+      const x = { ...v }
+      if (peran !== 'admin-gudang') { delete x.buyPrice; delete x.cost; delete x.modalPerPorsi }
+      pangkasCabang(x)
+      return x
+    })
+    c.stock = c.variants.reduce((a, v) => a + (v.stock || 0), 0)
+    delete c.branchStock
+  } else pangkasCabang(c)
+  if (tanpaStokServer(c)) { c.stock = 0; c.branchStock = {}; if (Array.isArray(c.variants)) c.variants.forEach(v => { v.stock = 0; v.branchStock = {} }) }
+  return c
+}
+// Rekonstruksi push role terbatas. Mengembalikan db hasil (dari db
+// lama + irisan sah push) atau null bila pelaku tidak sah.
+// F2: klaim pengeluaran. Baris lama yang sudah diputuskan
+// (status bukan Diajukan) utuh dari server — nominal/deskripsi/
+// lampiran tidak bisa diubah pemiliknya sesudah disetujui. Yang
+// masih Diajukan: pemilik boleh mengubah field ajuan saja, status
+// tetap; pemutus (manajer) hanya mengubah status/keputusan, nominal
+// baris lama selalu terkunci. Baris baru milik sendiri dipaksa
+// Diajukan.
+export function gabungKlaimServer(dbLama, push, idSendiri, bolehPutuskan) {
+  const lama = Array.isArray(dbLama?.tk_expense_claims) ? dbLama.tk_expense_claims : []
+  const lamaById = new Map(lama.map(r => [String(r?.id), r]))
+  const hasil = []
+  const terlihat = new Set()
+  for (const r of Array.isArray(push?.tk_expense_claims) ? push.tk_expense_claims : []) {
+    if (!r || r.id == null) continue
+    const l = lamaById.get(String(r.id))
+    if (!l) {
+      if (String(r.employeeId) === String(idSendiri))
+        hasil.push({ ...klonServer(r), status: 'Diajukan', decidedBy: undefined, decidedAt: undefined, paidAt: undefined })
+      continue
+    }
+    terlihat.add(String(r.id))
+    if (String(l.employeeId) === String(idSendiri)) {
+      if (l.status !== 'Diajukan') { hasil.push(klonServer(l)); continue }
+      const out = klonServer(l)
+      for (const k of ['amount', 'note', 'desc', 'date', 'category', 'attachments'])
+        if (r[k] !== undefined) out[k] = klonServer(r[k])
+      hasil.push(out)
+    } else if (bolehPutuskan) {
+      const out = klonServer(l)
+      const transisiSah = (l.status === 'Diajukan' && ['Disetujui', 'Ditolak'].includes(r.status))
+        || (l.status === 'Disetujui' && r.status === 'Dibayar')
+      if (transisiSah) {
+        out.status = r.status
+        for (const k of ['decidedBy', 'decidedAt', 'paidAt'])
+          if (r[k] !== undefined) out[k] = r[k]
+      }
+      hasil.push(out)
+    } else hasil.push(klonServer(l))
+  }
+  for (const l of lama) if (!terlihat.has(String(l?.id))) hasil.push(klonServer(l))
+  return hasil
+}
+
+// F1: rekonstruksi push karyawan umum (kasir/manajer/karyawan biasa).
+// Mulai dari db tersimpan; hanya kunci modul peran itu yang diambil
+// dari push. products/branches/deletedProducts/settings/employees
+// (selain baris sendiri) tidak pernah berubah dari push non-admin:
+// stok produk hanya bergerak sesuai transaksi/retur BARU yang ikut
+// push itu (tervalidasi), bukan nilai bebas dari payload. Baris
+// transaksi/jurnal lama utuh (kecuali status tx -> dibatalkan).
+const KUNCI_KASIR_SERVER = ['tk_pos_sessions', 'tk_held_orders', 'tk_pos_receivables',
+  'tk_online_orders', 'tk_loyalty', 'rentals', 'reservations', 'tk_abandoned_carts']
+const KUNCI_MANAJER_SERVER = [...KUNCI_KASIR_SERVER,
+  'invoices', 'payments', 'expenses', 'purchases', 'suppliers',
+  'tk_quotations', 'tk_sales_orders', 'tk_deliveries', 'tk_crm_leads',
+  'tk_crm_opportunities', 'tk_crm_activities', 'tk_ar_followups', 'tk_rfqs',
+  'tk_vendor_bills', 'tk_supplier_prices', 'tk_finance', 'tk_bank_recon',
+  'tk_bank_statements', 'tk_contracts', 'tk_schedules', 'tk_timesheets',
+  'tk_recruitment', 'tk_leave_balances', 'tk_overtime_rules', 'tk_projects',
+  'tk_maintenance', 'tk_repairs', 'tk_fleet', 'tk_helpdesk', 'tk_marketing',
+  'tk_campaign_templates', 'tk_campaign_queue', 'tk_campaign_clicks', 'tk_scm']
+export function rekonstruksiPushUmumServer(dbBaru, dbLama, idSendiri) {
+  const peran = peranPegawaiServer(dbLama, idSendiri)
+  if (!peran || ROLE_TERBATAS_SERVER.includes(peran)) return null
+  const push = dbBaru && typeof dbBaru === 'object' ? dbBaru : {}
+  const out = klonServer(dbLama)
+  const pos = peran === 'kasir' || peran === 'manajer'
+  // Profil sendiri + absensi/izin/rekap (sudah digabung aman).
+  const lamaSaya = (dbLama.employees || []).find(e => String(e.id) === String(idSendiri))
+  const baruSaya = (Array.isArray(push.employees) ? push.employees : []).find(e => String(e?.id) === String(idSendiri))
+  out.employees = (dbLama.employees || []).map(e =>
+    String(e.id) === String(idSendiri) ? barisProfilSendiriServer(lamaSaya, baruSaya, dbLama) : e)
+  for (const k of ['attendance', 'deletedAttendance', 'attendanceRekap'])
+    if (push[k] !== undefined) out[k] = klonServer(push[k])
+  // Izin: milik sendiri dari push; manajer boleh memutuskan izin
+  // orang lain (status/keputusan saja, isi ajuan terkunci).
+  {
+    const lama = Array.isArray(dbLama.tk_leaves) ? dbLama.tk_leaves : []
+    const lamaById = new Map(lama.map(r => [String(r?.id), r]))
+    const hasil = []
+    const terlihat = new Set()
+    for (const r of Array.isArray(push.tk_leaves) ? push.tk_leaves : []) {
+      if (!r || r.id == null) continue
+      const l = lamaById.get(String(r.id))
+      if (!l) {
+        if (String(r.employeeId) === String(idSendiri)) hasil.push(klonServer(r))
+        continue
+      }
+      terlihat.add(String(r.id))
+      if (String(l.employeeId) === String(idSendiri)) hasil.push(klonServer(r))
+      else if (peran === 'manajer') {
+        const o = klonServer(l)
+        for (const k of ['status', 'decidedBy', 'decidedAt', 'updatedAt'])
+          if (r[k] !== undefined) o[k] = r[k]
+        hasil.push(o)
+      } else hasil.push(klonServer(l))
+    }
+    for (const l of lama) if (!terlihat.has(String(l?.id))) hasil.push(klonServer(l))
+    if (hasil.length || lama.length) out.tk_leaves = hasil
+  }
+  out.tk_expense_claims = gabungKlaimServer(dbLama, push, idSendiri, peran === 'manajer')
+  if (!pos) {
+    // Karyawan biasa: hanya data miliknya (timesheet/helpdesk sendiri).
+    for (const k of ['tk_timesheets', 'tk_helpdesk']) {
+      const lama = Array.isArray(dbLama[k]) ? dbLama[k] : []
+      const lamaById = new Map(lama.map(r => [String(r?.id), r]))
+      const hasil = lama.filter(r => String(r?.employeeId) !== String(idSendiri)).map(klonServer)
+      for (const r of Array.isArray(push[k]) ? push[k] : []) {
+        if (!r || String(r.employeeId) !== String(idSendiri)) continue
+        const l = lamaById.get(String(r.id))
+        hasil.push(l ? { ...klonServer(r), employeeId: l.employeeId } : klonServer(r))
+      }
+      if (hasil.length || lama.length) out[k] = hasil
+    }
+    return out
+  }
+  // Kasir/manajer: kunci modulnya dari push.
+  for (const k of (peran === 'manajer' ? KUNCI_MANAJER_SERVER : KUNCI_KASIR_SERVER))
+    if (push[k] !== undefined) out[k] = klonServer(push[k])
+  // Pelanggan: baris baru + ubah baris lama, PIN portal terkunci.
+  {
+    const lama = Array.isArray(dbLama.customers) ? dbLama.customers : []
+    const lamaById = new Map(lama.map(r => [String(r?.id), r]))
+    const hasil = []
+    const terlihat = new Set()
+    for (const r of Array.isArray(push.customers) ? push.customers : []) {
+      if (!r || r.id == null) continue
+      const l = lamaById.get(String(r.id))
+      if (l) {
+        terlihat.add(String(r.id))
+        const o = klonServer(r)
+        if (l.portalPinHash !== undefined) o.portalPinHash = l.portalPinHash
+        else delete o.portalPinHash
+        hasil.push(o)
+      } else {
+        const o = klonServer(r); delete o.portalPinHash; hasil.push(o)
+      }
+    }
+    for (const l of lama) if (!terlihat.has(String(l?.id))) hasil.push(klonServer(l))
+    out.customers = hasil
+  }
+  // Transaksi + retur: baris lama utuh (status boleh -> dibatalkan),
+  // baris baru diterima. Delta stok dihitung dari baris baru saja.
+  const gabungAppend = (kunci, bolehBatal) => {
+    const lama = Array.isArray(dbLama[kunci]) ? dbLama[kunci] : []
+    const lamaById = new Map(lama.map(r => [String(r?.id), r]))
+    const hasil = []
+    const baru = []
+    const terlihat = new Set()
+    for (const r of Array.isArray(push[kunci]) ? push[kunci] : []) {
+      if (!r || r.id == null) continue
+      const l = lamaById.get(String(r.id))
+      if (!l) { hasil.push(klonServer(r)); baru.push(r); continue }
+      terlihat.add(String(r.id))
+      const o = klonServer(l)
+      if (bolehBatal && r.status === 'dibatalkan' && l.status !== 'dibatalkan') o.status = 'dibatalkan'
+      hasil.push(o)
+    }
+    for (const l of lama) if (!terlihat.has(String(l?.id))) hasil.push(klonServer(l))
+    out[kunci] = hasil
+    return baru
+  }
+  const txBaru = gabungAppend('txs', true)
+  const returBaru = gabungAppend('tk_pos_returns', false)
+  gabungAppend('tk_journal', false)
+  gabungAppend('tk_audit_log', false)
+  gabungAppend('tk_stock_moves', false)
+  // Stok produk: hanya delta tervalidasi transaksi/retur baru.
+  // Harga/modal/nama/penanda/daftar produk tidak berubah.
+  const delta = new Map() // productId|variantId|branchId -> qty keluar
+  const tambahDelta = (items, branchId, tanda) => {
+    for (const i of items || []) {
+      const pid = i?.productId ?? i?.id
+      if (pid == null) continue
+      const kunci = [pid, i.variantId || '', branchId || ''].join('|')
+      delta.set(kunci, (delta.get(kunci) || 0) + tanda * (Number(i.qty) || 0))
+    }
+  }
+  for (const t of txBaru) if (t.status !== 'dibatalkan' && !t.rental) tambahDelta(t.items, t.branchId, 1)
+  for (const r of returBaru) tambahDelta(r.items, r.branchId, -1)
+  if (delta.size) {
+    const cabangSah = new Set((dbLama.branches || []).map(b => String(b.id)))
+    const terapkan = (item, pid, vid) => {
+      if (!item || typeof item !== 'object') return item
+      const o = klonServer(item)
+      const bs = { ...(o.branchStock || {}) }
+      let berubah = false
+      for (const [kunci, qty] of delta) {
+        const [p, v, b] = kunci.split('|')
+        if (String(p) !== String(pid) || String(v) !== String(vid || '')) continue
+        if (b && cabangSah.size && !cabangSah.has(String(b))) continue
+        const target = b || Object.keys(bs)[0]
+        if (!target) continue
+        bs[target] = Math.max(0, (Number(bs[target]) || 0) - qty)
+        if (bs[target] === 0) delete bs[target]
+        berubah = true
+      }
+      if (berubah) {
+        o.branchStock = bs
+        o.stock = Object.values(bs).reduce((a, x) => a + (Number(x) || 0), 0)
+      }
+      return o
+    }
+    out.products = (dbLama.products || []).map(p => {
+      if (!p || tanpaStokServer(p)) return p
+      if (Array.isArray(p.variants) && p.variants.length) {
+        const o = klonServer(p)
+        o.variants = p.variants.map(v => terapkan(v, p.id, v.id))
+        o.stock = o.variants.reduce((a, v) => a + (Number(v.stock) || 0), 0)
+        return o
+      }
+      return terapkan(p, p.id, '')
+    })
+  }
+  return out
+}
+
+export function rekonstruksiPushTerbatasServer(dbBaru, dbLama, idSendiri) {
+  const peran = peranPegawaiServer(dbLama, idSendiri)
+  if (!ROLE_TERBATAS_SERVER.includes(peran)) return null
+  const cabang = cabangSendiriServer(dbLama, idSendiri)
+  const branchId = cabang?.id || null
+  const out = klonServer(dbLama)
+  const push = dbBaru && typeof dbBaru === 'object' ? dbBaru : {}
+  // Profil + kredensial sendiri.
+  const lamaSaya = (dbLama.employees || []).find(e => String(e.id) === String(idSendiri))
+  const baruSaya = (Array.isArray(push.employees) ? push.employees : []).find(e => String(e?.id) === String(idSendiri))
+  out.employees = (dbLama.employees || []).map(e =>
+    String(e.id) === String(idSendiri) ? barisProfilSendiriServer(lamaSaya, baruSaya, dbLama) : e)
+  // Absensi/izin/rekap sudah digabung aman di pulihkanKredensial.
+  for (const k of ['attendance', 'deletedAttendance', 'attendanceRekap', 'tk_leaves'])
+    if (push[k] !== undefined) out[k] = klonServer(push[k])
+  // Klaim pengeluaran: F2 (baris diputuskan utuh dari server).
+  out.tk_expense_claims = gabungKlaimServer(dbLama, push, idSendiri, false)
+  // Opname: hanya record baru cabang sendiri, pelaku sendiri,
+  // produk berstok yang dikenal.
+  const produkLama = new Map((dbLama.products || []).map(p => [String(p.id), p]))
+  const opnameLama = Array.isArray(dbLama.opname) ? dbLama.opname : []
+  const idOpnameLama = new Set(opnameLama.map(r => String(r?.id)))
+  const opnameBaru = []
+  if (branchId) for (const r of Array.isArray(push.opname) ? push.opname : []) {
+    if (!r || idOpnameLama.has(String(r.id))) continue
+    const p = produkLama.get(String(r.productId))
+    if (!p || tanpaStokServer(p)) continue
+    if (String(r.branchId) !== String(branchId)) continue
+    opnameBaru.push({ ...klonServer(r), branchId, branchName: cabang.name, employeeId: idSendiri, employeeRole: peran })
+  }
+  out.opname = [...opnameLama, ...opnameBaru]
+  const fisikOpname = new Map(opnameBaru.map(r => [String(r.productId), Math.max(0, Math.floor(Number(r.physicalStock) || 0))]))
+  // Produk.
+  const pushProduk = new Map((Array.isArray(push.products) ? push.products : []).map(p => [String(p?.id), p]))
+  const stokCabangLainSama = (baruItem, lamaItem) => {
+    const a = baruItem?.branchStock || {}, b = lamaItem?.branchStock || {}
+    const kunci = new Set([...Object.keys(a), ...Object.keys(b)])
+    for (const k of kunci) if (String(k) !== String(branchId) && (Number(a[k]) || 0) !== (Number(b[k]) || 0)) return false
+    return true
+  }
+  out.products = (dbLama.products || []).map(p => {
+    const q = pushProduk.get(String(p.id))
+    if (!q || !branchId) return p
+    if (peran === 'admin-gudang') {
+      // Inventory cabang sendiri: field produk boleh berubah, stok
+      // cabang lain + rak global + penanda hapus tidak.
+      const hasil = klonServer(q)
+      hasil.id = p.id
+      hasil.racks = klonServer(p.racks)
+      // S9: harga/modal/diskon produk yang sudah ada hanya Admin
+      // utama; Admin Gudang mengelola stok/inventory cabang sendiri.
+      for (const k of ['price', 'buyPrice', 'modalPerPorsi', 'discount', 'wholesalePrice', 'trackStock', 'stockMode'])
+        if (k in p) hasil[k] = p[k]; else delete hasil[k]
+      const gabungCabang = (baruItem, lamaItem) => {
+        const bs = { ...(lamaItem?.branchStock || {}) }
+        const qtyBaru = Math.max(0, Math.floor(Number(baruItem?.branchStock?.[branchId]) || 0))
+        if (qtyBaru > 0) bs[branchId] = qtyBaru; else delete bs[branchId]
+        baruItem.branchStock = bs
+        baruItem.stock = Object.values(bs).reduce((a, b) => a + (Number(b) || 0), 0)
+        if (lamaItem?.damagedBranchStock || baruItem.damagedBranchStock) {
+          const ds = { ...(lamaItem?.damagedBranchStock || {}) }
+          const dBaru = Math.max(0, Math.floor(Number(baruItem.damagedBranchStock?.[branchId]) || 0))
+          if (dBaru > 0) ds[branchId] = dBaru; else delete ds[branchId]
+          baruItem.damagedBranchStock = ds
+          baruItem.damagedStock = Object.values(ds).reduce((a, b) => a + (Number(b) || 0), 0)
+        }
+      }
+      if (Array.isArray(hasil.variants) && hasil.variants.length) {
+        const lamaVar = new Map((p.variants || []).map(v => [String(v.id), v]))
+        hasil.variants = hasil.variants.map(v => {
+          const lv = lamaVar.get(String(v.id))
+          if (lv) {
+            gabungCabang(v, lv)
+            for (const k of ['price', 'buyPrice', 'modalPerPorsi'])
+              if (k in lv) v[k] = lv[k]; else delete v[k]
+          }
+          else { const qty = Math.max(0, Math.floor(Number(v.branchStock?.[branchId]) || 0)); v.branchStock = qty > 0 ? { [branchId]: qty } : {}; v.stock = qty }
+          return v
+        })
+        // Varian lama yang dibuang dari payload tetap dipertahankan
+        // bila masih punya stok cabang lain (tidak menghapus global).
+        for (const lv of p.variants || [])
+          if (!hasil.variants.some(v => String(v.id) === String(lv.id))
+            && Object.entries(lv.branchStock || {}).some(([k, qty]) => String(k) !== String(branchId) && qty > 0))
+            hasil.variants.push(klonServer(lv))
+        hasil.stock = hasil.variants.reduce((a, v) => a + (v.stock || 0), 0)
+        delete hasil.branchStock
+      } else gabungCabang(hasil, p)
+      if (tanpaStokServer(hasil)) {
+        hasil.stock = 0; hasil.branchStock = {}; hasil.minStock = 0
+        delete hasil.damagedStock; delete hasil.damagedBranchStock
+        if (Array.isArray(hasil.variants)) hasil.variants.forEach(v => { v.stock = 0; v.branchStock = {} })
+      }
+      return hasil
+    }
+    // Crew/Gudang: hanya stok cabang sendiri yang cocok dengan record
+    // opname baru; semua field lain dari nilai tersimpan.
+    if (!fisikOpname.has(String(p.id)) || tanpaStokServer(p)) return p
+    const fisik = fisikOpname.get(String(p.id))
+    const hasil = klonServer(p)
+    if (Array.isArray(hasil.variants) && hasil.variants.length) {
+      // Distribusi varian dari payload diterima hanya bila total
+      // cabang sendiri = fisik opname dan cabang lain tidak berubah.
+      const qVars = Array.isArray(q.variants) ? q.variants : []
+      const totalPush = qVars.reduce((a, v) => a + (Math.max(0, Math.floor(Number(v?.branchStock?.[branchId]) || 0))), 0)
+      const cabangLainSama = hasil.variants.every(lv => {
+        const qv = qVars.find(v => String(v.id) === String(lv.id))
+        return qv && stokCabangLainSama(qv, lv)
+      })
+      if (totalPush === fisik && cabangLainSama) {
+        hasil.variants = hasil.variants.map(lv => {
+          const qv = qVars.find(v => String(v.id) === String(lv.id))
+          const bs = { ...(lv.branchStock || {}) }
+          const qty = Math.max(0, Math.floor(Number(qv.branchStock?.[branchId]) || 0))
+          if (qty > 0) bs[branchId] = qty; else delete bs[branchId]
+          return { ...lv, branchStock: bs, stock: Object.values(bs).reduce((a, b) => a + (Number(b) || 0), 0) }
+        })
+        hasil.stock = hasil.variants.reduce((a, v) => a + (v.stock || 0), 0)
+      }
+    } else {
+      const bs = { ...(hasil.branchStock || {}) }
+      if (fisik > 0) bs[branchId] = fisik; else delete bs[branchId]
+      hasil.branchStock = bs
+      hasil.stock = Object.values(bs).reduce((a, b) => a + (Number(b) || 0), 0)
+    }
+    // Rak: diterima hanya bila jumlahnya sama dengan stok total hasil.
+    if (Array.isArray(q.racks) && q.racks.reduce((a, r) => a + (Math.max(0, Math.floor(Number(r?.qty) || 0))), 0) === hasil.stock)
+      hasil.racks = klonServer(q.racks)
+    return hasil
+  })
+  // Produk baru hanya Admin Gudang, stok hanya cabang sendiri.
+  if (peran === 'admin-gudang' && branchId) {
+    for (const q of Array.isArray(push.products) ? push.products : []) {
+      if (!q?.id || produkLama.has(String(q.id))) continue
+      const hasil = klonServer(q)
+      const pangkasBaru = item => {
+        const qty = Math.max(0, Math.floor(Number(item.branchStock?.[branchId]) || 0))
+        item.branchStock = qty > 0 ? { [branchId]: qty } : {}
+        item.stock = qty
+        delete item.damagedBranchStock; delete item.damagedStock
+      }
+      if (Array.isArray(hasil.variants) && hasil.variants.length) {
+        hasil.variants.forEach(pangkasBaru)
+        hasil.stock = hasil.variants.reduce((a, v) => a + (v.stock || 0), 0)
+        delete hasil.branchStock
+      } else pangkasBaru(hasil)
+      if (tanpaStokServer(hasil)) { hasil.stock = 0; hasil.branchStock = {}; hasil.minStock = 0 }
+      out.products.push(hasil)
+    }
+  }
+  // Move stok: hanya move opname baru (Admin Gudang + adjustment).
+  if (Array.isArray(dbLama.tk_stock_moves) || Array.isArray(push.tk_stock_moves)) {
+    const lamaMoves = Array.isArray(dbLama.tk_stock_moves) ? dbLama.tk_stock_moves : []
+    const kunciMove = m => JSON.stringify([m?.id, m?.date, m?.productId, m?.qty, m?.type, m?.ref])
+    const ada = new Set(lamaMoves.map(kunciMove))
+    const tipeBoleh = peran === 'admin-gudang' ? ['opname', 'adjustment'] : ['opname']
+    const baruMoves = (Array.isArray(push.tk_stock_moves) ? push.tk_stock_moves : [])
+      .filter(m => m && !ada.has(kunciMove(m)) && tipeBoleh.includes(m.type) && produkLama.has(String(m.productId)))
+    out.tk_stock_moves = [...baruMoves, ...lamaMoves].slice(0, 5000)
+  }
+  // Lot: qty hanya berubah untuk produk yang diopname (Crew/Gudang)
+  // atau bebas qty (Admin Gudang); field lain dari nilai tersimpan.
+  if (Array.isArray(dbLama.tk_lots) || Array.isArray(push.tk_lots)) {
+    const pushLot = new Map((Array.isArray(push.tk_lots) ? push.tk_lots : []).map(l => [String(l?.id), l]))
+    out.tk_lots = (dbLama.tk_lots || []).map(l => {
+      const q = pushLot.get(String(l.id))
+      if (!q) return l
+      if (peran !== 'admin-gudang' && !fisikOpname.has(String(l.productId))) return l
+      return { ...l, qty: Math.max(0, Math.floor(Number(q.qty) || 0)) }
+    })
+    if (peran === 'admin-gudang')
+      for (const q of Array.isArray(push.tk_lots) ? push.tk_lots : [])
+        if (q?.id && !(dbLama.tk_lots || []).some(l => String(l.id) === String(q.id)) && produkLama.has(String(q.productId)))
+          out.tk_lots.push(klonServer(q))
+  }
+  // Audit: hanya entri baru entity yang relevan peran ini.
+  if (Array.isArray(dbLama.tk_audit_log) || Array.isArray(push.tk_audit_log)) {
+    const lamaAudit = Array.isArray(dbLama.tk_audit_log) ? dbLama.tk_audit_log : []
+    const idLama = new Set(lamaAudit.map(a => String(a?.id)))
+    const entityBoleh = peran === 'admin-gudang' ? ['opname', 'produk'] : ['opname']
+    const baruAudit = (Array.isArray(push.tk_audit_log) ? push.tk_audit_log : [])
+      .filter(a => a && !idLama.has(String(a.id)) && entityBoleh.includes(a.entity))
+    out.tk_audit_log = [...baruAudit, ...lamaAudit].slice(0, 5000)
+  }
+  return out
+}
+// Guard push karyawan umum (kasir/manajer/karyawan): settings +
+// daftar karyawan tidak berubah kecuali baris sendiri field aman
+// profil/PIN/sidik jari/kode ID. Operasional lain mengikuti lama.
+export function dorongPegawaiUmumSahServer(dbBaru, dbLama, idSendiri) {
+  if (!samaKanonik(dbBaru.settings, dbLama.settings)) return false
+  if (!samaKanonik(dbBaru.deletedEmployees, dbLama.deletedEmployees)) return false
+  const a = Array.isArray(dbBaru.employees) ? dbBaru.employees : []
+  const b = Array.isArray(dbLama.employees) ? dbLama.employees : []
+  if (a.length !== b.length) return false
+  return b.every(row => {
+    const baru = a.find(x => String(x?.id) === String(row?.id))
+    if (!baru) return false
+    if (samaKanonik(baru, row)) return true
+    if (String(row.id) !== String(idSendiri)) return false
+    // Baris sendiri harus persis hasil sanitasi profil server.
+    return samaKanonik(baru, barisProfilSendiriServer(row, baru, dbLama))
+  })
+}
+
 export function dbUntukPegawai(db, idSendiri) {
   if (!db) return db
+  const peran = peranPegawaiServer(db, idSendiri)
   const out = JSON.parse(JSON.stringify(db))
   if (out.settings) {
     delete out.settings.adminPinHash; delete out.settings.adminPin
@@ -419,11 +932,8 @@ export function dbUntukPegawai(db, idSendiri) {
     // karyawan tidak menerima username admin maupun kunci publik sidik
     // jari login admin. Dipulihkan server saat push (pulihkanKredensial).
     delete out.settings.adminUsername; delete out.settings.adminSidikJariCreds
+    delete out.settings.adminIdCardCode; delete out.settings.adminPhoto
   }
-  if (Array.isArray(out.employees)) for (const e of out.employees) {
-    if (e && String(e.id) !== String(idSendiri)) { delete e.pin; delete e.credId; delete e.sidikJariCreds; delete e.faceDescriptor }
-  }
-  if (Array.isArray(out.customers)) for (const c of out.customers) if (c) delete c.portalPinHash
   for (const k of KUNCI_KUPON) delete out[k]
   if (Array.isArray(out.attendance))
     out.attendance = absensiTerakhirServer(
@@ -436,6 +946,62 @@ export function dbUntukPegawai(db, idSendiri) {
   if (Array.isArray(out.attendanceRekap))
     out.attendanceRekap = bersihkanRekapServer(out.attendanceRekap)
       .filter(a => String(a.employeeId) === String(idSendiri))
+  // Data pribadi HR hanya milik sendiri (semua role karyawan).
+  for (const k of ['tk_contracts', 'tk_expense_claims', 'tk_schedules', 'tk_timesheets'])
+    if (Array.isArray(out[k]) && peran !== 'manajer')
+      out[k] = out[k].filter(r => String(r?.employeeId) === String(idSendiri))
+  if (out.tk_leave_balances && typeof out.tk_leave_balances === 'object' && peran !== 'manajer') {
+    if (Array.isArray(out.tk_leave_balances.balances))
+      out.tk_leave_balances = { ...out.tk_leave_balances, balances: out.tk_leave_balances.balances.filter(r => String(r?.employeeId) === String(idSendiri)) }
+    else if (Array.isArray(out.tk_leave_balances))
+      out.tk_leave_balances = out.tk_leave_balances.filter(r => String(r?.employeeId) === String(idSendiri))
+  }
+  if (ROLE_TERBATAS_SERVER.includes(peran)) {
+    // Crew/Gudang/Admin Gudang: daftar putih ketat. Tidak ada
+    // transaksi/pelanggan/keuangan/kupon/karyawan lain/modal (kecuali
+    // modal untuk Admin Gudang inventory cabang sendiri).
+    const cabang = cabangSendiriServer(db, idSendiri)
+    const branchId = cabang?.id || null
+    const settings = {}
+    for (const k of ['shopName', 'logo', 'businessMode', 'ppnOn', 'ppnRate', 'pinSalt',
+      'officeLat', 'officeLng', 'officeRadius', 'shiftStart', 'shiftEnd', 'roles'])
+      if (out.settings?.[k] !== undefined) settings[k] = out.settings[k]
+    settings.activeBranchId = branchId || undefined
+    const terbatas = {
+      settings,
+      branches: cabang ? [klonServer(cabang)] : [],
+      employees: (out.employees || []).filter(e => String(e.id) === String(idSendiri)),
+      products: (db.products || []).map(p => produkUntukTerbatasServer(p, peran, branchId)),
+      attendance: out.attendance || [],
+      deletedAttendance: out.deletedAttendance || [],
+      attendanceRekap: out.attendanceRekap || [],
+      tk_leaves: out.tk_leaves || [],
+      opname: (Array.isArray(db.opname) ? db.opname : []).filter(r => branchId && String(r?.branchId) === String(branchId)),
+      tk_stock_moves: (Array.isArray(db.tk_stock_moves) ? db.tk_stock_moves : []).filter(m => m?.type === 'opname'),
+      tk_lots: Array.isArray(db.tk_lots) ? klonServer(db.tk_lots) : [],
+      tk_warehouses: Array.isArray(db.tk_warehouses) ? klonServer(db.tk_warehouses) : [],
+      tk_locations: Array.isArray(db.tk_locations) ? klonServer(db.tk_locations) : [],
+    }
+    for (const k of ['tk_contracts', 'tk_expense_claims', 'tk_schedules', 'tk_timesheets', 'tk_leave_balances', 'tk_overtime_rules'])
+      if (out[k] !== undefined) terbatas[k] = out[k]
+    return terbatas
+  }
+  // Kasir/manajer/karyawan umum: operasional seperti lama, tetapi
+  // data sensitif rekan (gaji/HP/alamat/username/kontak darurat/
+  // biometrik/PIN) tidak ikut. Manajer HR tetap melihat gaji rekan
+  // untuk modul HR-nya, tanpa PIN/biometrik/username.
+  if (Array.isArray(out.employees)) out.employees = out.employees.map(e => {
+    if (!e || String(e.id) === String(idSendiri)) return e
+    const c = { ...e }
+    delete c.pin; delete c.credId; delete c.sidikJariCreds; delete c.faceDescriptor
+    delete c.username; delete c.idCardCode
+    if (peran !== 'manajer') {
+      delete c.baseSalary; delete c.allowance; delete c.phone; delete c.address
+      delete c.emergencyName; delete c.emergencyPhone; delete c.emergencyRelation
+    }
+    return c
+  })
+  if (Array.isArray(out.customers)) for (const c of out.customers) if (c) delete c.portalPinHash
   return out
 }
 // Pasangan redaksi di arah push: kredensial teredaksi dipulihkan
@@ -455,7 +1021,7 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
   const pegawai = isi?.peran !== 'admin'
   if (dbLama.settings) {
     if (!dbBaru.settings || typeof dbBaru.settings !== 'object') dbBaru.settings = {}
-    for (const k of ['adminPinHash', 'adminPin', 'adminUsername', 'adminName', 'adminSidikJariCreds']) {
+    for (const k of ['adminPinHash', 'adminPin', 'adminUsername', 'adminName', 'adminSidikJariCreds', 'adminIdCardCode', 'adminPhoto']) {
       if (dbLama.settings[k] === undefined) continue
       if (pegawai || dbBaru.settings[k] === undefined) dbBaru.settings[k] = dbLama.settings[k]
     }
@@ -475,6 +1041,33 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
   }
   pulihkanBaris(dbBaru.employees, dbLama.employees, ['pin', 'credId', 'sidikJariCreds', 'faceDescriptor'], pegawai ? isi.id : null)
   pulihkanBaris(dbBaru.customers, dbLama.customers, ['portalPinHash'], null)
+
+  // Redaksi data rekan/HR (2027-01-02): field sensitif karyawan lain
+  // yang absen di push dipulihkan; baris HR orang lain digabung utuh
+  // supaya salinan terfilter tidak menghapusnya.
+  if (pegawai) {
+    pulihkanBaris(dbBaru.employees, dbLama.employees,
+      ['username', 'baseSalary', 'allowance', 'phone', 'address',
+       'emergencyName', 'emergencyPhone', 'emergencyRelation', 'idCardCode'], isi.id)
+    const peranPush = peranPegawaiServer(dbLama, isi.id)
+    if (peranPush !== 'manajer') {
+      for (const k of ['tk_contracts', 'tk_expense_claims', 'tk_schedules', 'tk_timesheets']) {
+        if (!Array.isArray(dbLama[k]) && !Array.isArray(dbBaru[k])) continue
+        const orangLain = (Array.isArray(dbLama[k]) ? dbLama[k] : []).filter(r => String(r?.employeeId) !== String(isi.id))
+        const milikPush = (Array.isArray(dbBaru[k]) ? dbBaru[k] : []).filter(r => String(r?.employeeId) === String(isi.id))
+        dbBaru[k] = [...orangLain, ...milikPush]
+      }
+      if (dbLama.tk_leave_balances?.balances || dbBaru.tk_leave_balances?.balances) {
+        const lamaBal = Array.isArray(dbLama.tk_leave_balances?.balances) ? dbLama.tk_leave_balances.balances : []
+        const baruBal = Array.isArray(dbBaru.tk_leave_balances?.balances) ? dbBaru.tk_leave_balances.balances : []
+        dbBaru.tk_leave_balances = {
+          ...(dbLama.tk_leave_balances || {}),
+          balances: [...lamaBal.filter(r => String(r?.employeeId) !== String(isi.id)),
+            ...baruBal.filter(r => String(r?.employeeId) === String(isi.id))],
+        }
+      }
+    }
+  }
   // Kupon/gift card: push karyawan tidak bisa menghapus/membuat/
   // mengubah kode/saldo (pemakaian lewat /api/kupon coupon-redeem);
   // admin hanya kunci ABSEN yang dipulihkan.
@@ -848,8 +1441,29 @@ export function buatServer(poolOverride) {
         // Kredensial teredaksi dipulihkan dari db tersimpan supaya
         // push karyawan tidak menghapus/menetapkan hash PIN siapa pun.
         pulihkanKredensial(body.db, sekarang, isi)
-        if (isi.peran !== 'admin' && !dorongKaryawanSah(body.db, sekarang, isi.id))
-          return kirim(403, { error: 'Akun karyawan tidak boleh mengubah pengaturan toko atau daftar karyawan.' })
+        // Guard per-role cerminan _cloud-core: role terbatas
+        // direkonstruksi server; umum field aman profil saja.
+        if (isi.peran !== 'admin') {
+          const peran = peranPegawaiServer(sekarang, isi.id)
+          if (!peran) return kirim(401, { error: 'Sesi tidak sah — masuk lewat portal.' })
+          if (ROLE_TERBATAS_SERVER.includes(peran)) {
+            const hasil = rekonstruksiPushTerbatasServer(body.db, sekarang, isi.id)
+            if (!hasil) return kirim(403, { error: 'Push ditolak guard role.' })
+            body.db = hasil
+          } else {
+            const barisPushSaya = (Array.isArray(body.db.employees) ? body.db.employees : []).find(e => String(e?.id) === String(isi.id))
+            if (barisPushSaya && barisPushSaya.sidikJariCreds !== undefined && !sidikJariCredsSah(barisPushSaya.sidikJariCreds))
+              return kirim(403, { error: 'Kredensial sidik jari tidak sah.' })
+            if (!samaKanonik(body.db.settings, sekarang.settings))
+              return kirim(403, { error: 'Akun karyawan tidak boleh mengubah pengaturan toko.' })
+            // F1: kasir/manajer/karyawan biasa juga direkonstruksi
+            // allowlist per role — products/branches/txs lama/jurnal
+            // lama tidak bisa diubah bebas lewat payload.
+            const hasilUmum = rekonstruksiPushUmumServer(body.db, sekarang, isi.id)
+            if (!hasilUmum) return kirim(403, { error: 'Push ditolak guard role.' })
+            body.db = hasilUmum
+          }
+        }
         await simpanDb(body.db)
         // PIN sendiri baru saja diganti lewat push ini: token lama
         // langsung mati (cv berubah), kirim token pengganti.
@@ -869,6 +1483,8 @@ export function buatServer(poolOverride) {
         if (isi.peran === 'pelanggan') return kirim(403, { error: 'Akun pelanggan tidak boleh melakukan aksi ini.' })
         const db = await tarikDb()
         if (!db || !tokenSahUntukDb(isi, db)) return kirim(401, { error: 'Sesi tidak sah — login ulang lewat portal.' })
+        if (isi.peran !== 'admin' && !['kasir', 'manajer'].includes(peranPegawaiServer(db, isi.id)))
+          return kirim(403, { error: 'Role Anda tidak memakai kupon/gift card.' })
         if (body.action === 'coupon-check') return kirim(200, cekKuponServer(db, body.code, body.subtotal))
         if (body.action === 'gift-check') return kirim(200, cekGiftServer(db, body.code))
         if (body.action === 'coupon-redeem') {

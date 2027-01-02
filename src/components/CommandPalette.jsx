@@ -10,13 +10,14 @@ import { MENU_FLAT } from '../lib/menu.js'
 import { BarcodeScannerModal } from './BarcodeScannerModal.jsx'
 import { terapkanAsalTombol } from '../lib/motion.js'
 import { toast } from '@/components/ui/use-toast.jsx'
+import { tanpaStok } from '../lib/variants.js'
 
 // SKU produk: pakai sku/code/barcode bila ada (produk baru), kalau tidak id.
 export function productSku(p) {
   return p.sku || p.code || p.barcode || p.id
 }
 
-export default function CommandPalette({ open, onClose, menuItems = null, roleLabel = 'Admin', posPath = '/admin/pos', showEmployees = true, canViewInventory = true }) {
+export default function CommandPalette({ open, onClose, menuItems = null, roleLabel = 'Admin', posPath = '/admin/pos', showEmployees = true, canViewInventory = true, inventoryPath = '/admin/inventori' }) {
   const MENU_SOURCE = menuItems || MENU_FLAT
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
@@ -81,7 +82,7 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
     // lagi). Bila sesi kasir belum dibuka, POS menolak dengan toast.
     onClose(); navigate(posPath + '?add=' + encodeURIComponent(p.id))
   }
-  const goStock = p => { onClose(); navigate(`/admin/inventori?q=${encodeURIComponent(productSku(p))}`) }
+  const goStock = p => { onClose(); navigate(`${inventoryPath}?q=${encodeURIComponent(productSku(p))}`) }
   const goEmployee = () => { onClose(); navigate('/admin/pegawai') }
 
   // Scan barcode dari palette: cocok persis barcode/code/SKU (pola POS
@@ -180,13 +181,13 @@ export default function CommandPalette({ open, onClose, menuItems = null, roleLa
                       className={`px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/70 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 flex items-center justify-between gap-2 ${selCls(sel === i)}`}>
                       <button onClick={() => goPos(p)} className="min-w-0 text-left">
                         <p className="font-semibold text-slate-900 dark:text-white truncate">{p.name}</p>
-                        <p className="font-mono text-[11px] text-slate-400 dark:text-slate-500">{productSku(p)} • Stok {p.stock} • {rp(p.price)}</p>
+                        <p className="font-mono text-[11px] text-slate-400 dark:text-slate-500">{productSku(p)} • {tanpaStok(p) ? 'Tanpa stok' : `Stok ${p.stock}`} • {rp(p.price)}</p>
                       </button>
                       <div className="flex items-center gap-1 shrink-0">
-                        <button onClick={() => goPos(p)}
-                          className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px]">+ POS</button>
-                        <button onClick={() => goStock(p)}
-                          className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-600/10 hover:bg-blue-100 dark:hover:bg-blue-600/20 text-blue-700 dark:text-blue-300 font-semibold text-[11px]">Stok</button>
+                        {posPath && <button onClick={() => goPos(p)}
+                          className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px]">+ POS</button>}
+                        {canViewInventory && <button onClick={() => goStock(p)}
+                          className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-600/10 hover:bg-blue-100 dark:hover:bg-blue-600/20 text-blue-700 dark:text-blue-300 font-semibold text-[11px]">Stok</button>}
                       </div>
                     </div>
                   )

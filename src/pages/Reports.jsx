@@ -44,8 +44,8 @@ export default function Reports() {
     const employees = db?.employees || []
     const attendance = absensiTampil(db) // riwayat lokal + terakhir cloud
     return {
-      summary: summarizeRange(txs, expenses, startDate, endDate),
-      best: salesByProduct(txs, startDate, endDate).slice(0, 6),
+      summary: summarizeRange(txs, expenses, startDate, endDate, db?.tk_pos_returns || []),
+      best: salesByProduct(txs, startDate, endDate, db?.tk_pos_returns || []).slice(0, 6),
       txsFiltered: filterByDateRange(txs, startDate, endDate, 'date'),
       piutang: receivablesReport(invoices, startDate, endDate),
       hadir: attendanceInRange(attendance, [...employees, ...(db?.deletedEmployees || []).filter(d => !employees.some(e => String(e.id) === String(d.id)))], startDate, endDate),
@@ -77,8 +77,10 @@ export default function Reports() {
   const exportRingkasan = () => {
     const rows = [
       { uraian: 'Periode', nilai: rangeLabel },
-      { uraian: 'Omzet', nilai: summary.omzet },
-      { uraian: 'Laba kotor', nilai: summary.labaKotor },
+      { uraian: 'Omset (net retur, tanpa PPN/ongkir)', nilai: summary.omzet },
+      { uraian: 'HPP (snapshot modal, net retur)', nilai: summary.hpp },
+      { uraian: 'Laba kotor (omset - HPP)', nilai: summary.labaKotor },
+      { uraian: 'Beban barang rusak retur', nilai: summary.bebanRusak },
       { uraian: 'Pengeluaran', nilai: summary.pengeluaran },
       { uraian: 'Laba bersih (laba kotor - pengeluaran)', nilai: summary.labaBersih },
       { uraian: 'Jumlah transaksi', nilai: summary.jumlahTransaksi },
@@ -91,8 +93,8 @@ export default function Reports() {
     ]))
   }
   const exportProduk = () => downloadCSV(csvFilename('produk-terlaris'), toCSV(
-    salesByProduct(db.txs || [], startDate, endDate),
-    [{ key: 'name', header: 'Produk' }, { key: 'qty', header: 'Qty terjual' }, { key: 'omzet', header: 'Omzet (Rp)' }],
+    salesByProduct(db.txs || [], startDate, endDate, db.tk_pos_returns || []),
+    [{ key: 'name', header: 'Produk' }, { key: 'qty', header: 'Qty net retur' }, { key: 'omzet', header: 'Omset (Rp)' }, { key: 'hpp', header: 'HPP (Rp)' }, { key: 'laba', header: 'Laba (Rp)' }],
   ))
   const exportTransaksi = () => downloadCSV(csvFilename('transaksi'), toCSV(
     txsFiltered.map(t => ({
@@ -152,12 +154,14 @@ export default function Reports() {
       </div>
 
       {/* Ringkasan */}
-      <div className="grid grid-cols-2 gap-4 mb-6 lg:grid-cols-[1.1fr_1fr_1.4fr_1fr]">
-        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Pendapatan</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.omzet)}</div><div className="text-xs text-muted-foreground mt-1">{summary.jumlahTransaksi} transaksi · {summary.itemTerjual} item</div></div>
-        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Pengeluaran</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.pengeluaran)}</div></div>
-        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Laba kas</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.omzet - summary.pengeluaran)}</div><div className="text-xs text-muted-foreground mt-1">Laba kotor {rp(summary.labaKotor)} · bersih {rp(summary.labaBersih)}</div></div>
-        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Piutang</div><div className="font-display text-lg font-semibold mt-1">{rp(piutang.totalPiutang)}</div><div className="text-xs text-muted-foreground mt-1">{piutang.unpaid.length} invoice belum dibayar</div></div>
+      <div className="grid grid-cols-2 gap-4 mb-6 lg:grid-cols-5">
+        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Omset</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.omzet)}</div><div className="text-xs text-muted-foreground mt-1">{summary.jumlahTransaksi} transaksi · {summary.itemTerjual} item net retur{summary.totalRetur > 0 ? ` · retur ${rp(summary.totalRetur)}` : ''}</div></div>
+        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">HPP</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.hpp)}</div><div className="text-xs text-muted-foreground mt-1">Snapshot modal per item/porsi</div></div>
+        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Laba kotor</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.labaKotor)}</div><div className="text-xs text-muted-foreground mt-1">Omset − HPP</div></div>
+        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Pengeluaran</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.pengeluaran)}</div>{summary.bebanRusak > 0 && <div className="text-xs text-muted-foreground mt-1">+ beban rusak retur {rp(summary.bebanRusak)}</div>}</div>
+        <div className="card p-4"><div className="text-[12px] font-medium text-muted-foreground">Laba bersih</div><div className="font-display text-lg font-semibold mt-1">{rp(summary.labaBersih)}</div><div className="text-xs text-muted-foreground mt-1">Piutang belum dibayar {rp(piutang.totalPiutang)}</div></div>
       </div>
+      <p className="text-[12px] text-muted-foreground -mt-3 mb-5">Omset = harga item sesudah diskon produk, dikurangi kupon/loyalitas dan retur; PPN serta ongkir bukan omset, gift card adalah alat bayar. Transaksi dibatalkan tidak dihitung. Produk cafe tanpa stok: HPP dari modal per porsi yang tersimpan di transaksi.</p>
 
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-3.5 mb-5">
         <div className="card p-5">
@@ -174,8 +178,9 @@ export default function Reports() {
           {best.length > 0 && (
             <div className="mt-3 space-y-1">
               {best.map(b => (
-                <div key={b.name} className="flex justify-between text-[13px]">
-                  <span>{b.name}</span><span className="font-semibold">{b.qty} terjual · {rp(b.omzet)}</span>
+                <div key={b.name} className="flex flex-wrap justify-between gap-x-3 text-[13px]">
+                  <span>{b.name}</span>
+                  <span className="font-semibold">{b.qty} terjual · omset {rp(b.omzet)} · HPP {rp(b.hpp)} · laba {rp(b.laba)}</span>
                 </div>
               ))}
             </div>

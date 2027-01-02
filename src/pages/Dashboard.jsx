@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { loadDB, rp } from '../lib/store.js'
 import { getCurrentRole, canAccess } from '../lib/permissions.js'
 import { getLowStock, getOutOfStock } from '../lib/stock.js'
-import { summarize } from '../lib/report.js'
+import { summarize, summarizeRange, txOmzet, txHpp } from '../lib/report.js'
 import { AreaChart, Area, XAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import {
   Banknote, TrendingUp, ReceiptText, PackageX, Package, Users, ShoppingCart,
@@ -45,17 +45,16 @@ export default function Dashboard() {
     ? Math.round(((omzetMingguIni - omzetMingguLalu) / omzetMingguLalu) * 100)
     : null // minggu lalu belum ada penjualan -> tidak ada pembanding yang jujur
   // Laba bersih keseluruhan (nyata): laba kotor semua transaksi - semua pengeluaran.
-  const labaBersihAll = db.txs.reduce((s,t)=>s+(t.items||[]).reduce((a,i)=>a+((i.price-(i.cost||0))*i.qty),0),0)
-    - db.expenses.reduce((s,x)=>s+(x.amount||0),0)
+  const labaBersihAll = summarizeRange(db.txs, db.expenses, '', '', db.tk_pos_returns || []).labaBersih
 
   // Laporan ringkas — periode hari & minggu, dihitung on-render
-  const today = summarize(db.txs, db.expenses, 'day')
-  const thisWeek = summarize(db.txs, db.expenses, 'week')
+  const today = summarize(db.txs, db.expenses, 'day', new Date(), db.tk_pos_returns || [])
+  const thisWeek = summarize(db.txs, db.expenses, 'week', new Date(), db.tk_pos_returns || [])
   const growthDelta = today.deltaVsKemarin
   // Sparkline tren 7 hari dari data nyata yang sama dengan grafik utama.
   const sparkOmzet = buildDailySeries(db.txs, 7).map(p => p.v)
-  const sparkTransaksi = buildDailySeries(db.txs.map(t => ({ ...t, total: 1 })), 7).map(p => p.v)
-  const sparkLaba = buildDailySeries(db.txs.map(t => ({ ...t, total: (t.items || []).reduce((a, i) => a + ((i.price - (i.cost || 0)) * i.qty), 0) })), 7).map(p => p.v)
+  const sparkTransaksi = buildDailySeries(db.txs, 7, () => 1).map(p => p.v)
+  const sparkLaba = buildDailySeries(db.txs, 7, t => txOmzet(t) - txHpp(t)).map(p => p.v)
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
@@ -188,7 +187,7 @@ export default function Dashboard() {
 }
 // Omzet harian dari transaksi nyata selama N hari terakhir (termasuk hari ini).
 // v = omzet Rupiah hari itu; d = label hari (nama hari untuk 7 hari, tgl/bln untuk 30 hari).
-function buildDailySeries(txs, days) {
+function buildDailySeries(txs, days, nilai = txOmzet) {
   const now = new Date()
   const start = new Date(now)
   start.setHours(0, 0, 0, 0)
@@ -205,7 +204,7 @@ function buildDailySeries(txs, days) {
     const d = new Date(t.date)
     if (isNaN(d)) continue
     const p = byKey.get(d.toDateString())
-    if (p) p.v += t.total || 0
+    if (p) p.v += nilai(t) || 0
   }
   return series
 }
@@ -226,8 +225,8 @@ function weeklyOmzet(txs, now = new Date()) {
   for (const t of txs || []) {
     const d = new Date(t.date)
     if (isNaN(d)) continue
-    if (d >= awalMingguIni) omzetMingguIni += t.total || 0
-    else if (d >= awalMingguLalu) omzetMingguLalu += t.total || 0
+    if (d >= awalMingguIni) omzetMingguIni += txOmzet(t)
+    else if (d >= awalMingguLalu) omzetMingguLalu += txOmzet(t)
   }
   return { omzetMingguIni, omzetMingguLalu }
 }

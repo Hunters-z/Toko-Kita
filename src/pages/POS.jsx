@@ -19,7 +19,7 @@ import { waLink } from '../lib/marketing.js'
 import { formatRibuan, digitSaja } from '../lib/formFormat.js'
 import { getAverageCost } from '../lib/inventory.js'
 import ProductPhoto from '../components/ProductPhoto.jsx'
-import { variantsOf, variantById, productStock, stockFor, basePriceFor, cartLineKey, applyVariantDelta, lineName } from '../lib/variants.js'
+import { variantsOf, variantById, productStock, stockFor, basePriceFor, cartLineKey, applyVariantDelta, lineName, tanpaStok, modalPerPorsi } from '../lib/variants.js'
 import { stockForBranch, productBranchStock, branchStockOf, activeBranch } from '../lib/branches.js'
 import {
   getOpenSession, listSessions, openSession, closeSession, addSessionSale, addSessionCashReturn,
@@ -59,6 +59,14 @@ async function calcHpp(cart, db) {
   const perItem = {}
   for (const l of cart) {
     let cost = 0
+    // Produk tanpa stok (cafe): HPP = modal per porsi persis, AVCO
+    // dilewati (tidak ada persediaan barang jadi untuk dirata-rata).
+    if (!l.p.isBundle && tanpaStok(l.p)) {
+      cost = modalPerPorsi(l.p, l.variant || null)
+      perItem[cartLineKey(l.p.id, l.variant?.id)] = cost
+      total += cost * l.qty
+      continue
+    }
     // Harga beli varian (bila diisi) lebih spesifik daripada AVCO produk.
     if (l.variant && Number(l.variant.buyPrice) > 0) cost = Number(l.variant.buyPrice)
     if (!cost) {
@@ -70,8 +78,12 @@ async function calcHpp(cart, db) {
     if (!cost && l.p.isBundle) {
       // Paket: HPP = jumlah HPP komponennya
       for (const comp of l.p.items || []) {
-        let cc = 0
-        try { if (typeof getAverageCost === 'function') cc = Number(await getAverageCost(comp.productId, db)) || 0 } catch { cc = 0 }
+        const cp = (db.products || []).find(x => x.id === comp.productId)
+        let cc = cp && tanpaStok(cp) ? modalPerPorsi(cp) : 0
+        if (!cc && !(cp && tanpaStok(cp))) {
+          try { if (typeof getAverageCost === 'function') cc = Number(await getAverageCost(comp.productId, db)) || 0 } catch { cc = 0 }
+          if (!cc && cp) cc = Number(cp.cost ?? cp.buyPrice ?? 0) || 0
+        }
         cost += cc * (comp.qty || 0)
       }
     }
@@ -86,15 +98,18 @@ async function calcHpp(cart, db) {
 // paket itu sendiri dan stok komponennya (komponen X butuh N per paket).
 export function availableQty(p, products = [], variantId = null, branchId = null) {
   if (!p) return 0
+  // Tanpa stok = dibuat saat dipesan, tidak pernah habis.
+  if (!p.isBundle && tanpaStok(p)) return Infinity
   if (!p.isBundle) return branchId ? stockForBranch(p, variantId, branchId) : stockFor(p, variantId)
   let avail = p.stock == null ? Infinity : Number(p.stock) || 0
   for (const comp of p.items || []) {
     const need = Number(comp.qty) || 0
     if (need <= 0) continue
     const cp = products.find(x => x.id === comp.productId)
+    if (cp && tanpaStok(cp)) continue // komponen cafe tidak membatasi paket
     avail = Math.min(avail, Math.floor((branchId ? productBranchStock(cp, branchId) : productStock(cp)) / need))
   }
-  return Math.max(0, avail === Infinity ? 0 : avail)
+  return avail === Infinity ? Infinity : Math.max(0, avail)
 }
 
 // Catat penjualan ke Sales CRM. Pakai createSalesOrder dari pekerja Sales &
@@ -365,7 +380,7 @@ export default function POS({ mode } = {}) {
   }, [db, q])
 
   const notifyStock = (p, variant = null) => {
-    if (p.isBundle) return
+    if (p.isBundle || tanpaStok(p)) return
     const now = Date.now()
     const stok = variant ? branchStockOf(variant,branchId) : productBranchStock(p,branchId)
     const nama = lineName(p.name, variant?.name)
@@ -386,6 +401,7 @@ export default function POS({ mode } = {}) {
   const addP = (p, variant = null) => {
     if (!session) { toast({ title: 'Buka sesi kasir dulu', description: 'Kasir tidak bisa jualan sebelum sesi dibuka.', variant: 'destructive' }); return }
     // Mode sewa: hanya produk bertarif sewa yang bisa masuk keranjang.
+    if (isRental && tanpaStok(p)) { toast({ title: `${p.name} tidak bisa disewakan`, description: 'Produk tanpa stok dibuat saat dipesan — tidak ada barang fisik untuk disewa.', variant: 'destructive' }); return }
     if (isRental && !isRentable(p)) { toast({ title: `${p.name} tidak bisa disewakan`, description: 'Isi tarif sewa per hari di Inventaris dulu (kolom Sewa).', variant: 'destructive' }); return }
     // Produk bervarian wajib dipilih variannya dulu (harga + stok per varian).
     const pVariants = p.isBundle ? [] : variantsOf(p)
@@ -584,7 +600,7 @@ export default function POS({ mode } = {}) {
     const allocByLine = {}
     const remainingRacks = {}
     for (const l of cart) {
-      if (l.p.isBundle) continue
+      if (l.p.isBundle || tanpaStok(l.p)) continue
       const fp = (freshForCheck.products || []).find(p => p.id === l.p.id)
       if (!fp || normalizeRacks(fp).length <= 1) continue
       // Dua baris varian produk yang sama tidak boleh mengambil rak yang
@@ -604,8 +620,8 @@ export default function POS({ mode } = {}) {
     const stockChanges = []
     cart.forEach(l => {
       if (l.p.isBundle) {
-        ;(l.p.items || []).forEach(comp => stockChanges.push({ productId: comp.productId, qty: -(comp.qty || 0) * l.qty, type: isRental ? 'delivery' : 'sale', ref: isRental ? rentalId : txId, auditEntity: isRental ? 'penyewaan' : 'penjualan', auditEntityId: isRental ? rentalId : txId, ...(isRental ? { auditAction: 'sewa' } : {}) }))
-      } else {
+        ;(l.p.items || []).filter(comp => { const cp = freshForCheck.products.find(x => x.id === comp.productId); return !(cp && tanpaStok(cp)) }).forEach(comp => stockChanges.push({ productId: comp.productId, qty: -(comp.qty || 0) * l.qty, type: isRental ? 'delivery' : 'sale', ref: isRental ? rentalId : txId, auditEntity: isRental ? 'penyewaan' : 'penjualan', auditEntityId: isRental ? rentalId : txId, ...(isRental ? { auditAction: 'sewa' } : {}) }))
+      } else if (!tanpaStok(l.p)) {
         const alloc = allocByLine[cartLineKey(l.p.id, l.variant?.id)]
         stockChanges.push({
           productId: l.p.id, ...(l.variant ? { variantId: l.variant.id, variantName: l.variant.name } : {}), qty: -l.qty, type: isRental ? 'delivery' : 'sale',
@@ -656,8 +672,8 @@ export default function POS({ mode } = {}) {
         })
       }
       cart.forEach(l => {
-        if (l.p.isBundle) (l.p.items || []).forEach(comp => kurangi(comp.productId, (comp.qty || 0) * l.qty, null, null))
-        else kurangi(l.p.id, l.qty, l.variant?.id || null, allocByLine[cartLineKey(l.p.id, l.variant?.id)] || null)
+        if (l.p.isBundle) (l.p.items || []).forEach(comp => { const cp = freshDb.products.find(x => x.id === comp.productId); if (!(cp && tanpaStok(cp))) kurangi(comp.productId, (comp.qty || 0) * l.qty, null, null) })
+        else if (!tanpaStok(l.p)) kurangi(l.p.id, l.qty, l.variant?.id || null, allocByLine[cartLineKey(l.p.id, l.variant?.id)] || null)
       })
       dbAfterStock = { ...freshDb, products: prods }
       // Jalur darurat ini tetap harus berjejak, tapi TANPA entri audit
@@ -666,8 +682,8 @@ export default function POS({ mode } = {}) {
       const emergencyMoves = []
       cart.forEach(l => {
         const targets = l.p.isBundle
-          ? (l.p.items || []).map(comp => ({ productId: comp.productId, qty: (comp.qty || 0) * l.qty }))
-          : [{ productId: l.p.id, qty: l.qty, variantId: l.variant?.id || null, variantName: l.variant?.name || '' }]
+          ? (l.p.items || []).filter(comp => { const cp = freshDb.products.find(x => x.id === comp.productId); return !(cp && tanpaStok(cp)) }).map(comp => ({ productId: comp.productId, qty: (comp.qty || 0) * l.qty }))
+          : tanpaStok(l.p) ? [] : [{ productId: l.p.id, qty: l.qty, variantId: l.variant?.id || null, variantName: l.variant?.name || '' }]
         targets.forEach(t => {
           const bp = freshDb.products.find(p => p.id === t.productId)
           const ap = prods.find(p => p.id === t.productId)
@@ -679,20 +695,20 @@ export default function POS({ mode } = {}) {
       try { recordStockMoves(emergencyMoves) } catch { /* abaikan: ringkasan tetap tercatat */ }
     }
     const prods = dbAfterStock.products
-    prods.filter(p => productStock(p) === 0 && productStock(db.products.find(x => x.id === p.id)) > 0).forEach(p => {
+    prods.filter(p => !tanpaStok(p) && productStock(p) === 0 && productStock(db.products.find(x => x.id === p.id)) > 0).forEach(p => {
       toast({ title: `Stok ${p.name} habis`, variant: 'destructive' })
     })
 
     const cashier = session.cashier
     const tx = {
       id: txId, date: new Date().toISOString(),
-      items: cart?.map(l => ({ productId: l.p.id, ...(l.variant ? { variantId: l.variant.id, variantName: l.variant.name, ...(l.variant.sku ? { variantSku: l.variant.sku } : {}) } : {}), name: l.p.name, qty: l.qty, price: unitOf(l), disc: l.p.discount || 0, isBundle: !!l.p.isBundle, cost: hpp.perItem[cartLineKey(l.p.id, l.variant?.id)] || 0, dimDetail: dimOf(l) || undefined, rentalRate: isRental ? rentalRateOf(l.p) : undefined, deposit: isRental ? rentalDepositOf(l.p) : undefined, racks: allocByLine[cartLineKey(l.p.id, l.variant?.id)] || undefined })),
+      items: cart?.map(l => ({ productId: l.p.id, ...(l.variant ? { variantId: l.variant.id, variantName: l.variant.name, ...(l.variant.sku ? { variantSku: l.variant.sku } : {}) } : {}), name: l.p.name, qty: l.qty, price: unitOf(l), disc: l.p.discount || 0, isBundle: !!l.p.isBundle, cost: hpp.perItem[cartLineKey(l.p.id, l.variant?.id)] || 0, ...(!l.p.isBundle && tanpaStok(l.p) ? { trackStock: false, stockMode: 'tanpa-stok', modalPerPorsi: modalPerPorsi(l.p, l.variant || null) } : {}), dimDetail: dimOf(l) || undefined, rentalRate: isRental ? rentalRateOf(l.p) : undefined, deposit: isRental ? rentalDepositOf(l.p) : undefined, racks: allocByLine[cartLineKey(l.p.id, l.variant?.id)] || undefined })),
       sub, disc, tax, ppnRate, total: isRental ? total : totalAfterDisc,
       couponCode: appliedCoupon?.coupon.code || null, couponDiscount: couponDisc,
       loyaltyDiscount: loyaltyDisc, loyaltyPointsUsed: redeemPts,
       giftCardCode: giftCard?.code || null, giftCardUsed: giftPreview,
       customerId: customerId || null, customerName: customer?.name || 'Umum',
-      cashier, branchId, branchName: branch?.name||'', sessionId: session.id, hpp: isRental ? 0 : hpp.total,
+      cashier, branchId, branchName: branch?.name||'', sessionId: session.id, hpp: isRental ? 0 : hpp.total, hppTanpaStok: isRental ? 0 : cart.filter(l => !l.p.isBundle && tanpaStok(l.p)).reduce((a, l) => a + (hpp.perItem[cartLineKey(l.p.id, l.variant?.id)] || 0) * l.qty, 0),
       tableId: isCafe && selectedTable ? selectedTable.id : null,
       tableName: isCafe && selectedTable ? selectedTable.name : null,
       method: payLater ? 'later' : (splitOn ? 'split' : method),
@@ -809,7 +825,7 @@ export default function POS({ mode } = {}) {
           tx.loyaltyEarned = earned?.points || 0
         }
         if (payLater) recordReceivable({ txId: tx.id, customerId, customerName: customer?.name, total: totalAfterDisc, cashier })
-        appendJournal(buildSaleJournal({ tx, pays, hpp: hpp.total }))
+        appendJournal(buildSaleJournal({ tx, pays, hpp: hpp.total, hppTanpaStok: tx.hppTanpaStok }))
       }
     } catch (e) { console.warn('Integrasi POS gagal (transaksi tetap tersimpan):', e) }
     if (!isRental) { try { await recordSalesOrder({ tx, cashier }) } catch (e) { console.warn('Sales CRM gagal dicatat:', e) } }
@@ -854,7 +870,7 @@ export default function POS({ mode } = {}) {
       // supaya retur bertahap kembali ke rak yang benar.
       const condition = returnCondition[rKey] === 'damaged' ? 'damaged' : 'good'
       const retAlloc = condition === 'damaged' ? [] : allocateReturn(it.racks, qty, alreadyReturned[rKey] || 0)
-      items.push({ productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), name: it.name, qty, price: it.price, condition, racks: retAlloc.length ? retAlloc : undefined })
+      items.push({ productId: it.productId, ...(it.variantId ? { variantId: it.variantId, variantName: it.variantName || '' } : {}), name: it.name, qty, price: it.price, condition, cost: it.cost || 0, ...(it.trackStock === false ? { trackStock: false, stockMode: 'tanpa-stok', modalPerPorsi: it.modalPerPorsi ?? it.cost ?? 0 } : {}), racks: retAlloc.length ? retAlloc : undefined })
       hppRet += (it.cost || 0) * qty
       if (condition === 'damaged') hppDamaged += (it.cost || 0) * qty; else hppGood += (it.cost || 0) * qty
     }
@@ -887,6 +903,7 @@ export default function POS({ mode } = {}) {
       console.warn('applyStockChanges retur gagal, pakai penambahan stok manual:', e)
       retProducts = freshRet.products
       items.forEach(it => {
+        if (it.trackStock === false) return // cafe: tidak ada stok/damaged untuk dikembalikan
         retProducts = retProducts?.map(p => {
           if (p.id !== it.productId) return p
           if (it.condition === 'damaged') {
@@ -910,7 +927,7 @@ export default function POS({ mode } = {}) {
       // entri audit 'retur' per produk (TK1-C2-F2): satu-satunya entri
       // audit retur ini tetap ringkasan di bawah.
       try {
-        recordStockMoves(items.map(it => {
+        recordStockMoves(items.filter(it => it.trackStock !== false).map(it => {
           const bp = freshRet.products.find(p => p.id === it.productId)
           const ap = retProducts.find(p => p.id === it.productId)
           if (!bp || !ap) return null
@@ -1174,16 +1191,16 @@ export default function POS({ mode } = {}) {
             <DialogContent className="max-w-md">
               <DialogHeader>
                 <DialogTitle>Pilih varian — {variantPicker?.name}</DialogTitle>
-                <DialogDescription>Harga dan stok tiap varian berbeda. Varian habis tidak bisa dipilih.</DialogDescription>
+                <DialogDescription>{tanpaStok(variantPicker) ? 'Pilih varian — dibuat saat dipesan, tanpa stok.' : 'Harga dan stok tiap varian berbeda. Varian habis tidak bisa dipilih.'}</DialogDescription>
               </DialogHeader>
               <div className="space-y-2">
                 {variantPicker && variantsOf(variantPicker).map(v => (
-                  <button key={v.id} type="button" disabled={branchStockOf(v,branchId) <= 0}
+                  <button key={v.id} type="button" disabled={!tanpaStok(variantPicker) && branchStockOf(v,branchId) <= 0}
                     onClick={() => { const p = variantPicker; setVariantPicker(null); addP(p, v) }}
-                    className={'flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-3 text-left ' + (v.stock <= 0 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-card2')}>
+                    className={'flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-3 text-left ' + (!tanpaStok(variantPicker) && v.stock <= 0 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-card2')}>
                     <span className="min-w-0">
                       <b className="block text-[13px]">{v.name}</b>
-                      <span className="block text-[11px] text-muted-foreground">{v.sku ? `SKU ${v.sku} · ` : ''}{branchStockOf(v,branchId) > 0 ? `stok cabang ${branchStockOf(v,branchId)}` : 'habis di cabang'}</span>
+                      <span className="block text-[11px] text-muted-foreground">{v.sku ? `SKU ${v.sku} · ` : ''}{tanpaStok(variantPicker) ? 'dibuat saat dipesan' : branchStockOf(v,branchId) > 0 ? `stok cabang ${branchStockOf(v,branchId)}` : 'habis di cabang'}</span>
                     </span>
                     <b className="text-hero text-[13px] whitespace-nowrap">{isRental ? `${rp(rentalRateOf(variantPicker))}/hari` : rp(effPrice(variantPicker, v))}</b>
                   </button>
@@ -1195,7 +1212,7 @@ export default function POS({ mode } = {}) {
             {list?.map(p => {
               const pVars = p.isBundle ? [] : variantsOf(p)
               const pStock = productBranchStock(p,branchId)
-              const habis = !p.isBundle && pStock === 0
+              const habis = !p.isBundle && !tanpaStok(p) && pStock === 0
               return (
                 <button key={p.id} onClick={() => addP(p)} disabled={habis || !session}
                   className={'card p-3.5 text-left hover:shadow-pop transition-shadow relative ' + (habis || !session ? 'opacity-60 cursor-not-allowed' : '')}>
@@ -1213,9 +1230,11 @@ export default function POS({ mode } = {}) {
                     {isRental && rentalRateOf(p) > 0 && <span className="text-muted-foreground text-[11px]">/hari · dep {rp(rentalDepositOf(p))}</span>}
                     {isRental && rentalRateOf(p) <= 0 && <span className="text-coral text-[11px]">Tidak disewakan — isi tarif di Inventaris</span>}
                   </div>
-                  {!p.isBundle && <div className={'text-[11px] flex items-center gap-1 ' + (pStock <= p.minStock ? 'text-coral font-semibold' : 'text-muted-foreground')}>
+                  {!p.isBundle && (tanpaStok(p)
+                    ? <div className="text-[11px] flex items-center gap-1 text-emerald-700 font-semibold">Tanpa stok · dibuat saat dipesan{pVars.length > 0 && <span className="font-semibold text-hero">· {pVars.length} varian</span>}</div>
+                    : <div className={'text-[11px] flex items-center gap-1 ' + (pStock <= p.minStock ? 'text-coral font-semibold' : 'text-muted-foreground')}>
                     {habis && <Icon as={Ban} size="sm" strokeWidth={1.5} />} {habis ? 'Habis' : `stok ${pStock}${p.unit ? ` ${p.unit}` : ''}`}{pVars.length > 0 && <span className="font-semibold text-hero">· {pVars.length} varian</span>}
-                  </div>}
+                  </div>)}
                 </button>
               )
             })}

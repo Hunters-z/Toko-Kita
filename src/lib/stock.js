@@ -4,7 +4,7 @@ import { getStore, setStore } from './erpModulesStore.js'
 import { uid } from './store.js'
 import { logAction } from './audit.js'
 import { adjustRacksForDelta, applyRackAlloc, reconcileRacksToStock } from './racks.js'
-import { variantsOf, productStock, applyVariantDelta, damagedStockOf } from './variants.js'
+import { variantsOf, productStock, applyVariantDelta, damagedStockOf, tanpaStok } from './variants.js'
 import { applyBranchDelta, branchStockOf, activeBranch } from './branches.js'
 
 // Aksi jejak audit untuk tiap tipe pergerakan stok (dipakai applyStockChanges).
@@ -23,10 +23,10 @@ const STOCK_AUDIT_ACTION = {
 }
 
 export function getLowStock(products = []) {
-  return products.filter(p => productStock(p) <= p.minStock && productStock(p) > 0)
+  return products.filter(p => !tanpaStok(p) && productStock(p) <= p.minStock && productStock(p) > 0)
 }
 export function getOutOfStock(products = []) {
-  return products.filter(p => productStock(p) === 0)
+  return products.filter(p => !tanpaStok(p) && productStock(p) === 0)
 }
 
 // ---------------------------------------------------------------------------
@@ -152,6 +152,11 @@ export function currentUserRole(db) {
  * @returns {object} db baru (produk sudah berubah stoknya, move sudah tersimpan)
  */
 export function applyStockChanges(db, changes = [], opts = {}) {
+  // Produk tanpa stok (cafe buatan sendiri) tidak pernah diubah
+  // stoknya oleh jalur mana pun (POS/retur/pembelian/opname/delivery):
+  // change untuknya dibuang di sini, tanpa stock move/audit stok.
+  const idTanpaStok = new Set((db.products || []).filter(tanpaStok).map(p => String(p.id)))
+  if (idTanpaStok.size) changes = changes.filter(c => !idTanpaStok.has(String(c?.productId)))
   const defaultBranch = opts.branchId || activeBranch(db)?.id
   const branchOf = c => c.branchId || defaultBranch
   const products = db.products.map(p => {

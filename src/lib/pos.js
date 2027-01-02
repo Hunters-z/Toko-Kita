@@ -31,6 +31,7 @@ export const ACCOUNTS = {
   saldoMarketplace: { code: '1120', name: 'Saldo Marketplace' },
   piutang: { code: '1200', name: 'Piutang Usaha' },
   persediaan: { code: '1300', name: 'Persediaan' },
+  bahanBaku: { code: '1310', name: 'Persediaan Bahan Baku' },
   pendapatan: { code: '4100', name: 'Pendapatan Penjualan' },
   pendapatanJasa: { code: '4200', name: 'Pendapatan Jasa' },
   uangMuka: { code: '1400', name: 'Uang Muka Diterima' },
@@ -353,7 +354,11 @@ export function appendJournal(entry) {
 //   lines:[{ account, accountName, debit, credit }] }
 // pays: [{ method, paid }] — method: cash|qris|transfer|debit|giftcard|later
 // hpp: total harga pokok penjualan (0 = baris HPP dilewati, jurnal tetap seimbang).
-export function buildSaleJournal({ tx, pays = [], hpp = 0 }) {
+export function buildSaleJournal({ tx, pays = [], hpp = 0, hppTanpaStok = null }) {
+  // HPP produk tanpa stok (cafe dibuat sendiri) TIDAK mengkredit
+  // Persediaan barang jadi 1300 — modal per porsi berasal dari bahan
+  // baku (1310). Bila pemanggil tidak memberi rincian, turunkan dari
+  // snapshot item transaksi (trackStock:false + cost).
   const revenue = Math.max(0, (tx.sub || 0) - (tx.couponDiscount || 0) - (tx.loyaltyDiscount || 0))
   const lines = []
   pays.forEach(p => {
@@ -373,10 +378,13 @@ export function buildSaleJournal({ tx, pays = [], hpp = 0 }) {
   if ((tx.rentalDeposit || 0) > 0) lines.push({ account: ACCOUNTS.uangMuka.code, accountName: ACCOUNTS.uangMuka.name, debit: 0, credit: Math.round(tx.rentalDeposit) })
   if ((tx.tax || 0) > 0) lines.push({ account: ACCOUNTS.ppn.code, accountName: ACCOUNTS.ppn.name, debit: 0, credit: tx.tax })
   const hppTotal = Math.round(Number(hpp) || 0)
-  if (hppTotal > 0) {
-    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: hppTotal, credit: 0 })
-    lines.push({ account: ACCOUNTS.persediaan.code, accountName: ACCOUNTS.persediaan.name, debit: 0, credit: hppTotal })
-  }
+  const hppCafe = Math.min(hppTotal, Math.round(Number(hppTanpaStok == null
+    ? (tx.items || []).filter(i => i.trackStock === false).reduce((a, i) => a + (Number(i.cost) || 0) * (Number(i.qty) || 0), 0)
+    : hppTanpaStok) || 0))
+  const hppStok = hppTotal - hppCafe
+  if (hppTotal > 0) lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: hppTotal, credit: 0 })
+  if (hppStok > 0) lines.push({ account: ACCOUNTS.persediaan.code, accountName: ACCOUNTS.persediaan.name, debit: 0, credit: hppStok })
+  if (hppCafe > 0) lines.push({ account: ACCOUNTS.bahanBaku.code, accountName: ACCOUNTS.bahanBaku.name, debit: 0, credit: hppCafe })
   return { memo: `Penjualan POS ${tx.id} — ${tx.customerName || 'Umum'}`, ref: tx.id, source: 'pos', lines }
 }
 
@@ -391,9 +399,18 @@ export function buildReturnJournal({ ret, hpp = 0, hppGood = null, hppDamaged = 
   // hilang, direklasifikasi ke Beban Barang Rusak (bukan Persediaan).
   const good = Math.round(hppGood == null ? (Number(hpp) || 0) : Number(hppGood) || 0)
   const damaged = Math.round(Number(hppDamaged) || 0)
-  if (good > 0) {
-    lines.push({ account: ACCOUNTS.persediaan.code, accountName: ACCOUNTS.persediaan.name, debit: good, credit: 0 })
-    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: 0, credit: good })
+  // Retur layak jual produk tanpa stok kembali ke Bahan Baku 1310,
+  // bukan Persediaan barang jadi. Rincian dari snapshot item retur.
+  const goodCafe = Math.min(good, Math.round((ret.items || [])
+    .filter(i => i.trackStock === false && i.condition !== 'damaged')
+    .reduce((a, i) => a + (Number(i.cost) || 0) * (Number(i.qty) || 0), 0)))
+  if (good - goodCafe > 0) {
+    lines.push({ account: ACCOUNTS.persediaan.code, accountName: ACCOUNTS.persediaan.name, debit: good - goodCafe, credit: 0 })
+    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: 0, credit: good - goodCafe })
+  }
+  if (goodCafe > 0) {
+    lines.push({ account: ACCOUNTS.bahanBaku.code, accountName: ACCOUNTS.bahanBaku.name, debit: goodCafe, credit: 0 })
+    lines.push({ account: ACCOUNTS.hpp.code, accountName: ACCOUNTS.hpp.name, debit: 0, credit: goodCafe })
   }
   if (damaged > 0) {
     lines.push({ account: ACCOUNTS.bebanRusak.code, accountName: ACCOUNTS.bebanRusak.name, debit: damaged, credit: 0 })

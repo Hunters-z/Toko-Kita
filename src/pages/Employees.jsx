@@ -16,18 +16,24 @@ import { Briefcase, Hash, ScanFace, Fingerprint, UserRound, Pencil, Ban, CheckCi
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog.jsx'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { Label } from '@/components/ui/label.jsx'
+import { normalizeRole, ROLE_LABELS } from '../lib/permissions.js'
+import { buatIdCardCode, idCardCodeSah, idCardData } from '../lib/idCard.js'
+import { IdCardView, IdCardPrintSheet, TombolCetakIdCard } from '../components/IdCard.jsx'
+import { processProductPhotoFile } from '../lib/productPhoto.js'
 
 const CONTRACT_TYPES = ['Tetap', 'Kontrak', 'Magang']
 const EMPTY_FORM = {
   name: '', role: '', branchId: '', department: '', hireDate: '', contractType: 'Tetap',
   baseSalary: '', allowance: '', phone: '', address: '', username: '', pin: '',
+  photo: '', emergencyName: '', emergencyPhone: '', emergencyRelation: '',
 }
 const toForm = emp => ({
   name: emp.name || '', role: emp.role || '', branchId: emp.branchId || '', department: emp.department || '',
   hireDate: emp.hireDate || '', contractType: emp.contractType || 'Tetap',
   baseSalary: emp.baseSalary ?? '', allowance: emp.allowance ?? '',
   phone: emp.phone || '', address: emp.address || '',
-  username: emp.username || '',
+  username: emp.username || '', photo: emp.photo || '',
+  emergencyName: emp.emergencyName || '', emergencyPhone: emp.emergencyPhone || '', emergencyRelation: emp.emergencyRelation || '',
   // PIN sengaja TIDAK dimuat ke form: PIN tersimpan sebagai hash SHA-256
   // (lihat session.js) — tidak boleh ditampilkan, dan memvalidasinya sebagai
   // PIN 4–6 angka akan membuat edit karyawan gagal total.
@@ -44,6 +50,8 @@ export default function Employees() {
   const [login, setLogin] = useState({ username: '', oldPin: '', newPin: '' })
   const [editAdmin, setEditAdmin] = useState(null) // {name, username, oldPin, newPin}
   const [hapusEmp, setHapusEmp] = useState(null) // karyawan yang menunggu konfirmasi hapus
+  const [idCardPilih, setIdCardPilih] = useState(() => new Set()) // id karyawan terpilih cetak massal (admin saja)
+  const [idCardPreview, setIdCardPreview] = useState(null) // data kartu pratinjau A4 (admin saja)
 
   const flash = t => { setMsg(t); setTimeout(() => setMsg(''), 5000) }
   // Simpan dengan re-base ke DB segar (pola POS/Invoices): perubahan
@@ -58,6 +66,16 @@ export default function Employees() {
   // dirinya sendiri. Render memakai nilai ini; fungsi data di bawah
   // memeriksa sesi SEGAR lagi supaya penegakan tidak hanya di UI.
   const isAdmin = isAdminSession(db)
+  // Pilihan jabatan selalu memuat role bawaan walau settings lama belum
+  // termigrasi; Gudang lama = Gudang biasa (bukan Admin Gudang).
+  const pilihanJabatan = [...new Set([...(db.settings.roles || []), 'Kasir', 'Crew', 'Gudang', 'Admin Gudang', 'Manajer'])]
+  const penjelasanRole = role => ({
+    crew: 'Crew: hanya fitur karyawan miliknya (absen wajah+GPS, izin, slip, profil, ID Card, Pengaturan Saya) + Stock Opname cabang ditetapkan. Tanpa Inventory/POS.',
+    gudang: 'Gudang: hanya Stock Opname cabang ditetapkan + fitur karyawan miliknya. Tanpa Inventory/POS.',
+    'admin-gudang': 'Admin Gudang: Inventory + Stock Opname cabang ditetapkan + fitur karyawan miliknya. Tanpa POS/keuangan/pengaturan toko/data karyawan lain.',
+    kasir: 'Kasir: POS + fitur karyawan miliknya. Tanpa Inventory/Opname.',
+    manajer: 'Manajer: modul manajer + fitur karyawan miliknya. Tanpa Inventory/Opname (hanya Admin utama + Admin Gudang).',
+  })[normalizeRole(role)] || ''
 
   const validPin = pin => /^\d{4,6}$/.test(String(pin || ''))
   const usernameTaken = (username, exceptId) => {
@@ -77,9 +95,10 @@ export default function Employees() {
     const bolehAturJabatan = isAdminSession(loadDB())
     const rec = {
       ...form, role: bolehAturJabatan ? form.role : '',
+      ...(bolehAturJabatan ? {} : { branchId: '', baseSalary: 0, allowance: 0 }),
       name: form.name.trim(), username: form.username.trim(),
       baseSalary: Number(form.baseSalary || 0), allowance: Number(form.allowance || 0),
-      id: 'e' + Date.now(), faceDescriptor: null, active: true,
+      id: 'e' + Date.now(), faceDescriptor: null, active: true, idCardCode: buatIdCardCode(),
     }
     // Re-base ke DB segar (pola POS/Invoices).
     const fresh = loadDB()
@@ -127,8 +146,10 @@ export default function Employees() {
     const next = {
       ...fresh, employees: fresh.employees.map(x => x.id === editId ? {
         ...x, ...editData, role: bolehUbahJabatan ? edit.role : lama?.role || '',
-        name: edit.name.trim(), username: edit.username.trim(),
-        baseSalary: Number(edit.baseSalary || 0), allowance: Number(edit.allowance || 0),
+        name: edit.name.trim(), username: bolehUbahJabatan ? edit.username.trim() : lama?.username || '',
+        ...(bolehUbahJabatan ? {} : { branchId: lama?.branchId || '', department: lama?.department || '', contractType: lama?.contractType || 'Tetap', hireDate: lama?.hireDate || '' }),
+        baseSalary: bolehUbahJabatan ? Number(edit.baseSalary || 0) : Number(lama?.baseSalary || 0),
+        allowance: bolehUbahJabatan ? Number(edit.allowance || 0) : Number(lama?.allowance || 0),
       } : x),
     }
     try { persist(next) } catch (err) {
@@ -147,6 +168,7 @@ export default function Employees() {
   }
 
   const toggleActive = emp => {
+    if (!isAdminSession(loadDB())) { flash('Hanya Admin utama yang boleh mengaktifkan/menonaktifkan karyawan.'); return }
     // Re-base ke DB segar (pola POS/Invoices).
     const fresh = loadDB()
     const next = { ...fresh, employees: fresh.employees.map(x => x.id === emp.id ? { ...x, active: x.active === false ? true : false } : x) }
@@ -284,6 +306,47 @@ export default function Employees() {
     flash('Akun admin tersimpan. Login portal berikutnya pakai username ini; ikut tersinkron ke Supabase.')
   }
 
+  // ---- ID Card (admin utama saja untuk orang lain/massal) ----
+  const pastikanKodeIdCard = (fresh, ids) => {
+    // Buat kode acak untuk yang belum punya (termasuk admin utama);
+    // kode lama yang sah dipertahankan. Mengembalikan DB baru.
+    let next = fresh
+    if (ids.includes('admin') && !idCardCodeSah(next.settings?.adminIdCardCode))
+      next = { ...next, settings: { ...next.settings, adminIdCardCode: buatIdCardCode() } }
+    if (next.employees?.some(e => ids.includes(e.id) && !idCardCodeSah(e.idCardCode)))
+      next = { ...next, employees: next.employees.map(e => ids.includes(e.id) && !idCardCodeSah(e.idCardCode) ? { ...e, idCardCode: buatIdCardCode() } : e) }
+    return next
+  }
+  const siapkanCetakIdCard = ids => {
+    if (!isAdminSession(loadDB())) { flash('Hanya Admin utama yang boleh mencetak ID Card karyawan lain / massal.'); return }
+    if (!ids.length) { flash('Pilih minimal satu karyawan untuk dicetak.'); return }
+    const fresh = pastikanKodeIdCard(loadDB(), ids)
+    persist(fresh)
+    const kartu = ids.map(id => id === 'admin'
+      ? idCardData(fresh, null, { admin: true, adminName: adminName(fresh) })
+      : idCardData(fresh, fresh.employees.find(e => e.id === id))).filter(k => k.id)
+    setIdCardPreview(kartu)
+    flash(`${kartu.length} ID Card siap — pratinjau lembar A4 di bawah, lalu Cetak / simpan PDF.`)
+  }
+  const gantiKodeIdCard = emp => {
+    if (!isAdminSession(loadDB())) { flash('Hanya Admin utama yang boleh mengganti kode ID Card karyawan.'); return }
+    if (!confirm(`Buat kode ID Card baru untuk ${emp.name}? Barcode kartu lama langsung tidak berlaku sebagai pengenal.`)) return
+    const fresh = loadDB()
+    if (emp.id === 'admin') persist({ ...fresh, settings: { ...fresh.settings, adminIdCardCode: buatIdCardCode() } })
+    else persist({ ...fresh, employees: fresh.employees.map(x => x.id === emp.id ? { ...x, idCardCode: buatIdCardCode() } : x) })
+    setIdCardPreview(null)
+    flash(`Kode ID Card ${emp.name} diganti. Cetak ulang kartunya.`)
+  }
+  const unggahFotoKaryawan = async (e, setFormFn) => {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    try {
+      const dataUrl = await processProductPhotoFile(file)
+      setFormFn(f => ({ ...f, photo: dataUrl }))
+      flash('Foto profil siap — simpan form untuk menerapkannya. Foto ini bukan data biometrik wajah.')
+    } catch (err) { flash('Foto gagal diproses: ' + err.message) }
+  }
+
   // rekap hari ini
   const today = new Date().toDateString()
   const absensi = absensiTampil(db) // riwayat lokal + terakhir cloud (tanpa foto)
@@ -322,6 +385,28 @@ export default function Employees() {
       </Card>
       )}
 
+      {isAdmin && (
+      <Card title="ID Card staf — cetak satu / massal (Admin utama)">
+        <p className="text-[12px] text-muted-foreground mb-3">Semua role staf bisa mencetak ID Card miliknya sendiri dari menu ID Card Saya. Di sini Admin utama mencetak satu orang atau massal (centang karyawan di daftar, atau pilih semua). Kartu CR80 85,6 × 54 mm, lembar A4 bergaris potong. Barcode hanya kode ID acak yang bisa diganti — bukan PIN/token/login, tidak bisa dipakai login/absen.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => setIdCardPilih(new Set(db.employees.filter(e => e.active !== false).map(e => e.id)))}>Pilih semua karyawan aktif</Button>
+          <Button size="sm" variant="outline" onClick={() => setIdCardPilih(new Set())}>Kosongkan pilihan</Button>
+          <Button size="sm" onClick={() => siapkanCetakIdCard([...idCardPilih])}>Siapkan {idCardPilih.size} terpilih</Button>
+          <Button size="sm" variant="outline" onClick={() => siapkanCetakIdCard(['admin', ...db.employees.filter(e => e.active !== false).map(e => e.id)])}>Siapkan semua + Admin</Button>
+          {idCardPreview?.length > 0 && <TombolCetakIdCard />}
+        </div>
+        {idCardPreview?.length > 0 && (
+          <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-slate-50 dark:bg-slate-900 p-3">
+            <div className="text-[12px] font-semibold mb-2">Pratinjau lembar A4 — {idCardPreview.length} kartu (contoh persis hasil cetak, garis putus-putus = garis potong)</div>
+            <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(2, 85.6mm)', width: 'max-content' }}>
+              {idCardPreview.map((k, i) => <IdCardView key={i} data={k} />)}
+            </div>
+          </div>
+        )}
+      </Card>
+      )}
+      {idCardPreview?.length > 0 && <IdCardPrintSheet cards={idCardPreview} />}
+
       <Card title="Daftar karyawan">
         <div className="py-3 border-b border-line">
           <div className="flex flex-wrap items-center gap-3">
@@ -332,6 +417,8 @@ export default function Employees() {
             </div>
             <div className="ml-auto">
               <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => setEditAdmin({ name: adminName(db), username: adminUsername(db), oldPin:'', newPin:'' })}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah admin</Button>
+              {isAdmin && <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => siapkanCetakIdCard(['admin'])}>ID Card admin</Button>}
+              {isAdmin && <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => gantiKodeIdCard({ id: 'admin', name: adminName(db) })}>Kode ID baru</Button>}
               {db.settings?.adminSidikJariCreds?.length > 0 && (
                 <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => { if (!isAdminSession(loadDB())) { flash('Hanya admin yang boleh me-reset sidik jari admin.'); return } if (confirm('Hapus semua sidik jari login admin? Admin harus mendaftarkan ulang perangkatnya di Pengaturan untuk login portal dengan sidik jari.')) { const fresh = loadDB(); persist({ ...fresh, settings: { ...fresh.settings, adminSidikJariCreds: [] } }) } }}>Reset sidik jari admin</Button>
               )}
@@ -360,7 +447,10 @@ export default function Employees() {
           return (
             <div key={emp.id} className={'py-3 border-b border-line last:border-0' + (inactive ? ' opacity-60' : '')}>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-semibold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</div>
+                {isAdmin && <input type="checkbox" aria-label={`Pilih ${emp.name} untuk cetak ID Card massal`} className="h-4 w-4 shrink-0" checked={idCardPilih.has(emp.id)} onChange={e => setIdCardPilih(prev => { const n = new Set(prev); e.target.checked ? n.add(emp.id) : n.delete(emp.id); return n })} />}
+                {emp.photo
+                  ? <img src={emp.photo} alt="" className="w-10 h-10 rounded-full object-cover border border-line" />
+                  : <div className="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-semibold text-xs">{(emp.name || '?').slice(0, 2).toUpperCase()}</div>}
                 <div>
                   <b className="text-[14px]">{emp.name || 'Tanpa nama'}</b>
                   <div className="text-[12px] text-muted-foreground">{emp.role}{(db.branches||[]).find(b=>b.id===emp.branchId) ? ` · ${(db.branches||[]).find(b=>b.id===emp.branchId).name}` : ''}{emp.department ? ` · ${emp.department}` : ''}{emp.hireDate ? ` · masuk ${fmtDate(emp.hireDate)}` : ''}</div>
@@ -383,6 +473,8 @@ export default function Employees() {
                     <span className="pill bg-mint-soft text-emerald-700 flex items-center gap-1"><Icon as={Fingerprint} size="sm" strokeWidth={1.5} /> Sidik jari login {emp.sidikJariCreds.length} perangkat</span>
                     <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => { if (!isAdminSession(loadDB())) { flash('Hanya admin yang boleh me-reset sidik jari karyawan.'); return } if (confirm(`Hapus semua sidik jari terdaftar ${emp.name}? Ia harus mendaftarkan ulang perangkatnya untuk login portal dengan sidik jari.`)) { const fresh = loadDB(); persist({ employees: fresh.employees.map(x => x.id === emp.id ? { ...x, sidikJariCreds: [] } : x) }) } }}>Reset sidik jari</Button>
                   </>)}
+                  {isAdmin && <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => siapkanCetakIdCard([emp.id])}>ID Card</Button>}
+                  {isAdmin && <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7" onClick={() => gantiKodeIdCard(emp)}>Kode ID baru</Button>}
                   <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => mulaiEdit(emp)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button>
                   <Button size="sm" variant="outline" className="rounded-lg text-[11px] h-7 gap-1" onClick={() => mulaiLogin(emp)}><Icon as={UserRound} size="sm" strokeWidth={1.5} /> Akses login</Button>
                   <Button size="sm" variant={inactive ? 'default' : 'destructive'} className="rounded-lg text-[11px] h-7 gap-1" onClick={() => toggleActive(emp)}>
@@ -423,9 +515,10 @@ export default function Employees() {
                 <Select value={edit.role} onValueChange={v => setEdit({ ...edit, role: v })}>
                   <SelectTrigger className="w-44"><SelectValue placeholder="Pilih Jabatan" /></SelectTrigger>
                   <SelectContent>
-                    {db.settings.roles?.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                    {pilihanJabatan.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
                   </SelectContent>
                 </Select>
+                {penjelasanRole(edit.role) && <p className="text-[11px] text-muted-foreground max-w-xs">{penjelasanRole(edit.role)}</p>}
               </div>
               ) : (
               <div className="space-y-1.5">
@@ -433,7 +526,7 @@ export default function Employees() {
                 <div className="text-[13px] h-10 flex items-center">{edit.role || '—'}</div>
               </div>
               )}
-              <div className="space-y-1.5"><Label>Cabang</Label><Select value={edit.branchId || db.branches?.[0]?.id} onValueChange={v => setEdit({ ...edit, branchId: v })}><SelectTrigger className="w-44"><SelectValue placeholder="Pilih cabang" /></SelectTrigger><SelectContent>{(db.branches||[]).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent></Select></div>
+              <div className="space-y-1.5"><Label>Cabang</Label><Select value={edit.branchId || '__none__'} onValueChange={v => setEdit({ ...edit, branchId: v === '__none__' ? '' : v })}><SelectTrigger className="w-44"><SelectValue placeholder="Pilih cabang" /></SelectTrigger><SelectContent><SelectItem value="__none__">Belum ditetapkan</SelectItem>{(db.branches||[]).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent></Select></div>
               <Input label="Departemen" value={edit.department} onChange={e => setEdit({ ...edit, department: e.target.value })} placeholder="cth. Operasional" list="dept-list" />
               <datalist id="dept-list">{departments.map(d => <option key={d} value={d} />)}</datalist>
               <Input label="Tanggal masuk" type="date" value={edit.hireDate} onChange={e => setEdit({ ...edit, hireDate: e.target.value })} />
@@ -448,6 +541,17 @@ export default function Employees() {
               <Input label="Tunjangan (Rp/bulan)" type="number" value={edit.allowance} onChange={e => setEdit({ ...edit, allowance: e.target.value })} />
               <Input label="Nomor HP" value={edit.phone} onChange={e => setEdit({ ...edit, phone: e.target.value })} placeholder="cth. 0812-3456-7890" />
               <Input label="Alamat" value={edit.address} onChange={e => setEdit({ ...edit, address: e.target.value })} placeholder="Alamat tinggal" />
+              <div className="space-y-1.5">
+                <Label>Foto profil (ID Card, bukan biometrik)</Label>
+                <div className="flex items-center gap-2">
+                  {edit.photo ? <img src={edit.photo} alt="Foto profil" className="h-12 w-10 rounded-lg border border-line object-cover" /> : <span className="flex h-12 w-10 items-center justify-center rounded-lg border border-line bg-slate-100 text-[11px] text-muted-foreground">Inisial</span>}
+                  <label className="cursor-pointer rounded-lg border border-line px-2.5 py-1.5 text-[12px] font-semibold">Unggah foto<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e => unggahFotoKaryawan(e, setEdit)} /></label>
+                  {edit.photo && <Button size="sm" variant="outline" type="button" onClick={() => setEdit({ ...edit, photo: '' })}>Hapus</Button>}
+                </div>
+              </div>
+              <Input label="Kontak darurat (nama)" value={edit.emergencyName} onChange={e => setEdit({ ...edit, emergencyName: e.target.value })} />
+              <Input label="Kontak darurat (HP)" value={edit.emergencyPhone} onChange={e => setEdit({ ...edit, emergencyPhone: e.target.value })} placeholder="cth. 0812-3456-7890" />
+              <Input label="Hubungan kontak darurat" value={edit.emergencyRelation} onChange={e => setEdit({ ...edit, emergencyRelation: e.target.value })} placeholder="cth. Ibu / Suami / Istri" />
               <Button size="sm" type="submit">Simpan perubahan</Button>
               <Button size="sm" variant="outline" type="button" onClick={() => setEditId(null)}>Batal</Button>
             </div>
@@ -492,9 +596,10 @@ export default function Employees() {
             <Select value={form.role} onValueChange={v => setForm({ ...form, role: v })}>
               <SelectTrigger className="w-44"><SelectValue placeholder="Pilih Jabatan" /></SelectTrigger>
               <SelectContent>
-                {db.settings.roles?.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                {pilihanJabatan.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
               </SelectContent>
             </Select>
+            {penjelasanRole(form.role) && <p className="text-[11px] text-muted-foreground max-w-xs">{penjelasanRole(form.role)}</p>}
           </div>
           ) : (
           <div className="space-y-1.5">
@@ -502,7 +607,7 @@ export default function Employees() {
             <div className="text-[12px] text-muted-foreground h-10 flex items-center">Diisi admin.</div>
           </div>
           )}
-          <div className="space-y-1.5"><Label>Cabang</Label><Select value={form.branchId || db.branches?.[0]?.id} onValueChange={v => setForm({ ...form, branchId: v })}><SelectTrigger className="w-44"><SelectValue placeholder="Pilih cabang" /></SelectTrigger><SelectContent>{(db.branches||[]).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-1.5"><Label>Cabang</Label><Select value={form.branchId || '__none__'} onValueChange={v => setForm({ ...form, branchId: v === '__none__' ? '' : v })}><SelectTrigger className="w-44"><SelectValue placeholder="Pilih cabang" /></SelectTrigger><SelectContent><SelectItem value="__none__">Belum ditetapkan</SelectItem>{(db.branches||[]).map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent></Select></div>
               <Input label="Departemen" value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} placeholder="cth. Operasional" list="dept-list-add" />
           <datalist id="dept-list-add">{departments.map(d => <option key={d} value={d} />)}</datalist>
           <Input label="Tanggal masuk" type="date" value={form.hireDate} onChange={e => setForm({ ...form, hireDate: e.target.value })} />
@@ -517,6 +622,17 @@ export default function Employees() {
           <Input label="Tunjangan (Rp/bulan)" type="number" value={form.allowance} onChange={e => setForm({ ...form, allowance: e.target.value })} />
           <Input label="Nomor HP" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="cth. 0812-3456-7890" />
           <Input label="Alamat" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="Alamat tinggal" />
+          <div className="space-y-1.5">
+            <Label>Foto profil (ID Card, bukan biometrik)</Label>
+            <div className="flex items-center gap-2">
+              {form.photo ? <img src={form.photo} alt="Foto profil" className="h-12 w-10 rounded-lg border border-line object-cover" /> : <span className="flex h-12 w-10 items-center justify-center rounded-lg border border-line bg-slate-100 text-[11px] text-muted-foreground">Inisial</span>}
+              <label className="cursor-pointer rounded-lg border border-line px-2.5 py-1.5 text-[12px] font-semibold">Unggah foto<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e => unggahFotoKaryawan(e, setForm)} /></label>
+              {form.photo && <Button size="sm" variant="outline" type="button" onClick={() => setForm({ ...form, photo: '' })}>Hapus</Button>}
+            </div>
+          </div>
+          <Input label="Kontak darurat (nama)" value={form.emergencyName} onChange={e => setForm({ ...form, emergencyName: e.target.value })} />
+          <Input label="Kontak darurat (HP)" value={form.emergencyPhone} onChange={e => setForm({ ...form, emergencyPhone: e.target.value })} placeholder="cth. 0812-3456-7890" />
+          <Input label="Hubungan kontak darurat" value={form.emergencyRelation} onChange={e => setForm({ ...form, emergencyRelation: e.target.value })} placeholder="cth. Ibu / Suami / Istri" />
           <Input label="Username" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} placeholder="cth. doni" />
           <Input label="PIN login (4–6 angka)" type="password" inputMode="numeric" value={form.pin} onChange={e => setForm({ ...form, pin: e.target.value })} placeholder="cth. 5678" required />
           <Button size="sm" type="submit">Tambah karyawan</Button>

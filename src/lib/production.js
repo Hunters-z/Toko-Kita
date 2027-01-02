@@ -16,6 +16,7 @@ import {
   getStockMoves as getSharedStockMoves,
 } from './stock.js'
 import { nextNumber } from './crm.js'
+import { tanpaStok, modalPerPorsi } from './variants.js'
 
 export const KEY_BOMS = 'tk_boms'
 export const KEY_MOS = 'tk_mos'
@@ -64,6 +65,8 @@ export function getAvco(db, productId) {
 // Biaya satuan satu komponen: kalau produk itu sendiri punya BoM aktif,
 // pakai biaya BoM-nya (multi-level); kalau tidak, pakai AVCO.
 export function componentUnitCost(db, productId, visited = new Set()) {
+  const prod = (db.products || []).find(p => p.id === productId)
+  if (prod && tanpaStok(prod)) return { cost: modalPerPorsi(prod), fromBom: null, hasCost: modalPerPorsi(prod) > 0 }
   const bom = getActiveBomForProduct(productId)
   if (bom && !visited.has(bom.id)) {
     visited.add(bom.id)
@@ -223,6 +226,7 @@ export function getReservedQty(productId, excludeMoId = null) {
 
 export function availableStock(db, productId, excludeMoId = null) {
   const p = db.products.find(x => x.id === productId)
+  if (p && tanpaStok(p)) return Infinity // komponen cafe dibuat saat dipesan
   return (p?.stock || 0) - getReservedQty(productId, excludeMoId)
 }
 

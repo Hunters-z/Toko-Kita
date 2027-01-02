@@ -115,8 +115,10 @@ export default function KaryawanPengaturan() {
       </Card>
 
       <p className="text-[12px] text-muted-foreground">
-        Identitas akun (nama, username, jabatan) hanya bisa diubah admin di menu Karyawan.{' '}
-        <Link to="/karyawan/profil" className="font-semibold text-primary underline underline-offset-2">Lihat Profil Saya →</Link>
+        Data pribadi (foto, nama, HP, alamat, kontak darurat) bisa Anda isi di Profil Saya.
+        Username, jabatan, cabang, dan gaji hanya bisa diubah Admin.{' '}
+        <Link to="/karyawan/profil" className="font-semibold text-primary underline underline-offset-2">Profil Saya →</Link>{' '}
+        <Link to="/karyawan/id-card" className="font-semibold text-primary underline underline-offset-2">ID Card Saya →</Link>
       </p>
     </div>
   )

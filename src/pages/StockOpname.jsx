@@ -15,6 +15,8 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Input } from '@/components/ui/input.jsx'
 import { variantsOf, applyVariantDelta } from '../lib/variants.js'
 import { productBranchStock, applyBranchDelta, activeBranch, employeeBranch } from '../lib/branches.js'
+import { tanpaStok } from '../lib/variants.js'
+import { canAccess, getCurrentRole, normalizeRole } from '../lib/permissions.js'
 import { getPegawaiSession } from '../lib/session.js'
 
 // ZONA: zona hanya muncul bila user membuat zona baru (sebagai objek di opname)
@@ -129,7 +131,9 @@ export default function StockOpname() {
   const handleScan = (code) => {
     setSearch(code) // hasil scan masuk ke kolom pencarian, seperti ketikan manual
     const p = db.products.find(x => x.barcode === code || x.code === code || x.sku === code)
-    if (p) {
+    if (p && tanpaStok(p)) {
+      toast({ title: 'Produk tanpa stok', description: `${p.name} dibuat saat dipesan — tidak masuk stock opname.`, variant: 'destructive' })
+    } else if (p) {
       handleEntry(p.id, '', activeZone)
       toast({ title: 'Produk ditemukan', description: `${p.name}. Masukkan stok fisik` })
     } else {
@@ -140,9 +144,10 @@ export default function StockOpname() {
 
   // Filter produk: hanya yang ada di zon aktif atau semua
   const filteredProducts = useMemo(() => {
-    if (!activeZone) return db.products
-    // jika zon ada, tampilkan produk yang masih belum diinput / sudah diinput
-    return db.products.filter(p => !entries[p.id] || entries[p.id]?.zone === activeZone || Object.keys(entries).length === 0 || !entries[p.id]?.zone)
+    // Produk tanpa stok (cafe) tidak pernah masuk opname.
+    const berstok = db.products.filter(p => !tanpaStok(p))
+    if (!activeZone) return berstok
+    return berstok.filter(p => !entries[p.id] || entries[p.id]?.zone === activeZone || Object.keys(entries).length === 0 || !entries[p.id]?.zone)
   }, [db.products, activeZone, entries])
 
   const searchFiltered = useMemo(() => {
@@ -178,10 +183,23 @@ export default function StockOpname() {
     // state UI yang diubah paksa tidak bisa memindahkan opname ke cabang lain.
     const freshSession = getPegawaiSession(freshDb)
     const freshMe = freshSession ? freshDb.employees?.find(e=>e.id===freshSession.employeeId) : null
+    // Guard handler: role dari DB segar harus punya modul opname
+    // (Admin/Crew/Gudang/Admin Gudang). Kasir/Manajer ditolak di sini
+    // walau route/menu dibypass.
+    const peranSegar = getCurrentRole(freshDb)
+    if (!canAccess(peranSegar, 'opname', 'lihat')) {
+      toast({ title: 'Tidak punya akses Stock Opname', description: 'Opname hanya untuk Admin, Crew, Gudang, dan Admin Gudang.', variant: 'destructive' })
+      setSaving(false); return
+    }
     const branchId = freshMe ? employeeBranch(freshDb, freshMe)?.id : effectiveBranchId
+    if (!branchId) {
+      // Fail-closed: cabang belum ditetapkan Admin != cabang pertama.
+      toast({ title: 'Cabang belum ditetapkan', description: 'Minta Admin utama menetapkan cabang Anda di menu Karyawan sebelum opname.', variant: 'destructive' })
+      setSaving(false); return
+    }
     const opnameRecords = Object.entries(entries)?.map(([productId, data]) => {
       const product = freshDb.products.find(p => p.id === productId)
-      if (!product) return null
+      if (!product || tanpaStok(product)) return null
       const proj = projectOpname(product, data)
       if (!proj) return null
       return {
@@ -204,6 +222,7 @@ export default function StockOpname() {
         warehouse: warehouses.find(w => w.id === opnameWarehouse)?.name || '',
         location: locations.find(l => l.id === opnameLocation)?.name || '',
         lotId: data.lotId || '',
+        employeeId: freshMe?.id || 'admin', employeeRole: freshMe ? normalizeRole(freshMe.role) : 'admin',
         status: 'applied'
       }
     }).filter(r => r)
@@ -216,7 +235,7 @@ export default function StockOpname() {
 
     const updatedProducts = freshDb.products?.map(p => {
       const entry = entries[p.id]
-      if (!entry) return p
+      if (!entry || tanpaStok(p)) return p
       const physical = Math.max(0, parseInt(entry.physicalStock)||0)
       const diff = physical - productBranchStock(p, branchId)
       if (variantsOf(p).length) {
@@ -294,7 +313,7 @@ export default function StockOpname() {
         <Icon as={ClipboardList} size="lg" className="text-hero" />
         <div>
           <h1 className="font-disp text-lg md:text-xl font-semibold">Stock Opname</h1>
-          <p className="text-[12px] text-muted-foreground">Hitung fisik stok per cabang — koreksi hanya mengubah stok cabang terpilih, cabang lain tidak tersentuh.</p>
+          <p className="text-[12px] text-muted-foreground">Hitung fisik stok per cabang — koreksi hanya mengubah stok cabang terpilih, cabang lain tidak tersentuh.{me ? ` Anda terkunci di cabang ${lockedBranch?.name || '(belum ditetapkan Admin)'}.` : ''} Produk tanpa stok (cafe) tidak masuk opname.</p>
         </div>
         <Button size="sm" variant="outline" onClick={()=>setScanning(true)} className="ml-auto flex items-center gap-2">
           <Icon as={ScanBarcode} size="md"/> Scan Barcode

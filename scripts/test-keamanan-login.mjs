@@ -22,9 +22,9 @@ const dbAwal = () => ({
     adminPinHash: hashPin('135790', SALT), adminMustChangePin: false,
   },
   employees: [
-    { id: 'e-rina', name: 'Rina', username: 'rina', pin: hashPin('246810', SALT), mustChangePin: false },
-    { id: 'e-doni', name: 'Doni', username: 'doni', pin: hashPin('112233', SALT), mustChangePin: false },
-    { id: 'e-sari', name: 'Sari', username: 'sari', pin: hashPin('445566', SALT), mustChangePin: false },
+    { id: 'e-rina', name: 'Rina', role: 'Kasir', branchId: 'b-1', username: 'rina', pin: hashPin('246810', SALT), mustChangePin: false },
+    { id: 'e-doni', name: 'Doni', role: 'Kasir', branchId: 'b-1', username: 'doni', pin: hashPin('112233', SALT), mustChangePin: false },
+    { id: 'e-sari', name: 'Sari', role: 'Kasir', branchId: 'b-1', username: 'sari', pin: hashPin('445566', SALT), mustChangePin: false },
   ],
   customers: [{ id: 'c-1', name: 'Budi', phone: '081234567890', portalPinHash: hashPin('998877', SALT) }],
   products: [{ id: 'p-1', name: 'Mainan', price: 10000, buyPrice: 6000 }],

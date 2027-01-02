@@ -9,7 +9,7 @@ import { loadDB, saveDB, rp } from '../lib/store.js';
 import { createSalesOrder, decreaseStockForLines } from '../lib/crm.js';
 import { applyStockChanges, getStockMoves } from '../lib/stock.js';
 import { logAction } from '../lib/audit.js';
-import { variantsOf, variantById, productStock, lineName } from '../lib/variants.js';
+import { variantsOf, variantById, productStock, lineName, tanpaStok, modalPerPorsi } from '../lib/variants.js';
 import { Package, Truck, CheckCircle2, XCircle, Banknote, ScanBarcode } from 'lucide-react';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal.jsx';
 
@@ -67,6 +67,7 @@ export default function OnlineOrders() {
     const lacking = (order.items || []).filter(i => {
       const p = (db.products || []).find(x => x.id === i.id);
       if (!p) return true;
+      if (tanpaStok(p)) return false; // cafe dibuat saat dipesan
       // Stok dicek per varian pesanan; pesanan lama tanpa varian untuk
       // produk yang kini bervarian tidak ditebak variannya.
       if (variantsOf(p).length) {
@@ -94,10 +95,11 @@ export default function OnlineOrders() {
       items: (order.items || []).map(i => {
         const p = (freshDb.products || []).find(x => x.id === i.id);
         const v = i.variantId && p ? variantById(p, i.variantId) : null;
-        return { id: i.id, productId: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '' } : {}), name: i.name, price: i.price, qty: i.qty, cost: v?.buyPrice || p?.cost || p?.buyPrice || 0 };
+        return { id: i.id, productId: i.id, ...(i.variantId ? { variantId: i.variantId, variantName: i.variantName || '' } : {}), name: i.name, price: i.price, qty: i.qty, cost: p && tanpaStok(p) ? modalPerPorsi(p, v) : (v?.buyPrice || p?.cost || p?.buyPrice || 0), ...(p && tanpaStok(p) ? { trackStock: false, stockMode: 'tanpa-stok', modalPerPorsi: modalPerPorsi(p, v) } : {}) };
       }),
       sub: order.subtotal || 0,
       disc: order.discount || 0,
+      couponDiscount: order.discount || 0,
       tax: 0,
       shippingCost: order.shippingCost || 0,
       total: order.total || 0,
@@ -105,7 +107,10 @@ export default function OnlineOrders() {
       customer: `${order.customerName || ''} - ${order.phone || ''}`,
       status: 'selesai',
       onlineOrderId: order.id,
+      hpp: 0, hppTanpaStok: 0,
     };
+    tx.hpp = tx.items.reduce((a, i) => a + (i.cost || 0) * i.qty, 0);
+    tx.hppTanpaStok = tx.items.filter(i => i.trackStock === false).reduce((a, i) => a + (i.cost || 0) * i.qty, 0);
     saveDB({ ...freshDb, txs: [tx, ...(freshDb.txs || [])] });
     persist(orders.map(o => (o.id === order.id
       ? { ...o, status: 'Dibayar', stockApplied: true, txId: tx.id, paidAt: new Date().toISOString() }

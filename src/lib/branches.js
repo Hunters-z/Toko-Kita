@@ -10,7 +10,11 @@ export function normalizeBranches(raw,settings={}){
 }
 export const branchById=(db,id)=>db?.branches?.find(b=>b.id===id)||db?.branches?.[0]||null
 export function activeBranch(db){return branchById(db,db?.settings?.activeBranchId||db?.settings?.activeOutletId)}
-export function employeeBranch(db,emp){return branchById(db,emp?.branchId)}
+// Cabang karyawan: HANYA cabang yang ditetapkan Admin. Belum
+// ditetapkan / tidak dikenal = null (fail-closed) — jangan jatuh ke
+// cabang pertama, supaya Crew/Gudang/Admin Gudang tanpa cabang tidak
+// bisa opname/inventory/absen di cabang yang bukan miliknya.
+export function employeeBranch(db,emp){return db?.branches?.find(b=>b.id===emp?.branchId)||null}
 export function normalizeBranchStock(map,total,branches){
  const ids=new Set((branches||[]).map(b=>b.id));const out={}
  if(map&&typeof map==='object')for(const[k,v]of Object.entries(map))if(ids.has(k)&&num(v)>0)out[k]=num(v)
@@ -47,7 +51,7 @@ export function migrateBranches(db){
  if(!db.branches.some(b=>b.id===db.settings.activeBranchId))db.settings.activeBranchId=db.branches[0].id
  db.settings.activeOutletId=db.settings.activeBranchId
  const main=db.branches[0].id
- ;(db.employees||[]).forEach(e=>{if(e&&!db.branches.some(b=>b.id===e.branchId))e.branchId=main})
+ // Karyawan tanpa cabang sah dibiarkan belum ditetapkan (fail-closed).
  ;(db.products||[]).forEach(p=>{
    if(Array.isArray(p.variants)&&p.variants.length){
      p.variants=p.variants.map(v=>{const bs=normalizeBranchStock(v.branchStock,v.stock,db.branches);return{...v,branchStock:bs,stock:Object.values(bs).reduce((a,b)=>a+b,0)}})

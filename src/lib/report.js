@@ -19,33 +19,66 @@ function inPeriod(dateStr, from, to) {
   return d >= from && d <= to
 }
 
-// Laba kotor per item = (price jual - cost modal) * qty. cost opsional, default 0.
-export function summarize(transactions = [], expenses = [], period = 'day', now = new Date()) {
+
+// ---- Definisi omset/HPP/laba (konsisten POS, online, cafe) ----
+// Omset = subtotal harga item (sesudah diskon produk) dikurangi kupon
+// dan diskon loyalitas. PPN dan ongkir BUKAN omset. Gift card adalah
+// alat bayar, bukan diskon. Transaksi dibatalkan tidak dihitung.
+// HPP = snapshot modal item (cost x qty; cafe = modal per porsi),
+// fallback tx.hpp. Retur mengurangi omset (ret.total) dan HPP
+// (ret.hpp); nilai rusak (hppDamaged) menjadi beban terpisah supaya
+// laba bersih benar. Laba kotor selalu tepat omset - HPP.
+export const isTxBatal = t => ['dibatalkan', 'cancelled', 'batal'].includes(String(t?.status || '').toLowerCase())
+export function txOmzet(t) {
+  if (!t || isTxBatal(t)) return 0
+  const itemGross = (t.items || []).reduce((a, i) => a + (Number(i.price) || 0) * (Number(i.qty) || 0), 0)
+  const base = t.rental ? (Number(t.rentalFee ?? t.sub) || 0)
+    : t.sub != null ? Number(t.sub) || 0
+    : t.subtotal != null ? Number(t.subtotal) || 0
+    : itemGross || Math.max(0, (Number(t.total) || 0) - (Number(t.tax) || 0) - (Number(t.shippingCost) || 0))
+  // disc = diskon PRODUK (sub sudah bersih, jangan dikurangi lagi).
+  // Kupon hanya couponDiscount; bentuk lama pesanan online (sebelum
+  // couponDiscount ditulis) menyimpan kupon di disc + onlineOrderId.
+  const kupon = Number(t.couponDiscount ?? (t.onlineOrderId ? t.disc : 0)) || 0
+  const loyalitas = Number(t.loyaltyDiscount) || 0
+  return Math.round(base - kupon - loyalitas)
+}
+export function txHpp(t) {
+  if (!t || isTxBatal(t) || t.rental) return 0
+  const dariItem = (t.items || []).reduce((a, i) => a + (Number(i.cost) || 0) * (Number(i.qty) || 0), 0)
+  return Math.round(dariItem || Number(t.hpp) || 0)
+}
+function ringkas(txs, rets, pengeluaran) {
+  const aktif = txs.filter(t => !isTxBatal(t))
+  const omzet = aktif.reduce((s, t) => s + txOmzet(t), 0) - rets.reduce((s, r) => s + (Number(r.total) || 0), 0)
+  const hpp = aktif.reduce((s, t) => s + txHpp(t), 0) - rets.reduce((s, r) => s + (Number(r.hpp) || 0), 0)
+  const bebanRusak = rets.reduce((s, r) => s + (Number(r.hppDamaged) || 0), 0)
+  const labaKotor = omzet - hpp
+  return {
+    omzet, hpp, labaKotor, pengeluaran, bebanRusak,
+    labaBersih: labaKotor - pengeluaran - bebanRusak,
+    jumlahTransaksi: aktif.length,
+    itemTerjual: aktif.reduce((s, t) => s + (t.items || []).reduce((a, i) => a + (Number(i.qty) || 0), 0), 0)
+      - rets.reduce((s, r) => s + (r.items || []).reduce((a, i) => a + (Number(i.qty) || 0), 0), 0),
+    totalRetur: rets.reduce((s, r) => s + (Number(r.total) || 0), 0),
+  }
+}
+
+// Ringkasan periode hari/minggu, net retur + tanpa transaksi batal.
+export function summarize(transactions = [], expenses = [], period = 'day', now = new Date(), returns = []) {
   const from = period === 'week' ? startOfWeek(now) : (() => { const d = new Date(now); d.setHours(0,0,0,0); return d })()
   const to = period === 'week' ? endOfWeek(now) : (() => { const d = new Date(now); d.setHours(23,59,59,999); return d })()
   const yFrom = new Date(from); yFrom.setDate(yFrom.getDate() - 1)
   const yTo = new Date(to); yTo.setDate(yTo.getDate() - 1)
-
   const txs = transactions.filter(t => inPeriod(t.date, from, to))
-  const omzet = txs.reduce((s, t) => s + (t.total || 0), 0)
-  const labaKotor = txs.reduce((s, t) => s + (t.items || []).reduce((a, i) => a + ((i.price - (i.cost || 0)) * i.qty), 0), 0)
-  const itemTerjual = txs.reduce((s, t) => s + (t.items || []).reduce((a, i) => a + i.qty, 0), 0)
-  const pengeluaran = expenses
-    .filter(x => inPeriod(x.at || x.date, from, to))
-    .reduce((s, x) => s + (x.amount || 0), 0)
-
-  // delta omzet vs kemarin (untuk tab "day")
+  const rets = (returns || []).filter(r => inPeriod(r.date, from, to))
+  const pengeluaran = expenses.filter(x => inPeriod(x.at || x.date, from, to)).reduce((s, x) => s + (x.amount || 0), 0)
+  const hasil = ringkas(txs, rets, pengeluaran)
   const yTxs = transactions.filter(t => inPeriod(t.date, yFrom, yTo))
-  const omzetKemarin = yTxs.reduce((s, t) => s + (t.total || 0), 0)
-  const deltaVsKemarin = omzetKemarin > 0 ? Math.round(((omzet - omzetKemarin) / omzetKemarin) * 100) : null
-
-  return {
-    omzet, labaKotor, pengeluaran,
-    labaBersih: labaKotor - pengeluaran,
-    jumlahTransaksi: txs.length,
-    itemTerjual,
-    deltaVsKemarin,
-  }
+  const yRets = (returns || []).filter(r => inPeriod(r.date, yFrom, yTo))
+  const omzetKemarin = ringkas(yTxs, yRets, 0).omzet
+  hasil.deltaVsKemarin = omzetKemarin > 0 ? Math.round(((hasil.omzet - omzetKemarin) / omzetKemarin) * 100) : null
+  return hasil
 }
 
 // Rupiah singkat: Rp 1,2jt / Rp 480rb / Rp 9.500
@@ -95,47 +128,59 @@ export function filterByDateRange(rows = [], startDate = '', endDate = '', dateF
 
 // Ringkasan omzet/laba pada rentang tanggal (bentuk hasil sama seperti summarize,
 // tanpa delta vs kemarin karena rentang bebas tidak punya "kemarin" yang pasti).
-export function summarizeRange(transactions = [], expenses = [], startDate = '', endDate = '') {
+export function summarizeRange(transactions = [], expenses = [], startDate = '', endDate = '', returns = []) {
   const txs = filterByDateRange(transactions, startDate, endDate, 'date')
+  const rets = filterByDateRange(returns || [], startDate, endDate, 'date')
   const exps = filterByDateRange(expenses, startDate, endDate, 'at')
-  const omzet = txs.reduce((s, t) => s + (t.total || 0), 0)
-  const labaKotor = txs.reduce((s, t) => s + (t.items || []).reduce((a, i) => a + ((i.price - (i.cost || 0)) * i.qty), 0), 0)
-  const itemTerjual = txs.reduce((s, t) => s + (t.items || []).reduce((a, i) => a + i.qty, 0), 0)
   const pengeluaran = exps.reduce((s, x) => s + (x.amount || 0), 0)
-  return {
-    omzet, labaKotor, pengeluaran,
-    labaBersih: labaKotor - pengeluaran,
-    jumlahTransaksi: txs.length,
-    itemTerjual,
-  }
+  return ringkas(txs, rets, pengeluaran)
 }
 
 // Produk terlaris pada rentang tanggal: [{ name, qty, omzet }], urut qty terbesar.
-export function salesByProduct(transactions = [], startDate = '', endDate = '') {
+export function salesByProduct(transactions = [], startDate = '', endDate = '', returns = []) {
+  // Rincian per produk net retur: qty, omzet, HPP snapshot, laba.
+  // Kupon/loyalitas tingkat transaksi dialokasikan proporsional ke item
+  // supaya total rincian tepat sama dengan omset ringkasan.
   const map = {}
-  filterByDateRange(transactions, startDate, endDate, 'date').forEach(t => {
-    (t.items || []).forEach(i => {
-      const key = i.name || 'Tanpa nama'
-      if (!map[key]) map[key] = { name: key, qty: 0, omzet: 0 }
-      map[key].qty += i.qty || 0
-      map[key].omzet += (i.price || 0) * (i.qty || 0)
+  const ambil = name => map[name] || (map[name] = { name, qty: 0, omzet: 0, hpp: 0, laba: 0 })
+  filterByDateRange(transactions, startDate, endDate, 'date').filter(t => !isTxBatal(t)).forEach(t => {
+    const gross = (t.items || []).reduce((a, i) => a + (Number(i.price) || 0) * (Number(i.qty) || 0), 0)
+    const faktor = gross > 0 ? Math.min(1, Math.max(0, txOmzet(t) / gross)) : 1
+    ;(t.items || []).forEach(i => {
+      const r = ambil(i.variantName ? `${i.name} — ${i.variantName}` : (i.name || 'Tanpa nama'))
+      r.qty += Number(i.qty) || 0
+      r.omzet += Math.round((Number(i.price) || 0) * (Number(i.qty) || 0) * faktor)
+      r.hpp += (Number(i.cost) || 0) * (Number(i.qty) || 0)
     })
   })
-  return Object.values(map).sort((a, b) => b.qty - a.qty)
+  filterByDateRange(returns || [], startDate, endDate, 'date').forEach(ret => {
+    (ret.items || []).forEach(i => {
+      const r = ambil(i.variantName ? `${i.name} — ${i.variantName}` : (i.name || 'Tanpa nama'))
+      r.qty -= Number(i.qty) || 0
+      r.omzet -= (Number(i.price) || 0) * (Number(i.qty) || 0)
+      r.hpp -= (Number(i.cost) || 0) * (Number(i.qty) || 0)
+    })
+  })
+  return Object.values(map).map(r => ({ ...r, laba: r.omzet - r.hpp })).sort((a, b) => b.qty - a.qty)
 }
 
 // Omzet per hari pada rentang tanggal: [{ date: 'YYYY-MM-DD', omzet, jumlahTransaksi }].
-export function salesByDay(transactions = [], startDate = '', endDate = '') {
+export function salesByDay(transactions = [], startDate = '', endDate = '', returns = []) {
   const map = {}
-  filterByDateRange(transactions, startDate, endDate, 'date').forEach(t => {
+  const ambil = key => map[key] || (map[key] = { date: key, omzet: 0, hpp: 0, labaKotor: 0, jumlahTransaksi: 0 })
+  filterByDateRange(transactions, startDate, endDate, 'date').filter(t => !isTxBatal(t)).forEach(t => {
     const d = new Date(t.date)
     if (isNaN(d)) return
-    const key = d.toISOString().slice(0, 10)
-    if (!map[key]) map[key] = { date: key, omzet: 0, jumlahTransaksi: 0 }
-    map[key].omzet += t.total || 0
-    map[key].jumlahTransaksi += 1
+    const r = ambil(d.toISOString().slice(0, 10))
+    r.omzet += txOmzet(t); r.hpp += txHpp(t); r.jumlahTransaksi += 1
   })
-  return Object.values(map).sort((a, b) => a.date.localeCompare(b.date))
+  filterByDateRange(returns || [], startDate, endDate, 'date').forEach(ret => {
+    const d = new Date(ret.date)
+    if (isNaN(d)) return
+    const r = ambil(d.toISOString().slice(0, 10))
+    r.omzet -= Number(ret.total) || 0; r.hpp -= Number(ret.hpp) || 0
+  })
+  return Object.values(map).map(r => ({ ...r, labaKotor: r.omzet - r.hpp })).sort((a, b) => a.date.localeCompare(b.date))
 }
 
 // Laporan piutang pada rentang tanggal (berdasarkan tanggal invoice).

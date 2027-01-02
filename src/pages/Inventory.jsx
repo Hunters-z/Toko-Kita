@@ -25,14 +25,24 @@ import {
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
 import { normalizeRacks, rackTotal, racksToText, reconcileRacksToStock } from '../lib/racks.js'
 import { applyStockChanges, getStockMoves } from '../lib/stock.js'
-import { variantsOf, productStock, variantPriceRange, damagedStockOf } from '../lib/variants.js'
+import { variantsOf, productStock, variantPriceRange, damagedStockOf, tanpaStok } from '../lib/variants.js'
+import { getCurrentRole } from '../lib/permissions.js'
+import { getPegawaiSession } from '../lib/session.js'
+import { employeeBranch } from '../lib/branches.js'
 import { productBranchStock, applyBranchDelta, activeBranch } from '../lib/branches.js'
 import { formatRibuan, digitSaja } from '../lib/formFormat.js'
 // Palette v0.2: ocean/navy
 
 export default function Inventory() {
   const [db, setDb] = useState(loadDB())
-  const emptyForm = { name: '', price: '', buyPrice: '', discount: '', wholesalePrice: '', stock: '', minStock: '', lengthM: '', widthM: '', rentalRate: '', rentalDeposit: '', photo: '', barcode: '', sku: '', category: '', description: '', unit: 'pcs' }
+  // Admin Gudang (karyawan): Inventory hanya cabang ditetapkan,
+  // tanpa hapus produk global / rak global. Admin utama bebas.
+  const peranSaya = getCurrentRole(db)
+  const sesiPegawai = getPegawaiSession(db)
+  const saya = sesiPegawai ? db.employees?.find(e => e.id === sesiPegawai.employeeId) : null
+  const adminGudang = peranSaya === 'admin-gudang'
+  const cabangSaya = adminGudang && saya ? employeeBranch(db, saya) : null
+  const emptyForm = { name: '', price: '', buyPrice: '', modalPerPorsi: '', stockMode: 'berstok', discount: '', wholesalePrice: '', stock: '', minStock: '', lengthM: '', widthM: '', rentalRate: '', rentalDeposit: '', photo: '', barcode: '', sku: '', category: '', description: '', unit: 'pcs' }
   const [form, setForm] = useState(emptyForm)
   // Validasi per-field nama/harga + anti klik dobel tombol simpan.
   // Harga tampil berkelompok ribuan; state mentah digit, simpan Number().
@@ -58,7 +68,8 @@ export default function Inventory() {
   const [formVariants, setFormVariants] = useState([])
   const variantRowsFilled = formVariants.filter(v => v.name.trim() || v.sku.trim() || v.price !== '' || v.buyPrice !== '' || v.stock !== '')
   const formVariantStock = variantRowsFilled.reduce((sum, v) => sum + Math.max(0, Math.floor(Number(v.stock) || 0)), 0)
-  const formStockNum = variantRowsFilled.length ? formVariantStock : Math.max(0, Number(form.stock) || 0)
+  const formTanpaStok = form.stockMode === 'tanpa-stok'
+  const formStockNum = formTanpaStok ? 0 : (variantRowsFilled.length ? formVariantStock : Math.max(0, Number(form.stock) || 0))
   const resetForm = () => { setEditingId(null); setForm(emptyForm); setFormRacks([{ name: 'Rak Utama', qty: '' }]); setFormVariants([]) }
   const formRackSum = formRacks.reduce((s, r) => s + Math.max(0, Math.floor(Number(r.qty) || 0)), 0)
   const samakanRakDenganStok = () => {
@@ -144,15 +155,16 @@ export default function Inventory() {
       name: v.name.trim(),
       ...(v.sku.trim() ? { sku: v.sku.trim() } : {}),
       price: v.price === '' ? Math.max(0, Number(form.price) || 0) : Math.max(0, Number(v.price) || 0),
-      ...(Number(v.buyPrice) > 0 ? { buyPrice: Number(v.buyPrice) } : {}),
-      stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
+      ...(Number(v.buyPrice) > 0 ? { buyPrice: Number(v.buyPrice), ...(form.stockMode === 'tanpa-stok' ? { modalPerPorsi: Number(v.buyPrice) } : {}) } : {}),
+      stock: form.stockMode === 'tanpa-stok' ? 0 : Math.max(0, Math.floor(Number(v.stock) || 0)),
     }))
-    const stockNum = cleanVariants.length ? cleanVariants.reduce((sum, v) => sum + v.stock, 0) : (+form.stock || 0)
+    const tanpaStokForm = form.stockMode === 'tanpa-stok'
+    const stockNum = tanpaStokForm ? 0 : (cleanVariants.length ? cleanVariants.reduce((sum, v) => sum + v.stock, 0) : (+form.stock || 0))
     // Stok / harga negatif ditolak (TK1-C1-F5): sebelumnya form bisa
     // menyimpan stok atau harga minus tanpa validasi apa pun.
     // Harga (2026-12-10): jual, beli, diskon %, grosir per produk.
     const priceNum = Number(form.price)
-    const buyPriceNum = Math.max(0, Number(form.buyPrice) || 0)
+    const buyPriceNum = Math.max(0, Number(tanpaStokForm ? form.modalPerPorsi : form.buyPrice) || 0)
     const discountNum = Math.min(100, Math.max(0, Number(form.discount) || 0))
     const wholesaleNum = Math.max(0, Number(form.wholesalePrice) || 0)
     if (priceNum < 0 || stockNum < 0 || buyPriceNum < 0 || wholesaleNum < 0) {
@@ -163,13 +175,15 @@ export default function Inventory() {
       .map(r => ({ name: String(r.name || '').trim(), qty: Math.max(0, Math.floor(Number(r.qty) || 0)) }))
       .filter(r => r.name)
     const rackSum = rackRows.reduce((s, r) => s + r.qty, 0)
-    if (rackRows.length > 0 && rackSum !== stockNum) {
+    if (!tanpaStokForm && !adminGudang && rackRows.length > 0 && rackSum !== stockNum) {
       toast({ title: 'Jumlah rak tidak sama dengan stok', description: `Total rak ${rackSum}, stok ${stockNum}. Sesuaikan rak atau pakai "Samakan dengan stok".`, variant: 'destructive' })
       return
     }
-    const finalRacks = rackRows.length > 0 ? normalizeRacks({ racks: rackRows, stock: stockNum }) : [{ name: 'Rak Utama', qty: stockNum }]
+    const finalRacks = tanpaStokForm ? [{ name: 'Rak Utama', qty: 0 }] : (adminGudang && old ? (old.racks || [{ name: 'Rak Utama', qty: stockNum }]) : (rackRows.length > 0 ? normalizeRacks({ racks: rackRows, stock: stockNum }) : [{ name: 'Rak Utama', qty: stockNum }]))
     const fields = {
-      name: form.name, price: +form.price, stock: stockNum, minStock: +form.minStock || 0,
+      name: form.name, price: +form.price, stock: stockNum, minStock: tanpaStokForm ? 0 : (+form.minStock || 0),
+      trackStock: !tanpaStokForm, stockMode: tanpaStokForm ? 'tanpa-stok' : 'berstok',
+      ...(tanpaStokForm && buyPriceNum > 0 ? { modalPerPorsi: buyPriceNum } : {}),
       ...(cleanVariants.length ? { variants: cleanVariants } : {}),
       // Harga beli (buyPrice) = fallback AVCO/HPP bila belum ada riwayat
       // pembelian (inventory.js getAverageCost); diskon % dipakai effPrice;
@@ -193,32 +207,55 @@ export default function Inventory() {
       // dikosongkan di form (mis. Hapus foto) harus ikut terhapus, bukan
       // tertinggal dari data lama.
       const merged = { ...old, ...fields, id: editingId }
+      // S9: harga/modal/diskon produk lama hanya Admin utama.
+      if (adminGudang) {
+        for (const k of ['price', 'buyPrice', 'modalPerPorsi', 'discount', 'wholesalePrice', 'trackStock', 'stockMode'])
+          if (k in old) merged[k] = old[k]; else delete merged[k]
+        if (Array.isArray(merged.variants)) merged.variants = merged.variants.map(v => {
+          const ov = variantsOf(old).find(x => x.id === v.id)
+          if (!ov) return v
+          const out = { ...v }
+          for (const k of ['price', 'buyPrice', 'modalPerPorsi'])
+            if (k in ov) out[k] = ov[k]; else delete out[k]
+          return out
+        })
+      }
       if (!form.photo) delete merged.photo
       delete merged.photoUrl // sisa lama dibersihkan saat produk disimpan
       if (!form.barcode?.trim()) delete merged.barcode
       if (!form.sku?.trim()) delete merged.sku
       if (!form.category?.trim()) delete merged.category
       if (!form.description?.trim()) delete merged.description
-      if (!(buyPriceNum > 0)) delete merged.buyPrice
+      if (!(buyPriceNum > 0)) { delete merged.buyPrice; delete merged.modalPerPorsi }
+      if (!tanpaStokForm) delete merged.modalPerPorsi
+      if (tanpaStokForm) { delete merged.damagedStock; delete merged.damagedBranchStock; merged.branchStock = {} }
       if (!(wholesaleNum > 0)) delete merged.wholesalePrice
       if (!(lengthM > 0)) delete merged.lengthM
       if (!(widthM > 0)) delete merged.widthM
       if (!(rentalRate > 0)) delete merged.rentalRate
       if (!(rentalDeposit > 0)) delete merged.rentalDeposit
       if (!cleanVariants.length) delete merged.variants
-      // Stok per cabang dipertahankan; selisih edit masuk cabang aktif admin.
-      const bid = activeBranch(fresh)?.id
-      if (cleanVariants.length) merged.variants = cleanVariants.map(v=>{const ov=variantsOf(old).find(x=>x.id===v.id);const base=ov?{...v,branchStock:ov.branchStock||{},...(ov.damagedStock?{damagedStock:ov.damagedStock}:{}),...(ov.damagedBranchStock?{damagedBranchStock:ov.damagedBranchStock}:{})}:{...v,branchStock:{}};return applyBranchDelta(base,bid,v.stock-(ov?.stock||0)).item})
+      // Stok per cabang dipertahankan; selisih edit masuk cabang aktif
+      // admin, atau cabang ditetapkan untuk Admin Gudang. Produk tanpa
+      // stok: semua cabang 0. Admin Gudang: stok varian/produk yang
+      // diedit adalah stok cabang dia; cabang lain dipertahankan utuh.
+      const bid = adminGudang ? cabangSaya?.id : activeBranch(fresh)?.id
+      if (tanpaStokForm) {
+        merged.stock = 0; merged.branchStock = {}
+        if (cleanVariants.length) merged.variants = cleanVariants.map(v => ({ ...v, stock: 0, branchStock: {} }))
+      } else if (cleanVariants.length) merged.variants = cleanVariants.map(v=>{const ov=variantsOf(old).find(x=>x.id===v.id);const base=ov?{...v,branchStock:ov.branchStock||{},...(ov.damagedStock?{damagedStock:ov.damagedStock}:{}),...(ov.damagedBranchStock?{damagedBranchStock:ov.damagedBranchStock}:{})}:{...v,branchStock:{}};const targetCabang = adminGudang ? v.stock : null;const delta = adminGudang ? targetCabang - (ov?.branchStock?.[bid] || 0) : v.stock-(ov?.stock||0);return applyBranchDelta(base,bid,delta).item})
+      else if (adminGudang) merged.branchStock = applyBranchDelta({...old,branchStock:old.branchStock||{}},bid,stockNum-(old.branchStock?.[bid]||0)).item.branchStock
       else merged.branchStock = applyBranchDelta({...old,branchStock:old.branchStock||{}},bid,stockNum-productStock(old)).item.branchStock
+      if (!tanpaStokForm) merged.stock = cleanVariants.length ? merged.variants.reduce((a,v)=>a+v.stock,0) : Object.values(merged.branchStock||{}).reduce((a,b)=>a+b,0)
       // Perubahan stok edit dicatat sebagai move di Log Barang lewat
       // applyStockChanges (TK1-C1-F6) — sebelumnya stok ditulis langsung
       // tanpa jejak. Rak hasil form (finalRacks) tetap dipakai; delta
       // hanya dipakai untuk mencatat move stok lama → baru.
       let base = fresh
-      const stockDelta = stockNum - productStock(old)
+      const stockDelta = tanpaStokForm ? 0 : (adminGudang ? stockNum - (cleanVariants.length ? productBranchStock(old, bid) : (old.branchStock?.[bid] || 0)) : stockNum - productStock(old))
       if (stockDelta !== 0) {
         try {
-          base = applyStockChanges(fresh, [{ productId: editingId, qty: stockDelta, type: 'adjustment', ref: editingId, auditEntity: 'produk', auditEntityId: editingId, note: 'Ubah stok di Inventaris' }])
+          base = applyStockChanges(fresh, [{ productId: editingId, qty: stockDelta, type: 'adjustment', ref: editingId, auditEntity: 'produk', auditEntityId: editingId, note: 'Ubah stok di Inventaris' }], { branchId: bid })
         } catch (err) {
           // TK2-C1-F1: pencatatan move gagal = simpan DIBATALKAN. Sebelumnya
           // catch hanya console.warn lalu stok tetap disimpan tanpa jejak
@@ -241,9 +278,11 @@ export default function Inventory() {
       setSaveState('sukses'); await new Promise(r => setTimeout(r, 700))
       return
     }
-    const bidNew = activeBranch(fresh)?.id
+    const bidNew = adminGudang ? cabangSaya?.id : activeBranch(fresh)?.id
     const produk = { ...fields, id: 'p' + Date.now(),
-      ...(cleanVariants.length ? { variants: cleanVariants.map(v=>applyBranchDelta({...v,branchStock:{}},bidNew,v.stock).item) } : { branchStock: stockNum>0?{[bidNew]:stockNum}:{} }) }
+      ...(tanpaStokForm
+        ? { stock: 0, branchStock: {}, ...(cleanVariants.length ? { variants: cleanVariants.map(v => ({ ...v, stock: 0, branchStock: {} })) } : {}) }
+        : cleanVariants.length ? { variants: cleanVariants.map(v=>applyBranchDelta({...v,branchStock:{}},bidNew,v.stock).item) } : { branchStock: stockNum>0?{[bidNew]:stockNum}:{} }) }
     const next = { ...fresh, products: [...fresh.products, produk] }
     saveDB(next); setDb(next); resetForm()
     logAction({
@@ -256,10 +295,10 @@ export default function Inventory() {
   }
   const startEdit = p => {
     setEditingId(p.id)
-    setFormVariants(variantsOf(p).map(v => ({ id: v.id, name: v.name, sku: v.sku || '', price: String(v.price ?? ''), buyPrice: v.buyPrice != null ? String(v.buyPrice) : '', stock: String(v.stock ?? '') })))
+    setFormVariants(variantsOf(p).map(v => ({ id: v.id, name: v.name, sku: v.sku || '', price: String(v.price ?? ''), buyPrice: (v.modalPerPorsi ?? v.buyPrice) != null ? String(v.modalPerPorsi ?? v.buyPrice) : '', stock: String(adminGudang ? (v.branchStock?.[cabangSaya?.id] || 0) : (v.stock ?? '')) })))
     setFormRacks(normalizeRacks(p).map(r => ({ name: r.name, qty: String(r.qty) })))
     setForm({
-      name: p.name || '', price: String(p.price ?? ''), buyPrice: p.buyPrice != null ? String(p.buyPrice) : '', discount: p.discount != null ? String(p.discount) : '', wholesalePrice: p.wholesalePrice != null ? String(p.wholesalePrice) : '', stock: String(productStock(p)), minStock: String(p.minStock ?? ''),
+      name: p.name || '', price: String(p.price ?? ''), buyPrice: p.buyPrice != null ? String(p.buyPrice) : '', modalPerPorsi: (p.modalPerPorsi ?? p.buyPrice) != null ? String(p.modalPerPorsi ?? p.buyPrice) : '', stockMode: tanpaStok(p) ? 'tanpa-stok' : 'berstok', discount: p.discount != null ? String(p.discount) : '', wholesalePrice: p.wholesalePrice != null ? String(p.wholesalePrice) : '', stock: String(adminGudang ? productBranchStock(p, cabangSaya?.id) : productStock(p)), minStock: String(p.minStock ?? ''),
       lengthM: p.lengthM != null ? String(p.lengthM).replace('.', ',') : '', widthM: p.widthM != null ? String(p.widthM).replace('.', ',') : '',
       rentalRate: p.rentalRate != null ? String(p.rentalRate) : '', rentalDeposit: p.rentalDeposit != null ? String(p.rentalDeposit) : '',
       photo: p.photo || '', barcode: p.barcode || '', sku: p.sku || '', category: p.category || '',
@@ -272,6 +311,7 @@ export default function Inventory() {
   // deletedProducts ikut sinkron supaya produk tidak hidup lagi dari
   // perangkat/cloud/backup lama. Riwayat transaksi tetap tersimpan.
   const hapusProduk = p => {
+    if (adminGudang) { toast({ title: 'Admin Gudang tidak bisa menghapus produk', description: 'Penghapusan produk berdampak semua cabang — hanya Admin utama.', variant: 'destructive' }); return }
     if (!window.confirm(`Hapus produk "${p.name}"? Stok tercatat ${productStock(p)}. Riwayat transaksi lama tetap tersimpan, produk hilang dari katalog/kasir/etalase.`)) return
     const fresh = loadDB()
     const penanda = [...(Array.isArray(fresh.deletedProducts) ? fresh.deletedProducts : []).filter(e => String(e?.id) !== String(p.id)),
@@ -308,7 +348,10 @@ export default function Inventory() {
   const skuOf = p => p.sku || p.code || p.barcode || p.id
   const filteredProducts = db.products.filter(p => {
     if (warehouseFilter && (getStockByWarehouse(p.id)[warehouseFilter] || 0) <= 0) return false
-    if (branchFilter && productBranchStock(p, branchFilter) <= 0) return false
+    if (!tanpaStok(p) && (adminGudang ? cabangSaya?.id : branchFilter) && productBranchStock(p, adminGudang ? cabangSaya?.id : branchFilter) <= 0 && !(adminGudang && productStock(p) >= 0 && false)) {
+      // Admin Gudang tetap melihat produk yang stok cabangnya 0 agar bisa diisi.
+      if (!adminGudang) return false
+    }
     const s = q.toLowerCase().trim()
     if (!s) return true
     // Cari juga ke barcode / SKU / kategori / deskripsi, bukan cuma nama.
@@ -329,19 +372,21 @@ export default function Inventory() {
         {tab === 'produk' && (
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           <ShadInput value={q} onChange={e => setQ(e.target.value)} placeholder="Cari produk / SKU..." className="flex-1 min-w-[150px] sm:w-52 md:w-60 h-10 text-sm pl-3.5 rounded-lg" />
-          <Select value={branchFilter || '__all__'} onValueChange={v => setBranchFilter(v === '__all__' ? '' : v)}>
+          {adminGudang
+            ? <Badge variant="secondary">Cabang: {cabangSaya?.name || 'belum ditetapkan'}</Badge>
+            : <Select value={branchFilter || '__all__'} onValueChange={v => setBranchFilter(v === '__all__' ? '' : v)}>
             <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Semua cabang" /></SelectTrigger>
             <SelectContent><SelectItem value="__all__">Semua cabang (gabungan)</SelectItem>
               {(db.branches||[]).map(b=><SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
             </SelectContent>
-          </Select>
-          <Select value={(warehouseFilter) || '__all__'} onValueChange={v => setWarehouseFilter((v === '__all__' ? '' : v))}>
+          </Select>}
+          {!adminGudang && <Select value={(warehouseFilter) || '__all__'} onValueChange={v => setWarehouseFilter((v === '__all__' ? '' : v))}>
             <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Semua gudang" /></SelectTrigger>
             <SelectContent>
             <SelectItem value="__all__">Semua gudang</SelectItem>
               {warehouses.map(w=><SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
             </SelectContent>
-          </Select>
+          </Select>}
           <Button variant="outline" size="sm" onClick={() => setScanning(true)} className="gap-1.5"><Icon as={ScanBarcode} size="sm"/> Scan Barcode</Button>
         </div>
         )}
@@ -418,17 +463,20 @@ export default function Inventory() {
                         <span className="block text-[11px] text-muted-foreground">SKU: {skuOf(p)}{p.barcode ? ` · Barcode: ${p.barcode}` : ''}</span>
                         {p.category && <span className="block text-[11px] text-muted-foreground">Kategori: {p.category}</span>}
                         {p.unit && p.unit !== 'pcs' && <span className="block text-[11px] text-muted-foreground">Satuan: {p.unit}</span>}
-                        {pVariants.length > 0 && <span className="block text-[11px] font-semibold text-hero">{pVariants.length} varian: {pVariants.map(v => `${v.name} (${v.stock})`).join(' · ')}</span>}
+                        {tanpaStok(p) && <span className="mt-0.5 inline-flex rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Tanpa stok · dibuat saat dipesan</span>}
+                        {pVariants.length > 0 && <span className="block text-[11px] font-semibold text-hero">{pVariants.length} varian: {pVariants.map(v => tanpaStok(p) ? v.name : `${v.name} (${v.stock})`).join(' · ')}</span>}
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell>{priceRange && priceRange.min !== priceRange.max ? `${rp(priceRange.min)} – ${rp(priceRange.max)}` : rp(priceRange ? priceRange.min : effPrice(p))}{p.discount > 0 && <s className="text-muted-foreground text-[11px] ml-1.5">{rp(p.price)}</s>}{p.lengthM && p.widthM ? <span className="text-muted-foreground text-[11px]"> /m²</span> : ''}{(p.buyPrice > 0 || p.wholesalePrice > 0) && <span className="block text-[11px] text-muted-foreground">{p.buyPrice > 0 ? `Beli ${rp(p.buyPrice)}` : ''}{p.buyPrice > 0 && p.wholesalePrice > 0 ? ' · ' : ''}{p.wholesalePrice > 0 ? `Grosir ${rp(p.wholesalePrice)}` : ''}</span>}</TableCell>
+                  <TableCell>{priceRange && priceRange.min !== priceRange.max ? `${rp(priceRange.min)} – ${rp(priceRange.max)}` : rp(priceRange ? priceRange.min : effPrice(p))}{p.discount > 0 && <s className="text-muted-foreground text-[11px] ml-1.5">{rp(p.price)}</s>}{p.lengthM && p.widthM ? <span className="text-muted-foreground text-[11px]"> /m²</span> : ''}{(p.buyPrice > 0 || p.wholesalePrice > 0) && <span className="block text-[11px] text-muted-foreground">{p.buyPrice > 0 ? `${tanpaStok(p) ? 'Modal/porsi' : 'Beli'} ${rp(p.modalPerPorsi ?? p.buyPrice)}` : ''}{p.buyPrice > 0 && p.wholesalePrice > 0 ? ' · ' : ''}{p.wholesalePrice > 0 ? `Grosir ${rp(p.wholesalePrice)}` : ''}</span>}</TableCell>
                   {isPrint && <TableCell>{p.lengthM && p.widthM ? <span>{String(p.lengthM).replace('.', ',')} × {String(p.widthM).replace('.', ',')} m</span> : <span className="text-muted-foreground text-[12px]">—</span>}</TableCell>}
                   {isRental && <TableCell>{p.rentalRate > 0 ? <span>{rp(p.rentalRate)}/hari{p.rentalDeposit > 0 ? <> · dep {rp(p.rentalDeposit)}</> : ''}</span> : <span className="text-muted-foreground text-[12px]">Tidak disewakan</span>}</TableCell>}
                   <TableCell>
-                    <b>{pStockTotal}</b>{pVariants.length > 0 && <span className="text-[11px] text-muted-foreground"> total {pVariants.length} varian</span>}
-                    <span className="block text-[11px] text-muted-foreground">{(db.branches||[]).map(b=>`${b.name}: ${productBranchStock(p,b.id)}`).join(' · ')}</span>
-                    <span className="block text-[11px] text-muted-foreground">{racksToText(racks)}</span>
+                    {tanpaStok(p)
+                      ? <><b>—</b><span className="block text-[11px] text-muted-foreground">Tanpa stok (cafe/restaurant)</span></>
+                      : <><b>{adminGudang ? productBranchStock(p, cabangSaya?.id) : pStockTotal}</b>{pVariants.length > 0 && <span className="text-[11px] text-muted-foreground"> {adminGudang ? 'di cabang Anda' : `total ${pVariants.length} varian`}</span>}
+                    <span className="block text-[11px] text-muted-foreground">{adminGudang ? `${cabangSaya?.name || 'Cabang'}: ${productBranchStock(p, cabangSaya?.id)}` : (db.branches||[]).map(b=>`${b.name}: ${productBranchStock(p,b.id)}`).join(' · ')}</span>
+                    {!adminGudang && <span className="block text-[11px] text-muted-foreground">{racksToText(racks)}</span>}</>}
                     {damagedStockOf(p) > 0 && <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">Stok rusak: {damagedStockOf(p)} (tidak dijual)</span>}
                     {rackDrift !== 0 && (
                       <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
@@ -460,8 +508,8 @@ export default function Inventory() {
                     {pLots.length > 3 && <div className="text-[11px] text-muted-foreground">+{pLots.length - 3} lot lagi</div>}
                   </TableCell>
                   <TableCell>{rp(getProductStockValue(p.id, db))}</TableCell>
-                  <TableCell>{low ? <Badge variant="destructive" className="gap-1"><Icon as={TriangleAlert} size="sm" strokeWidth={1.5}/> Restock</Badge> : <Badge variant="success" className="gap-1"><Icon as={CheckCircle2} size="sm" strokeWidth={1.5}/> Aman</Badge>}</TableCell>
-                  <TableCell className="whitespace-nowrap"><div className="flex flex-nowrap gap-1.5"><Button variant="outline" size="sm" className="gap-1" onClick={() => startEdit(p)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button><Button variant="outline" size="sm" className="gap-1 text-red-600 hover:text-red-700" onClick={() => hapusProduk(p)}><Icon as={X} size="sm" strokeWidth={1.5} /> Hapus</Button></div></TableCell>
+                  <TableCell>{tanpaStok(p) ? <Badge variant="success">Dibuat saat dipesan</Badge> : low ? <Badge variant="destructive" className="gap-1"><Icon as={TriangleAlert} size="sm" strokeWidth={1.5}/> Restock</Badge> : <Badge variant="success" className="gap-1"><Icon as={CheckCircle2} size="sm" strokeWidth={1.5}/> Aman</Badge>}</TableCell>
+                  <TableCell className="whitespace-nowrap"><div className="flex flex-nowrap gap-1.5"><Button variant="outline" size="sm" className="gap-1" onClick={() => startEdit(p)}><Icon as={Pencil} size="sm" strokeWidth={1.5} /> Ubah</Button>{!adminGudang && <Button variant="outline" size="sm" className="gap-1 text-red-600 hover:text-red-700" onClick={() => hapusProduk(p)}><Icon as={X} size="sm" strokeWidth={1.5} /> Hapus</Button>}</div></TableCell>
                 </TableRow>
               )
             })}
@@ -493,11 +541,26 @@ export default function Inventory() {
         </div>
         <Input id="produk-name" label="Nama" value={form.name} onChange={e => setForm({...form, name: e.target.value})} onBlur={() => setFormTersentuh(t => ({ ...t, name: true }))} error={formGalatTampil('name')}/>
         <Input id="produk-price" label="Harga Jual (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.price)} onChange={e => setForm({...form, price: digitSaja(e.target.value)})} onBlur={() => setFormTersentuh(t => ({ ...t, price: true }))} error={formGalatTampil('price')} placeholder="cth: 25.000"/>
-        <Input label="Harga Beli (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.buyPrice)} onChange={e => setForm({...form, buyPrice: digitSaja(e.target.value)})} placeholder="Untuk HPP / laba"/>
+        <div className="field-row">
+          <Label className="field-label" htmlFor="produk-stock-mode">Jenis stok</Label>
+          <div className="flex min-w-0 flex-col gap-1">
+            <Select value={form.stockMode} onValueChange={v => setForm({ ...form, stockMode: v })}>
+              <SelectTrigger id="produk-stock-mode" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="berstok">Berstok (inventory)</SelectItem>
+                <SelectItem value="tanpa-stok">Tanpa stok — dibuat sendiri (Cafe/Restaurant)</SelectItem>
+              </SelectContent>
+            </Select>
+            <span className="text-[11px] text-muted-foreground">{formTanpaStok ? 'Dibuat saat dipesan: tidak wajib inventory, stok tidak berkurang/tidak negatif, tetap bisa dijual. Isi modal per porsi untuk HPP & laba.' : 'Stok berkurang saat terjual dan tercatat di inventory/opname.'}</span>
+          </div>
+        </div>
+        {formTanpaStok
+          ? <Input label="Modal/HPP per porsi (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.modalPerPorsi)} onChange={e => setForm({...form, modalPerPorsi: digitSaja(e.target.value)})} placeholder="cth: 8.000 per porsi"/>
+          : <Input label="Harga Beli (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.buyPrice)} onChange={e => setForm({...form, buyPrice: digitSaja(e.target.value)})} placeholder="Untuk HPP / laba"/>}
         <Input label="Diskon (%)" type="number" min="0" max="100" value={form.discount} onChange={e => setForm({...form, discount: e.target.value})} placeholder="0"/>
         <Input label="Harga Grosir (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.wholesalePrice)} onChange={e => setForm({...form, wholesalePrice: digitSaja(e.target.value)})} placeholder="Kosong = ikut pricelist Grosir"/>
-        <Input label={variantRowsFilled.length ? 'Stok total (gabungan varian)' : 'Stok'} type="number" min="0" value={variantRowsFilled.length ? formVariantStock : form.stock} onChange={e => setForm({...form, stock: e.target.value})} disabled={variantRowsFilled.length > 0} required/>
-        <Input label="Min. stok" type="number" value={form.minStock} onChange={e => setForm({...form, minStock: e.target.value})}/>
+        {!formTanpaStok && <Input label={variantRowsFilled.length ? 'Stok total (gabungan varian)' : (adminGudang ? `Stok cabang ${cabangSaya?.name || 'Anda'}` : 'Stok')} type="number" min="0" value={variantRowsFilled.length ? formVariantStock : form.stock} onChange={e => setForm({...form, stock: e.target.value})} disabled={variantRowsFilled.length > 0} required/>}
+        {!formTanpaStok && <Input label="Min. stok" type="number" value={form.minStock} onChange={e => setForm({...form, minStock: e.target.value})}/>}
         <Input label="Barcode" value={form.barcode} onChange={e => setForm({...form, barcode: e.target.value})} placeholder="Scan / ketik barcode"/>
         <Input label="SKU" value={form.sku} onChange={e => setForm({...form, sku: e.target.value})} placeholder="cth: KPA-001"/>
         <Input label="Kategori" value={form.category} onChange={e => setForm({...form, category: e.target.value})} list="kategori-list" placeholder="cth: Minuman"/>
@@ -532,22 +595,23 @@ export default function Inventory() {
                 <ShadInput type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(v.price)} placeholder="Kosong = harga produk" onChange={e => setFormVariants(vs => vs.map((x, j) => j === i ? { ...x, price: digitSaja(e.target.value) } : x))} className="h-9 text-[13px]" />
               </label>
               <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="form-label">Harga beli (Rp)</span>
+                <span className="form-label">{formTanpaStok ? 'Modal/porsi varian (Rp)' : 'Harga beli (Rp)'}</span>
                 <ShadInput type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(v.buyPrice)} placeholder="Untuk HPP" onChange={e => setFormVariants(vs => vs.map((x, j) => j === i ? { ...x, buyPrice: digitSaja(e.target.value) } : x))} className="h-9 text-[13px]" />
               </label>
-              <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="form-label">Stok varian</span>
+              {!formTanpaStok && <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="form-label">{adminGudang ? 'Stok varian cabang Anda' : 'Stok varian'}</span>
                 <ShadInput type="number" min="0" value={v.stock} placeholder="0" onChange={e => setFormVariants(vs => vs.map((x, j) => j === i ? { ...x, stock: e.target.value } : x))} className="h-9 text-[13px]" />
-              </label>
+              </label>}
               <Button type="button" variant="ghost" size="sm" className="h-9 w-9 p-0" title="Hapus varian" aria-label={`Hapus varian ${v.name || i + 1}`} onClick={() => setFormVariants(vs => vs.filter((_, j) => j !== i))}><Icon as={X} size="sm" strokeWidth={1.5} /></Button>
             </div>
           ))}
           <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setFormVariants(vs => [...vs, { id: `var-${Date.now().toString(36)}-${vs.length + 1}`, name: '', sku: '', price: '', buyPrice: '', stock: '' }])}>+ Tambah varian</Button>
-          {variantRowsFilled.length > 0 && <p className="text-[11px] text-muted-foreground mt-1">Stok total produk mengikuti gabungan stok varian ({formVariantStock}); jumlah rak di bawah harus sama dengan total itu. Diskon % produk tetap berlaku ke harga varian.</p>}
+          {variantRowsFilled.length > 0 && <p className="text-[11px] text-muted-foreground mt-1">{formTanpaStok ? 'Varian tanpa stok: harga + modal per porsi tiap varian, stok tidak dicatat.' : `Stok total produk mengikuti gabungan stok varian (${formVariantStock}); jumlah rak di bawah harus sama dengan total itu.`} Diskon % produk tetap berlaku ke harga varian.</p>}
         </div>
         {/* Stok per rak (2026-11-30): rincian letak stok. Stok global tetap
             sumber kebenaran; jumlah rak harus sama dengan Stok. */}
-        <div className="w-full min-w-0 overflow-hidden rounded-xl border border-line bg-slate-50 dark:bg-slate-900 p-3">
+        {adminGudang && !formTanpaStok && <p className="w-full text-[11px] text-muted-foreground">Rak global hanya diubah Admin utama. Stok yang Anda ubah hanya cabang {cabangSaya?.name || 'Anda'}; cabang lain tidak berubah.</p>}
+        {!formTanpaStok && !adminGudang && <div className="w-full min-w-0 overflow-hidden rounded-xl border border-line bg-slate-50 dark:bg-slate-900 p-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <Label>Stok per rak</Label>
             <div className="flex items-center gap-2">
@@ -567,12 +631,12 @@ export default function Inventory() {
           <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setFormRacks(rs => [...rs, { name: '', qty: '' }])}>+ Tambah rak</Button>
           {formRackSum !== formStockNum && <p className="text-[12px] text-red-600 font-semibold mt-2">Jumlah rak ({formRackSum}) harus sama dengan stok ({formStockNum}). Sesuaikan rak atau pakai "Samakan dengan stok".</p>}
           <p className="text-[11px] text-muted-foreground mt-1">Stok global tetap {formStockNum} — rak hanya menunjukkan di mana barang itu berada. Penjualan mengurangi rak pertama yang masih berisi; barang masuk ditambah ke rak pertama.</p>
-        </div>
+        </div>}
         {isPrint && <>
           <Input label="Panjang (m)" type="text" inputMode="decimal" value={form.lengthM} onChange={e => setForm({...form, lengthM: e.target.value})} />
           <Input label="Lebar (m)" type="text" inputMode="decimal" value={form.widthM} onChange={e => setForm({...form, widthM: e.target.value})} />
         </>}
-        {isRental && <>
+        {isRental && !formTanpaStok && <>
           <Input label="Tarif sewa /hari (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.rentalRate)} onChange={e => setForm({...form, rentalRate: digitSaja(e.target.value)})} />
           <Input label="Deposit (Rp)" type="text" inputMode="numeric" autoComplete="off" value={formatRibuan(form.rentalDeposit)} onChange={e => setForm({...form, rentalDeposit: digitSaja(e.target.value)})} />
         </>}

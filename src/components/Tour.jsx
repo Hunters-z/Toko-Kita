@@ -1,6 +1,6 @@
-// Tour per peran Toko-Kita (2026-12-30) — satu komponen reusable untuk
-// 3 tour: Admin, Karyawan (difilter sub-peran kasir/manajer vs
-// gudang/manajer), dan Pelanggan. Teks mengikuti teks final v2.
+// Tour per peran Toko-Kita v2 (2027-01-02) — Admin, Karyawan per
+// sub-peran (Kasir/Manajer/Crew/Gudang/Admin Gudang), Pelanggan.
+// Tanpa langkah layar login; sidik jari disebut di Pengaturan.
 //
 // Keamanan (catatan-security-v2):
 // - Spotlight hanya menyorot label menu/tombol navigasi asli. Latar di
@@ -20,10 +20,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-export const TOUR_VERSI = 1
+export const TOUR_VERSI = 2
 const EVENT_BUKA = 'tk:tour-buka'
 
-const SUB_PERAN = ['kasir', 'manajer', 'gudang', 'karyawan']
+const SUB_PERAN = ['kasir', 'manajer', 'crew', 'gudang', 'admin-gudang', 'karyawan']
 const normalSub = (s) => (SUB_PERAN.includes(String(s || '').toLowerCase()) ? String(s).toLowerCase() : 'karyawan')
 
 export function kunciTour(peran, subPeran) {
@@ -69,43 +69,39 @@ function langkahAdmin() {
   return [
     {
       judul: 'Halo, Admin. Ini Toko-Kita.',
-      isi: 'Kamu pegang kendali penuh: toko online, kasir, stok, karyawan, sampai pengaturan. Ikuti sebentar, atau tekan **Lewati**.',
+      isi: 'Kamu pegang kendali penuh: toko online, kasir, stok, karyawan, sampai pengaturan. Ikuti sebentar, atau tekan **Lewati** di langkah mana pun.',
       target: '[data-tour-group="Utama"]',
     },
     {
       judul: 'Toko Online: etalase buat pelanggan.',
-      isi: 'Menu **Toko Online** membuka etalase yang dilihat pelanggan. Produk tampil di etalase **hanya bila stoknya ada** — stok habis, produk tidak ditampilkan. Pelanggan bisa mengurutkan etalase (unggulan, terbaru, atau harga) lewat menu **Urutkan**, tapi admin **tidak mengatur urutan per produk** secara manual.',
+      isi: 'Menu **Toko Online** membuka etalase pelanggan. Produk berstok tampil bila stoknya ada; menu **cafe/restaurant tanpa stok** tetap tampil berlabel "Dibuat saat dipesan" dan bisa dipesan walau stoknya nol.',
       target: '[data-tour="menu:Toko Online"]',
     },
     {
       judul: 'Kasir buat transaksi di toko.',
-      isi: 'Di menu **Kasir**, catat penjualan langsung: pilih produk, terima pembayaran, berikan struk. Ini jalur transaksi tatap muka, terpisah dari pesanan online yang masuk lewat menu **Pesanan Online**.',
+      isi: 'Di menu **Kasir**, catat penjualan langsung termasuk menu cafe tanpa stok: stok tidak berkurang dan tidak jadi negatif, modal per porsi tersimpan di transaksi untuk HPP dan laba.',
       target: '[data-tour="menu:Kasir"]',
     },
     {
-      judul: 'Inventori: produk dan stok tiap cabang.',
-      isi: 'Menu **Inventori** tempat produk dan stok dikelola, termasuk **stok per cabang** yang tercatat terpisah, jadi stok cabang satu tidak tercampur cabang lain. Produk aktif dari sini yang tampil di Toko Online dan Kasir.',
+      judul: 'Inventori hanya Admin utama + Admin Gudang.',
+      isi: 'Menu **Inventori** tempat produk dikelola. Di form produk ada pilihan **Berstok (inventory)** atau **Tanpa stok — dibuat sendiri (Cafe/Restaurant)** lengkap dengan **Modal/HPP per porsi**. Inventory hanya untukmu dan **Admin Gudang** cabang ditetapkan; Manajer, Crew, dan Gudang biasa tidak punya menu ini.',
       target: '[data-tour="menu:Inventori"]',
+      contoh: 'produk',
     },
     {
       judul: 'Stock Opname buat mencocokkan stok fisik.',
-      isi: 'Di menu **Stock Opname**, hitung stok fisik lalu cocokkan dengan catatan sistem per cabang. Karyawan yang mengerjakan opname **terkunci di cabangnya sendiri** — dia hanya bisa opname cabang tempat dia bertugas, tidak bisa mengutak-atik cabang lain; kamu sebagai admin bebas semua cabang.',
+      isi: 'Di menu **Stock Opname**, hitung stok fisik per cabang. **Crew, Gudang, dan Admin Gudang terkunci di cabang yang kamu tetapkan** dan tidak bisa mengubah cabang lain, harga, atau modal. Produk cafe tanpa stok tidak masuk opname.',
       target: '[data-tour="menu:Stock Opname"]',
+      contoh: 'opname',
     },
     {
-      judul: 'Karyawan dan HR & Absensi buat urusan tim.',
-      isi: 'Data karyawan dikelola di menu **Karyawan**, kehadiran dipantau di menu **HR & Absensi**. Dari sini kamu lihat siapa masuk, siapa libur.',
-      target: '[data-tour="menu:HR & Absensi"]',
+      judul: 'Karyawan: tetapkan role + ID Card.',
+      isi: 'Di menu **Karyawan** kamu menetapkan jabatan dan cabang tiap orang: **Crew** dan **Gudang** hanya opname + fitur pribadinya, **Admin Gudang** inventory + opname cabangnya, Kasir di POS. Di sini juga kamu mencetak **ID Card** satu orang atau massal lembar A4; barcode kartu hanya kode ID acak, bukan alat login/absen. Username karyawan dan username admin hanya bisa diganti olehmu.',
+      target: '[data-tour="menu:Karyawan"]',
     },
     {
-      judul: 'Menu lain, masing-masing berdiri sendiri.',
-      isi: [
-        '**Slip Gaji** (grup HR): menu tersendiri buat slip gaji karyawan.',
-        '**Cabang** (grup Toko): menu tersendiri buat mengelola cabang.',
-        '**Pengaturan Website** (grup Toko): menu tersendiri buat tampilan toko online.',
-        '**Pengaturan** (grup Toko): menu tersendiri buat pengaturan umum toko.',
-        'Empat menu ini terpisah, bukan satu halaman gabungan — kalau mencari sesuatu, masuk ke menu yang namanya paling cocok.',
-      ],
+      judul: 'Pengaturan + sidik jari login.',
+      isi: 'Menu **Pengaturan** buat pengaturan umum toko dan **sidik jari untuk login portal** perangkatmu. Absen karyawan tetap wajah + GPS; sidik jari tidak dipakai absen.',
       target: '[data-tour="menu:Pengaturan"]',
     },
     {
@@ -118,42 +114,67 @@ function langkahAdmin() {
 
 function langkahKaryawan(subPeran) {
   const sub = normalSub(subPeran)
-  // Filter sub-peran (catatan-security-v2): kasir/manajer melihat langkah
-  // Kasir / POS, gudang/manajer melihat langkah Stock Opname, karyawan
-  // biasa hanya absensi + menu pribadi. Tour tidak pernah menunjuk rute
-  // /admin/* untuk karyawan.
+  // Matriks tour v2 mengikuti kode: POS hanya Kasir/Manajer;
+  // Inventory hanya Admin Gudang; Opname Crew/Gudang/Admin Gudang
+  // cabang sendiri. Crew/Gudang tegas tanpa Inventory/POS.
   const bolehKasir = sub === 'kasir' || sub === 'manajer'
-  const bolehOpname = sub === 'gudang' || sub === 'manajer'
+  const bolehInventori = sub === 'admin-gudang'
+  const bolehOpname = sub === 'crew' || sub === 'gudang' || sub === 'admin-gudang'
+  const namaPeran = { crew: 'Crew', gudang: 'Gudang', 'admin-gudang': 'Admin Gudang', kasir: 'Kasir', manajer: 'Manajer' }[sub] || 'Karyawan'
   return [
     {
-      judul: 'Halo, selamat bekerja.',
-      isi: 'Menu yang tampil menyesuaikan peranmu — yang tidak jadi tugasmu tidak ditampilkan. Ikuti sebentar, atau tekan **Lewati**.',
+      judul: `Halo, ${namaPeran}. Selamat bekerja.`,
+      isi: sub === 'crew' || sub === 'gudang'
+        ? `Sebagai **${namaPeran}**, menumu hanya fitur karyawan milikmu sendiri + **Stock Opname** cabang yang ditetapkan Admin. Kamu **tidak punya menu Inventory dan tidak punya POS/Kasir** — itu memang batas peranmu. Tekan **Lewati** kapan pun.`
+        : sub === 'admin-gudang'
+          ? 'Sebagai **Admin Gudang**, menumu **Inventori + Stock Opname** cabang yang ditetapkan Admin + fitur karyawan milikmu sendiri. Kamu tidak punya POS/Kasir, keuangan, atau pengaturan toko. Tekan **Lewati** kapan pun.'
+          : 'Menu yang tampil menyesuaikan peranmu — yang tidak jadi tugasmu tidak ditampilkan. Ikuti sebentar, atau tekan **Lewati** di langkah mana pun.',
       target: '[data-tour="navigasi-bawah"], [data-tour-group="Karyawan"]',
     },
     ...(bolehKasir ? [{
       judul: 'Kasir / POS: layani transaksi.',
-      isi: 'Kalau peranmu kasir, menu **Kasir / POS** tampil buatmu: catat penjualan, terima pembayaran, berikan struk. Kalau menu ini tidak ada di layarmu, berarti memang bukan tugasmu — lewati saja langkah ini.',
+      isi: 'Menu **Kasir / POS** buat mencatat penjualan, termasuk menu cafe tanpa stok yang dibuat saat dipesan. Kupon dan gift card divalidasi server saat checkout.',
       target: '[data-tour="menu:Kasir / POS"]',
     }] : []),
-    {
-      judul: 'Jangan lupa Absen.',
-      isi: 'Kehadiran dicatat lewat menu **Absen** sesuai aturan toko, di awal dan akhir jam kerja. Riwayatnya bisa kamu cek sendiri di menu **Riwayat Absensi**. (Tour ini cuma menunjuk menunya, tidak mencatat absenmu.)',
-      target: '[data-tour="menu:Absen"]',
-    },
-    {
-      judul: 'Urusan pribadimu ada menunya sendiri.',
-      isi: '**Slip Gaji** buat melihat slip gajimu, **Izin / Cuti** buat mengajukan izin, dan **Profil Saya** buat data dirimu. Semua menu pribadi, tidak tercampur urusan admin.',
-      target: '[data-tour="menu:Profil Saya"]',
-    },
+    ...(bolehInventori ? [{
+      judul: 'Inventori cabangmu.',
+      isi: 'Menu **Inventori** hanya untuk Admin Gudang dan Admin utama. Kamu mengelola produk dan stok **cabangmu saja**; stok cabang lain tidak bisa kamu ubah dan produk tidak bisa kamu hapus global.',
+      target: '[data-tour="menu:Inventori"]',
+    }] : []),
     ...(bolehOpname ? [{
-      judul: 'Opname hanya cabangmu sendiri.',
-      isi: 'Kalau kamu ditugaskan opname, kamu **terkunci di cabangmu sendiri**: layar opname menunjukkan "Cabang kamu: … — opname hanya untuk cabang ini", dan cabang lain tidak bisa kamu pilih atau ubah. Itu memang disengaja, bukan error.',
+      judul: 'Stock Opname hanya cabangmu.',
+      isi: 'Menu **Stock Opname** terkunci di cabang yang ditetapkan Admin. Kamu menghitung stok fisik cabangmu; cabang lain, harga, dan modal tidak bisa diubah dari sini. Produk cafe tanpa stok tidak masuk opname.',
       target: '[data-tour="menu:Stock Opname"]',
       contoh: 'opname',
     }] : []),
     {
+      judul: 'Absen wajah + GPS.',
+      isi: 'Kehadiran dicatat lewat menu **Absen** dengan **verifikasi wajah + lokasi GPS** di awal dan akhir jam kerja. Riwayatmu ada di **Riwayat Absensi**. Tour ini cuma menunjuk menunya, tidak mencatat absenmu.',
+      target: '[data-tour="menu:Absen"]',
+    },
+    {
+      judul: 'Slip, izin, dan klaim milikmu.',
+      isi: '**Slip Gaji** menampilkan slipmu, **Izin / Cuti** buat mengajukan izin, **Klaim Pengeluaran** buat klaimmu — semuanya hanya data milikmu sendiri, bukan punya rekan.',
+      target: '[data-tour="menu:Slip Gaji"]',
+    },
+    {
+      judul: 'Profil Saya bisa kamu isi.',
+      isi: 'Di **Profil Saya** kamu bisa mengisi foto profil, nama, HP, alamat, dan kontak darurat. **Username buatan Admin hanya-baca** — hanya Admin yang bisa mengubahnya, begitu juga jabatan, cabang, dan gaji.',
+      target: '[data-tour="menu:Profil Saya"]',
+    },
+    {
+      judul: 'ID Card Saya siap cetak.',
+      isi: 'Menu **ID Card Saya** menampilkan kartumu (nama, peran, cabang, foto/inisial) ukuran kartu standar, bisa langsung dicetak atau disimpan PDF. Barcode-nya hanya kode ID acak — **tidak bisa dipakai login atau absen**.',
+      target: '[data-tour="menu:ID Card Saya"]',
+    },
+    {
+      judul: 'Pengaturan Saya + sidik jari login.',
+      isi: 'Menu **Pengaturan** (Pengaturan Saya) buat mengganti PIN, mendaftarkan **sidik jari untuk login portal**, dan tema. Sidik jari hanya login; absen tetap wajah + GPS.',
+      target: '[data-tour="menu:Pengaturan"]',
+    },
+    {
       judul: 'Selesai. Selamat bekerja.',
-      isi: 'Mau mengulang tour karyawan, buka menu **Profil Saya** lalu tekan **Lihat tour lagi**.',
+      isi: 'Mau mengulang tour ini, buka menu **Profil Saya** lalu tekan **Lihat tour lagi**.',
       target: '[data-tour="menu:Profil Saya"]',
     },
   ]
@@ -168,26 +189,24 @@ function langkahPelanggan() {
     },
     {
       judul: 'Lihat-lihat di etalase.',
-      isi: 'Produk yang tampil di etalase adalah yang stoknya tersedia. Ketuk produk buat melihat detailnya, lalu tekan **+ Keranjang** kalau cocok, atau **Beli Sekarang** kalau mau langsung bayar.',
+      isi: 'Produk berstok yang tampil adalah yang stoknya tersedia. Menu berlabel **"Dibuat saat dipesan"** adalah menu cafe/restaurant yang dibuat segar saat kamu pesan, jadi tetap bisa dipesan. Ketuk produk buat detail, lalu **+ Keranjang** atau **Beli Sekarang**.',
       target: '[data-tour="pelanggan:katalog"]',
       contoh: 'produk',
     },
     {
       judul: 'Masukkan ke keranjang.',
-      isi: 'Sudah cocok? Produk masuk ke **Keranjang**, yang bisa dibuka kapan saja dari tombol Keranjang. Jumlahnya masih bisa diubah sebelum bayar, jadi santai saja dulu.',
+      isi: 'Produk masuk ke **Keranjang**, bisa dibuka kapan saja dari tombol Keranjang. Jumlahnya masih bisa diubah sebelum bayar.',
       target: '[data-tour="pelanggan:keranjang"]',
     },
     {
       judul: 'Punya kupon? Pakai saat checkout.',
-      isi: 'Kode **kupon** dimasukkan **saat checkout**, sebelum pembayaran selesai. Masukkan kodenya di kolom kupon, potongannya langsung kelihatan di total.',
-      // Tanpa target asli: kolom kupon asli (dan kode yang mungkin sedang
-      // terpasang) tidak pernah disorot/ditampilkan tour.
+      isi: 'Kode **kupon** dimasukkan **saat checkout** dan hanya berlaku bila kodenya sah dan syaratnya terpenuhi; potongannya langsung kelihatan di total sebelum pembayaran selesai.',
       target: null,
       contoh: 'kupon',
     },
     {
       judul: 'Akun Saya buat pesananmu.',
-      isi: 'Di **Akun Saya** kamu bisa melihat pesanan dan statusnya. Simpan data masukmu baik-baik supaya gampang mengecek pesanan berikutnya.',
+      isi: '**Akun Saya** terbuka sesudah kamu login sebagai pelanggan dengan nomor HP + PIN dari toko. Di sana kamu melihat pesanan, tagihan, dan poinmu.',
       target: '[data-tour="pelanggan:akun"]',
     },
     {
@@ -292,6 +311,100 @@ function cariTarget(selector) {
 
 const jepit = (v, min, max) => Math.min(Math.max(v, min), Math.max(min, max))
 
+// --- Bentuk sorotan mengikuti shape target (perintah paduka 30 Des 2026) --
+// Lubang potongan BUKAN kotak: radius tiap sudut dibaca dari gaya asli
+// target (getComputedStyle), ditambah padding sorotan, lalu dijepit
+// maks setengah sisi lubang. Menu rounded-lg -> lubang+cincin radius
+// 8+6=14px; dock rounded-full -> lubang pil penuh. Sudut putih target
+// tidak bocor di luar cincin lagi.
+const PAD_SOROTAN = 6
+
+function radiusTarget(el, r) {
+  const gaya = window.getComputedStyle(el)
+  // Nilai sudut bisa "12px", "9999px" (rounded-full), "50%", atau elips
+  // "12px 8px" (horizontal vertikal). Persen horizontal dari lebar,
+  // vertikal dari tinggi — sama seperti CSS menafsirkannya.
+  const baca = (v) => {
+    const bagian = String(v || '0px').trim().split(/\s+/)
+    const sumbu = (b, dasar) => {
+      const n = parseFloat(b)
+      if (!Number.isFinite(n)) return 0
+      return b.endsWith('%') ? (n / 100) * dasar : n
+    }
+    return {
+      x: sumbu(bagian[0], r.width) + PAD_SOROTAN,
+      y: sumbu(bagian[1] ?? bagian[0], r.height) + PAD_SOROTAN,
+    }
+  }
+  return {
+    tl: baca(gaya.borderTopLeftRadius),
+    tr: baca(gaya.borderTopRightRadius),
+    br: baca(gaya.borderBottomRightRadius),
+    bl: baca(gaya.borderBottomLeftRadius),
+  }
+}
+
+/** Kotak sorotan: rect target + padding, dijepit ke layar, + radius sudut. */
+function kotakSorotan(el) {
+  const r = el.getBoundingClientRect()
+  const top = Math.max(4, r.top - PAD_SOROTAN)
+  const left = Math.max(4, r.left - PAD_SOROTAN)
+  const width = Math.min(window.innerWidth - 4, r.right + PAD_SOROTAN) - left
+  const height = Math.min(window.innerHeight - 4, r.bottom + PAD_SOROTAN) - top
+  const radius = radiusTarget(el, r)
+  // Jepit seperti CSS: bila jumlah radius dua sudut melebihi sisi,
+  // semua radius diskalakan turun proporsional (rounded-full -> pil).
+  const faktor = Math.min(
+    1,
+    width / Math.max(1, radius.tl.x + radius.tr.x),
+    width / Math.max(1, radius.bl.x + radius.br.x),
+    height / Math.max(1, radius.tl.y + radius.bl.y),
+    height / Math.max(1, radius.tr.y + radius.br.y),
+  )
+  for (const sudut of Object.values(radius)) {
+    sudut.x *= faktor
+    sudut.y *= faktor
+  }
+  return { top, left, width, height, radius }
+}
+
+const angka = (n) => Math.round(n * 100) / 100
+
+/** border-radius CSS (termasuk elips) persis bentuk lubang, buat cincin. */
+function gayaRadius(radius) {
+  const { tl, tr, br, bl } = radius
+  return `${angka(tl.x)}px ${angka(tr.x)}px ${angka(br.x)}px ${angka(bl.x)}px / ${angka(tl.y)}px ${angka(tr.y)}px ${angka(br.y)}px ${angka(bl.y)}px`
+}
+
+/**
+ * Path clip overlay: persegi layar penuh searah jarum jam + lubang
+ * rounded-rect berlawanan arah, jadi aturan nonzero membuat lubangnya
+ * tembus pandang mengikuti radius target. Struktur perintah selalu sama
+ * antar langkah supaya transisi clip-path bisa berinterpolasi mulus.
+ */
+function pathPotongan(rect, vw, vh) {
+  const { top: y, left: x, width: w, height: h, radius: r } = rect
+  const busur = (sudut, tx, ty) => `A${angka(Math.max(0.01, sudut.x))} ${angka(Math.max(0.01, sudut.y))} 0 0 0 ${angka(tx)} ${angka(ty)}`
+  return `path("M0 0H${angka(vw)}V${angka(vh)}H0Z`
+    + `M${angka(x + r.tl.x)} ${angka(y)}`
+    + busur(r.tl, x, y + r.tl.y)
+    + `L${angka(x)} ${angka(y + h - r.bl.y)}`
+    + busur(r.bl, x + r.bl.x, y + h)
+    + `L${angka(x + w - r.br.x)} ${angka(y + h)}`
+    + busur(r.br, x + w, y + h - r.br.y)
+    + `L${angka(x + w)} ${angka(y + r.tr.y)}`
+    + busur(r.tr, x + w - r.tr.x, y)
+    + 'Z")'
+}
+
+// clip-path: path() didukung Chrome/Edge/Safari/Firefox modern. Browser
+// lama tanpa itu memakai fallback box-shadow raksasa dari div rounded
+// (tetap gelap + mengikuti radius, hanya tanpa backdrop-blur) — tidak
+// pernah kembali ke lubang kotak.
+const DUKUNG_CLIP_PATH = (() => {
+  try { return typeof CSS !== 'undefined' && CSS.supports('clip-path', 'path("M0 0H1V1H0Z")') } catch { return false }
+})()
+
 function utuhTerlihat(el) {
   const r = el.getBoundingClientRect()
   if (r.top < 4 || r.bottom > window.innerHeight - 4 || r.left < 0 || r.right > window.innerWidth) return false
@@ -380,27 +493,13 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
         temu.el.scrollIntoView({ block: 'center', behavior: 'auto' })
         if (percobaan++ < 8) { timer = setTimeout(ukur, 90); return }
       }
-      const r = temu.el.getBoundingClientRect()
-      const pad = 6
-      setRect({
-        top: jepit(r.top - pad, 4, window.innerHeight - 8),
-        left: jepit(r.left - pad, 4, window.innerWidth - 8),
-        width: Math.min(r.width + pad * 2, window.innerWidth - 8),
-        height: Math.min(r.height + pad * 2, window.innerHeight - 8),
-      })
+      setRect(kotakSorotan(temu.el))
     }
     ukur()
     const segarkan = () => {
       const temu = cariTarget(kini.target)
       if (!temu || !temu.diLayar) return
-      const r = temu.el.getBoundingClientRect()
-      const pad = 6
-      setRect({
-        top: jepit(r.top - pad, 4, window.innerHeight - 8),
-        left: jepit(r.left - pad, 4, window.innerWidth - 8),
-        width: Math.min(r.width + pad * 2, window.innerWidth - 8),
-        height: Math.min(r.height + pad * 2, window.innerHeight - 8),
-      })
+      setRect(kotakSorotan(temu.el))
     }
     window.addEventListener('resize', segarkan)
     window.addEventListener('scroll', segarkan, true)
@@ -483,13 +582,7 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
     gayaKartu = { left: '50%', top: '50%', width: lebarKartu, transform: 'translate(-50%, -50%)' }
   }
 
-  const gelap = 'fixed bg-slate-950/70 backdrop-blur-[6px]'
-  const panel = rect ? [
-    { top: 0, left: 0, right: 0, height: rect.top },
-    { top: rect.top + rect.height, left: 0, right: 0, bottom: 0 },
-    { top: rect.top, left: 0, width: rect.left, height: rect.height },
-    { top: rect.top, left: rect.left + rect.width, right: 0, height: rect.height },
-  ] : [{ inset: 0 }]
+  const transisiSorotan = kurangiGerak ? 'none' : 'all 220ms cubic-bezier(0.22,0.61,0.36,1)'
 
   return createPortal(
     <div
@@ -502,14 +595,46 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
       onPointerDown={(e) => { if (!kartuRef.current?.contains(e.target)) e.preventDefault() }}
       onClick={(e) => { if (!kartuRef.current?.contains(e.target)) { e.preventDefault(); e.stopPropagation() } }}
     >
-      {panel.map((p, i) => <div key={i} aria-hidden="true" className={gelap} style={p} />)}
+      {/* Gelap+blur di luar sorotan: satu overlay penuh yang dipotong
+          clip-path mengikuti radius target (bukan 4 panel persegi yang
+          menyisakan sudut kotak bocor). Klik tetap ditahan wadah tour
+          di atas, termasuk di dalam lubang sorotan. */}
+      {rect && DUKUNG_CLIP_PATH ? (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 bg-slate-950/70 backdrop-blur-[6px]"
+          style={{
+            clipPath: pathPotongan(rect, vw, vh),
+            WebkitClipPath: pathPotongan(rect, vw, vh),
+            transition: kurangiGerak ? 'none' : 'clip-path 220ms cubic-bezier(0.22,0.61,0.36,1), -webkit-clip-path 220ms cubic-bezier(0.22,0.61,0.36,1)',
+          }}
+        />
+      ) : rect ? (
+        // Fallback tanpa clip-path path(): bayangan raksasa dari div
+        // rounded — lubang tetap mengikuti radius target, luar sorotan
+        // tetap gelap (tanpa backdrop-blur di jalur ini).
+        <div
+          aria-hidden="true"
+          className="fixed"
+          style={{
+            top: rect.top, left: rect.left, width: rect.width, height: rect.height,
+            borderRadius: gayaRadius(rect.radius),
+            boxShadow: '0 0 0 9999px rgba(2, 6, 23, 0.70)',
+            transition: transisiSorotan,
+          }}
+        />
+      ) : (
+        <div aria-hidden="true" className="fixed inset-0 bg-slate-950/70 backdrop-blur-[6px]" />
+      )}
       {rect && (
         <div
           aria-hidden="true"
-          className="fixed rounded-xl border-2 border-blue-500 shadow-[0_0_0_4px_rgba(37,99,235,0.25)]"
+          className="fixed border-2 border-blue-500 shadow-[0_0_0_4px_rgba(37,99,235,0.25)]"
           style={{
             top: rect.top, left: rect.left, width: rect.width, height: rect.height,
-            transition: kurangiGerak ? 'none' : 'all 220ms cubic-bezier(0.22,0.61,0.36,1)',
+            // Radius cincin sama persis dengan lubang potongan.
+            borderRadius: gayaRadius(rect.radius),
+            transition: transisiSorotan,
           }}
         />
       )}

@@ -17,7 +17,7 @@
 import { schedulePush } from './db.js'
 import { normalkanRekamanAbsensi, buangFotoAbsensiLama, gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, hitungRekapBulanan, gabungRekapAbsensi, bersihkanRekapAbsensi } from './absensiData.js'
 import { normalizeRacks } from './racks.js'
-import { normalizeVariants } from './variants.js'
+import { normalizeVariants, tanpaStok } from './variants.js'
 import { migrateBranches } from './branches.js'
 
 const KEY = 'toko_kita_db_v1'
@@ -271,10 +271,27 @@ function migrate(db) {
   // photoUrl Drive lama dibuang: foto React hanya data URL di DB toko.
   db.products?.forEach(pr => { if (pr) delete pr.photoUrl })
   if (!Array.isArray(db.tables)) db.tables = structuredClone(seed.tables)
-  if (!Array.isArray(db.settings.roles)) db.settings.roles = ['Kasir','Gudang','Manager']
+  if (!Array.isArray(db.settings.roles)) db.settings.roles = ['Kasir','Crew','Gudang','Admin Gudang','Manager']
+  // Role Crew + Admin Gudang (2027-01-02) selalu tersedia untuk
+  // ditetapkan admin, walau daftar peran lama belum memuatnya.
+  // Gudang lama TIDAK diubah jadi Admin Gudang di sini.
+  for (const r of ['Crew', 'Admin Gudang']) {
+    if (!db.settings.roles.some(x => String(x).trim().toLowerCase() === r.toLowerCase()))
+      db.settings.roles = [...db.settings.roles, r]
+  }
   db.products?.forEach(p => {
     if (p.discount == null) p.discount = 0
     if (p.minStock == null) p.minStock = 5
+    // Cafe/Restaurant tanpa stok: stok/min/rak/cabang selalu 0/kosong,
+    // modal per porsi dipertahankan (buyPrice disamakan untuk jalur
+    // lama). Produk lama tanpa penanda tidak disentuh (berstok).
+    if (tanpaStok(p)) {
+      p.trackStock = false; p.stockMode = 'tanpa-stok'
+      const modal = Math.max(0, Number(p.modalPerPorsi ?? p.buyPrice ?? p.cost) || 0)
+      if (modal > 0) { p.modalPerPorsi = modal; p.buyPrice = modal }
+      p.stock = 0; p.minStock = 0; p.branchStock = {}
+      delete p.damagedStock; delete p.damagedBranchStock
+    }
     if (p.unit == null) p.unit = 'pcs'
     // Deskripsi (2026-12-07): isi untuk produk lama yang tersimpan di
     // localStorage sebelum deskripsi ada — supaya pengunjung lama juga
@@ -289,7 +306,12 @@ function migrate(db) {
     // lama tanpa varian tidak disentuh sama sekali.
     if (Array.isArray(p.variants)) {
       p.variants = normalizeVariants(p.variants, p.price)
-      if (p.variants.length) p.stock = p.variants.reduce((sum, v) => sum + v.stock, 0)
+      if (tanpaStok(p)) p.variants = p.variants.map(v => {
+        const modalV = Math.max(0, Number(v.modalPerPorsi ?? v.buyPrice) || 0)
+        const { damagedStock: _d, damagedBranchStock: _db, ...sisa } = v
+        return { ...sisa, stock: 0, branchStock: {}, ...(modalV > 0 ? { modalPerPorsi: modalV, buyPrice: modalV } : {}) }
+      })
+      if (p.variants.length) p.stock = tanpaStok(p) ? 0 : p.variants.reduce((sum, v) => sum + v.stock, 0)
       else delete p.variants
     }
     // Stok per rak (2026-11-30): produk lama tanpa racks -> satu rak

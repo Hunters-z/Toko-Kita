@@ -36,6 +36,7 @@ const KaryawanPOS = lazy(() => import('./pages/KaryawanPOS.jsx'))
 const KaryawanIzin = lazy(() => import('./pages/KaryawanIzin.jsx'))
 const KaryawanGaji = lazy(() => import('./pages/KaryawanGaji.jsx'))
 const KaryawanPengaturan = lazy(() => import('./pages/KaryawanPengaturan.jsx'))
+const KaryawanIdCard = lazy(() => import('./pages/KaryawanIdCard.jsx'))
 import PublicStore from './pages/PublicStore.jsx'
 // Halaman baru (fitur Odoo, 2026-11-28)
 const Leads = lazy(() => import('./pages/Leads.jsx'))
@@ -117,7 +118,15 @@ const ModuleGuard = ({ children }) => {
 const RequireOpname = ({ children }) => {
   const db = loadDB()
   const role = getCurrentRole(db)
-  if (!canAccess(role, 'inventori', 'lihat')) return <Navigate to="/karyawan/absen" replace />
+  if (!canAccess(role, 'opname', 'lihat')) return <Navigate to="/karyawan/absen" replace />
+  return children
+}
+// Inventory karyawan HANYA Admin Gudang (Crew/Gudang biasa/Kasir/
+// Manajer dialihkan; Admin utama memakai /admin/inventori).
+const RequireInventoriKaryawan = ({ children }) => {
+  const db = loadDB()
+  const role = getCurrentRole(db)
+  if (role !== 'admin-gudang' || !canAccess(role, 'inventori', 'lihat')) return <Navigate to="/karyawan/absen" replace />
   return children
 }
 const RequireKasir = ({ children }) => {
@@ -274,6 +283,8 @@ export default function App() {
            <Route path="izin" element={<KaryawanIzin/>}/>
            <Route path="gaji" element={<KaryawanGaji/>}/>
            <Route path="klaim" element={<ExpenseClaims/>}/>
+           <Route path="id-card" element={<KaryawanIdCard/>}/>
+           <Route path="inventori" element={<RequireInventoriKaryawan><Inventory/></RequireInventoriKaryawan>}/>
            <Route path="opname" element={<RequireOpname><StockOpname/></RequireOpname>}/>
         </Route>
 

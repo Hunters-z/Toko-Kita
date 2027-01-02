@@ -27,6 +27,7 @@ export default function AppShell({
   paletteRoleLabel = 'Admin',
   showEmployeesInPalette = true,
   paletteCanViewInventory = true,
+  paletteInventoryPath = '/admin/inventori',
 }) {
   const location = useLocation()
   const navigate = useNavigate()
@@ -452,7 +453,7 @@ export default function AppShell({
         </nav>
       </div>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} menuItems={paletteMenus} roleLabel={paletteRoleLabel} posPath={kasirPath || '/admin/pos'} showEmployees={showEmployeesInPalette} canViewInventory={paletteCanViewInventory} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} menuItems={paletteMenus} roleLabel={paletteRoleLabel} posPath={kasirPath} showEmployees={showEmployeesInPalette} canViewInventory={paletteCanViewInventory} inventoryPath={paletteInventoryPath} />
     </div>
   )
 }

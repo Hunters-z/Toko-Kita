@@ -4,7 +4,7 @@
 // Stok produk di DB utama (toko_kita_db_v1) tetap sumber kebenaran jumlah;
 // gudang/lokasi/lot adalah rincian di atasnya.
 import { getStore, setStore } from './erpModulesStore.js'
-import { variantsOf, productStock } from './variants.js'
+import { variantsOf, productStock, tanpaStok } from './variants.js'
 import { uid } from './store.js'
 import { recordStockMove, currentUserName } from './stock.js'
 import { logAction } from './audit.js'
@@ -383,6 +383,7 @@ export function refreshReorderSuggestions(db) {
   rules.forEach(r => { ruleByProduct[r.productId] = r })
   const suggestions = []
   ;(db?.products || []).forEach(p => {
+    if (tanpaStok(p)) return // cafe tanpa stok tidak pernah reorder/menipis
     const rule = ruleByProduct[p.id]
     const minQty = rule ? rule.minQty : (Number(p.minStock) || 0)
     const stock = Number(p.stock) || 0

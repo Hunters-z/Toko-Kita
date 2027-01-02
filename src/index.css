@@ -587,3 +587,66 @@ input[type="month"].month-picker { padding-right:0.65rem; }
 input[type="month"].month-picker::-webkit-calendar-picker-indicator {
   margin:0 0 0 0.5rem; padding:0.3rem; flex:none; cursor:pointer;
 }
+
+/* ---- ID Card staf CR80 (2027-01-02) ----
+   Preview = ukuran cetak persis (85,6 x 54 mm). Kartu selalu terang
+   (hasil cetak sama di mode terang/gelap). Lembar A4 hanya tampil
+   saat print; halaman bernama idcard mengalahkan @page struk 80mm. */
+.idcard {
+  position: relative; overflow: hidden; flex: none;
+  border: 0.35mm solid #cbd5e1; border-radius: 3.2mm;
+  background: #ffffff; color: #0f172a;
+  font-family: inherit; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.idcard-head {
+  display: flex; align-items: center; gap: 2.2mm;
+  padding: 2.6mm 3.4mm 2.2mm; background: #1d4ed8; color: #fff;
+}
+.idcard-logo { width: 8mm; height: 8mm; border-radius: 1.8mm; background: #fff; object-fit: contain; padding: 0.6mm; flex: none; }
+.idcard-toko { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.15; }
+.idcard-toko strong { font-size: 10.5pt; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.idcard-toko span { font-size: 6.5pt; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+.idcard-peran {
+  flex: none; font-size: 7pt; font-weight: 700; letter-spacing: 0.04em;
+  background: rgba(255,255,255,0.18); border: 0.25mm solid rgba(255,255,255,0.45);
+  padding: 0.8mm 2mm; border-radius: 99px; white-space: nowrap;
+}
+.idcard-body { display: flex; gap: 2.4mm; padding: 2.4mm 3.4mm 0; align-items: flex-start; }
+.idcard-foto {
+  width: 15mm; height: 19mm; flex: none; object-fit: cover;
+  border-radius: 2mm; border: 0.3mm solid #cbd5e1; background: #eff6ff;
+}
+.idcard-inisial {
+  display: grid; place-items: center; font-size: 15pt; font-weight: 700; color: #1d4ed8;
+}
+.idcard-isi { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+.idcard-nama { font-size: 10.5pt; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.idcard-jabatan { font-size: 8pt; color: #475569; margin-top: 0.6mm; }
+.idcard-idlabel { font-size: 6.5pt; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; margin-top: 1.6mm; }
+.idcard-id { font-size: 8.5pt; white-space: nowrap; font-weight: 700; font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.03em; }
+.idcard-barcode { flex: none; width: 21mm; text-align: center; }
+.idcard-barcode svg { width: 21mm; height: 9mm; display: block; }
+.idcard-barcode span { font-size: 5.5pt; white-space: nowrap; font-family: ui-monospace, Menlo, monospace; color: #334155; }
+.idcard-kaki {
+  position: absolute; left: 3.4mm; right: 3.4mm; bottom: 2.2mm;
+  font-size: 6pt; color: #64748b; border-top: 0.25mm solid #e2e8f0; padding-top: 1.4mm;
+}
+.idcard-sheet { display: none; }
+@page idcard { size: A4; margin: 10mm; }
+@media print {
+  .idcard-sheet { display: block; page: idcard; }
+  .idcard-page {
+    display: grid; grid-template-columns: 85.6mm 85.6mm;
+    column-gap: 6mm; row-gap: 6mm; justify-content: center;
+    break-after: page;
+  }
+  .idcard-page:last-child { break-after: auto; }
+  .idcard-sheet .idcard {
+    box-shadow: none;
+    outline: 0.25mm dashed #94a3b8; outline-offset: 1.2mm;
+  }
+  /* Saat lembar ID Card ada di halaman, hanya lembar itu yang tercetak. */
+  body:has(.idcard-sheet) .admin-shell,
+  body:has(.idcard-sheet) .no-print { display: none !important; }
+}

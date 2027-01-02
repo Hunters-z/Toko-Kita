@@ -15,6 +15,21 @@ const num = v => {
   return Number.isFinite(n) ? n : 0
 }
 
+// Produk Cafe/Restaurant buatan sendiri tanpa stok inventory
+// (2027-01-02): penanda eksplisit trackStock:false (stockMode
+// 'tanpa-stok' untuk keterbacaan data/GAS). Data lama tanpa penanda
+// ini SELALU berstok seperti sebelumnya. Produk tanpa stok tetap
+// punya harga jual + modal/HPP per porsi (modalPerPorsi, disinkronkan
+// ke buyPrice) yang di-snapshot ke transaksi, tetapi stoknya tidak
+// pernah dicek/dikurangi/dinegatifkan dan tidak masuk opname.
+export const tanpaStok = p => p?.trackStock === false || p?.stockMode === 'tanpa-stok'
+export const modalPerPorsi = (p, variant) => {
+  const v = variant && typeof variant === 'object' ? variant : variantById(p, variant)
+  const dariVarian = Math.max(0, num(v?.modalPerPorsi ?? v?.buyPrice))
+  if (dariVarian > 0) return dariVarian
+  return Math.max(0, num(p?.modalPerPorsi ?? p?.buyPrice ?? p?.cost))
+}
+
 // Bersihkan daftar varian mentah (form / restore JSON).
 // Baris tanpa nama dibuang; id kosong/ganda diberi id turunan yang stabil
 // per posisi supaya baris keranjang lama tidak tertukar diam-diam.
@@ -38,6 +53,7 @@ export function normalizeVariants(raw, fallbackPrice = 0) {
       ...(String(v.sku || '').trim() ? { sku: String(v.sku).trim() } : {}),
       price,
       ...(buyPrice > 0 ? { buyPrice } : {}),
+      ...(num(v.modalPerPorsi) > 0 ? { modalPerPorsi: num(v.modalPerPorsi) } : {}),
       stock: Math.max(0, Math.floor(num(v.stock))),
       ...(Math.floor(num(v.damagedStock)) > 0 ? { damagedStock: Math.floor(num(v.damagedStock)) } : {}),
       ...(v.damagedBranchStock && typeof v.damagedBranchStock==='object' ? { damagedBranchStock: v.damagedBranchStock } : {}),

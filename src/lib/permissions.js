@@ -3,23 +3,32 @@
 // dasar, hanya memetakan modul + aksi ke peran yang boleh).
 //
 // Peran yang dikenal:
-//   admin    — sesi admin (PIN admin)
-//   manajer  — karyawan dengan jabatan Manager
-//   kasir    — karyawan dengan jabatan Kasir
-//   gudang   — karyawan dengan jabatan Gudang
-//   karyawan — karyawan lain (tanpa jabatan di atas)
+//   admin        — sesi admin utama (PIN admin)
+//   manajer      — karyawan dengan jabatan Manager/Manajer
+//   kasir        — karyawan dengan jabatan Kasir
+//   crew         — Crew: fitur karyawan miliknya + Stock Opname cabang
+//                  ditetapkan saja (tanpa Inventory/POS)
+//   gudang       — Gudang biasa: sama seperti Crew (opname saja,
+//                  TANPA Inventory/POS; data Gudang lama tetap Gudang
+//                  biasa, tidak otomatis naik jadi Admin Gudang)
+//   admin-gudang — Admin Gudang: Inventory + Stock Opname cabang
+//                  ditetapkan + fitur miliknya (tanpa POS/keuangan/
+//                  pengaturan toko/kupon/data karyawan lain)
+//   karyawan     — karyawan lain (tanpa jabatan di atas)
 //
 // Aksi: lihat, tambah, ubah, hapus. 'lihat' = boleh membuka halaman
 // modul; tambah/ubah/hapus = boleh melakukan aksi tersebut di dalamnya.
 import { getAdminSession, getPegawaiSession } from './session.js'
 
-export const ROLES = ['admin', 'manajer', 'kasir', 'gudang', 'karyawan']
+export const ROLES = ['admin', 'manajer', 'kasir', 'crew', 'gudang', 'admin-gudang', 'karyawan']
 
 export const ROLE_LABELS = {
   admin: 'Admin',
   manajer: 'Manajer',
   kasir: 'Kasir',
+  crew: 'Crew',
   gudang: 'Gudang',
+  'admin-gudang': 'Admin Gudang',
   karyawan: 'Karyawan',
 }
 
@@ -27,6 +36,7 @@ export const MODULES = [
   { id: 'dashboard', label: 'Dasbor' },
   { id: 'pos', label: 'Kasir (POS)' },
   { id: 'inventori', label: 'Inventori' },
+  { id: 'opname', label: 'Stock Opname' },
   { id: 'pembelian', label: 'Pembelian' },
   { id: 'penjualan', label: 'Penjualan & CRM' },
   { id: 'keuangan', label: 'Keuangan' },
@@ -59,7 +69,7 @@ export const ACTION_LABELS = {
 // berarti tidak ada yang boleh (fail-closed).
 export const PERMISSIONS = {
   dashboard: {
-    lihat: ['admin', 'manajer', 'kasir', 'gudang', 'karyawan'],
+    lihat: ['admin', 'manajer', 'kasir', 'crew', 'gudang', 'admin-gudang', 'karyawan'],
   },
   pos: {
     lihat: ['admin', 'manajer', 'kasir'],
@@ -67,15 +77,27 @@ export const PERMISSIONS = {
     ubah: ['admin', 'manajer'],
     hapus: ['admin'],
   },
+  // Inventory HANYA Admin utama + Admin Gudang (perintah paduka
+  // 2027-01-02). Manajer/Gudang biasa/Crew tidak lagi melihatnya.
+  // Hapus produk global tetap Admin utama saja: Admin Gudang terikat
+  // cabang ditetapkan, menghapus produk berdampak semua cabang.
   inventori: {
-    lihat: ['admin', 'manajer', 'gudang'],
-    tambah: ['admin', 'manajer', 'gudang'],
-    ubah: ['admin', 'manajer', 'gudang'],
-    hapus: ['admin', 'manajer'],
+    lihat: ['admin', 'admin-gudang'],
+    tambah: ['admin', 'admin-gudang'],
+    ubah: ['admin', 'admin-gudang'],
+    hapus: ['admin'],
+  },
+  // Stock Opname terpisah dari Inventory: Crew/Gudang/Admin Gudang
+  // terkunci cabang ditetapkan + Admin utama. Manajer kehilangan
+  // Inventory dan Opname (keputusan turunan perintah paduka).
+  opname: {
+    lihat: ['admin', 'crew', 'gudang', 'admin-gudang'],
+    tambah: ['admin', 'crew', 'gudang', 'admin-gudang'],
+    ubah: ['admin', 'crew', 'gudang', 'admin-gudang'],
   },
   pembelian: {
-    lihat: ['admin', 'manajer', 'gudang'],
-    tambah: ['admin', 'manajer', 'gudang'],
+    lihat: ['admin', 'manajer'],
+    tambah: ['admin', 'manajer'],
     ubah: ['admin', 'manajer'],
     hapus: ['admin'],
   },
@@ -125,19 +147,19 @@ export const PERMISSIONS = {
     hapus: ['admin'],
   },
   maintenance: {
-    lihat: ['admin', 'manajer', 'gudang'],
-    tambah: ['admin', 'manajer', 'gudang'],
-    ubah: ['admin', 'manajer', 'gudang'],
+    lihat: ['admin', 'manajer'],
+    tambah: ['admin', 'manajer'],
+    ubah: ['admin', 'manajer'],
     hapus: ['admin'],
   },
   perbaikan: {
-    lihat: ['admin', 'manajer', 'kasir', 'gudang'],
-    tambah: ['admin', 'manajer', 'kasir', 'gudang'],
-    ubah: ['admin', 'manajer', 'gudang'],
+    lihat: ['admin', 'manajer', 'kasir'],
+    tambah: ['admin', 'manajer', 'kasir'],
+    ubah: ['admin', 'manajer'],
     hapus: ['admin'],
   },
   armada: {
-    lihat: ['admin', 'manajer', 'gudang'],
+    lihat: ['admin', 'manajer'],
     tambah: ['admin', 'manajer'],
     ubah: ['admin', 'manajer'],
     hapus: ['admin'],
@@ -206,9 +228,15 @@ export function normalizeRole(jabatan) {
   const j = String(jabatan || '').trim().toLowerCase()
   if (j === 'manager' || j === 'manajer') return 'manajer'
   if (j === 'kasir') return 'kasir'
+  if (j === 'crew') return 'crew'
+  if (j === 'admin gudang' || j === 'admin-gudang') return 'admin-gudang'
   if (j === 'gudang') return 'gudang'
   return 'karyawan'
 }
+
+/** Role terbatas cabang: hanya fitur miliknya + opname (+inventori Admin Gudang). */
+export const ROLE_TERBATAS = ['crew', 'gudang', 'admin-gudang']
+export const isRoleTerbatas = role => ROLE_TERBATAS.includes(String(role || '').toLowerCase())
 
 /** Daftar aksi yang boleh dilakukan peran pada satu modul. */
 export function allowedActions(role, module) {
@@ -223,7 +251,8 @@ export function visibleModules(role) {
 /**
  * Petakan sesi login aktif ke salah satu dari ROLES.
  * Admin -> 'admin'; karyawan dipetakan dari jabatan di database
- * (Manager -> manajer, Kasir -> kasir, Gudang -> gudang, lainnya
+ * (Manager -> manajer, Kasir -> kasir, Crew -> crew, Gudang ->
+ * gudang biasa, Admin Gudang -> admin-gudang, lainnya
  * -> karyawan). Tanpa sesi -> null.
  * @param {object} db - database dari loadDB()
  */
@@ -243,9 +272,9 @@ export function isAdminSession(db) {
 }
 
 // ---- Peta rute -> modul (dipakai guard rute & filter menu) ----
-// Setiap path admin dipetakan ke SATU modul matriks. Path yang tidak ada
-// di sini dianggap modul 'dashboard' (boleh dilihat semua peran) supaya
-// rute baru tidak terkunci diam-diam; guard tetap fail-open untuk admin.
+// Setiap path admin/karyawan dipetakan ke SATU modul matriks. Path yang
+// tidak ada di sini FAIL-CLOSED (S8): rute baru wajib didaftarkan di
+// peta ini sebelum bisa dibuka peran mana pun.
 export const ROUTE_MODULE = {
   '/admin': 'dashboard',
   '/admin/pos': 'pos',
@@ -253,8 +282,9 @@ export const ROUTE_MODULE = {
   '/admin/gudang': 'inventori',
   '/admin/lot': 'inventori',
   '/admin/jejak-stok': 'inventori',
-  '/admin/stock-opname': 'inventori',
-  '/karyawan/opname': 'inventori',
+  '/admin/stock-opname': 'opname',
+  '/karyawan/opname': 'opname',
+  '/karyawan/inventori': 'inventori',
   '/admin/supply-chain': 'inventori',
   '/admin/produksi': 'inventori',
   '/admin/manufaktur': 'inventori',
@@ -317,6 +347,7 @@ export const ROUTE_MODULE = {
   '/admin/api-lokal': 'api',
   // Rute karyawan (area /karyawan): absen & data diri boleh semua peran;
   // POS hanya yang boleh lihat modul pos (lihat RequireKasir di App.jsx).
+  '/karyawan': 'dashboard',
   '/karyawan/absen': 'dashboard',
   '/karyawan/riwayat': 'dashboard',
   '/karyawan/profil': 'dashboard',
@@ -324,17 +355,27 @@ export const ROUTE_MODULE = {
   '/karyawan/gaji': 'dashboard',
   '/karyawan/klaim': 'dashboard',
   '/karyawan/pos': 'pos',
+  '/karyawan/pengaturan': 'dashboard',
+  '/karyawan/id-card': 'dashboard',
 }
 
 /** Modul matriks untuk sebuah path (tanpa trailing slash, tanpa query). */
 export function moduleForPath(path) {
   const p = String(path || '').split('?')[0].replace(/\/+$/, '') || '/'
-  return ROUTE_MODULE[p] || 'dashboard'
+  return ROUTE_MODULE[p] || null
 }
 
 /** Apakah peran boleh membuka path ini (aksi 'lihat' pada modulnya)? */
 export function roleCanAccessPath(role, path) {
-  return canAccess(role, moduleForPath(path), 'lihat')
+  const p = String(path || '').split('?')[0]
+  // Area /admin tidak pernah untuk Crew/Gudang/Admin Gudang/karyawan
+  // murni, walau modulnya (mis. inventori Admin Gudang) diizinkan di
+  // area /karyawan.
+  if ((p === '/admin' || p.startsWith('/admin/'))
+    && ['crew', 'gudang', 'admin-gudang', 'karyawan'].includes(String(role || '').toLowerCase())) return false
+  const modul = moduleForPath(path)
+  if (!modul) return false // rute tak dikenal fail-closed
+  return canAccess(role, modul, 'lihat')
 }
 
 // Karyawan murni (2026-12-10): /admin HANYA untuk admin. Karyawan yang
@@ -344,7 +385,7 @@ export function roleCanAccessPath(role, path) {
 // karyawan yang ditolak selalu berakhir di Dasbor admin.)
 /**
  * Path pertama yang boleh dibuka peran ini. Admin -> '/admin'.
- * Karyawan (manajer/kasir/gudang/karyawan) -> '/karyawan/absen'.
+ * Karyawan (semua sub-peran) -> '/karyawan/absen'.
  */
 export function firstAllowedPath(role) {
   const r = String(role || '').toLowerCase()
