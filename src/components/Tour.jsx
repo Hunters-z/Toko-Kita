@@ -425,12 +425,34 @@ function utuhTerlihat(el) {
   return true
 }
 
+/**
+ * Ukuran area yang BENAR-BENAR terlihat. 100dvh saja tidak cukup:
+ * chrome browser HP yang muncul/hilang dan keyboard virtual mengubah
+ * area terlihat tanpa selalu mengubah dvh secepatnya, jadi kartu
+ * panjang bisa terpotong di bawah dan tombolnya tak terjangkau.
+ * visualViewport memberi tinggi + offset area terlihat saat ini juga;
+ * browser lama tanpa itu jatuh ke innerWidth/innerHeight.
+ */
+function ukurViewport() {
+  const vv = window.visualViewport
+  return {
+    lebar: vv?.width ?? window.innerWidth,
+    tinggi: vv?.height ?? window.innerHeight,
+    atas: vv?.offsetTop ?? 0,
+    kiri: vv?.offsetLeft ?? 0,
+    layoutLebar: window.innerWidth,
+    layoutTinggi: window.innerHeight,
+  }
+}
+
 export default function TourPeran({ peran, subPeran, auto = true }) {
   const langkah = useMemo(() => langkahTour(peran, subPeran), [peran, subPeran])
   const [buka, setBuka] = useState(false)
   const [idx, setIdx] = useState(0)
   const [rect, setRect] = useState(null)
+  const [vp, setVp] = useState(ukurViewport)
   const kartuRef = useRef(null)
+  const isiRef = useRef(null)
   const lanjutRef = useRef(null)
   const drawerDibukaTour = useRef(false)
   const kurangiGerak = useMemo(() => {
@@ -525,6 +547,33 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
     return () => { document.body.style.overflow = lama; clearTimeout(t) }
   }, [buka])
 
+  // Ikuti area terlihat sungguhan (chrome browser, keyboard virtual,
+  // rotasi): batas tinggi + posisi kartu dihitung dari sini, bukan
+  // hanya dvh. Listener visualViewport menangkap keyboard yang tidak
+  // selalu memicu resize window.
+  useEffect(() => {
+    if (!buka) return undefined
+    const segarkanVp = () => setVp(ukurViewport())
+    segarkanVp()
+    const vv = window.visualViewport
+    vv?.addEventListener('resize', segarkanVp)
+    vv?.addEventListener('scroll', segarkanVp)
+    window.addEventListener('resize', segarkanVp)
+    window.addEventListener('orientationchange', segarkanVp)
+    return () => {
+      vv?.removeEventListener('resize', segarkanVp)
+      vv?.removeEventListener('scroll', segarkanVp)
+      window.removeEventListener('resize', segarkanVp)
+      window.removeEventListener('orientationchange', segarkanVp)
+    }
+  }, [buka])
+
+  // Isi langkah baru selalu mulai dari atas, walau langkah sebelumnya
+  // digulir sampai bawah.
+  useEffect(() => {
+    if (buka && isiRef.current) isiRef.current.scrollTop = 0
+  }, [buka, idx])
+
   const lanjut = useCallback(() => {
     if (idx >= langkah.length - 1) tutup()
     else setIdx(idx + 1)
@@ -542,11 +591,20 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
       else if (e.key === 'ArrowRight') { e.preventDefault(); lanjut() }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); kembali() }
       else if (e.key === 'Tab') {
-        // Jebak fokus di dalam kartu tour.
-        const tombol = kartuRef.current?.querySelectorAll('button:not([disabled])')
+        // Jebak fokus di dalam kartu tour (area isi ikut karena bisa
+        // difokuskan untuk gulir keyboard PageUp/PageDown).
+        const tombol = kartuRef.current?.querySelectorAll('button:not([disabled]), [data-tour-isi]')
         if (!tombol?.length) return
         const pertama = tombol[0]
         const terakhir = tombol[tombol.length - 1]
+        // Fokus bisa jatuh ke body (klik header/footer kartu yang tidak
+        // bisa difokuskan) — Tab dari sana tidak boleh lolos ke UI asli
+        // di belakang tour; tarik kembali ke ujung kartu.
+        if (!kartuRef.current?.contains(document.activeElement)) {
+          e.preventDefault()
+          ;(e.shiftKey ? terakhir : pertama).focus()
+          return
+        }
         if (e.shiftKey && document.activeElement === pertama) { e.preventDefault(); terakhir.focus() }
         else if (!e.shiftKey && document.activeElement === terakhir) { e.preventDefault(); pertama.focus() }
       }
@@ -557,34 +615,70 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
 
   if (!buka) return null
 
-  const vw = window.innerWidth
-  const vh = window.innerHeight
+  const vw = vp.layoutLebar
+  const vh = vp.layoutTinggi
   const mobile = vw < 768
-  const lebarKartu = Math.min(384, vw - 24)
+  const lebarKartu = Math.min(384, vp.lebar - 24)
+  // Tepi area terlihat dalam koordinat layout (fixed): keyboard/chrome
+  // browser menggeser ini, jadi kartu tidak pernah keluar area terlihat.
+  const atasTerlihat = vp.atas
+  const bawahTerlihat = vp.atas + vp.tinggi
+  const kiriTerlihat = vp.kiri
+  // Batas tinggi kartu (px) sesuai ruang di posisi terpilih; CSS di
+  // bawah menjepitnya lagi ke 100dvh/svh/vh minus safe-area.
+  let batasTinggi = Math.max(160, vp.tinggi - 24)
   // Posisi kartu: HP = lembar bawah (atau atas bila sorotan di bawah);
   // desktop = di kanan sorotan sidebar, selain itu di bawah/atas sorotan.
   let gayaKartu
   if (mobile) {
-    const sorotanDiBawah = rect && rect.top + rect.height > vh - 190
+    const sorotanDiBawah = rect && rect.top + rect.height > bawahTerlihat - 190
     gayaKartu = sorotanDiBawah
-      ? { top: 12, left: 12, right: 12 }
-      : { bottom: 'calc(12px + env(safe-area-inset-bottom))', left: 12, right: 12 }
-  } else if (rect && rect.left < 320 && rect.left + rect.width + 16 + lebarKartu < vw) {
-    gayaKartu = {
-      left: rect.left + rect.width + 16,
-      top: jepit(rect.top - 8, 12, vh - 340),
-      width: lebarKartu,
-    }
+      ? {
+        top: `calc(${Math.round(atasTerlihat + 12)}px + env(safe-area-inset-top, 0px))`,
+        left: 'calc(12px + env(safe-area-inset-left, 0px))',
+        right: 'calc(12px + env(safe-area-inset-right, 0px))',
+      }
+      : {
+        bottom: `calc(${Math.round(vh - bawahTerlihat + 12)}px + env(safe-area-inset-bottom, 0px))`,
+        left: 'calc(12px + env(safe-area-inset-left, 0px))',
+        right: 'calc(12px + env(safe-area-inset-right, 0px))',
+      }
+  } else if (rect && rect.left < 320 && rect.left + rect.width + 16 + lebarKartu < kiriTerlihat + vp.lebar) {
+    const top = jepit(rect.top - 8, atasTerlihat + 12, Math.max(atasTerlihat + 12, bawahTerlihat - 292))
+    batasTinggi = Math.max(160, bawahTerlihat - top - 12)
+    gayaKartu = { left: rect.left + rect.width + 16, top, width: lebarKartu }
   } else if (rect) {
-    const diBawah = rect.top + rect.height + 16
-    const muatDiBawah = diBawah + 320 < vh
-    gayaKartu = {
-      left: jepit(rect.left, 12, vw - lebarKartu - 12),
-      width: lebarKartu,
-      ...(muatDiBawah ? { top: diBawah } : { bottom: jepit(vh - rect.top + 16, 12, vh - 200) }),
+    const ruangBawah = bawahTerlihat - (rect.top + rect.height + 16) - 12
+    const ruangAtas = rect.top - 16 - atasTerlihat - 12
+    if (Math.max(ruangBawah, ruangAtas) < 220) {
+      // Layar terlalu pendek untuk di bawah/atas sorotan: kartu di
+      // tengah setinggi area terlihat, isi yang menggulir — footer
+      // tetap terjangkau (menutupi sorotan lebih baik daripada tombol
+      // hilang di luar layar).
+      gayaKartu = {
+        left: kiriTerlihat + vp.lebar / 2, top: atasTerlihat + vp.tinggi / 2,
+        width: lebarKartu, transform: 'translate(-50%, -50%)',
+      }
+    } else if (ruangBawah >= 260 || ruangBawah >= ruangAtas) {
+      batasTinggi = Math.max(160, ruangBawah)
+      gayaKartu = {
+        left: jepit(rect.left, kiriTerlihat + 12, kiriTerlihat + vp.lebar - lebarKartu - 12),
+        width: lebarKartu,
+        top: rect.top + rect.height + 16,
+      }
+    } else {
+      batasTinggi = Math.max(160, ruangAtas)
+      gayaKartu = {
+        left: jepit(rect.left, kiriTerlihat + 12, kiriTerlihat + vp.lebar - lebarKartu - 12),
+        width: lebarKartu,
+        bottom: vh - rect.top + 16,
+      }
     }
   } else {
-    gayaKartu = { left: '50%', top: '50%', width: lebarKartu, transform: 'translate(-50%, -50%)' }
+    gayaKartu = {
+      left: kiriTerlihat + vp.lebar / 2, top: atasTerlihat + vp.tinggi / 2,
+      width: lebarKartu, transform: 'translate(-50%, -50%)',
+    }
   }
 
   const transisiSorotan = kurangiGerak ? 'none' : 'all 220ms cubic-bezier(0.22,0.61,0.36,1)'
@@ -596,10 +690,21 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
       aria-modal="true"
       aria-label={`Tour ${peran}: ${kini.judul}`}
       className="fixed inset-0 z-[120]"
-      // Klik/ketuk di luar kartu tidak tembus ke UI asli.
+      // Klik/ketuk di luar kartu tidak tembus ke UI asli. Di DALAM kartu
+      // tidak ada preventDefault sama sekali — gestur gulir sentuh di
+      // area isi harus jalan (touch-action: pan-y di .tk-tour-isi).
       onPointerDown={(e) => { if (!kartuRef.current?.contains(e.target)) e.preventDefault() }}
       onClick={(e) => { if (!kartuRef.current?.contains(e.target)) { e.preventDefault(); e.stopPropagation() } }}
     >
+      {/* Batas tinggi kartu berlapis fallback: vh -> svh -> dvh (yang
+          tidak didukung browser dibuang, lapisan sebelumnya berlaku),
+          lalu dijepit batas px dari visualViewport (--tk-tour-batas)
+          supaya keyboard/chrome browser tidak memotong kartu.
+          Safe-area atas/bawah selalu dikurangkan. */}
+      <style>{`
+        .tk-tour-kartu{max-height:calc(100vh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-height:min(var(--tk-tour-batas,calc(100vh - 24px)),calc(100vh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));max-height:min(var(--tk-tour-batas,calc(100svh - 24px)),calc(100svh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));max-height:min(var(--tk-tour-batas,calc(100dvh - 24px)),calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}
+        .tk-tour-isi{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
+      `}</style>
       {/* Gelap+blur di luar sorotan: satu overlay penuh yang dipotong
           clip-path mengikuti radius target (bukan 4 panel persegi yang
           menyisakan sudut kotak bocor). Klik tetap ditahan wadah tour
@@ -643,39 +748,64 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
           }}
         />
       )}
+      {/* Kartu flex kolom: header + footer selalu terlihat, HANYA isi
+          yang menggulir. Dulu seluruh kartu satu area scroll setinggi
+          100dvh — langkah panjang terpotong di bawah, footer ikut
+          hilang, dan gestur sentuh tidak punya area scroll yang jelas. */}
       <div
         ref={kartuRef}
-        className="fixed max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl"
-        style={{ ...gayaKartu, wordSpacing: '0.07em', transition: kurangiGerak ? 'none' : 'top 220ms cubic-bezier(0.22,0.61,0.36,1), left 220ms cubic-bezier(0.22,0.61,0.36,1), bottom 220ms cubic-bezier(0.22,0.61,0.36,1), transform 220ms cubic-bezier(0.22,0.61,0.36,1)' }}
+        // Rute pelanggan memakai Lenis yang hanya melewati node
+        // ber-atribut ini (AnimasiHalus.jsx) — tanpa ini gulir isi
+        // kartu ditelan Lenis. Di kartu, jadi isi+footer tercakup.
+        data-lenis-prevent
+        className="tk-tour-kartu fixed flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl"
+        style={{
+          ...gayaKartu,
+          '--tk-tour-batas': `${Math.round(batasTinggi)}px`,
+          touchAction: 'pan-y',
+          wordSpacing: '0.07em',
+          transition: kurangiGerak ? 'none' : 'top 220ms cubic-bezier(0.22,0.61,0.36,1), left 220ms cubic-bezier(0.22,0.61,0.36,1), bottom 220ms cubic-bezier(0.22,0.61,0.36,1), transform 220ms cubic-bezier(0.22,0.61,0.36,1)',
+        }}
       >
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400">
-            Tour {peran === 'admin' ? 'Admin' : peran === 'karyawan' ? 'Karyawan' : 'Pelanggan'}
-          </p>
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            Langkah {idx + 1} dari {langkah.length}
-          </p>
+        <div className="shrink-0 px-5 pt-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400">
+              Tour {peran === 'admin' ? 'Admin' : peran === 'karyawan' ? 'Karyawan' : 'Pelanggan'}
+            </p>
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              Langkah {idx + 1} dari {langkah.length}
+            </p>
+          </div>
+          <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={1} aria-valuemax={langkah.length} aria-valuenow={idx + 1} aria-label="Kemajuan tour">
+            <div
+              className="h-full rounded-full bg-blue-600"
+              style={{ width: `${((idx + 1) / langkah.length) * 100}%`, transition: kurangiGerak ? 'none' : 'width 220ms ease' }}
+            />
+          </div>
         </div>
-        <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={1} aria-valuemax={langkah.length} aria-valuenow={idx + 1} aria-label="Kemajuan tour">
-          <div
-            className="h-full rounded-full bg-blue-600"
-            style={{ width: `${((idx + 1) / langkah.length) * 100}%`, transition: kurangiGerak ? 'none' : 'width 220ms ease' }}
-          />
+        <div
+          ref={isiRef}
+          data-tour-isi
+          tabIndex={0}
+          role="region"
+          aria-label={`Isi tour langkah ${idx + 1} dari ${langkah.length}`}
+          className="tk-tour-isi min-h-0 flex-1 overflow-y-auto px-5 pb-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/60"
+        >
+          <h2 className="font-disp text-lg font-semibold leading-snug">{kini.judul}</h2>
+          {Array.isArray(kini.isi) ? (
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
+              {kini.isi.map((baris, i) => <li key={i}><Teks isi={baris} /></li>)}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground"><Teks isi={kini.isi} /></p>
+          )}
+          {kini.contoh && <div className="mt-3"><Contoh jenis={kini.contoh} /></div>}
         </div>
-        <h2 className="font-disp text-lg font-semibold leading-snug">{kini.judul}</h2>
-        {Array.isArray(kini.isi) ? (
-          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
-            {kini.isi.map((baris, i) => <li key={i}><Teks isi={baris} /></li>)}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground"><Teks isi={kini.isi} /></p>
-        )}
-        {kini.contoh && <div className="mt-3"><Contoh jenis={kini.contoh} /></div>}
-        <div className="mt-5 flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 border-t border-border/60 bg-card px-5 py-4">
           <button
             type="button"
             onClick={tutup}
-            className="h-10 rounded-lg px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            className="h-10 touch-manipulation rounded-lg px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
           >
             Lewati
           </button>
@@ -684,7 +814,7 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
               type="button"
               onClick={kembali}
               disabled={idx === 0}
-              className="h-10 rounded-lg border border-border px-4 text-sm font-medium transition enabled:hover:bg-muted disabled:opacity-40"
+              className="h-10 touch-manipulation rounded-lg border border-border px-4 text-sm font-medium transition enabled:hover:bg-muted disabled:opacity-40"
             >
               Kembali
             </button>
@@ -692,7 +822,7 @@ export default function TourPeran({ peran, subPeran, auto = true }) {
               ref={lanjutRef}
               type="button"
               onClick={lanjut}
-              className="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700"
+              className="h-10 touch-manipulation rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700"
             >
               {idx >= langkah.length - 1 ? 'Selesai' : 'Lanjut'}
             </button>
