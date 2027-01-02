@@ -142,6 +142,7 @@ export function addLot({ productId, lotNumber, serialNumber, qty, expiryDate, wa
     expiryDate: expiryDate || '',
     warehouseId: warehouseId || '',
     locationId: locationId || '',
+    createdAt: new Date().toISOString(),
   }
   if (!lot.productId || !lot.lotNumber) return null
   setStore(LOTS_KEY, [...getLots(), lot])
@@ -274,6 +275,13 @@ export function consumeLots(picked) {
 /** Riwayat pembelian satu produk dari db.purchases: [{ qty, cost }] terurut tanggal. */
 export function getPurchaseHistory(productId, db) {
   const rows = []
+  // Lipatan retensi 3 bulan: riwayat pembelian terprune dilipat ke
+  // tk_retensi_saldo.produkBiaya — satu baris sintetis tertua
+  // membuat AVCO persis sama seperti sebelum prune (FIFO menjadi
+  // pendekatan satu lapisan harga rata-rata, dinyatakan di README).
+  const lipatan = db?.tk_retensi_saldo?.produkBiaya?.[productId]
+  if (lipatan && Number(lipatan.qty) > 0 && Number(lipatan.totalBiaya) > 0)
+    rows.push({ date: '', qty: Number(lipatan.qty), cost: Number(lipatan.totalBiaya) / Number(lipatan.qty) })
   ;(db?.purchases || []).forEach(po => {
     ;(po.items || []).forEach(it => {
       if (it.productId === productId && Number(it.qty) > 0 && Number(it.cost) > 0) {

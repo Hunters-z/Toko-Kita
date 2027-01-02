@@ -28,6 +28,8 @@
 // saveDB DIHAPUS (membanjiri log dengan entri identik tanpa aktor).
 // Sebagai gantinya aksi utama memanggil logAction() dengan aktor asli
 // (nama + role dari sesi), entitas + id, dan nilai lama vs baru.
+import { pruneAuditLogRetensi } from './retensiData.js'
+
 export const AUDIT_KEY = 'tk_audit_log'
 // Batasi jumlah entri agar localStorage tidak membengkak:
 // entri terlama dihapus otomatis saat melewati batas.
@@ -69,7 +71,16 @@ function readLog() {
     const raw = localStorage.getItem(AUDIT_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed)) return []
+    // Retensi 3 bulan (2027-01-02): entri audit log lokal bulan
+    // kedaluwarsa diprune dari ekor daftar saat dibaca; cap 500
+    // tetap. Rantai hash sisa tetap terverifikasi (verifier tidak
+    // memeriksa prev entri tertua).
+    const bersih = pruneAuditLogRetensi(parsed)
+    if (bersih.length !== parsed.length) {
+      try { localStorage.setItem(AUDIT_KEY, JSON.stringify(bersih.slice(0, MAX_ENTRIES))) } catch {}
+    }
+    return bersih
   } catch {
     return []
   }

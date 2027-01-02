@@ -114,10 +114,16 @@ export const loadLeaveData = () => {
 }
 export const saveLeaveData = data => setStore(HR_KEYS.leaveBalances, data)
 
-export const usedLeaveDays = (employeeId, year, leaves) =>
-  (leaves || []).filter(l => l.employeeId === employeeId && l.type === 'cuti' && l.status === 'disetujui'
+export const usedLeaveDays = (employeeId, year, leaves, saldoRetensi) => {
+  // Lipatan retensi 3 bulan: cuti disetujui yang sudah terprune
+  // dilipat ke tk_retensi_saldo.cutiTerpakai supaya saldo cuti
+  // tahun berjalan tidak naik lagi sesudah prune.
+  const saldo = saldoRetensi ?? getStore('tk_retensi_saldo', null)
+  const terlipat = Number(saldo?.cutiTerpakai?.[`${employeeId}:${year}`]) || 0
+  return terlipat + (leaves || []).filter(l => l.employeeId === employeeId && l.type === 'cuti' && l.status === 'disetujui'
     && (l.startDate || '').startsWith(String(year)))
     .reduce((s, l) => s + Number(l.days || 0), 0)
+}
 
 export const accruedDays = (emp, year, rules) =>
   Math.min(Number(rules.annualTotal || 0), monthsWorkedInYear(emp?.hireDate, year) * Number(rules.accrualPerMonth || 0))

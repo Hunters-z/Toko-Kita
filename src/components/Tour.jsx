@@ -1,4 +1,4 @@
-// Tour per peran Toko-Kita v2 (2027-01-02) — Admin, Karyawan per
+// Tour per peran Toko-Kita v3 (2027-01-02) — Admin, Karyawan per
 // sub-peran (Kasir/Manajer/Crew/Gudang/Admin Gudang), Pelanggan.
 // Tanpa langkah layar login; sidik jari disebut di Pengaturan.
 //
@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-export const TOUR_VERSI = 2
+export const TOUR_VERSI = 4
 const EVENT_BUKA = 'tk:tour-buka'
 
 const SUB_PERAN = ['kasir', 'manajer', 'crew', 'gudang', 'admin-gudang', 'karyawan']
@@ -100,8 +100,13 @@ function langkahAdmin() {
       target: '[data-tour="menu:Karyawan"]',
     },
     {
+      judul: 'Semua data disimpan 3 bulan, bisa diunduh.',
+      isi: '**Semua data riwayat/transaksi** (absensi, penjualan, pesanan, pembelian, invoice, retur, stok, izin/klaim, slip, audit) hanya disimpan **3 bulan kalender termasuk bulan berjalan**, lalu yang sudah tertutup di bulan tertua terhapus otomatis tiap tanggal 1. Di **Pengaturan → Retensi & Download Data** kamu mengunduh arsip CSV per kategori sebelum terhapus. **Dokumen terbuka** (piutang/utang belum lunas, pesanan belum selesai, kupon/gift aktif, sewa berjalan) dan data master **tidak terhapus** walau tua. Download absen tetap di halaman **Absensi**; karyawan hanya mengunduh miliknya sendiri.',
+      target: '[data-tour="menu:HR & Absensi"]',
+    },
+    {
       judul: 'Pengaturan + sidik jari login.',
-      isi: 'Menu **Pengaturan** buat pengaturan umum toko dan **sidik jari untuk login portal** perangkatmu. Absen karyawan tetap wajah + GPS; sidik jari tidak dipakai absen.',
+      isi: 'Menu **Pengaturan** buat pengaturan umum toko, **Retensi & Download Data** (arsip CSV semua kategori), dan **sidik jari untuk login portal** perangkatmu. Absen karyawan tetap wajah + GPS; sidik jari tidak dipakai absen.',
       target: '[data-tour="menu:Pengaturan"]',
     },
     {
@@ -149,12 +154,12 @@ function langkahKaryawan(subPeran) {
     }] : []),
     {
       judul: 'Absen wajah + GPS.',
-      isi: 'Kehadiran dicatat lewat menu **Absen** dengan **verifikasi wajah + lokasi GPS** di awal dan akhir jam kerja. Riwayatmu ada di **Riwayat Absensi**. Tour ini cuma menunjuk menunya, tidak mencatat absenmu.',
+      isi: 'Kehadiran dicatat lewat menu **Absen** dengan **verifikasi wajah + lokasi GPS** di awal dan akhir jam kerja. Riwayatmu ada di **Riwayat Absensi**, di sana juga ada tombol **Download data absen** buat mengunduh data absenmu sendiri (CSV, tanpa foto). Semua data riwayat disimpan **3 bulan kalender termasuk bulan berjalan**, lalu yang tertutup di bulan tertua terhapus otomatis — arsip izin/klaim/slip/opname cabangmu bisa diunduh di **Izin / Cuti → Download Arsip Saya**. Tour ini cuma menunjuk menunya, tidak mencatat absenmu.',
       target: '[data-tour="menu:Absen"]',
     },
     {
       judul: 'Slip, izin, dan klaim milikmu.',
-      isi: '**Slip Gaji** menampilkan slipmu, **Izin / Cuti** buat mengajukan izin, **Klaim Pengeluaran** buat klaimmu — semuanya hanya data milikmu sendiri, bukan punya rekan.',
+      isi: '**Slip Gaji** menampilkan slipmu, **Izin / Cuti** buat mengajukan izin (di sana juga **Download Arsip Saya**: izin/klaim/slip/opname cabangmu dalam retensi 3 bulan), **Klaim Pengeluaran** buat klaimmu — semuanya hanya data milikmu sendiri, bukan punya rekan. Dokumen yang masih terbuka tidak terhapus walau tua.',
       target: '[data-tour="menu:Slip Gaji"]',
     },
     {

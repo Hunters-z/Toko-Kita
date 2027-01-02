@@ -8,7 +8,7 @@
 // Denda telat dan tarif lembur mengikuti tk_overtime_rules (bukan hardcode).
 import { useState, useMemo } from 'react'
 import { loadDB, rp } from '../lib/store.js'
-import { absensiTampil, rekapBulanKaryawan } from '../lib/absensiData.js'
+import { absensiTampil, rekapBulanKaryawan, bulanTertuaRetensi, namaBulanIndonesia, jadwalHapusAbsensiBerikutnya } from '../lib/absensiData.js'
 import { getStore, setStore } from '../lib/erpModulesStore.js'
 import { getAdminSession, getPegawaiSession } from '../lib/session.js'
 import {
@@ -171,11 +171,16 @@ export default function SlipGaji() {
           <h1 className="font-disp text-lg md:text-xl font-semibold text-slate-900">Slip Gaji</h1>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Input type="month" aria-label="Pilih bulan slip gaji" value={month} onChange={e => setMonth(e.target.value)} className="month-picker w-[11.5rem] max-w-[calc(100vw-2rem)] h-10 shrink-0" />
+          <Input type="month" aria-label="Pilih bulan slip gaji" min={bulanTertuaRetensi()} value={month} onChange={e => setMonth(e.target.value)} className="month-picker w-[11.5rem] max-w-[calc(100vw-2rem)] h-10 shrink-0" />
         </div>
       </div>
       <p className="text-[12px] text-slate-500 -mt-3">
         Gaji bulan <b className="text-slate-700">{monthLabel}</b> · gaji pokok + tunjangan mengikuti <b className="text-slate-700">kontrak aktif</b> karyawan (menu Kontrak); tanpa kontrak memakai tarif harian per jabatan · denda keterlambatan {rp(rules.lateFine)}/kali · izin tidak dibayar.
+      </p>
+      <p className="text-[12px] text-amber-700 dark:text-amber-400 bg-amber-soft rounded-lg px-3 py-2 -mt-3">
+        Slip dihitung dari data absensi yang disimpan <b>3 bulan kalender termasuk bulan berjalan</b> (bulan tertua tersedia: <b>{namaBulanIndonesia(bulanTertuaRetensi())}</b>).
+        Bulan sebelum itu sudah terhapus otomatis dan slipnya tidak bisa dihitung ulang — unduh data absen/slip sebelum jadwal hapus berikutnya
+        {jadwalHapusAbsensiBerikutnya() ? <> (<b>1 {namaBulanIndonesia(jadwalHapusAbsensiBerikutnya().tanggal.slice(0, 7))}</b>, data {namaBulanIndonesia(jadwalHapusAbsensiBerikutnya().bulanTerhapus)} terhapus)</> : null}.
       </p>
 
       {/* Aturan lembur — admin saja */}

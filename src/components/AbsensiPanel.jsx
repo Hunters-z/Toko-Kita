@@ -22,7 +22,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { loadDB, saveDB, uid } from '../lib/store.js'
 import { loadSchedules, shiftForEmployeeOn, overtimeHoursForRecord, loadOvertimeRules } from '../lib/hr.js'
 import { ambilLokasi, jarakMeter, fmtJarak, linkMaps, kompresFoto } from '../lib/absen.js'
-import { TARGET_FOTO_BYTES, buangFotoAbsensiLama, gabungPenandaAbsensi, absensiTampil, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, hitungRekapBulanan, gabungRekapAbsensi } from '../lib/absensiData.js'
+import { TARGET_FOTO_BYTES, buangFotoAbsensiLama, gabungPenandaAbsensi, bulanRekamanAbsensi, absensiTampil, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, hitungRekapBulanan, gabungRekapAbsensi, daftarBulanRetensi, namaBulanIndonesia, jadwalHapusAbsensiBerikutnya, bulanKedaluwarsaAbsensi, saringRetensiAbsensi, penandaRetensiAbsensi, buatBarisDownloadAbsen, csvDownloadAbsen, namaFileDownloadAbsen } from '../lib/absensiData.js'
+import { downloadCSV } from '../lib/report.js'
 import { verifikasiWajah } from '../lib/face.js'
 import FaceCaptureDialog from './FaceCaptureDialog.jsx'
 import { Icon } from '@/components/ui/icon.jsx'
@@ -40,10 +41,13 @@ import { getAdminSession, getPegawaiSession } from '../lib/session.js'
 import { employeeBranch } from '../lib/branches.js'
 import {
   CalendarCheck, Plus, CheckCircle2, Clock, CalendarOff, LogIn, LogOut,
-  MapPin, CircleAlert, Camera, ShieldCheck, Timer, UserCheck, Users, History, Fingerprint,
+  MapPin, CircleAlert, Camera, ShieldCheck, Timer, UserCheck, Users, History, Fingerprint, Download,
 } from 'lucide-react'
 
 const DEFAULT_SHIFT = '08:00'
+// Label singkat pilihan bulan download supaya tidak terpotong di HP.
+const BULAN_SINGKAT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const labelBulanSingkat = b => `${BULAN_SINGKAT[Number(String(b).slice(5, 7)) - 1] || ''} ${String(b).slice(0, 4)}`
 const lateMinutes = (dateISO, shiftStart) => {
   const [h, m] = (shiftStart || DEFAULT_SHIFT).split(':')?.map(Number)
   const d = new Date(dateISO)
@@ -82,6 +86,11 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   const [geoStatus, setGeoStatus] = useState('') // status lokasi saat halaman dibuka
   const [izinOpen, setIzinOpen] = useState(false)
   const [izin, setIzin] = useState({ employeeId: '', date: todayKey(), note: '' })
+  // Download data absen: pilihan bulan hanya bulan dalam retensi 3 bulan.
+  const bulanTersedia = daftarBulanRetensi()
+  const [unduhDari, setUnduhDari] = useState(bulanTersedia[0])
+  const [unduhSampai, setUnduhSampai] = useState(bulanTersedia[bulanTersedia.length - 1])
+  const [unduhKaryawan, setUnduhKaryawan] = useState('semua')
   const db = loadDB()
   const schedules = useMemo(loadSchedules, [])
   const otRules = useMemo(loadOvertimeRules, [])
@@ -135,15 +144,24 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
       return (!lama || JSON.stringify(lama) !== JSON.stringify(a)) ? { ...a, updatedAt: sekarang } : a
     })
     buangFotoAbsensiLama(bersih)
-    const idBaru = new Set(bersih.map(a => String(a.id)))
-    const terhapus = att.filter(a => !idBaru.has(String(a.id)))
-      .map(a => ({ id: a.id, employeeId: a.employeeId, at: sekarang }))
+    // Retensi 3 bulan: rekaman bulan kedaluwarsa tidak disimpan lagi
+    // (mis. panel terbuka melewati pergantian bulan) dan ditandai
+    // supaya salinan perangkat lain ikut terhapus, bukan bangkit lagi.
+    const penandaRetensi = penandaRetensiAbsensi([...bersih, ...bacaRiwayatAbsensiLokal()])
+    const bersihRetensi = saringRetensiAbsensi(bersih)
+    const idBaru = new Set(bersihRetensi.map(a => String(a.id)))
+    // Penanda hapus manual mencatat bulan rekaman: rekaman bertanggal
+    // masa depan (izin terjadwal ditolak jauh sebelum bulannya)
+    // penandanya harus hidup sampai bulan rekaman itu sendiri
+    // kedaluwarsa, bukan dibuang mengikuti tanggal penolakan.
+    const terhapus = [...att.filter(a => !idBaru.has(String(a.id)))
+      .map(a => ({ id: a.id, employeeId: a.employeeId, at: sekarang, bulan: bulanRekamanAbsensi(a) })), ...penandaRetensi]
     const idTerhapus = new Set(terhapus.map(a => String(a.id)))
-    const berubah = bersih.filter(a => {
+    const berubah = bersihRetensi.filter(a => {
       const lama = lamaById.get(String(a.id))
       return !lama || JSON.stringify(lama) !== JSON.stringify(a)
     })
-    const riwayatLokal = bacaRiwayatAbsensiLokal()
+    const riwayatLokal = saringRetensiAbsensi(bacaRiwayatAbsensiLokal())
       .filter(a => !idTerhapus.has(String(a.id)))
     const lokalById = new Map(riwayatLokal.map(a => [String(a.id), a]))
     for (const a of berubah) lokalById.set(String(a.id), a)
@@ -152,7 +170,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
     const penanda = gabungPenandaAbsensi(fresh.deletedAttendance, terhapus)
     saveDB({
       ...fresh,
-      attendance: absensiTerakhirCloud(bersih, penanda),
+      attendance: absensiTerakhirCloud(bersihRetensi, penanda),
       deletedAttendance: penanda,
       // Rekap bulanan angka saja ikut cloud (tanpa foto/riwayat harian)
       // supaya slip gaji benar dari perangkat lain; dihitung dari
@@ -163,7 +181,7 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
         penandaTerhapus: penanda,
       })),
     })
-    setAtt(bersih)
+    setAtt(bersihRetensi)
   }
   // Foto yang disimpan thumbnail kecil saja dan hanya lokal
   // (verifikasi wajah sudah jalan di foto yang lebih besar sebelum
@@ -180,6 +198,48 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
   // boleh melihat — tombol putusan disembunyikan untuk mereka dan
   // putuskanVerifikasi menolaknya (termasuk bila rekamannya sendiri).
   const canApprove = admin && !!getAdminSession(db)
+  // Download data absen (2027-01-02): HANYA Admin utama (sesi admin)
+  // boleh memilih semua/per karyawan. Manajer non-admin yang membuka
+  // halaman admin, Crew, Gudang, Admin Gudang, Kasir, dan karyawan lain
+  // hanya boleh mengunduh data miliknya sendiri. Bulan yang ditawarkan
+  // hanya 3 bulan retensi; bulan terhapus tidak bisa diunduh. Download
+  // tidak menghapus data; foto selfie tidak masuk file.
+  const jadwalHapus = jadwalHapusAbsensiBerikutnya()
+  // S5: cakupan "sendiri" dari sesi karyawan yang SAH
+  // (getPegawaiSession: segar 12 jam, karyawan masih aktif, tidak
+  // wajib ganti PIN) — bukan tk_session mentah. Sesi kedaluwarsa/
+  // nonaktif di mode admin (Manajer) ditolak unduh di bawah.
+  const idUnduhSendiri = getPegawaiSession(db)?.employeeId ?? null
+  const unduhDataAbsen = () => {
+    const dari = unduhDari <= unduhSampai ? unduhDari : unduhSampai
+    const sampai = unduhDari <= unduhSampai ? unduhSampai : unduhDari
+    const cakupanId = canApprove
+      ? (unduhKaryawan === 'semua' ? null : unduhKaryawan)
+      : idUnduhSendiri
+    if (!canApprove && cakupanId == null) {
+      toast({ title: 'Sesi karyawan tidak ditemukan, jadi data sendiri tidak bisa diunduh. Masuk lagi lewat portal.' })
+      return
+    }
+    const baris = buatBarisDownloadAbsen(att, {
+      employees: [...(db.employees || []), ...(db.deletedEmployees || [])],
+      branches: db.branches || [],
+      bulanDari: dari, bulanSampai: sampai,
+      employeeId: cakupanId,
+      schedules, rules: otRules,
+    })
+    if (!baris.length) {
+      toast({ title: `Tidak ada data absen ${namaBulanIndonesia(dari)}${dari !== sampai ? ` s.d. ${namaBulanIndonesia(sampai)}` : ''} di perangkat ini.` })
+      return
+    }
+    downloadCSV(namaFileDownloadAbsen(dari, sampai, cakupanId != null && !canApprove), csvDownloadAbsen(baris))
+    // Audit log unduhan TANPA isi data: hanya rentang, cakupan, jumlah baris.
+    logAction({
+      action: 'download-absen', entity: 'absensi', entityId: null,
+      detail: `Download data absen CSV ${dari} s.d. ${sampai} · cakupan ${canApprove ? (cakupanId == null ? 'semua karyawan' : 'per karyawan') : 'data sendiri'} · ${baris.length} baris`,
+      before: null, after: null,
+    })
+    toast({ title: `Data absen ${baris.length} baris terunduh (CSV). Download tidak menghapus data.` })
+  }
 
   // ROLE GATE: hanya admin atau karyawan valid yang boleh lanjut
   if (!admin && !me) {
@@ -444,6 +504,10 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
 
   const catatIzin = () => {
     if (!izin.employeeId) return
+    if (bulanKedaluwarsaAbsensi(String(izin.date || '').slice(0, 7))) {
+      toast({ title: 'Tanggal itu sudah di luar retensi absensi 3 bulan, jadi tidak bisa dicatat lagi.' })
+      return
+    }
     const rec = {
       id: uid('att_'), employeeId: izin.employeeId, date: izin.date,
       checkIn: null, checkOut: null, status: 'izin', note: izin.note, lateMinutes: 0,
@@ -645,6 +709,66 @@ export default function Attendance({ mode = 'admin', session = null, onlyHistory
           </div>
         </div>
       )}
+
+      {/* ---- Download data absen + keterangan retensi 3 bulan ---- */}
+      <div className="card p-4 md:p-5 mb-5">
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-hero-soft text-hero grid place-items-center shrink-0"><Icon as={Download} size="md" /></div>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-disp font-semibold text-[14px] leading-tight">Download data absen</h2>
+            <p className="text-[12px] text-muted-foreground mt-1">
+              Data absensi disimpan <b className="text-foreground">3 bulan kalender termasuk bulan berjalan</b> (Asia/Jakarta), lalu bulan tertua terhapus otomatis — tidak ada hapus manual.
+              Bulan tertua yang masih tersedia: <b className="text-foreground">{namaBulanIndonesia(bulanTersedia[0])}</b>.
+              {jadwalHapus && <> Hapus otomatis berikutnya <b className="text-foreground">1 {namaBulanIndonesia(jadwalHapus.tanggal.slice(0, 7))}</b>: data <b className="text-foreground">{namaBulanIndonesia(jadwalHapus.bulanTerhapus)}</b> terhapus.</>}
+              {' '}Unduh dulu sebelum bulannya terhapus. Download tidak menghapus data.
+            </p>
+            <p className="text-[12px] text-muted-foreground mt-1">
+              File CSV rapi untuk Excel Indonesia (tanggal, karyawan, role, cabang, jam masuk/pulang, status/terlambat, lembur, jarak lokasi). <b className="text-foreground">Foto selfie tidak masuk file</b> — foto selfie hanya di aplikasi/perangkat asal dan dibuang otomatis sesudah 30 hari, sedangkan rekaman absensinya tetap disimpan sampai retensi 3 bulan. Riwayat lengkap hanya ada di perangkat tempat karyawan absen; di perangkat lain file hanya berisi rekaman terakhir yang tersedia di perangkat ini.
+              {!canApprove && <> Kamu hanya bisa mengunduh <b className="text-foreground">data absen milikmu sendiri</b>.</>}
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4 items-end">
+          <div className="space-y-1.5">
+            <Label htmlFor="unduh-absen-dari">Bulan dari</Label>
+            <Select value={unduhDari} onValueChange={setUnduhDari}>
+              <SelectTrigger id="unduh-absen-dari" aria-label="Bulan dari"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {bulanTersedia.map(b => <SelectItem key={b} value={b}>{labelBulanSingkat(b)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="unduh-absen-sampai">Bulan sampai</Label>
+            <Select value={unduhSampai} onValueChange={setUnduhSampai}>
+              <SelectTrigger id="unduh-absen-sampai" aria-label="Bulan sampai"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {bulanTersedia.map(b => <SelectItem key={b} value={b}>{labelBulanSingkat(b)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {canApprove ? (
+            <div className="space-y-1.5 col-span-2 lg:col-span-1">
+              <Label htmlFor="unduh-absen-karyawan">Karyawan</Label>
+              <Select value={unduhKaryawan} onValueChange={setUnduhKaryawan}>
+                <SelectTrigger id="unduh-absen-karyawan" aria-label="Karyawan"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="semua">Semua karyawan</SelectItem>
+                  {(db.employees || []).filter(e => e.active !== false).map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name} ({e.role})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div className="space-y-1.5 col-span-2 lg:col-span-1">
+              <Label>Cakupan</Label>
+              <p className="text-[13px] font-semibold h-10 flex items-center">Data saya sendiri</p>
+            </div>
+          )}
+          <Button onClick={unduhDataAbsen} className="gap-2 rounded-lg h-10 col-span-2 lg:col-span-1">
+            <Icon as={Download} size="sm" strokeWidth={1.5}/> Download data absen
+          </Button>
+        </div>
+      </div>
 
       <Tabs defaultValue={onlyHistory ? 'riwayat' : 'hari-ini'}>
         <TabsList className="bg-slate-100 dark:bg-slate-800/80">

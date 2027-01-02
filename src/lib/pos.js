@@ -144,8 +144,8 @@ export function earnPoints(customerId, customerName, amount) {
   if (points <= 0) return getLoyalty(customerId)
   const all = listLoyalty()
   const row = all.find(l => l.customerId === customerId)
-  if (row) { row.points += points; row.customerName = customerName || row.customerName; row.updatedAt = nowIso() }
-  else all.push({ customerId, customerName: customerName || '', points, updatedAt: nowIso() })
+  if (row) { if (row.id == null) row.id = `loy-${customerId}`; row.points += points; row.customerName = customerName || row.customerName; row.updatedAt = nowIso() }
+  else all.push({ id: `loy-${customerId}`, customerId, customerName: customerName || '', points, updatedAt: nowIso() })
   setStore(POS_KEYS.loyalty, all)
   return { points, balance: (row ? row.points : points) }
 }

@@ -122,7 +122,8 @@ export function getClicks() {
 export function recordClick(code) {
   if (!code) return
   const clicks = getClicks()
-  clicks.push({ code, at: new Date().toISOString() })
+  const at = new Date().toISOString()
+  clicks.push({ id: `klik-${code}-${at}`, code, at })
   setStore(CAMPAIGN_CLICKS_KEY, clicks.slice(-500))
 }
 

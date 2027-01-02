@@ -16,6 +16,8 @@ import { ambilLokasi, fmtJarak } from '../lib/absen.js'
 import { processLogoFile } from '../lib/logo.js'
 import { toast } from '../components/ui/use-toast.jsx'
 import { TombolLihatTour } from '../components/Tour.jsx'
+import PusatDownloadRetensi from '../components/PusatDownloadRetensi.jsx'
+import { Archive } from 'lucide-react'
 // Isi supabase/schema.sql (SQL skema) sebagai teks
 // (Vite ?raw) untuk tombol "Salin SQL skema".
 import schemaSql from '../../supabase/schema.sql?raw'
@@ -481,6 +483,14 @@ export default function Settings() {
               <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={importJson} />
             </div>
           </div>
+        </CardContent>
+      </Card>
+      <Card className="card">
+        <CardHeader><CardTitle className="flex items-center gap-2"><Icon as={Archive} size="md" className="text-hero" /> Retensi &amp; Download Data</CardTitle></CardHeader>
+        <CardContent>
+          {getAdminSession(db)
+            ? <PusatDownloadRetensi db={db} peran="admin" />
+            : <p className="text-[12px] text-muted-foreground">Pusat Download/Arsip Data toko hanya untuk Admin utama. Karyawan mengunduh data miliknya sendiri dari halaman Izin/Cuti.</p>}
         </CardContent>
       </Card>
       <Card className="card">

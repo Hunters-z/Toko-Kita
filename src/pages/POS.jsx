@@ -749,6 +749,9 @@ export default function POS({ mode } = {}) {
       pays = [{ txId: tx.id, method, paid: total, tendered: method === 'cash' ? (Number(paid) || total) : total, change: method === 'cash' ? change : 0 }]
     }
     if (giftPreview > 0) pays.push({ txId: tx.id, method: 'giftcard', paid: giftPreview, change: 0 })
+    // Retensi 3 bulan: pembayaran ber-id + tanggal supaya merge
+    // sinkron tidak membuangnya dan prune mengikuti tx induknya.
+    pays = pays.map((p, i) => ({ id: `pay-${tx.id}-${i}`, date: tx.date, ...p }))
     // Tunai yang masuk laci = jumlah tunai yang diterapkan ke tagihan
     // (uang diserahkan dikurangi kembalian). pays[].paid sudah berupa jumlah
     // yang diterapkan, jadi tidak perlu dikurangi kembalian lagi.

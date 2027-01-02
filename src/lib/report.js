@@ -236,14 +236,17 @@ function sanitizeCsvCell(v) {
   return /^[ \t]*[=+\-@|%]/.test(s) ? "'" + s : s
 }
 
-export function toCSV(rows = [], columns = []) {
+export function toCSV(rows = [], columns = [], { delimiter = ',' } = {}) {
   const cols = columns.map(c => typeof c === 'string' ? { key: c, header: c } : c)
   const esc = v => {
-    const s = sanitizeCsvCell(v)
-    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+    let s = sanitizeCsvCell(v)
+    // Excel Indonesia (pemisah ';'): desimal angka memakai koma.
+    if (delimiter === ';' && typeof v === 'number') s = String(v).replace('.', ',')
+    const perluKutip = delimiter === ';' ? /[";\n\r]/.test(s) : /[",\n\r]/.test(s)
+    return perluKutip ? '"' + s.replace(/"/g, '""') + '"' : s
   }
-  const lines = [cols.map(c => esc(c.header)).join(',')]
-  rows.forEach(r => lines.push(cols.map(c => esc(r?.[c.key])).join(',')))
+  const lines = [cols.map(c => esc(c.header)).join(delimiter)]
+  rows.forEach(r => lines.push(cols.map(c => esc(r?.[c.key])).join(delimiter)))
   return '\uFEFF' + lines.join('\r\n')
 }
 

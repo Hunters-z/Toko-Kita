@@ -51,6 +51,13 @@ const nowIso = () => new Date().toISOString()
 // ---------------------------------------------------------------------------
 export function getAvco(db, productId) {
   let qty = 0, val = 0, lastCost = 0, lastDate = ''
+  // Lipatan retensi 3 bulan (tk_retensi_saldo.produkBiaya): AVCO
+  // tetap persis sesudah riwayat pembelian lama terprune.
+  const lipatan = db.tk_retensi_saldo?.produkBiaya?.[productId]
+  if (lipatan && Number(lipatan.qty) > 0) {
+    qty += Number(lipatan.qty)
+    val += Number(lipatan.totalBiaya) || 0
+  }
   for (const po of db.purchases || []) {
     for (const it of po.items || []) {
       if (it.productId !== productId || !it.qty) continue

@@ -55,7 +55,8 @@
 // CATATAN KEAMANAN: jangan pernah menambah kolom kunci database ke
 //   konfigurasi browser ini — semua kunci tinggal di server.
 import { loadDB, saveDB } from './store.js'
-import { gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, gabungRekapAbsensi } from './absensiData.js'
+import { gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, gabungRekapAbsensi, penandaRetensiAbsensi } from './absensiData.js'
+import { pruneRetensiDb, gabungPenandaRetensi, gabungSaldoRetensi } from './retensiData.js'
 
 export const BACKEND_CONFIG_KEY = 'tk_db_backend'
 export const DATA_MODE_KEY = 'tk_data_mode' // 'cloud' | 'local' (pilihan eksplisit)
@@ -478,6 +479,11 @@ export function preserveLocalCredentials(restoredDb, localDb) {
       .filter((e) => e?.id != null)
       .map((e) => [String(e.id), e]),
   )
+  // Retensi: penanda + saldo lipatan perangkat ini tetap berlaku
+  // sesudah restore backup lama (baris kedaluwarsa tidak bangkit,
+  // saldo lipatan tidak mundur), lalu hasilnya diprune.
+  out.tk_retensi_penanda = gabungPenandaRetensi(out.tk_retensi_penanda, localDb?.tk_retensi_penanda)
+  out.tk_retensi_saldo = gabungSaldoRetensi(out.tk_retensi_saldo, localDb?.tk_retensi_saldo)
   // Penanda hapus karyawan perangkat ini tetap berlaku sesudah restore:
   // backup lama tidak menghidupkan karyawan yang sudah dihapus.
   const penandaLokal = Array.isArray(localDb?.deletedEmployees) ? localDb.deletedEmployees : []
@@ -509,7 +515,7 @@ export function preserveLocalCredentials(restoredDb, localDb) {
       return c
     })
   }
-  return out
+  return pruneRetensiDb(out).db
 }
 
 export function mergeDatabases(localDb, remoteDb, opts = {}) {
@@ -532,7 +538,14 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
   // Absensi cloud: gabung per id (updatedAt terbaru menang) lalu
   // pangkas jadi rekaman terakhir per karyawan tanpa foto — riwayat
   // lengkap + foto tidak pernah ikut merge/push cloud.
-  const penandaAbsensi = gabungPenandaAbsensi(local.deletedAttendance, remote.deletedAttendance)
+  // Rekaman bulan kedaluwarsa yang masih dibawa salah satu sisi
+  // ditandai retensi di sini juga (bukan hanya disaring diam-diam
+  // oleh gabungAbsensi), supaya salinan perangkat lain ikut terhapus
+  // saat merge berikutnya dan tidak bangkit lagi. Aman: rekaman itu
+  // memang sudah dibuang gabungAbsensi di merge ini juga.
+  const penandaAbsensi = gabungPenandaAbsensi(local.deletedAttendance, remote.deletedAttendance,
+    penandaRetensiAbsensi([...(Array.isArray(local.attendance) ? local.attendance : []),
+                           ...(Array.isArray(remote.attendance) ? remote.attendance : [])]))
   const keys = new Set([...Object.keys(local), ...Object.keys(remote), 'attendance', 'deletedAttendance', 'attendanceRekap'])
   for (const key of keys) {
     const l = local[key]
@@ -607,6 +620,13 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
       out[key] = clone(r)
     }
   }
+  // Retensi 3 bulan semua data (2027-01-02): penanda + saldo lipatan
+  // kedua sisi digabung (saldo tidak boleh mundur oleh salinan lama),
+  // lalu hasil merge diprune — baris tertutup kedaluwarsa dari
+  // perangkat lama tidak bangkit, objek bersarang remote-menang
+  // (assignments/applicants/balances) ikut tersaring.
+  out.tk_retensi_penanda = gabungPenandaRetensi(local.tk_retensi_penanda, remote.tk_retensi_penanda)
+  out.tk_retensi_saldo = gabungSaldoRetensi(local.tk_retensi_saldo, remote.tk_retensi_saldo)
   if (produkTerhapus.size && Array.isArray(out.products))
     out.products = out.products.filter(row => !produkTerhapus.has(String(row?.id)))
   // Kupon/gift card terhapus tidak hidup lagi dari merge cloud (penanda
@@ -620,7 +640,7 @@ export function mergeDatabases(localDb, remoteDb, opts = {}) {
     if (terhapus.size && Array.isArray(out[dataKey]))
       out[dataKey] = out[dataKey].filter(row => !terhapus.has(String(row?.id)))
   }
-  return out
+  return pruneRetensiDb(out).db
 }
 
 // ---------------------------------------------------------------------------

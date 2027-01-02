@@ -133,6 +133,7 @@ export function isiToken(req, rahasia = rahasiaSesi()) {
 // --- Subset etalase publik + data portal (daftar putih eksplisit) ---
 export function subsetPublik(db) {
   if (!db) return null
+  db = pruneRetensiDb(db).db
   const produk = (Array.isArray(db.products) ? db.products : []).map(p => {
     const c = { ...p }
     delete c.buyPrice; delete c.cost; delete c.hargaBeli; delete c.modalPerPorsi
@@ -152,6 +153,7 @@ export function subsetPublik(db) {
 }
 const digitHp = v => { let d = String(v || '').replace(/\D/g, ''); if (d.startsWith('62')) d = '0' + d.slice(2); return d }
 export function dataPortal(db, cust) {
+  db = pruneRetensiDb(db).db
   const milik = list => (Array.isArray(list) ? list : []).filter(r => r && r.customerId === cust.id)
   const poin = (Array.isArray(db.tk_loyalty) ? db.tk_loyalty : []).find(l => l && l.customerId === cust.id)
   return {
@@ -207,16 +209,150 @@ export const KUNCI_KUPON = ['tk_coupons', 'tk_gift_cards', 'tk_deleted_coupons',
 // di api/_cloud-core.js — ubah bersamaan.)
 const idPemilikAbsensi = a => a?.employeeId ?? a?.empId
 
+// Retensi absensi 3 bulan kalender termasuk bulan berjalan, zona
+// Asia/Jakarta (2027-01-02, koreksi paduka; cerminan src/lib/
+// absensiData.js — ubah bersamaan). Rekaman terakhir cloud + rekap
+// bulanan bulan kedaluwarsa dibuang di setiap push/pull/simpan, jadi
+// klien lama tidak bisa menghidupkan data kedaluwarsa. Bulan berjalan
+// dan rekaman bertanggal masa depan tidak terhapus. Modul lain (izin/
+// cuti, kontrak, gaji, slip, audit log) tidak disentuh.
+const BULAN_SAH_SERVER = /^\d{4}-(0[1-9]|1[0-2])$/
+export function bulanJakartaServer(sekarang = Date.now()) {
+  const d = sekarang instanceof Date ? sekarang : new Date(sekarang)
+  if (isNaN(d)) return null
+  const bagian = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit' }).formatToParts(d)
+  const tahun = bagian.find(p => p.type === 'year')?.value
+  const bulan = bagian.find(p => p.type === 'month')?.value
+  return tahun && bulan ? `${tahun}-${bulan}` : null
+}
+function tambahBulanServer(bulan, n) {
+  const total = Number(bulan.slice(0, 4)) * 12 + (Number(bulan.slice(5, 7)) - 1) + n
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`
+}
+export function bulanTertuaRetensiServer(sekarang = Date.now()) {
+  const kini = bulanJakartaServer(sekarang)
+  return kini ? tambahBulanServer(kini, -2) : null
+}
+export function bulanKedaluwarsaServer(bulan, sekarang = Date.now()) {
+  const tertua = bulanTertuaRetensiServer(sekarang)
+  return !!(tertua && BULAN_SAH_SERVER.test(String(bulan || '')) && String(bulan) < tertua)
+}
+export function bulanRekamanServer(a) {
+  const dariDate = String(a?.date || '').slice(0, 7)
+  if (BULAN_SAH_SERVER.test(dariDate)) return dariDate
+  const masuk = a?.checkIn ?? a?.in
+  return masuk ? bulanJakartaServer(masuk) : null
+}
+export function rekamanKedaluwarsaServer(a, sekarang = Date.now()) {
+  return bulanKedaluwarsaServer(bulanRekamanServer(a), sekarang)
+}
+// Penanda lama hanya boleh dibuang bila BULAN REKAMANNYA sendiri
+// sudah kedaluwarsa DAN penandanya sudah cukup tua (dibuat sebelum
+// bulan tertua retensi). Tanggal pembuatan saja tidak cukup: izin
+// bertanggal masa depan (izin Apr ditolak Jan) penandanya dibuat Jan
+// tetapi rekamannya Apr — membuangnya di Apr menghidupkan salinan
+// Apr karena bulannya belum kedaluwarsa. Penanda tanpa bulan rekaman
+// sah dipertahankan fail-safe (bulannya tidak terbukti kedaluwarsa).
+// Cerminan bersihkanPenandaAbsensi di src/lib/absensiData.js.
+// Daftar putih penanda (S2, audit retensi 2027-01-02): penanda hanya
+// {id, employeeId, at, alasan:'retensi', bulan}. Field sisipan apa pun
+// (photoIn/pin/token/faceDescriptor/dataURL besar) dibuang di sini,
+// jadi jalur tombstone tidak bisa menyelundupkan foto/rahasia ke
+// cloud dan tidak jadi saluran simpan-broadcast data sembarang.
+const idSkalarServer = v => ((typeof v === 'string' || typeof v === 'number') && String(v).length <= 200) ? v : null
+export function penandaBersihServer(e) {
+  if (!e || typeof e !== 'object' || idSkalarServer(e.id) == null) return null
+  const out = { id: e.id }
+  if (idSkalarServer(e.employeeId) != null) out.employeeId = e.employeeId
+  if (e.at && Number.isFinite(Date.parse(e.at))) out.at = String(e.at).slice(0, 40)
+  if (e.alasan === 'retensi') out.alasan = 'retensi'
+  if (BULAN_SAH_SERVER.test(String(e.bulan || ''))) out.bulan = String(e.bulan)
+  return out
+}
+export function bersihkanPenandaServer(penanda, sekarang = Date.now()) {
+  const tertua = bulanTertuaRetensiServer(sekarang)
+  return (penanda || []).map(penandaBersihServer).filter(e => {
+    if (!e) return false
+    if (!tertua) return true
+    const bulan = e.bulan || null
+    if (!bulan || bulan >= tertua) return true
+    const bulanAt = e.at ? bulanJakartaServer(e.at) : null
+    return !bulanAt || bulanAt >= tertua
+  })
+}
+function penandaRetensiServer(records, sekarang = Date.now()) {
+  const at = new Date(sekarang instanceof Date ? sekarang.getTime() : sekarang).toISOString()
+  // Id yang sama hanya diwakili rekaman pertama: salinan kedaluwarsa
+  // ber-id sama milik orang lain tidak boleh menandai rekaman sah
+  // pemilik pertama (S1 varian tombstone retensi).
+  const terlihat = new Set()
+  const out = []
+  for (const a of records || []) {
+    if (a?.id == null || terlihat.has(String(a.id))) continue
+    terlihat.add(String(a.id))
+    if (rekamanKedaluwarsaServer(a, sekarang))
+      out.push({ id: a.id, employeeId: idPemilikAbsensi(a), at, alasan: 'retensi', bulan: bulanRekamanServer(a) })
+  }
+  return out
+}
+// Daftar putih rekaman absensi bentuk cloud (S2): hanya field kanonis
+// AbsensiPanel, tanpa photoIn/photoOut dan tanpa field sisipan
+// (pin/token/faceDescriptor/credId/sidikJariCreds/dll). Tipe + panjang
+// string dibatasi supaya field teks tidak jadi blob selundupan.
+export function rekamanAbsensiCloudServer(r) {
+  if (!r || typeof r !== 'object' || idSkalarServer(r.id) == null) return null
+  const out = { id: r.id }
+  const pemilik = idPemilikAbsensi(r)
+  if (idSkalarServer(pemilik) != null) out.employeeId = pemilik
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(r.date || ''))) out.date = String(r.date)
+  const salinWaktu = (k, sumber, nolBoleh) => {
+    if (sumber === null && nolBoleh) { out[k] = null; return }
+    if (typeof sumber === 'string' && Number.isFinite(Date.parse(sumber))) out[k] = sumber.slice(0, 40)
+  }
+  salinWaktu('checkIn', r.checkIn ?? r.in, true)
+  salinWaktu('checkOut', r.checkOut ?? r.out, true)
+  salinWaktu('checkoutFailedAt', r.checkoutFailedAt, true)
+  salinWaktu('updatedAt', r.updatedAt, false)
+  const salinTeks = (k, maks) => { if (typeof r[k] === 'string') out[k] = r[k].slice(0, maks) }
+  salinTeks('status', 64); salinTeks('note', 1000); salinTeks('branchName', 200)
+  salinTeks('method', 64); salinTeks('methodOut', 64)
+  const salinAngka = k => {
+    if (r[k] === null) out[k] = null
+    else if (typeof r[k] === 'number' && Number.isFinite(r[k])) out[k] = r[k]
+  }
+  for (const k of ['lateMinutes', 'latIn', 'lngIn', 'distIn', 'latOut', 'lngOut', 'distOut',
+                   'faceDistance', 'faceDistanceOut']) salinAngka(k)
+  if (r.branchId === null || idSkalarServer(r.branchId) != null) out.branchId = r.branchId
+  const salinBool = k => { if (typeof r[k] === 'boolean' || r[k] === null) out[k] = r[k] }
+  for (const k of ['faceMatch', 'faceMatchOut', 'needsReview', 'fotoDibuang']) salinBool(k)
+  return out
+}
+
 // Bentuk cloud absensi (koreksi paduka 2026-12-28): hanya rekaman
 // TERAKHIR tiap karyawan dan TANPA foto. Riwayat lengkap + foto hanya
 // lokal di perangkat asal; server memangkas data lama yang terlanjur
 // tersimpan dan menolak mengembalikan riwayat/foto dari klien lama.
-export function absensiTerakhirServer(records, penandaTerhapus = []) {
-  const terhapus = new Set((penandaTerhapus || []).filter(e => e?.id != null).map(e => String(e.id)))
+export function absensiTerakhirServer(records, penandaTerhapus = [], sekarang = Date.now()) {
+  // S1: penanda hanya menghapus rekaman yang pemiliknya SAMA dengan
+  // employeeId penanda. Penanda ber-employeeId penyerang (atau tanpa
+  // pemilik) yang menunjuk id rekaman korban diabaikan.
+  const penandaById = new Map()
+  for (const e of penandaTerhapus || []) {
+    const bersih = penandaBersihServer(e)
+    if (bersih && !penandaById.has(String(bersih.id))) penandaById.set(String(bersih.id), bersih)
+  }
   const perKaryawan = new Map()
-  const kunci = a => [Date.parse(a?.checkIn || a?.date) || 0, Date.parse(a?.updatedAt) || 0, Date.parse(a?.checkOut) || 0]
+  const terlihatId = new Set()
+  const kunci = a => [Date.parse(a?.checkIn || a?.in || a?.date) || 0, Date.parse(a?.updatedAt) || 0, Date.parse(a?.checkOut || a?.out) || 0]
   for (const r of records || []) {
-    if (!r || r.id == null || terhapus.has(String(r.id))) continue
+    if (!r || r.id == null || terlihatId.has(String(r.id))) continue
+    // Id sama hanya diwakili rekaman pertama (S3): salinan ber-id sama
+    // milik orang lain tidak ikut tampil/mengganti pemilik.
+    terlihatId.add(String(r.id))
+    const penanda = penandaById.get(String(r.id))
+    if (penanda && penanda.employeeId != null
+        && String(penanda.employeeId) === String(idPemilikAbsensi(r))) continue
+    if (rekamanKedaluwarsaServer(r, sekarang)) continue
     const id = String(idPemilikAbsensi(r) ?? '')
     const ada = perKaryawan.get(id)
     if (!ada) { perKaryawan.set(id, r); continue }
@@ -224,12 +360,9 @@ export function absensiTerakhirServer(records, penandaTerhapus = []) {
     if (kr[0] > ka[0] || (kr[0] === ka[0] && (kr[1] > ka[1] || (kr[1] === ka[1] && kr[2] >= ka[2]))))
       perKaryawan.set(id, r)
   }
-  return [...perKaryawan.values()].map(r => {
-    const c = { ...r }
-    delete c.photoIn; delete c.photoOut
-    return c
-  })
+  return [...perKaryawan.values()].map(rekamanAbsensiCloudServer).filter(Boolean)
 }
+
 // Rekap bulanan absensi angka saja (2026-12-28, "Gas rekap bulanan"):
 // db.attendanceRekap hanya baris {id, employeeId, bulan, hadir, telat,
 // izin, lemburJam, jumlah, updatedAt} — tanpa foto, tanpa tanggal
@@ -237,7 +370,7 @@ export function absensiTerakhirServer(records, penandaTerhapus = []) {
 // angka, karyawan hanya menerima/mendorong rekapnya sendiri, gabung
 // per karyawan-bulan angka terbesar menang. (Cerminan di file server
 // satunya — ubah bersamaan.)
-export function bersihkanRekapServer(rows) {
+export function bersihkanRekapServer(rows, sekarang = Date.now()) {
   const angka = (v, maks) => {
     const n = Number(v)
     return Number.isFinite(n) ? Math.min(maks, Math.max(0, n)) : 0
@@ -246,7 +379,7 @@ export function bersihkanRekapServer(rows) {
   for (const r of rows || []) {
     if (!r || typeof r !== 'object' || r.employeeId == null) continue
     const bulan = String(r.bulan || '')
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan)) continue
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan) || bulanKedaluwarsaServer(bulan, sekarang)) continue
     const b = {
       id: `${r.employeeId}:${bulan}`, employeeId: r.employeeId, bulan,
       hadir: Math.round(angka(r.hadir, 31)), telat: Math.round(angka(r.telat, 31)),
@@ -277,39 +410,842 @@ export function gabungRekapServer(lama, baru, idSendiri) {
   for (const r of bersihkanRekapServer(baru)) masukkan(r, true)
   return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))
 }
+// --- Retensi 3 bulan SEMUA data riwayat/transaksi (2027-01-02,
+// pilihan A paduka; cerminan src/lib/retensiData.js — ubah
+// bersamaan). Dokumen tertutup kedaluwarsa dihapus + saldonya
+// dilipat (jurnal -> saldo awal, biaya produk + cuti ->
+// tk_retensi_saldo); dokumen terbuka dan master tidak pernah
+// terhapus karena tua. Tombstone generik tk_retensi_penanda
+// anti-bangkit. Diterapkan di dbAbsensiCloudSaja (pull admin +
+// langkah terakhir sebelum setiap simpan, semua peran),
+// dbUntukPegawai (pull karyawan), subsetPublik/dataPortal, dan
+// pulihkanKredensial (penanda/saldo tidak bisa dihapus push
+// karyawan). Pull tidak menulis ulang blob: respons terprune,
+// blob bersih fisik pada simpan berikutnya.
+export const RETENSI_BULAN = 3
+const BULAN_SAH_RETENSI = /^\d{4}-(0[1-9]|1[0-2])$/
+const NAMA_BULAN_RETENSI = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+
+export function bulanJakartaRetensi(sekarang = Date.now()) {
+  const d = sekarang instanceof Date ? sekarang : new Date(sekarang)
+  if (isNaN(d)) return null
+  const bagian = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit' }).formatToParts(d)
+  const tahun = bagian.find(p => p.type === 'year')?.value
+  const bulan = bagian.find(p => p.type === 'month')?.value
+  return tahun && bulan ? `${tahun}-${bulan}` : null
+}
+export function tanggalJakartaRetensi(sekarang = Date.now()) {
+  const d = sekarang instanceof Date ? sekarang : new Date(sekarang)
+  if (isNaN(d)) return null
+  const bagian = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d)
+  const ambil = t => bagian.find(p => p.type === t)?.value
+  const [tahun, bulan, hari] = [ambil('year'), ambil('month'), ambil('day')]
+  return tahun && bulan && hari ? `${tahun}-${bulan}-${hari}` : null
+}
+export function tambahBulanRetensi(bulan, n) {
+  if (!BULAN_SAH_RETENSI.test(String(bulan || ''))) return null
+  const total = Number(bulan.slice(0, 4)) * 12 + (Number(bulan.slice(5, 7)) - 1) + n
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`
+}
+export function bulanTertuaRetensiData(sekarang = Date.now()) {
+  const kini = bulanJakartaRetensi(sekarang)
+  return kini ? tambahBulanRetensi(kini, -(RETENSI_BULAN - 1)) : null
+}
+export function daftarBulanRetensiData(sekarang = Date.now()) {
+  const tertua = bulanTertuaRetensiData(sekarang)
+  if (!tertua) return []
+  return Array.from({ length: RETENSI_BULAN }, (_, i) => tambahBulanRetensi(tertua, i))
+}
+export function namaBulanRetensi(bulan) {
+  if (!BULAN_SAH_RETENSI.test(String(bulan || ''))) return String(bulan || '')
+  return `${NAMA_BULAN_RETENSI[Number(bulan.slice(5, 7)) - 1]} ${bulan.slice(0, 4)}`
+}
+export function jadwalHapusRetensi(sekarang = Date.now()) {
+  const kini = bulanJakartaRetensi(sekarang)
+  if (!kini) return null
+  return { tanggal: `${tambahBulanRetensi(kini, 1)}-01`, bulanTerhapus: bulanTertuaRetensiData(sekarang) }
+}
+// Bulan satu nilai tanggal dokumen: potongan 'YYYY-MM' apa adanya
+// untuk string bertanggal (konsisten rekap absensi); nilai lain yang
+// bisa diparse diturunkan menurut Asia/Jakarta. Null = tidak sah.
+export function bulanNilaiRetensi(v) {
+  if (v == null || v === '') return null
+  const s = String(v)
+  const potong = s.slice(0, 7)
+  if (BULAN_SAH_RETENSI.test(potong) && /^\d{4}-\d{2}(-\d{2})?([T ]|$)/.test(s)) return potong
+  return bulanJakartaRetensi(v)
+}
+export function bulanKedaluwarsaRetensi(bulan, sekarang = Date.now()) {
+  const tertua = bulanTertuaRetensiData(sekarang)
+  return !!(tertua && BULAN_SAH_RETENSI.test(String(bulan || '')) && String(bulan) < tertua)
+}
+
+const klonRetensi = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)))
+const daftarRetensi = (db, k) => (Array.isArray(db?.[k]) ? db[k] : [])
+const statusRetensi = r => String(r?.status || '').trim().toLowerCase()
+const angkaRetensi = v => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
+
+// Sisa tagih invoice / sisa hutang bill (dokumen terbuka selamat).
+export function sisaInvoiceRetensi(inv) {
+  const dariPembayaran = (Array.isArray(inv?.payments) ? inv.payments : [])
+    .reduce((s, p) => s + angkaRetensi(p?.amount), 0)
+  const dibayar = Math.max(dariPembayaran, angkaRetensi(inv?.paidAmount))
+  return Math.max(0, angkaRetensi(inv?.total) - dibayar)
+}
+export function sisaBillRetensi(bill) {
+  const dibayar = (Array.isArray(bill?.payments) ? bill.payments : [])
+    .reduce((s, p) => s + angkaRetensi(p?.amount), 0)
+  return Math.max(0, angkaRetensi(bill?.total) - dibayar)
+}
+
+// --- Konteks relasi: dokumen terbuka yang menyelamatkan induknya ---
+function konteksRetensi(db, sekarang) {
+  const hariIni = tanggalJakartaRetensi(sekarang)
+  const ctx = { hariIni, sekarang }
+  ctx.piutangTerbukaTx = new Set(daftarRetensi(db, 'tk_pos_receivables')
+    .filter(r => statusRetensi(r) !== 'lunas').map(r => String(r?.txId)))
+  ctx.rentalAktifTx = new Set(daftarRetensi(db, 'rentals')
+    .filter(r => statusRetensi(r) === 'active' || statusRetensi(r) === 'aktif')
+    .flatMap(r => [r?.txId, r?.id]).filter(v => v != null).map(String))
+  ctx.invoiceById = new Map(daftarRetensi(db, 'invoices').filter(r => r?.id != null).map(r => [String(r.id), r]))
+  ctx.invoiceTerbuka = new Set([...ctx.invoiceById].filter(([, inv]) => sisaInvoiceRetensi(inv) > 0).map(([id]) => id))
+  ctx.soById = new Map(daftarRetensi(db, 'tk_sales_orders').filter(r => r?.id != null).map(r => [String(r.id), r]))
+  ctx.poById = new Map(daftarRetensi(db, 'purchases').filter(r => r?.id != null).map(r => [String(r.id), r]))
+  ctx.billByPo = new Map()
+  for (const b of daftarRetensi(db, 'tk_vendor_bills')) {
+    if (b?.poId == null) continue
+    const arr = ctx.billByPo.get(String(b.poId)) || []
+    arr.push(b); ctx.billByPo.set(String(b.poId), arr)
+  }
+  ctx.deliveryTerbukaSo = new Set(daftarRetensi(db, 'tk_deliveries')
+    .filter(r => ['siap', 'dikirim'].includes(statusRetensi(r)) && r?.salesOrderId != null)
+    .map(r => String(r.salesOrderId)))
+  ctx.leadDirujuk = new Set([
+    ...daftarRetensi(db, 'tk_crm_opportunities')
+      .filter(r => !['menang', 'kalah'].includes(statusRetensi(r) || String(r?.stage || '').toLowerCase()))
+      .map(r => r?.leadId),
+    ...daftarRetensi(db, 'tk_crm_activities').filter(r => r?.done !== true).map(r => r?.leadId),
+  ].filter(v => v != null).map(String))
+  ctx.proyekDirujuk = new Set(daftarRetensi(db, 'tk_timesheets')
+    .filter(r => !bulanKedaluwarsaRetensi(bulanNilaiRetensi(r?.date), sekarang))
+    .map(r => r?.projectId).filter(v => v != null).map(String))
+  ctx.jobBerpelamar = new Set(((db?.tk_recruitment?.applicants) || [])
+    .filter(r => !['diterima', 'ditolak'].includes(String(r?.stage || '').toLowerCase())
+      || !bulanKedaluwarsaRetensi(bulanNilaiRetensi(r?.createdAt), sekarang))
+    .map(r => r?.jobId).filter(v => v != null).map(String))
+  ctx.bomDirujuk = new Set(daftarRetensi(db, 'tk_mos')
+    .filter(r => !['selesai', 'dibatalkan'].includes(statusRetensi(r)))
+    .map(r => r?.bomId).filter(v => v != null).map(String))
+  ctx.moById = new Map(daftarRetensi(db, 'tk_mos').filter(r => r?.id != null).map(r => [String(r.id), r]))
+  ctx.mutasiCocok = new Set(daftarRetensi(db, 'tk_bank_recon')
+    .map(r => r?.statementId ?? r?.mutasiId).filter(v => v != null).map(String))
+  ctx.mutasiTersimpan = new Set(daftarRetensi(db, 'tk_bank_statements')
+    .filter(r => r?.id != null).map(r => String(r.id)))
+  // Harga pemasok terbaru per pemasok+produk yang masih berlaku = master.
+  ctx.hargaTerbaru = new Set()
+  {
+    const perKunci = new Map()
+    for (const r of daftarRetensi(db, 'tk_supplier_prices')) {
+      const kunci = `${r?.supplierId}|${r?.productId}`
+      const ada = perKunci.get(kunci)
+      if (!ada || String(r?.createdAt || '') > String(ada?.createdAt || '')) perKunci.set(kunci, r)
+    }
+    for (const r of perKunci.values())
+      if (!r?.validUntil || String(r.validUntil).slice(0, 10) >= (hariIni || ''))
+        if (r?.id != null) ctx.hargaTerbaru.add(String(r.id))
+  }
+  return ctx
+}
+
+// Aturan per koleksi: tanggal(row,ctx) = nilai penentu bulan;
+// tertutup(row,ctx,db) = boleh diprune bila bulannya kedaluwarsa.
+// Koleksi yang tidak terdaftar di sini = master, tidak pernah diprune.
+const ATURAN_RETENSI = {
+  txs: {
+    tanggal: r => r?.date,
+    tertutup: (r, ctx) => !ctx.piutangTerbukaTx.has(String(r?.id))
+      && !ctx.rentalAktifTx.has(String(r?.id))
+      && !(r?.rentalId != null && ctx.rentalAktifTx.has(String(r.rentalId)))
+      && !(r?.tableId && !r?.kitchenDone && String(r?.date || '').slice(0, 10) === ctx.hariIni),
+  },
+  tk_pos_returns: { tanggal: r => r?.date, tertutup: () => true },
+  tk_pos_sessions: {
+    tanggal: r => r?.closedAt || r?.openedAt || r?.createdAt,
+    tertutup: r => statusRetensi(r) === 'closed' || statusRetensi(r) === 'tutup',
+  },
+  tk_pos_receivables: {
+    tanggal: r => r?.paidAt || r?.createdAt,
+    tertutup: r => statusRetensi(r) === 'lunas',
+  },
+  tk_held_orders: { tanggal: r => r?.createdAt, tertutup: () => true },
+  tk_online_orders: {
+    tanggal: r => (statusRetensi(r) === 'selesai' ? (r?.completedAt || r?.createdAt) : r?.createdAt),
+    tertutup: r => ['selesai', 'dibatalkan', 'batal'].includes(statusRetensi(r)),
+  },
+  tk_abandoned_carts: { tanggal: r => r?.createdAt, tertutup: () => true },
+  rentals: {
+    tanggal: r => r?.returnedAt || r?.rentedAt,
+    tertutup: r => ['returned', 'kembali', 'selesai'].includes(statusRetensi(r)),
+  },
+  reservations: {
+    tanggal: r => r?.receivedAt || r?.cancelledAt || r?.createdAt,
+    tertutup: r => ['received', 'cancelled', 'canceled'].includes(statusRetensi(r)),
+  },
+  tk_coupons: {
+    tanggal: r => r?.expiresAt || r?.createdAt,
+    tertutup: (r, ctx) => r?.active === false
+      || (r?.expiresAt && String(r.expiresAt).slice(0, 10) < (ctx.hariIni || ''))
+      || (r?.usageLimit != null && angkaRetensi(r?.usedCount) >= angkaRetensi(r.usageLimit)),
+  },
+  tk_gift_cards: {
+    tanggal: r => r?.createdAt,
+    tertutup: r => r?.active === false || angkaRetensi(r?.balance) <= 0,
+  },
+  tk_sales: {
+    tanggal: r => r?.date,
+    tertutup: r => ['done', 'cancelled', 'canceled', 'selesai', 'dibatalkan'].includes(statusRetensi(r)),
+  },
+  tk_crm_leads: {
+    tanggal: r => r?.createdAt,
+    tertutup: (r, ctx) => ['menang', 'kalah'].includes(statusRetensi(r) || String(r?.stage || '').toLowerCase())
+      && !ctx.leadDirujuk.has(String(r?.id)),
+  },
+  tk_crm_opportunities: {
+    tanggal: r => r?.createdAt,
+    tertutup: r => ['menang', 'kalah'].includes(statusRetensi(r) || String(r?.stage || '').toLowerCase()),
+  },
+  tk_crm_activities: {
+    tanggal: r => r?.dueDate || r?.createdAt,
+    tertutup: r => r?.done === true,
+  },
+  tk_quotations: {
+    tanggal: r => r?.date,
+    tertutup: (r, ctx) => statusRetensi(r) === 'converted'
+      || (['draft', 'sent'].includes(statusRetensi(r)) && r?.validUntil
+        && String(r.validUntil).slice(0, 10) < (ctx.hariIni || '')),
+  },
+  tk_sales_orders: {
+    tanggal: r => r?.date,
+    tertutup: (r, ctx) => {
+      const s = statusRetensi(r)
+      if (['done', 'cancelled', 'canceled'].includes(s)) return true
+      if (s === 'invoiced') {
+        const inv = r?.invoiceId != null ? ctx.invoiceById.get(String(r.invoiceId)) : null
+        const invoiceLunas = inv ? sisaInvoiceRetensi(inv) <= 0 : false
+        return invoiceLunas && !ctx.deliveryTerbukaSo.has(String(r?.id))
+      }
+      return false
+    },
+  },
+  tk_deliveries: {
+    tanggal: r => r?.date,
+    tertutup: r => ['selesai', 'done'].includes(statusRetensi(r)),
+  },
+  invoices: {
+    tanggal: r => r?.date || r?.at,
+    tertutup: r => sisaInvoiceRetensi(r) <= 0,
+  },
+  tk_ar_followups: {
+    tanggal: r => r?.date,
+    tertutup: (r, ctx) => !(r?.invoiceId != null && ctx.invoiceTerbuka.has(String(r.invoiceId)))
+      && !(r?.nextDate && String(r.nextDate).slice(0, 10) > (ctx.hariIni || '')),
+  },
+  purchases: {
+    tanggal: r => r?.date,
+    tertutup: (r, ctx) => {
+      const s = statusRetensi(r)
+      if (['selesai', 'dibatalkan', 'batal'].includes(s)) return true
+      if (s === 'diterima penuh' || s === 'diterima') {
+        const bills = ctx.billByPo.get(String(r?.id)) || []
+        if (!bills.length) return false // belum ditagih vendor bill
+        // Seluruh porsi diterima harus sudah ditagih + bill lunas.
+        const ditagih = {}
+        for (const b of bills) for (const l of b?.items || [])
+          ditagih[l?.productId] = (ditagih[l?.productId] || 0) + angkaRetensi(l?.qty)
+        const penuh = (r?.items || []).every(l =>
+          (ditagih[l?.productId] || 0) >= angkaRetensi(l?.receivedQty ?? l?.qty))
+        return penuh && bills.every(b => sisaBillRetensi(b) <= 0)
+      }
+      return false
+    },
+  },
+  tk_rfqs: {
+    tanggal: r => r?.date || r?.createdAt,
+    tertutup: r => ['ditutup', 'closed'].includes(statusRetensi(r)),
+  },
+  tk_receipts: {
+    tanggal: r => r?.date,
+    tertutup: (r, ctx) => {
+      const po = r?.poId != null ? ctx.poById.get(String(r.poId)) : null
+      if (!po) return true
+      return ATURAN_RETENSI.purchases.tertutup(po, ctx)
+    },
+  },
+  tk_vendor_bills: {
+    tanggal: r => r?.date,
+    tertutup: r => sisaBillRetensi(r) <= 0,
+  },
+  tk_supplier_prices: {
+    tanggal: r => r?.createdAt,
+    tertutup: (r, ctx) => !ctx.hargaTerbaru.has(String(r?.id)),
+  },
+  tk_reorder_suggestions: { tanggal: r => r?.date || r?.createdAt, tertutup: () => true },
+  expenses: { tanggal: r => r?.at || r?.date, tertutup: () => true },
+  tk_bank_statements: {
+    tanggal: r => r?.date,
+    tertutup: (r, ctx) => ctx.mutasiCocok.has(String(r?.id)),
+  },
+  tk_bank_recon: {
+    tanggal: r => r?.matchedAt || r?.date,
+    tertutup: (r, ctx) => {
+      const mid = r?.statementId ?? r?.mutasiId
+      return mid == null || !ctx.mutasiTersimpan.has(String(mid))
+        || ctx.mutasiCocok.has(String(mid))
+    },
+  },
+  tk_stock_moves: { tanggal: r => r?.date, tertutup: () => true },
+  opname: { tanggal: r => r?.date, tertutup: () => true },
+  tk_lots: {
+    tanggal: r => r?.expiryDate,
+    tertutup: r => angkaRetensi(r?.qty) <= 0,
+  },
+  tk_boms: {
+    tanggal: r => r?.updatedAt || r?.createdAt,
+    tertutup: (r, ctx) => r?.active === false && !ctx.bomDirujuk.has(String(r?.id)),
+  },
+  tk_mos: {
+    tanggal: r => r?.dateEnd || r?.finishedAt || r?.createdAt || r?.dateStart,
+    tertutup: r => ['selesai', 'dibatalkan'].includes(statusRetensi(r)),
+  },
+  tk_work_orders: {
+    tanggal: r => r?.finishedAt || r?.createdAt,
+    tertutup: (r, ctx) => {
+      if (!['selesai', 'dibatalkan'].includes(statusRetensi(r))) return false
+      const mo = r?.moId != null ? ctx.moById.get(String(r.moId)) : null
+      return !mo || ['selesai', 'dibatalkan'].includes(statusRetensi(mo))
+    },
+  },
+  tk_leaves: {
+    tanggal: r => r?.startDate,
+    tertutup: (r, ctx) => {
+      const s = statusRetensi(r)
+      if (s === 'ditolak') return true
+      if (s === 'disetujui')
+        return !(r?.endDate && String(r.endDate).slice(0, 10) >= (ctx.hariIni || ''))
+      return false // menunggu selamat
+    },
+  },
+  tk_contracts: {
+    tanggal: r => r?.endDate || r?.startDate,
+    tertutup: (r, ctx) => statusRetensi(r) === 'berakhir'
+      || (r?.endDate && String(r.endDate).slice(0, 10) < (ctx.hariIni || '')),
+  },
+  tk_expense_claims: {
+    tanggal: r => r?.paidAt || r?.decidedAt || r?.date,
+    tertutup: r => ['dibayar', 'ditolak'].includes(statusRetensi(r)),
+  },
+  tk_projects: {
+    tanggal: r => r?.deadline || r?.createdAt,
+    tertutup: (r, ctx) => statusRetensi(r) === 'selesai' && !ctx.proyekDirujuk.has(String(r?.id)),
+  },
+  tk_timesheets: { tanggal: r => r?.date, tertutup: () => true },
+  tk_helpdesk: {
+    tanggal: r => r?.date || r?.createdAt,
+    tertutup: r => ['selesai', 'done'].includes(statusRetensi(r)),
+  },
+  tk_repairs: {
+    tanggal: r => r?.date,
+    tertutup: r => ['selesai', 'dibatalkan'].includes(statusRetensi(r)),
+  },
+  tk_marketing: {
+    tanggal: r => r?.createdAt,
+    tertutup: r => ['selesai', 'done'].includes(statusRetensi(r)),
+  },
+  tk_campaign_queue: {
+    tanggal: r => r?.sentAt || r?.createdAt,
+    tertutup: r => ['terkirim', 'gagal'].includes(statusRetensi(r)),
+  },
+  tk_campaign_clicks: { tanggal: r => r?.at, tertutup: () => true },
+  tk_audit_log: { tanggal: r => r?.at, tertutup: () => true },
+  // Kontainer warisan mati: prune defensif baris bertanggal tertutup.
+  tk_finance: { tanggal: r => r?.date || r?.at || r?.createdAt, tertutup: () => true },
+  tk_scm: { tanggal: r => r?.date || r?.at || r?.createdAt, tertutup: () => true },
+  tk_hr: { tanggal: r => r?.date || r?.at || r?.createdAt, tertutup: () => true },
+  tk_outlets: { tanggal: r => r?.date || r?.at || r?.createdAt, tertutup: () => true },
+}
+export const KOLEKSI_RETENSI = Object.keys(ATURAN_RETENSI)
+
+// --- Penanda (tombstone) generik ---
+const idSkalarRetensi = v => ((typeof v === 'string' || typeof v === 'number') && String(v).length <= 200) ? v : null
+export function penandaBersihRetensi(e) {
+  if (!e || typeof e !== 'object' || idSkalarRetensi(e.id) == null) return null
+  if (typeof e.collection !== 'string' || !e.collection || e.collection.length > 64) return null
+  const out = { collection: e.collection, id: e.id }
+  if (BULAN_SAH_RETENSI.test(String(e.bulan || ''))) out.bulan = String(e.bulan)
+  if (e.at && Number.isFinite(Date.parse(e.at))) out.at = String(e.at).slice(0, 40)
+  out.alasan = 'retensi'
+  return out
+}
+// Penanda boleh dibuang bila bulannya sudah jauh lewat jendela
+// retensi (>= 2 jendela): baris aslinya saat itu pasti ditolak lapis
+// tanggal+status. Penanda tanpa bulan sah dipertahankan fail-safe.
+export function bersihkanPenandaRetensi(penanda, sekarang = Date.now()) {
+  const tertua = bulanTertuaRetensiData(sekarang)
+  const batas = tertua ? tambahBulanRetensi(tertua, -6) : null
+  return (penanda || []).map(penandaBersihRetensi).filter(e => {
+    if (!e) return false
+    if (!batas || !e.bulan) return true
+    if (e.bulan >= batas) return true
+    // Penanda yang baru dibuat untuk baris sangat tua tetap disimpan
+    // sampai penandanya sendiri tua (sudah punya waktu menyebar);
+    // membuangnya seketika membuka bangkit lewat ubah tanggal.
+    const bulanAt = e.at ? bulanJakartaRetensi(e.at) : null
+    return !bulanAt || bulanAt >= tertua
+  })
+}
+export function gabungPenandaRetensi(...daftar) {
+  let sekarang = Date.now()
+  if (daftar.length && (typeof daftar[daftar.length - 1] === 'number' || daftar[daftar.length - 1] instanceof Date))
+    sekarang = daftar.pop()
+  const byKunci = new Map()
+  for (const list of daftar) for (const e of list || []) {
+    const bersih = penandaBersihRetensi(e)
+    if (!bersih) continue
+    const kunci = `${bersih.collection}|${bersih.id}`
+    if (!byKunci.has(kunci)) byKunci.set(kunci, bersih)
+  }
+  return bersihkanPenandaRetensi([...byKunci.values()], sekarang)
+}
+
+// --- Saldo bawaan tk_retensi_saldo ---
+export function saldoRetensiBersih(s) {
+  const out = { sampaiBulan: null, jurnalSampai: null, produkBiaya: {}, cutiTerpakai: {} }
+  if (!s || typeof s !== 'object') return out
+  if (BULAN_SAH_RETENSI.test(String(s.sampaiBulan || ''))) out.sampaiBulan = String(s.sampaiBulan)
+  if (BULAN_SAH_RETENSI.test(String(s.jurnalSampai || ''))) out.jurnalSampai = String(s.jurnalSampai)
+  if (s.produkBiaya && typeof s.produkBiaya === 'object')
+    for (const [pid, v] of Object.entries(s.produkBiaya)) {
+      const qty = angkaRetensi(v?.qty), totalBiaya = angkaRetensi(v?.totalBiaya)
+      if (qty > 0 && totalBiaya >= 0) out.produkBiaya[pid] = { qty, totalBiaya }
+    }
+  if (s.cutiTerpakai && typeof s.cutiTerpakai === 'object')
+    for (const [k, v] of Object.entries(s.cutiTerpakai)) {
+      const hari = angkaRetensi(v)
+      if (hari > 0 && /^[^:]+:\d{4}$/.test(k)) out.cutiTerpakai[k] = hari
+    }
+  return out
+}
+// Gabung dua saldo lipatan: yang sampaiBulannya terbaru menang;
+// seri -> per kunci nilai terbesar (lipatan yang sama dari dua
+// perangkat tidak boleh berkurang oleh salinan sebagian).
+export function gabungSaldoRetensi(a, b) {
+  const sa = saldoRetensiBersih(a), sb = saldoRetensiBersih(b)
+  const kunci = s => s.sampaiBulan || ''
+  if (kunci(sa) !== kunci(sb)) return kunci(sa) > kunci(sb) ? sa : sb
+  const out = { sampaiBulan: sa.sampaiBulan, jurnalSampai: [sa.jurnalSampai, sb.jurnalSampai].filter(Boolean).sort().pop() || null, produkBiaya: {}, cutiTerpakai: {} }
+  for (const s of [sa, sb]) {
+    for (const [pid, v] of Object.entries(s.produkBiaya)) {
+      const ada = out.produkBiaya[pid]
+      if (!ada || v.totalBiaya > ada.totalBiaya) out.produkBiaya[pid] = { ...v }
+    }
+    for (const [k, v] of Object.entries(s.cutiTerpakai))
+      out.cutiTerpakai[k] = Math.max(out.cutiTerpakai[k] || 0, v)
+  }
+  return out
+}
+
+// Beri id ke baris yang belum ber-id sebelum retensi/merge:
+// payments (id+date dari tx induk), tk_loyalty, tk_campaign_clicks.
+// Deterministik supaya dua perangkat menghasilkan id yang sama.
+export function backfillIdRetensi(db) {
+  if (!db || typeof db !== 'object') return db
+  const txById = new Map(daftarRetensi(db, 'txs').filter(t => t?.id != null).map(t => [String(t.id), t]))
+  if (Array.isArray(db.payments)) {
+    const hitung = new Map()
+    db.payments = db.payments.map(p => {
+      if (!p || typeof p !== 'object') return p
+      const out = { ...p }
+      const n = hitung.get(String(out.txId)) || 0
+      hitung.set(String(out.txId), n + 1)
+      if (out.id == null) out.id = `pay-${out.txId}-${n}`
+      if (!out.date) out.date = txById.get(String(out.txId))?.date || out.date || null
+      return out
+    })
+  }
+  if (Array.isArray(db.tk_loyalty))
+    db.tk_loyalty = db.tk_loyalty.map(r => (r && typeof r === 'object' && r.id == null && r.customerId != null)
+      ? { ...r, id: `loy-${r.customerId}` } : r)
+  if (Array.isArray(db.tk_campaign_clicks))
+    db.tk_campaign_clicks = db.tk_campaign_clicks.map((r, i) => (r && typeof r === 'object' && r.id == null)
+      ? { ...r, id: `klik-${r.code || ''}-${r.at || i}` } : r)
+  return db
+}
+
+const akhirBulanRetensi = bulan => {
+  const [y, m] = bulan.split('-').map(Number)
+  const hari = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return `${bulan}-${String(hari).padStart(2, '0')}`
+}
+const adalahSaldoAwalRetensi = e => e?.source === 'retensi' && String(e?.id || '').startsWith('RETENSI-SALDO-')
+
+// Prune satu objek db utuh. Mengembalikan { db, berubah,
+// terprune: {collection: jumlah}, penandaBaru: [...] }. Idempoten:
+// prune kedua atas hasil prune pertama tidak mengubah apa pun.
+// Baris yang dibuang karena tombstone TIDAK dilipat ulang (sudah
+// dilipat saat pertama terprune) — mencegah saldo dobel saat klien
+// lama menghidupkan baris yang sama.
+export function pruneRetensiDb(dbInput, sekarang = Date.now()) {
+  if (!dbInput || typeof dbInput !== 'object' || Array.isArray(dbInput))
+    return { db: dbInput, berubah: false, terprune: {}, penandaBaru: [] }
+  const db = klonRetensi(dbInput)
+  const sebelum = JSON.stringify(db)
+  backfillIdRetensi(db)
+  const tertua = bulanTertuaRetensiData(sekarang)
+  const ctx = konteksRetensi(db, sekarang)
+  const saldo = saldoRetensiBersih(db.tk_retensi_saldo)
+  const penanda = new Map(gabungPenandaRetensi(db.tk_retensi_penanda, sekarang)
+    .map(e => [`${e.collection}|${e.id}`, e]))
+  const penandaBaru = []
+  const terprune = {}
+  const atIso = new Date(sekarang instanceof Date ? sekarang.getTime() : sekarang).toISOString()
+  const catatPrune = (collection, row, bulan) => {
+    terprune[collection] = (terprune[collection] || 0) + 1
+    if (row?.id != null) {
+      const kunci = `${collection}|${row.id}`
+      if (!penanda.has(kunci)) {
+        const e = { collection, id: row.id, bulan: bulan || undefined, at: atIso, alasan: 'retensi' }
+        penanda.set(kunci, e)
+        penandaBaru.push(e)
+      }
+    }
+  }
+  const kedaluwarsa = bulan => !!(tertua && bulan && bulan < tertua)
+
+  // 1) Jurnal: lipat entri kedaluwarsa (+ saldo awal sebelumnya)
+  // menjadi satu entri saldo awal. Entri bertanggal tidak sah
+  // dipertahankan apa adanya.
+  if (Array.isArray(db.tk_journal)) {
+    const lipat = []
+    const sisa = []
+    for (const e of db.tk_journal) {
+      const bulan = bulanNilaiRetensi(e?.date)
+      const ditandai = e?.id != null && penanda.has(`tk_journal|${e.id}`)
+      if (ditandai && !adalahSaldoAwalRetensi(e)) { terprune.tk_journal = (terprune.tk_journal || 0) + 1; continue }
+      // Baris jurnal bulan <= jurnalSampai sudah pernah dilipat
+      // (jurnal melipat SEMUA entri kedaluwarsa tanpa pengecualian
+      // terbuka): salinan lama yang bangkit dibuang tanpa lipat ulang.
+      if (bulan && saldo.jurnalSampai && bulan <= saldo.jurnalSampai && !adalahSaldoAwalRetensi(e)) {
+        catatPrune('tk_journal', e, bulan); continue
+      }
+      if (kedaluwarsa(bulan)) lipat.push({ e, bulan })
+      else sisa.push(e)
+    }
+    if (lipat.length) {
+      const bulanSampai = lipat.map(x => x.bulan).sort().pop()
+      const perAkun = new Map()
+      for (const { e } of lipat) for (const l of e?.lines || []) {
+        const akun = String(l?.account || '')
+        if (!akun) continue
+        const ada = perAkun.get(akun) || { account: akun, accountName: l?.accountName || '', debit: 0, credit: 0 }
+        ada.debit += angkaRetensi(l?.debit)
+        ada.credit += angkaRetensi(l?.credit)
+        if (!ada.accountName && l?.accountName) ada.accountName = l.accountName
+        perAkun.set(akun, ada)
+      }
+      const lines = [...perAkun.values()]
+        .map(l => {
+          const net = Math.round((l.debit - l.credit) * 100) / 100
+          return { account: l.account, accountName: l.accountName, debit: net > 0 ? net : 0, credit: net < 0 ? -net : 0 }
+        })
+        .filter(l => l.debit > 0 || l.credit > 0)
+        .sort((a, b) => a.account.localeCompare(b.account))
+      const saldoAwal = {
+        id: `RETENSI-SALDO-${bulanSampai}`,
+        date: akhirBulanRetensi(bulanSampai),
+        memo: `Saldo awal retensi s.d. ${namaBulanRetensi(bulanSampai)}`,
+        ref: '', source: 'retensi', lines,
+        createdAt: atIso,
+      }
+      for (const { e, bulan } of lipat)
+        if (!adalahSaldoAwalRetensi(e)) catatPrune('tk_journal', e, bulan)
+      db.tk_journal = lines.length ? [saldoAwal, ...sisa] : sisa
+      if (!saldo.jurnalSampai || bulanSampai > saldo.jurnalSampai) saldo.jurnalSampai = bulanSampai
+      if (!saldo.sampaiBulan || bulanSampai > saldo.sampaiBulan) saldo.sampaiBulan = bulanSampai
+    } else {
+      db.tk_journal = sisa
+    }
+  }
+
+  // 2) Koleksi riwayat/transaksi per aturan.
+  const txTerprune = new Set()
+  for (const [collection, aturan] of Object.entries(ATURAN_RETENSI)) {
+    if (!Array.isArray(db[collection])) continue
+    const sisa = []
+    for (const row of db[collection]) {
+      if (!row || typeof row !== 'object') { sisa.push(row); continue }
+      const ditandai = row.id != null && penanda.has(`${collection}|${row.id}`)
+      const bulan = bulanNilaiRetensi(aturan.tanggal(row, ctx))
+      const bolehPrune = kedaluwarsa(bulan) && aturan.tertutup(row, ctx, db)
+      if (ditandai) {
+        // Sudah pernah terprune+terlipat: buang tanpa lipat ulang,
+        // walau klien lama mengubah tanggal/statusnya jadi terbuka
+        // atau masuk retensi lagi. Tombstone menang; dokumen yang
+        // memang terbuka sejak awal tidak pernah ditandai.
+        terprune[collection] = (terprune[collection] || 0) + 1
+        if (collection === 'txs') txTerprune.add(String(row.id))
+        continue
+      }
+      if (!bolehPrune) { sisa.push(row); continue }
+      // Lipatan saldo sebelum baris hilang.
+      if (collection === 'purchases') {
+        for (const it of row.items || []) {
+          const qty = angkaRetensi(it?.qty), cost = angkaRetensi(it?.cost)
+          if (it?.productId == null || qty <= 0 || cost <= 0) continue
+          const ada = saldo.produkBiaya[it.productId] || { qty: 0, totalBiaya: 0 }
+          ada.qty += qty
+          ada.totalBiaya += qty * cost
+          saldo.produkBiaya[it.productId] = ada
+        }
+        if (!saldo.sampaiBulan || bulan > saldo.sampaiBulan) saldo.sampaiBulan = bulan
+      }
+      if (collection === 'tk_leaves' && row.type === 'cuti' && statusRetensi(row) === 'disetujui') {
+        const tahun = String(row.startDate || '').slice(0, 4)
+        if (row.employeeId != null && /^\d{4}$/.test(tahun)) {
+          const kunci = `${row.employeeId}:${tahun}`
+          saldo.cutiTerpakai[kunci] = (saldo.cutiTerpakai[kunci] || 0) + angkaRetensi(row.days)
+        }
+        if (!saldo.sampaiBulan || bulan > saldo.sampaiBulan) saldo.sampaiBulan = bulan
+      }
+      catatPrune(collection, row, bulan)
+      if (collection === 'txs') txTerprune.add(String(row.id))
+    }
+    db[collection] = sisa
+  }
+  // payments mengikuti tx induknya.
+  if (Array.isArray(db.payments) && txTerprune.size) {
+    const sebelumBayar = db.payments.length
+    db.payments = db.payments.filter(p => !txTerprune.has(String(p?.txId)))
+    if (db.payments.length !== sebelumBayar)
+      terprune.payments = (terprune.payments || 0) + (sebelumBayar - db.payments.length)
+  }
+  // payments yang tx-nya sudah tidak ada DAN tanggalnya kedaluwarsa
+  // ikut terprune (induknya sudah hilang lebih dulu).
+  if (Array.isArray(db.payments)) {
+    const txAda = new Set(daftarRetensi(db, 'txs').map(t => String(t?.id)))
+    const sisa = []
+    for (const p of db.payments) {
+      const bulan = bulanNilaiRetensi(p?.date)
+      if (p && !txAda.has(String(p.txId)) && kedaluwarsa(bulan)) catatPrune('payments', p, bulan)
+      else sisa.push(p)
+    }
+    db.payments = sisa
+  }
+
+  // 3) Koleksi bersarang dalam objek polos. Penanda dicek lebih
+  // dulu (lapis-2 anti-bangkit): id sama yang tanggal/statusnya
+  // diubah klien lama tetap ditolak, sama seperti koleksi datar.
+  // Baris tanpa id (saldo cuti, riwayat perawatan) memakai id
+  // gabungan deterministik untuk penandanya.
+  const ditandaiBersarang = (collection, id) =>
+    id != null && penanda.has(`${collection}|${id}`)
+  if (db.tk_schedules && typeof db.tk_schedules === 'object' && Array.isArray(db.tk_schedules.assignments)) {
+    const sisa = []
+    for (const a of db.tk_schedules.assignments) {
+      const bulan = bulanNilaiRetensi(a?.weekStart)
+      if (ditandaiBersarang('tk_schedules.assignments', a?.id))
+        terprune['tk_schedules.assignments'] = (terprune['tk_schedules.assignments'] || 0) + 1
+      else if (kedaluwarsa(bulan)) catatPrune('tk_schedules.assignments', a, bulan)
+      else sisa.push(a)
+    }
+    db.tk_schedules = { ...db.tk_schedules, assignments: sisa }
+  }
+  if (db.tk_recruitment && typeof db.tk_recruitment === 'object') {
+    const rek = { ...db.tk_recruitment }
+    if (Array.isArray(rek.applicants)) {
+      const sisa = []
+      for (const a of rek.applicants) {
+        const bulan = bulanNilaiRetensi(a?.createdAt)
+        const tertutup = ['diterima', 'ditolak'].includes(String(a?.stage || '').toLowerCase())
+        if (ditandaiBersarang('tk_recruitment.applicants', a?.id))
+          terprune['tk_recruitment.applicants'] = (terprune['tk_recruitment.applicants'] || 0) + 1
+        else if (kedaluwarsa(bulan) && tertutup) catatPrune('tk_recruitment.applicants', a, bulan)
+        else sisa.push(a)
+      }
+      rek.applicants = sisa
+    }
+    if (Array.isArray(rek.jobs)) {
+      const sisa = []
+      for (const j of rek.jobs) {
+        const bulan = bulanNilaiRetensi(j?.createdAt)
+        const tertutup = statusRetensi(j) === 'tutup' && !ctx.jobBerpelamar.has(String(j?.id))
+        if (ditandaiBersarang('tk_recruitment.jobs', j?.id))
+          terprune['tk_recruitment.jobs'] = (terprune['tk_recruitment.jobs'] || 0) + 1
+        else if (kedaluwarsa(bulan) && tertutup) catatPrune('tk_recruitment.jobs', j, bulan)
+        else sisa.push(j)
+      }
+      rek.jobs = sisa
+    }
+    db.tk_recruitment = rek
+  }
+  if (db.tk_leave_balances && typeof db.tk_leave_balances === 'object' && Array.isArray(db.tk_leave_balances.balances)) {
+    const tahunKini = Number(String(bulanJakartaRetensi(sekarang) || '').slice(0, 4))
+    const sisa = []
+    for (const b of db.tk_leave_balances.balances) {
+      const tahun = Number(b?.year)
+      const idSaldo = b?.id ?? (b?.employeeId != null && Number.isFinite(tahun) ? `${b.employeeId}:${tahun}` : null)
+      if (ditandaiBersarang('tk_leave_balances.balances', idSaldo)) {
+        terprune['tk_leave_balances.balances'] = (terprune['tk_leave_balances.balances'] || 0) + 1
+      } else if (Number.isFinite(tahun) && tahunKini && tahun < tahunKini) {
+        catatPrune('tk_leave_balances.balances', { id: idSaldo }, `${tahun}-12`)
+      } else sisa.push(b)
+    }
+    db.tk_leave_balances = { ...db.tk_leave_balances, balances: sisa }
+    // Lipatan cuti tahun lampau ikut dibuang bersama saldonya.
+    for (const k of Object.keys(saldo.cutiTerpakai))
+      if (tahunKini && Number(k.slice(-4)) < tahunKini) delete saldo.cutiTerpakai[k]
+  }
+  if (Array.isArray(db.tk_maintenance)) {
+    db.tk_maintenance = db.tk_maintenance.map(m => {
+      if (!m || !Array.isArray(m.history)) return m
+      const sisa = []
+      for (const h of m.history) {
+        const bulan = bulanNilaiRetensi(h?.date)
+        const idRiwayat = h?.id ?? (m?.id != null && h?.date ? `${m.id}:${h.date}` : null)
+        if (ditandaiBersarang('tk_maintenance.history', idRiwayat))
+          terprune['tk_maintenance.history'] = (terprune['tk_maintenance.history'] || 0) + 1
+        else if (kedaluwarsa(bulan)) catatPrune('tk_maintenance.history', { id: idRiwayat }, bulan)
+        else sisa.push(h)
+      }
+      return { ...m, history: sisa }
+    })
+  }
+  // Lipatan biaya produk yang master-nya sudah terhapus dibuang
+  // (tidak ada stok/HPP lagi untuk produk itu).
+  if (Array.isArray(db.products) && db.products.length) {
+    const produkAda = new Set(db.products.map(p => String(p?.id)))
+    for (const pid of Object.keys(saldo.produkBiaya))
+      if (!produkAda.has(String(pid))) delete saldo.produkBiaya[pid]
+  }
+
+  db.tk_retensi_penanda = bersihkanPenandaRetensi([...penanda.values()], sekarang)
+  db.tk_retensi_saldo = saldo
+  return { db, berubah: JSON.stringify(db) !== sebelum, terprune, penandaBaru }
+}
+
+// Prune daftar audit log lokal perangkat (ekor terlama kedaluwarsa).
+// Rantai hash sisa tetap terverifikasi: verifier tidak memeriksa
+// prev entri tertua.
+export function pruneAuditLogRetensi(entries, sekarang = Date.now()) {
+  return (entries || []).filter(e => e && typeof e === 'object'
+    && !bulanKedaluwarsaRetensi(bulanNilaiRetensi(e.at), sekarang))
+}
+
 export function dbAbsensiCloudSaja(db) {
   if (!db || typeof db !== 'object') return db
   const out = JSON.parse(JSON.stringify(db))
-  if (Array.isArray(out.attendance))
+  if (Array.isArray(out.attendance)) {
+    // S1: penanda yang id-nya milik karyawan lain di data tersimpan
+    // dibuang (racun lama tidak diteruskan); penanda id tak dikenal
+    // tetap disimpan, klien mengabaikannya bila pemilik tak cocok.
+    const pemilikById = new Map()
+    for (const a of out.attendance)
+      if (a?.id != null && !pemilikById.has(String(a.id))) pemilikById.set(String(a.id), idPemilikAbsensi(a))
+    const penanda = new Map(bersihkanPenandaServer(out.deletedAttendance)
+      .filter(e => !pemilikById.has(String(e.id)) || String(e.employeeId) === String(pemilikById.get(String(e.id))))
+      .map(e => [String(e.id), e]))
+    for (const t of penandaRetensiServer(out.attendance)) if (!penanda.has(String(t.id))) penanda.set(String(t.id), t)
+    out.deletedAttendance = [...penanda.values()]
     out.attendance = absensiTerakhirServer(out.attendance, out.deletedAttendance)
+  } else if (Array.isArray(out.deletedAttendance)) {
+    out.deletedAttendance = bersihkanPenandaServer(out.deletedAttendance)
+  }
   if (Array.isArray(out.attendanceRekap))
     out.attendanceRekap = bersihkanRekapServer(out.attendanceRekap)
-  return out
+  // Retensi 3 bulan semua data: fungsi ini adalah filter respons
+  // pull admin DAN langkah terakhir sebelum setiap simpan (push
+  // semua peran, portal, kupon, seed) — prune di sini menjangkau
+  // semuanya, klien lama tidak bisa menghidupkan yang kedaluwarsa.
+  return pruneRetensiDb(out).db
 }
-export function gabungAbsensiServer(lama, baru, idSendiri) {
+export function gabungAbsensiServer(lama, baru, idSendiri, sekarang = Date.now()) {
+  const lamaAttendance = Array.isArray(lama?.attendance) ? lama.attendance : []
+  const baruAttendance = Array.isArray(baru?.attendance) ? baru.attendance : []
+  // Pemilik rekaman tersimpan per id (rekaman pertama yang mewakili).
+  const pemilikTersimpan = new Map()
+  for (const r of lamaAttendance)
+    if (r?.id != null && !pemilikTersimpan.has(String(r.id)))
+      pemilikTersimpan.set(String(r.id), idPemilikAbsensi(r))
   const penanda = new Map()
-  for (const e of [...(Array.isArray(lama?.deletedAttendance) ? lama.deletedAttendance : []),
-                   ...(Array.isArray(baru?.deletedAttendance) ? baru.deletedAttendance : [])]) {
-    if (e?.id == null) continue
+  const masukkanPenanda = (e, dariPush) => {
+    const bersih = penandaBersihServer(e)
+    if (!bersih) return
+    const id = String(bersih.id)
+    const adaPenanda = penanda.get(id)
+    if (adaPenanda) {
+      // Lengkapi bulan rekaman dari salinan lain bila penanda lama
+      // belum mencatatnya, supaya bisa dibersihkan aman kelak. Hanya
+      // salinan pemilik yang sama (dan, untuk push karyawan, miliknya
+      // sendiri) yang boleh melengkapi — salinan orang lain tidak
+      // bisa membuat penanda korban cepat dibersihkan lalu bangkit.
+      if (!adaPenanda.bulan && bersih.bulan
+          && String(bersih.employeeId) === String(adaPenanda.employeeId)
+          && (idSendiri == null || String(adaPenanda.employeeId) === String(idSendiri)))
+        penanda.set(id, { ...adaPenanda, bulan: bersih.bulan })
+      return
+    }
+    // S1: penanda hanya sah bila employeeId penanda sama dengan
+    // pemilik rekaman yang id-nya ditandai di data tersimpan.
+    // Karyawan yang menandai id rekaman korban dengan employeeId
+    // dirinya sendiri ditolak; penanda racun yang sudah tersimpan
+    // pun dibuang di sini. Id tak dikenal tetap boleh (rekaman bisa
+    // hanya ada di riwayat lokal perangkat asal; klien memeriksa
+    // pemilik sebelum menghapus).
+    if (pemilikTersimpan.has(id) && String(bersih.employeeId) !== String(pemilikTersimpan.get(id))) return
     // Karyawan hanya boleh menambah penanda untuk absensinya sendiri.
-    if (idSendiri != null && String(e.employeeId) !== String(idSendiri)
-        && !(Array.isArray(lama?.deletedAttendance) && lama.deletedAttendance.some(x => String(x?.id) === String(e.id)))) continue
-    if (!penanda.has(String(e.id))) penanda.set(String(e.id), e)
+    // Penanda lama orang lain sudah masuk dari daftar tersimpan di
+    // atas, jadi salinan push-nya cukup jadi duplikat.
+    if (dariPush && idSendiri != null && String(bersih.employeeId) !== String(idSendiri)) return
+    penanda.set(id, bersih)
   }
-  const terhapus = new Set(penanda.keys())
+  for (const e of Array.isArray(lama?.deletedAttendance) ? lama.deletedAttendance : []) masukkanPenanda(e, false)
+  for (const e of Array.isArray(baru?.deletedAttendance) ? baru.deletedAttendance : []) masukkanPenanda(e, true)
+  // Penanda lama dibersihkan; rekaman kedaluwarsa yang masih dibawa
+  // klien lama ditolak dan ditandai supaya salinan lokalnya ikut
+  // terhapus saat merge. Karyawan hanya boleh menandai miliknya
+  // sendiri (rekaman tersimpan lama selalu boleh ditandai server).
+  for (const [id, e] of [...penanda]) if (!bersihkanPenandaServer([e], sekarang).length) penanda.delete(id)
+  const tandaiKedaluwarsa = (r, dariPush) => {
+    if (!r || r.id == null || !rekamanKedaluwarsaServer(r, sekarang)) return
+    if (dariPush && idSendiri != null && String(idPemilikAbsensi(r)) !== String(idSendiri)) return
+    // S1 varian retensi: rekaman kedaluwarsa sisipan ber-id rekaman
+    // sah orang lain tidak boleh membangkitkan tombstone untuk id itu.
+    if (pemilikTersimpan.has(String(r.id))
+        && String(idPemilikAbsensi(r)) !== String(pemilikTersimpan.get(String(r.id)))) return
+    if (!penanda.has(String(r.id)))
+      penanda.set(String(r.id), { id: r.id, employeeId: idPemilikAbsensi(r), at: new Date(sekarang).toISOString(), alasan: 'retensi', bulan: bulanRekamanServer(r) })
+  }
+  for (const r of lamaAttendance) tandaiKedaluwarsa(r, false)
+  for (const r of baruAttendance) tandaiKedaluwarsa(r, true)
   const byId = new Map()
   const masukkan = (r, dariPush) => {
-    if (!r || r.id == null || terhapus.has(String(r.id))) return
+    if (!r || r.id == null || rekamanKedaluwarsaServer(r, sekarang)) return
+    const p = penanda.get(String(r.id))
+    if (p && String(p.employeeId) === String(idPemilikAbsensi(r))) return
     if (dariPush && idSendiri != null && String(idPemilikAbsensi(r)) !== String(idSendiri)) return
     const ada = byId.get(String(r.id))
     if (!ada) { byId.set(String(r.id), r); return }
+    // S3: pemilik rekaman ber-id sama tidak boleh berganti lewat
+    // merge — rekaman push karyawan lain ber-id sama dengan rekaman
+    // korban ditolak walau updatedAt-nya lebih baru.
+    if (String(idPemilikAbsensi(ada)) !== String(idPemilikAbsensi(r))) return
     const tAda = Date.parse(ada.updatedAt) || 0, tBaru = Date.parse(r.updatedAt) || 0
     if (tBaru > tAda || (tBaru === tAda && dariPush)) byId.set(String(r.id), r)
   }
-  for (const r of Array.isArray(lama?.attendance) ? lama.attendance : []) masukkan(r, false)
-  for (const r of Array.isArray(baru?.attendance) ? baru.attendance : []) masukkan(r, true)
-  return { attendance: absensiTerakhirServer([...byId.values()], [...penanda.values()]), deletedAttendance: [...penanda.values()] }
+  for (const r of lamaAttendance) masukkan(r, false)
+  for (const r of baruAttendance) masukkan(r, true)
+  return { attendance: absensiTerakhirServer([...byId.values()], [...penanda.values()], sekarang), deletedAttendance: [...penanda.values()] }
 }
+
 // Bentuk sidikJariCreds yang sah untuk didaftarkan karyawan sendiri:
 // daftar kunci publik WebAuthn, dibatasi jumlah + ukuran supaya kolom
 // ini tidak dipakai menyelundupkan data besar ke daftar karyawan.
@@ -924,6 +1860,7 @@ export function dorongPegawaiUmumSahServer(dbBaru, dbLama, idSendiri) {
 
 export function dbUntukPegawai(db, idSendiri) {
   if (!db) return db
+  db = pruneRetensiDb(db).db
   const peran = peranPegawaiServer(db, idSendiri)
   const out = JSON.parse(JSON.stringify(db))
   if (out.settings) {
@@ -935,12 +1872,23 @@ export function dbUntukPegawai(db, idSendiri) {
     delete out.settings.adminIdCardCode; delete out.settings.adminPhoto
   }
   for (const k of KUNCI_KUPON) delete out[k]
+  // Saldo lipatan retensi (biaya produk + cuti semua karyawan)
+  // hanya Admin utama; penanda retensi (id koleksi saja) aman ikut
+  // supaya salinan lokal karyawan ikut terhapus dan tidak bangkit.
+  delete out.tk_retensi_saldo
   if (Array.isArray(out.attendance))
     out.attendance = absensiTerakhirServer(
       out.attendance.filter(a => String(idPemilikAbsensi(a)) === String(idSendiri)),
       out.deletedAttendance)
-  if (Array.isArray(out.deletedAttendance))
-    out.deletedAttendance = out.deletedAttendance.filter(a => String(a?.employeeId) === String(idSendiri))
+  if (Array.isArray(out.deletedAttendance)) {
+    // Retensi 3 bulan: penanda lama dibersihkan + rekaman sendiri yang
+    // kedaluwarsa ditandai supaya salinan lokal klien lama ikut terhapus.
+    const penanda = new Map(bersihkanPenandaServer(out.deletedAttendance)
+      .filter(a => String(a?.employeeId) === String(idSendiri)).map(e => [String(e.id), e]))
+    for (const t of penandaRetensiServer(Array.isArray(db.attendance) ? db.attendance : []))
+      if (String(t.employeeId) === String(idSendiri) && !penanda.has(String(t.id))) penanda.set(String(t.id), t)
+    out.deletedAttendance = [...penanda.values()]
+  }
   if (Array.isArray(out.tk_leaves))
     out.tk_leaves = out.tk_leaves.filter(a => String(a?.employeeId) === String(idSendiri))
   if (Array.isArray(out.attendanceRekap))
@@ -981,6 +1929,7 @@ export function dbUntukPegawai(db, idSendiri) {
       tk_lots: Array.isArray(db.tk_lots) ? klonServer(db.tk_lots) : [],
       tk_warehouses: Array.isArray(db.tk_warehouses) ? klonServer(db.tk_warehouses) : [],
       tk_locations: Array.isArray(db.tk_locations) ? klonServer(db.tk_locations) : [],
+      tk_retensi_penanda: Array.isArray(db.tk_retensi_penanda) ? klonServer(db.tk_retensi_penanda) : [],
     }
     for (const k of ['tk_contracts', 'tk_expense_claims', 'tk_schedules', 'tk_timesheets', 'tk_leave_balances', 'tk_overtime_rules'])
       if (out[k] !== undefined) terbatas[k] = out[k]
@@ -1014,8 +1963,13 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
     // per karyawan tanpa foto sebelum disimpan.
     if (Array.isArray(dbBaru.attendance))
       dbBaru.attendance = absensiTerakhirServer(dbBaru.attendance, dbBaru.deletedAttendance)
+    if (Array.isArray(dbBaru.deletedAttendance))
+      dbBaru.deletedAttendance = bersihkanPenandaServer(dbBaru.deletedAttendance)
     if (Array.isArray(dbBaru.attendanceRekap))
       dbBaru.attendanceRekap = bersihkanRekapServer(dbBaru.attendanceRekap)
+    const hasilSeed = pruneRetensiDb(dbBaru).db
+    for (const k of Object.keys(dbBaru)) delete dbBaru[k]
+    Object.assign(dbBaru, hasilSeed)
     return dbBaru
   }
   const pegawai = isi?.peran !== 'admin'
@@ -1110,6 +2064,18 @@ export function pulihkanKredensial(dbBaru, dbLama, isi) {
     else dbBaru.tk_salaries = JSON.parse(JSON.stringify(dbLama.tk_salaries))
   } else if (dbBaru.tk_salaries === undefined && dbLama.tk_salaries !== undefined) {
     dbBaru.tk_salaries = JSON.parse(JSON.stringify(dbLama.tk_salaries))
+  }
+  // Retensi: penanda kedua sisi digabung (push karyawan tidak bisa
+  // menghapus penanda); saldo lipatan karyawan dipertahankan utuh
+  // dari server, admin digabung supaya tidak mundur oleh salinan
+  // lama. Prune fisiknya langkah terakhir sebelum simpan
+  // (dbAbsensiCloudSaja) sesudah rekonstruksi per peran.
+  dbBaru.tk_retensi_penanda = gabungPenandaRetensi(dbLama.tk_retensi_penanda, dbBaru.tk_retensi_penanda)
+  if (pegawai) {
+    if (dbLama.tk_retensi_saldo === undefined) delete dbBaru.tk_retensi_saldo
+    else dbBaru.tk_retensi_saldo = JSON.parse(JSON.stringify(dbLama.tk_retensi_saldo))
+  } else {
+    dbBaru.tk_retensi_saldo = gabungSaldoRetensi(dbLama.tk_retensi_saldo, dbBaru.tk_retensi_saldo)
   }
   return dbBaru
 }
@@ -1464,7 +2430,7 @@ export function buatServer(poolOverride) {
             body.db = hasilUmum
           }
         }
-        await simpanDb(body.db)
+        await simpanDb(dbAbsensiCloudSaja(body.db))
         // PIN sendiri baru saja diganti lewat push ini: token lama
         // langsung mati (cv berubah), kirim token pengganti.
         const kredLama = sekarang ? kredensialPemilik(sekarang, isi.peran, isi.id) : undefined

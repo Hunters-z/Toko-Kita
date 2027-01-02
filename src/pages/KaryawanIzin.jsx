@@ -21,6 +21,8 @@ import { Badge } from '@/components/ui/badge.jsx'
 import { toast } from '@/components/ui/use-toast.jsx'
 import { CalendarClock, CheckCircle2, XCircle, Clock, Send, Plane, FileText } from 'lucide-react'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select.jsx'
+import PusatDownloadRetensi from '../components/PusatDownloadRetensi.jsx'
+import { Archive } from 'lucide-react'
 
 const loadLeaves = () => getStore('tk_leaves', [])
 // Cap updatedAt pada rekaman yang berubah supaya merge cloud memilih
@@ -322,6 +324,16 @@ export default function IzinCuti() {
           </div>
         ))}
       </div>
+
+      {/* PUSAT DOWNLOAD MILIK SENDIRI: absen/izin/klaim/slip/opname cabang */}
+      {!admin && me && (
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+          <h3 className="font-disp font-semibold text-[14px] mb-3 text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <Icon as={Archive} size="md" className="text-blue-600" /> Download Arsip Saya
+          </h3>
+          <PusatDownloadRetensi db={db} peran="karyawan" employeeId={me.id} branchId={me.branchId || null} />
+        </div>
+      )}
     </div>
   )
 }

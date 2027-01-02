@@ -26,7 +26,7 @@ export function saveList(key, list) {
 /** Tambah satu item (id dibuat otomatis bila belum ada). */
 export function addItem(key, item, prefix = 'x') {
   const list = loadList(key)
-  const next = { ...item, id: item.id || uid(prefix) }
+  const next = { createdAt: new Date().toISOString(), ...item, id: item.id || uid(prefix) }
   const updated = [next, ...list]
   saveList(key, updated)
   return next

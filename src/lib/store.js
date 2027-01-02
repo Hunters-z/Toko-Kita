@@ -15,10 +15,11 @@
 // perubahan lokal akhirnya terdorong ke remote tanpa pernah memblokir UI.
 // Sinkron penuh (pull+merge+push) dijalankan initSync() dari main.jsx.
 import { schedulePush } from './db.js'
-import { normalkanRekamanAbsensi, buangFotoAbsensiLama, gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, hitungRekapBulanan, gabungRekapAbsensi, bersihkanRekapAbsensi } from './absensiData.js'
+import { normalkanRekamanAbsensi, buangFotoAbsensiLama, gabungAbsensi, gabungPenandaAbsensi, absensiTerakhirCloud, bacaRiwayatAbsensiLokal, tulisRiwayatAbsensiLokal, hitungRekapBulanan, gabungRekapAbsensi, bersihkanRekapAbsensi, penandaRetensiAbsensi, bulanKedaluwarsaAbsensi } from './absensiData.js'
 import { normalizeRacks } from './racks.js'
 import { normalizeVariants, tanpaStok } from './variants.js'
 import { migrateBranches } from './branches.js'
+import { pruneRetensiDb } from './retensiData.js'
 
 const KEY = 'toko_kita_db_v1'
 // Deskripsi produk (2026-12-07): ditampilkan di kartu katalog & sheet
@@ -112,6 +113,23 @@ export function loadDB() {
       const perKaryawan = {}
       for (const a of attMentah) perKaryawan[String(a?.employeeId ?? a?.empId)] = (perKaryawan[String(a?.employeeId ?? a?.empId)] || 0) + 1
       const bentukLama = attMentah.some(a => a?.photoIn || a?.photoOut) || Object.values(perKaryawan).some(n => n > 1)
+      // Retensi 3 bulan kalender (2027-01-02): gabungAbsensi membuang
+      // rekaman bulan kedaluwarsa dari riwayat lokal (+foto) dan bentuk
+      // lama DB utama; penanda retensi dicatat supaya salinan perangkat
+      // lain ikut terhapus dan tidak bangkit lagi saat sinkron. Rekap
+      // bulan kedaluwarsa dibuang gabungRekapAbsensi di bawah, rekaman
+      // terakhir cloud kedaluwarsa dibuang absensiTerakhirCloud.
+      const penandaRetensi = penandaRetensiAbsensi([...riwayatLokal, ...attMentah])
+      if (penandaRetensi.length) {
+        db.deletedAttendance = gabungPenandaAbsensi(db.deletedAttendance, penandaRetensi)
+        db._absensiDimigrasi = true
+      }
+      // Rekap/terakhir-cloud bulan kedaluwarsa sudah dibuang migrate();
+      // tandai supaya hasil prune tersimpan + terdorong ke cloud walau
+      // tidak ada perubahan lain (cloud ikut bersih, bukan cuma tampilan).
+      if ((Array.isArray(parsed?.attendanceRekap) && parsed.attendanceRekap.some(r => bulanKedaluwarsaAbsensi(r?.bulan)))
+        || attMentah.some(a => penandaRetensi.some(t => String(t.id) === String(a?.id))))
+        db._absensiDimigrasi = true
       const riwayat = gabungAbsensi(riwayatLokal, bentukLama ? attMentah : [], db.deletedAttendance)
       buangFotoAbsensiLama(riwayat)
       if (JSON.stringify(riwayat) !== JSON.stringify(riwayatLokal)) tulisRiwayatAbsensiLokal(riwayat)
@@ -154,13 +172,23 @@ export function loadDB() {
         db._absensiDimigrasi = true
       }
     } catch {}
+    // Retensi 3 bulan semua data riwayat/transaksi (2027-01-02,
+    // pilihan A): prune saat buka — dokumen tertutup kedaluwarsa
+    // dihapus + dilipat saldonya, dokumen terbuka/master selamat.
+    // Hasil prune disimpan + terdorong sekali supaya cloud ikut
+    // bersih (server menegakkan aturan yang sama pada push/pull).
+    let dbAkhir = db
+    try {
+      const hasil = pruneRetensiDb(db)
+      if (hasil.berubah) { dbAkhir = hasil.db; dbAkhir._absensiDimigrasi = true }
+    } catch {}
     // Dummy lama yang dibersihkan migrate disimpan permanen + terdorong
     // ke cloud lewat saveDB, supaya tidak muncul lagi di perangkat lain.
-    if (db._dummyDibersihkan || db._absensiDimigrasi) {
-      delete db._dummyDibersihkan; delete db._absensiDimigrasi
-      try { saveDB(db) } catch {}
+    if (dbAkhir._dummyDibersihkan || dbAkhir._absensiDimigrasi) {
+      delete dbAkhir._dummyDibersihkan; delete dbAkhir._absensiDimigrasi
+      try { saveDB(dbAkhir) } catch {}
     }
-    return db
+    return dbAkhir
   } catch { return migrate(structuredClone(seed)) }
 }
 

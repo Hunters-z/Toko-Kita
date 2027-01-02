@@ -43,6 +43,7 @@ export default function Marketing() {
       channel,
       budget: parseInt(budget, 10) || 0,
       status: 'Aktif',
+      createdAt: new Date().toISOString(),
     };
     const updated = [newCamp, ...campaigns];
     setCampaigns(updated);
